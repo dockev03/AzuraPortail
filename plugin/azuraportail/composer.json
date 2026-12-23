@@ -1,0 +1,9 @@
+{
+  "name": "azuraportail/azuracast-plugin",
+  "description": "Plugin AzuraCast du portail AzuraPortail (licence à définir, QO-2).",
+  "type": "project",
+  "require": { "php": ">=8.3" },
+  "require-dev": { "phpunit/phpunit": "^11.5" },
+  "autoload-dev": { "psr-4": { "Plugin\\AzuraPortail\\Tests\\": "tests/" } },
+  "config": { "sort-packages": true }
+}

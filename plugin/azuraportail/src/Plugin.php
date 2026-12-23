@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Plugin\AzuraPortail;
+
+use App\Event;
+use App\Middleware;
+use Slim\Routing\RouteCollectorProxy;
+
+/**
+ * Points d'entrée du plugin. Les routes utilisent des classes (jamais des fonctions anonymes) :
+ * AzuraCast met ses routes en cache et une fonction anonyme n'y survit pas.
+ */
+final class Plugin
+{
+    public const VERSION = '0.1.0';
+    public const PERMISSION = 'manage portail playout';
+    /** Versions d'AzuraCast sur lesquelles le plugin est testé. */
+    public const TESTED_AZURACAST = ['0.24.3'];
+    /** Capacités annoncées par `health` (le contrat en prévoit `plan` et `plays`). */
+    public const CAPABILITIES = ['plays'];
+
+    public static function buildPermissions(Event\BuildPermissions $event): void
+    {
+        $permissions = $event->getPermissions();
+        $permissions['station'][self::PERMISSION] = 'Manage Portail Playout';
+        $event->setPermissions($permissions);
+    }
+
+    public static function buildRoutes(Event\BuildRoutes $event): void
+    {
+        $event->getApp()->group(
+            '/api/station/{station_id}/portail',
+            function (RouteCollectorProxy $group): void {
+                $group->get('/health', Controller\HealthAction::class)
+                    ->setName('api:portail:health');
+                $group->get('/plays', Controller\PlaysAction::class)
+                    ->setName('api:portail:plays');
+            }
+        )->add(new Middleware\Permissions(self::PERMISSION, true))
+            ->add(Middleware\RequireStation::class)
+            ->add(Middleware\GetStation::class)
+            ->add(Middleware\Module\Api::class)
+            ->add(Middleware\Auth\ApiAuth::class)
+            ->add(Middleware\InjectSession::class);
+    }
+
+    public static function buildMigrations(Event\BuildMigrationConfigurationArray $event): void
+    {
+        $configuration = $event->getMigrationConfigurations();
+        $configuration['migrations_paths']['Plugin\AzuraPortail\Migration'] = __DIR__ . '/Migration';
+        $event->setMigrationConfigurations($configuration);
+    }
+}
