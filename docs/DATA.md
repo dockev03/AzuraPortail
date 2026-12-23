@@ -50,7 +50,9 @@ Statuts d'une chronique : `draft` → `processing` → `submitted` → `approved
 |---|---|
 | `playout_item` | source (`segment`, `ad_break`, `clock`, `fallback`), `due_at` UTC, `mode` (`soft`, `strict`), `window_end`, priorité, révision, statut |
 | `playout_item_media` | ordre, asset, durée |
-| `play` | **journal unique** : `event_id` unique, `started_at`, `ended_at`, origine (`h24`, `studio`), média, ligne de plan, titre, artiste, auditeurs, complet ou coupé |
+| `play` | **journal unique** : `event_id` unique par station (`h24:{historyId}` pour AzuraCast, UUID pour le studio), `started_at`, `ended_at`, origine (`h24`, `studio`), `media_ref` (`unique_id` AzuraCast), `plan_item_id` et `media_position` (nuls jusqu'à 03a), titre, artiste, auditeurs, direct. « Complet ou coupé » viendra avec le rattachement au plan (03a) |
+| `play_cursor` | position de lecture d'une source (`azuracast`) : curseur, dernier contact réussi. Une ligne par station et par source |
+| `play_gap` | trou de collecte : début, fin, statut `open` (un seul à la fois), `filled` (comblé), `lost` (irrattrapable, admins et responsables prévenus) |
 | `live_session` | prise et rendu d'antenne, émission |
 | `air_event` | marqueur, incident, micro ouvert / fermé |
 

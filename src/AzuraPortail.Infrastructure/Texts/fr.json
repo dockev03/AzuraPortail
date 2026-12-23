@@ -36,5 +36,7 @@
   "notification.security.new_device.title": "Connexion depuis un nouvel appareil",
   "notification.security.new_device.body": "Votre compte s'est connecté le {date} depuis : {device}. Si ce n'est pas vous, changez de mot de passe en demandant un nouveau lien à un administrateur.",
   "notification.security.otp_reset.title": "Double authentification réinitialisée",
-  "notification.security.otp_reset.body": "Votre double authentification a été réinitialisée le {date}. Vos sessions sont fermées et vos anciens codes ne marchent plus. Si vous ne l'avez pas demandé, prévenez tout de suite un administrateur."
+  "notification.security.otp_reset.body": "Votre double authentification a été réinitialisée le {date}. Vos sessions sont fermées et vos anciens codes ne marchent plus. Si vous ne l'avez pas demandé, prévenez tout de suite un administrateur.",
+  "notification.supervision.plays_lost.title": "Passages manquants dans le journal",
+  "notification.supervision.plays_lost.body": "Le journal des passages a un trou irrattrapable entre le {from} et le {to} : AzuraCast ne garde plus cette période. Les passages de cette période ne seront pas dans les justificatifs et les relevés."
 }
