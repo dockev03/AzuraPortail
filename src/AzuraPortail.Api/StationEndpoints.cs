@@ -13,13 +13,22 @@ public static partial class StationEndpoints
     public const string DefaultName = "AzuraPortail";
 
     public sealed record BrandingView(
-        string Name, string? Slogan, string Language, string? LogoLight, string? LogoDark, string? Icon);
+        string Name,
+        string? Slogan,
+        string Language,
+        string? TimeZone,
+        string? LogoLight,
+        string? LogoDark,
+        string? Icon);
 
     public sealed record ThemeView(
         ThemeSettings Settings,
         IReadOnlyList<ThemeWarning> Warnings,
         IReadOnlyDictionary<string, string> Light,
         IReadOnlyDictionary<string, string> Dark);
+
+    /// <summary>Thème lu dans un fichier, pas encore enregistré.</summary>
+    public sealed record ImportView(ThemeView Theme, bool IgnoredColors);
 
     public sealed record SettingsView(
         StationIdentity Identity, ThemeView Theme, string? LogoLight, string? LogoDark, string? Icon, bool CustomIcon);
@@ -41,6 +50,7 @@ public static partial class StationEndpoints
                 station?.Name ?? DefaultName,
                 station?.Slogan,
                 station?.Language ?? "fr",
+                station?.TimeZone,
                 Url(assets, AssetKind.LogoLight),
                 Url(assets, AssetKind.LogoDark),
                 Url(assets, AssetKind.Icon) ?? Url(assets, AssetKind.IconAuto));
@@ -148,6 +158,29 @@ public static partial class StationEndpoints
             return Results.NoContent();
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
 
+        settings.MapGet("/theme/export", async (StationSettingsService service, CancellationToken cancellationToken) =>
+            await service.FindAsync(cancellationToken) is { } station
+                ? Results.File(
+                    ThemeFile.Write(station.Name, StationSettingsService.ThemeOf(station)),
+                    "application/json",
+                    "theme.json")
+                : NotFound())
+            .RequireAccess(PortalAction.ManageSettings, AccessLevel.Read);
+
+        // Rien n'est enregistré : le thème lu passe d'abord par l'aperçu.
+        settings.MapPost("/theme/import", async (
+            HttpRequest request, StationSettingsService service, CancellationToken cancellationToken) =>
+        {
+            if (await ReadAsync(request, ThemeFile.MaxBytes, cancellationToken) is not { } file
+                || ThemeFile.Read(file, StationSettingsService.ThemeOf(await service.FindAsync(cancellationToken)))
+                    is not { } theme)
+            {
+                return Invalid(ApiErrors.InvalidTheme);
+            }
+
+            return Results.Ok(new ImportView(View(theme.Settings), theme.IgnoredColors));
+        }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
+
         // Le fichier est le corps de la requête. Son type est établi par le décodage, pas par l'en-tête.
         settings.MapPut("/images/{kind}", async (
             string kind,
@@ -160,7 +193,7 @@ public static partial class StationEndpoints
                 return NotFound();
             }
 
-            if (await ReadAsync(request, cancellationToken) is not { } file)
+            if (await ReadAsync(request, LogoImage.MaxBytes, cancellationToken) is not { } file)
             {
                 return Invalid(ApiErrors.ImageTooLarge);
             }
@@ -197,12 +230,12 @@ public static partial class StationEndpoints
     }
 
     /// <summary>Lit au plus la taille permise : nul au-delà.</summary>
-    private static async Task<byte[]?> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
+    private static async Task<byte[]?> ReadAsync(HttpRequest request, int maxBytes, CancellationToken cancellationToken)
     {
-        var buffer = new byte[LogoImage.MaxBytes + 1];
+        var buffer = new byte[maxBytes + 1];
         var length = await request.Body.ReadAtLeastAsync(
             buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken);
-        return length > LogoImage.MaxBytes ? null : buffer[..length];
+        return length > maxBytes ? null : buffer[..length];
     }
 
     private static bool TryKind(string kind, out AssetKind assetKind)

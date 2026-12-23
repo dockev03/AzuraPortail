@@ -33,6 +33,7 @@ public sealed class StationTests
         var branding = await host.Client().JsonAsync("/api/branding");
         Assert.Equal("Radio Essai", branding.GetProperty("name").GetString());
         Assert.Equal("La voix d'ici", branding.GetProperty("slogan").GetString());
+        Assert.Equal("America/Montreal", branding.GetProperty("timeZone").GetString());
         var entry = Assert.Single(await LogAsync(admin, AuditActions.StationUpdated));
         Assert.Equal("Test", entry.GetProperty("before").GetProperty("name").GetString());
         Assert.Equal("America/Montreal", entry.GetProperty("after").GetProperty("timeZone").GetString());
@@ -79,6 +80,46 @@ public sealed class StationTests
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync("/api/settings/theme")).StatusCode);
         Assert.Contains("--color-primary: #FA7168;", await CssAsync(visitor));
         Assert.Equal(2, (await LogAsync(admin, AuditActions.StationThemeChanged)).Count);
+    }
+
+    [Fact]
+    public async Task Theme_is_exported_in_the_format_of_onair_desk()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (admin, _) = await host.AdminAsync();
+        await admin.PutAsync("/api/settings/station", Identity());
+        await admin.PutAsync("/api/settings/theme", Theme());
+
+        var response = await admin.GetAsync("/api/settings/theme/export");
+
+        Assert.Equal("theme.json", response.Content.Headers.ContentDisposition?.FileNameStar);
+        using var file = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Token));
+        Assert.Equal(["name", "colors"], file.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal("#1E66F5", file.RootElement.GetProperty("colors").GetProperty("primary").GetString());
+    }
+
+    [Fact]
+    public async Task Imported_theme_is_previewed_and_not_saved()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (admin, _) = await host.AdminAsync();
+
+        var response = await admin.PostAsync(
+            "/api/settings/theme/import",
+            new { name = "Vichy Radio", colors = new { primary = "#ff8f00", secondary = "#0B0B77" } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var read = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Token));
+        var settings = read.RootElement.GetProperty("theme").GetProperty("settings");
+        Assert.Equal("#FF8F00", settings.GetProperty("primary").GetString());
+        Assert.False(read.RootElement.GetProperty("ignoredColors").GetBoolean());
+        Assert.Contains("--color-primary: #FA7168;", await CssAsync(host.Client()));
+
+        await AssertRefusedAsync(
+            await admin.PostAsync("/api/settings/theme/import", new { name = "x" }), "invalid_theme");
+        await AssertRefusedAsync(
+            await admin.PostAsync("/api/settings/theme/import", new { name = new string('a', 5000) }),
+            "invalid_theme");
     }
 
     [Fact]
