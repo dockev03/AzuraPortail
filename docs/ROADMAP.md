@@ -1,0 +1,119 @@
+# Roadmap V1
+
+Une étape = une session = une PR. Cocher `[x]` une fois fusionnée. 🧠 = demande le modèle le plus capable. 🔗 = modifie un autre dépôt, prompt à fournir. ⚠️ = vérification sur une vraie instance avant de coder.
+
+La V1 est large. Chaque lot est utilisable seul : une mise en service partielle est possible dès la fin du lot 5.
+
+## Lot 0 : fondations
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 00a | Solution, site, base, conventions, CI | INS-01 INS-02 |
+| [ ] | 00b 🧠 | Horloge de la station, récurrences, changements d'heure, file de travaux | |
+| [ ] | 00c | Simulateur AzuraCast et client d'API | |
+
+## Lot 1 : socle et thème
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 01a 🧠 | Comptes, sessions, rôles, droits par émission | SOC-01 |
+| [ ] | 01b | Identité, logo, couleurs | THE-01 THE-02 THE-03 |
+| [ ] | 01c | Composants d'interface selon `UI.md`, rail, mobile, clair et sombre, import / export du thème | THE-04 |
+| [ ] | 01d | Journal des actions, notifications | SOC-03 SOC-04 |
+| [ ] | 01e 🧠 | Double authentification, codes de secours, réinitialisation | SOC-05 |
+
+## Lot 2 : preuves de diffusion
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 02a 🧠 ⚠️ | Plugin : installation, `health`, `plays` | |
+| [ ] | 02b | Journal unique, collecte H24, reprise après coupure | STU-02 |
+| [ ] | 02c | Association des appareils, contrat studio en OpenAPI, simulateur studio | STU-01 |
+
+## Lot 3 : plan de diffusion
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 03a 🧠 ⚠️ | Plugin : plan, insertion souple, rattachement des passages | |
+| [ ] | 03b 🧠 ⚠️ | Heure stricte, urgence, annulation | |
+| [ ] | 03c 🧠 | Moteur du plan dans le portail : priorités, conflits, manqués, bascule direct / H24 | |
+
+## Lot 4 : chroniques
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 04a | Dépôt par morceaux, stockage, forme d'onde, pré-écoute | CHR-01 |
+| [ ] | 04b 🧠 | Analyse et correction audio | CHR-06 |
+| [ ] | 04c | Placement et validation | CHR-02 CHR-03 |
+| [ ] | 04d | Expiration, créneau vide, secours, tableau de bord | CHR-04 CHR-05 SOC-02 |
+
+## Lot 5 : grille
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 05a 🧠 | Semaine type, exceptions, versions, conflits | GRI-01 GRI-02 |
+| [ ] | 05b | Vue « à l'antenne » | GRI-03 |
+| [ ] | 05c | **Recette 1** : une semaine d'antenne H24 réelle avec chroniques et grille | |
+
+## Lot 6 : studio
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 06a | Conducteur partagé | GRI-04 |
+| [ ] | 06b 🧠 🔗 | AntennaLive : connexion, plan, copies locales, passages | STU-03 |
+| [ ] | 06c 🔗 | AntennaLive : chroniques, conducteurs | STU-04 |
+| [ ] | 06d 🔗 | AntennaLive : urgences et marqueurs | STU-05 STU-06 |
+
+## Lot 7 : publicité
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 07a | Annonceurs, campagnes, spots | PUB-01 PUB-02 |
+| [ ] | 07b | Écrans types, règles par secteur | PUB-03 PUB-05 |
+| [ ] | 07c 🧠 | Placement automatique | PUB-04 |
+| [ ] | 07d 🧠 | Diffusion H24 et rattrapage | PUB-06 PUB-08 |
+| [ ] | 07e 🧠 🔗 | Diffusion pendant les directs | PUB-07 |
+
+## Lot 8 : archive et justificatifs
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 08a 🧠 | Archive du flux, trous, purge, frise, extraction | PIL-04 |
+| [ ] | 08b | Justificatif PDF / CSV et extraits | PUB-09 |
+| [ ] | 08c | Clôture, export, API de facturation | PUB-10 |
+| [ ] | 08d | **Recette 2** : une campagne test complète, H24 et direct, avec coupure Internet au studio | |
+
+## Lot 9 : production
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 09a | Enregistrement dans le navigateur | CHR-07 |
+| [ ] | 09b 🧠 | Découpe simple | CHR-08 |
+| [ ] | 09c | Circuit de montage | CHR-09 |
+| [ ] | 09d | Planning, absences, réservation du studio | GRI-05 GRI-06 |
+
+## Lot 10 : musique
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 10a | Bibliothèque synchronisée | MUS-01 |
+| [ ] | 10b | Playlists, poids, part francophone | MUS-02 MUS-05 |
+| [ ] | 10c 🧠 | Règles d'écart et génération d'une heure | MUS-03 MUS-04 |
+| [ ] | 10d 🧠 | Horloges dans la grille, simulation, corrections | MUS-04 |
+
+## Lot 11 : pilotage
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 11a | Statistiques, relevé des titres (QO-6) | PIL-01 PIL-03 |
+| [ ] | 11b 🔗 | Messages des auditeurs, jusqu'au studio | PIL-02 |
+| [ ] | 11c 🔗 | Supervision, état de l'encodeur | STU-07 STU-08 |
+| [ ] | 11d | Rapport d'émission | PIL-05 |
+
+## Lot 12 : mise en production
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 12a 🧠 | Revue de sécurité, contrôle de l'OTP obligatoire, tests de charge et de panne | |
+| [ ] | 12b | Assistant de première configuration | INS-05 |
+| [ ] | 12c | Sauvegarde, restauration, mise à jour, retour arrière | INS-03 INS-04 |
+| [ ] | 12d | Guides par rôle, licence (QO-2), **recette finale** | |
+| [ ] | **12e** 🧠 | **Dernière étape : script d'installation du portail et d'AzuraCast sur Debian** | INS-06 |
+
+Tag `v0.N.0` à la fin de chaque lot. Tag `v1.0.0` quand 12e est validée sur un Debian neuf.
+
+## Dépendances
+```
+0 → 1 → 2 → 3 → 4 → 5 ─┬─► 6 ─► 7 ─► 8 ─► 12
+                       ├─► 9
+                       ├─► 10 (après 3)
+                       └─► 11 (11b et 11c après 6, 11d après 6)
+```
+Les lots 9, 10 et 11 peuvent changer d'ordre. 07e dépend de 06b, 08b dépend de 08a.

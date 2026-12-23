@@ -1,0 +1,99 @@
+# Architecture
+
+## Vue d'ensemble
+```
+                     SERVEUR DISTANT (Debian, Docker)
+ Navigateurs ─HTTPS─► Caddy ─┬─► portail-api ──► PostgreSQL
+                             │        │  ▲
+                             │        ▼  │
+                             │   portail-worker ──► stockage audio
+                             │        │
+                             │        ▼ API + plugin
+                             └─► AzuraCast ──► auditeurs
+                                      ▲
+ ─────────────────────────────────────┼──────────────────── Internet
+                     STUDIO           │ flux du direct
+ AntennaLive ─HTTPS sortant─► Caddy   │
+ Encodeur ────HTTPS sortant─► Caddy   └── Encodeur
+ AntennaLive ◄─réseau local─► OnAir-Desk
+```
+
+## Composants
+| Composant | Rôle |
+|---|---|
+| `portail-api` | API HTTP, fichiers statiques du site, sessions, événements vers le navigateur (SSE) |
+| `portail-worker` | Même image, autre commande : analyse audio, plans de diffusion, collecte des passages, archive, e-mails |
+| PostgreSQL | Données et file de travaux (`SKIP LOCKED`) |
+| Volume `audio` | Originaux, versions prêtes à diffuser, formes d'onde, extraits |
+| Volume `archive` | Un fichier par heure du flux public |
+| Plugin `azuraportail` | Monté en lecture seule dans AzuraCast : reçoit le plan, l'insère dans l'AutoDJ, expose les passages |
+| Caddy | HTTPS et noms de domaine du portail et d'AzuraCast |
+
+Monolithe modulaire : un module par préfixe du backlog, sans appel direct aux tables d'un autre module.
+
+## Solution
+```
+src/AzuraPortail.Core            règles pures : temps, placement, rotation, droits
+src/AzuraPortail.Infrastructure  EF Core, AzuraCast, FFmpeg, e-mail, stockage
+src/AzuraPortail.Api             routes, authentification, SSE
+src/AzuraPortail.Worker          traitements de fond
+web/                             SvelteKit statique
+plugin/azuraportail/            plugin PHP (licence à part)
+tools/AzuraCastSimulator         API et plugin simulés, horloge accélérable
+tools/StudioSimulator            faux AntennaLive et faux encodeur
+tests/                           unitaires, intégration, bout en bout
+deploy/                          compose, Caddy, script final
+```
+`Core` ne dépend de rien. `Api` et `Worker` dépendent d'`Infrastructure`, elle-même de `Core`.
+
+## Le plan de diffusion : un seul mécanisme
+Chroniques, écrans pub, sons de secours et horloges musicales passent par le même objet, l'**élément de plan** : une suite ordonnée de médias, une heure, un mode, une fenêtre de validité.
+
+1. Un module (CHR, PUB, MUS) publie un élément.
+2. Le worker vérifie les conflits, puis met les sons dans AzuraCast par son API.
+3. Il envoie au plugin le plan des **48 prochaines heures**. Le plugin en garde une copie locale.
+4. **H24** : le plugin place l'élément dans l'AutoDJ à l'heure prévue.
+5. **Direct** : AntennaLive a déjà récupéré le même élément, qui apparaît dans son conducteur.
+6. Le passage réel remonte dans le journal unique (`play`).
+7. Sans preuve après la fenêtre : élément `missed`, le module concerné réagit (replanification, alerte).
+
+### Priorités, de la plus haute à la plus basse
+Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. À priorité égale, le conflit est signalé à la planification, pas résolu à l'antenne.
+
+### Heure souple ou stricte en H24
+| Mode | Comportement |
+|---|---|
+| Souple (défaut) | Départ à la fin du titre en cours |
+| Strict | Le titre est interrompu. AzuraCast contrôle cette file **une fois par minute** : précision à la minute, pas à la seconde |
+
+### Bascule entre H24 et direct
+- Deux signaux : l'état `live` envoyé par AntennaLive et la connexion du DJ vue par AzuraCast. AntennaLive prime s'il a moins de 45 s.
+- Pendant un direct, seul AntennaLive prouve les passages du studio.
+- Au rendu d'antenne, un élément non joué est rattrapé par le H24 tant que sa fenêtre est ouverte. Le verrou est l'identifiant de l'élément : une seule preuve validée par occurrence.
+
+## Pannes
+| Panne | Effet | Reprise |
+|---|---|---|
+| Portail arrêté | AzuraCast suit sa copie du plan (48 h), puis ses playlists | Passages relus depuis le dernier curseur |
+| Plugin en erreur | L'AutoDJ d'origine continue : le plugin intercepte toutes ses exceptions | Alerte de supervision |
+| Internet coupé au studio | AntennaLive joue ses copies locales | Passages renvoyés à la reconnexion |
+| Analyse audio en échec | Son non planifiable, motif affiché | Relance ou nouveau dépôt |
+
+## Traitements de fond
+| Tâche | Rythme |
+|---|---|
+| Analyse d'un son | À la demande, 2 en parallèle |
+| Envoi du plan | À chaque changement, au moins toutes les 5 min |
+| Collecte des passages | 30 s |
+| Créneaux vides | 1 min |
+| Placement publicitaire | Chaque nuit et à chaque modification |
+| Archive | Continu, un fichier par heure |
+| Purges, sauvegardes | Nuit |
+| État des composants | 15 s |
+
+Chaque tâche est idempotente et reprend après un redémarrage.
+
+## Traitement audio
+- L'original est conservé, jamais modifié. FFmpeg produit la version de diffusion.
+- Cible de volume réglable par station, -16 LUFS par défaut, crête -1 dBTP ⚠️ (à aligner avec AntennaLive et AzuraCast pour ne pas corriger deux fois).
+- Processus FFmpeg bridés : durée, mémoire, aucun protocole réseau, arguments en liste, jamais par un shell.

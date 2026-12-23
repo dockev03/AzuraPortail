@@ -1,0 +1,30 @@
+# Décisions (ADR courts)
+
+Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne pas réécrire l'historique. « Proposée » = à valider avant l'étape qui en dépend.
+
+- **ADR-1 : Pas de fork d'AzuraCast** · proposée · Portail séparé et plugin. · Mises à jour simples ; le cœur n'a pas besoin d'être modifié pour le périmètre V1. Un fork resterait à étudier seulement si un point d'extension disparaissait.
+- **ADR-2 : Stack** · proposée · .NET 10, PostgreSQL, SvelteKit statique. · C# déjà utilisé pour AntennaLive et l'encodeur, Svelte pour OnAir-Desk.
+- **ADR-3 : Plugin à part** · proposée · Dossier et licence propres, AGPL-3.0-or-later envisagée car il s'exécute dans AzuraCast. Rien n'est proposé au projet officiel. · Le projet AzuraCast restreint fortement le code généré par IA. Licence à faire confirmer.
+- **ADR-4 : Le studio appelle le portail** · acceptée · AntennaLive et l'encodeur sont clients. · Portail distant, aucun port ouvert au studio.
+- **ADR-5 : Hébergement** · acceptée · Même serveur qu'AzuraCast, à distance du studio.
+- **ADR-6 : Un seul plan de diffusion** · proposée · Pub, chroniques, secours et horloges passent par le même objet. · Un seul mécanisme de priorité, de preuve et de reprise à fiabiliser.
+- **ADR-7 : Facturation externe** · acceptée · Le portail prouve, l'outil externe facture. Références externes et clôture figée dès la V1.
+- **ADR-8 : Validation des chroniques au choix** · acceptée · Directe ou par un responsable, par émission, avec exception par personne.
+- **ADR-9 : Une station par installation** · proposée · `station_id` présent partout, mais une seule station en V1. · Évite une migration lourde plus tard sans payer le multi-station maintenant.
+- **ADR-10 : Archive faite par le serveur** · proposée · Enregistrement du flux public. · L'encodeur n'enregistre que la sortie studio, donc pas le H24.
+- **ADR-11 : Thème à deux couleurs** · acceptée sur le principe · Nom, logo et couleurs réglables, nuances calculées, couleurs d'état fixes. · Demande du responsable produit ; lisibilité garantie.
+- **ADR-12 : OTP** · acceptée · Double authentification TOTP obligatoire pour les admins et les responsables d'antenne, facultative pour les autres (SOC-05). · Portail exposé sur Internet.
+- **ADR-13 : Conducteurs** · acceptée · AzuraPortail pour la préparation, OnAir-Desk pour les scripts et le prompteur, AntennaLive pour l'exécution du direct. · Un seul maître par usage.
+- **ADR-14 : Nom** · acceptée · AzuraPortail. Dépôt et fichiers : `azuraportail`. Voir QO-11 avant toute diffusion publique.
+- **ADR-15 : Style** · acceptée · Tableau de bord clair à cartes arrondies, rail sombre, un seul accent, d'après la vidéo du 23/12/2026. Détail dans `UI.md`. · Demande du responsable produit.
+
+## Questions ouvertes
+| N° | Question | Avant l'étape | Proposition |
+|---|---|---|---|
+| QO-2 | Licence du portail | 12d | |
+| QO-6 | Formats de relevés SACEM, SCPP, SPPF | 11a | CSV générique |
+| QO-7 | Durée de conservation de l'archive | 08a | 90 jours, comme l'encodeur |
+| QO-8 | Outil de facturation visé | 08c | Export générique |
+| QO-9 | Installation neuve seulement, ou aussi à côté d'un AzuraCast existant ? | 12e | Les deux, le mode existant sans rien modifier d'office |
+| QO-10 | Noms de domaine du portail et d'AzuraCast | 12e | `portail.` et `radio.` |
+| QO-11 | Le nom, proche d'« AzuraCast », peut-il être utilisé publiquement ? | 12d | Usage interne sans changement ; avant diffusion, demander l'accord du projet AzuraCast ou choisir un autre nom, et afficher « projet indépendant » |

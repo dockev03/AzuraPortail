@@ -1,0 +1,43 @@
+# Backlog : index
+
+Lire **uniquement** le fichier du module concerné. « N° » renvoie à la liste validée le 23/12/2026. Cx = complexité relative de 1 à 5, sans valeur de durée.
+
+| Préfixe | Module | Fichier | V1 |
+|---|---|---|---|
+| SOC, THE | Socle et thème de la station | [soc.md](soc.md) | 9 |
+| CHR | Chroniques et infos | [chr.md](chr.md) | 9 |
+| GRI | Grille et antenne | [gri.md](gri.md) | 6 |
+| MUS | Musique | [mus.md](mus.md) | 5 |
+| PUB | Publicité | [pub.md](pub.md) | 10 |
+| STU | Liaison studio et journal unique | [stu.md](stu.md) | 8 |
+| PIL | Auditeurs et pilotage | [pil.md](pil.md) | 5 |
+| INS | Installation et exploitation | [ins.md](ins.md) | 6 |
+
+## Correspondance avec les choix du responsable produit
+| Choix | IDs |
+|---|---|
+| 1 à 4 | SOC-01 à SOC-04 |
+| 5 (OTP, ajouté le 23/12/2026) | SOC-05 |
+| 7 à 15 | CHR-01 à CHR-09 |
+| 17 à 22 | GRI-01 à GRI-06 |
+| 24 à 28 | MUS-01 à MUS-05 |
+| 30 | PUB-01 à PUB-10 |
+| 32 à 35 | PIL-01 à PIL-04 |
+| A chroniques dans AntennaLive | STU-04 |
+| B remplacement de dernière minute | STU-05 |
+| C journal unique | STU-02 |
+| D extrait audio au justificatif | PUB-09 |
+| E supervision | STU-07, STU-08 |
+| F marqueurs | STU-06 |
+| G rapport d'émission | PIL-05 |
+| Nom, logo, couleurs | THE-01 à THE-04 |
+
+## Hors V1
+| N° | Fonctionnalité | Suite |
+|---|---|---|
+| 6 | Notifications Discord, Telegram | Plus tard |
+| 16 | Publication en podcast | Plus tard |
+| 23 | Grille vers WordPress et OnAir-Desk | Plus tard. L'export JSON public de GRI-01 le prépare |
+| 29 | Boîte à titres | Plus tard |
+| 31 | Accès annonceur | Plus tard |
+| H | Compte unique pour tous les outils | Non retenu en V1 |

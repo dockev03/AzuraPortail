@@ -1,0 +1,22 @@
+# SOC et THE : socle et thème
+
+- **SOC-01** (N° 1, Cx 4) **Comptes, rôles, droits par émission** : invitation, connexion, rôles cumulables limités ou non à des émissions. Matrice dans `SECURITY.md`.
+  - ✅ Un chroniqueur qui appelle directement l'API d'une autre émission reçoit 403 ou 404.
+  - ✅ Un droit retiré s'applique à la requête suivante, sans reconnexion.
+  - ✅ Le dernier admin ne peut ni être supprimé ni perdre son rôle.
+- **SOC-02** (N° 2, Cx 3) **Tableau de bord par rôle** : à rendre, à valider, à monter, créneaux vides, écrans pub incomplets, titre à l'antenne. Rôles cumulés : blocs cumulés.
+  - ✅ Chaque ligne mène à l'action en un clic.
+- **SOC-03** (N° 3, Cx 2) **Journal des actions** : dépôt, déplacement, validation, suppression, changement de droits ou de réglages, avec avant / après. Filtres et export CSV pour l'admin.
+  - ✅ Aucune route ne permet de modifier ou d'effacer une entrée. Aucun secret enregistré.
+- **SOC-04** (N° 4, Cx 2) **Notifications par e-mail** : son à valider, refusé avec motif, créneau vide, spot manqué, tâche confiée. Réglable par personne, regroupement possible une fois par jour. Double affichage dans le portail.
+  - ✅ SMTP en panne : nouvelle tentative progressive, aucune action bloquée.
+- **SOC-05** (N° 5, Cx 3) **Double authentification (OTP)** : obligatoire pour les admins et les responsables d'antenne, facultative pour les autres. Codes de secours, réinitialisation encadrée. Règles dans `SECURITY.md`.
+  - ✅ Un nouvel admin sans OTP n'accède à aucune route d'administration, même en appelant l'API directement.
+  - ✅ Un code réutilisé dans la même minute est refusé.
+  - ✅ Le seul admin qui perd son téléphone retrouve l'accès depuis le serveur, et l'opération est journalisée.
+- **THE-01** (Cx 2) **Identité de la station** : nom, slogan, fuseau, langue.
+- **THE-02** (Cx 2) **Logo** : versions claire et sombre, icône d'onglet générée. PNG ou WebP, 2 Mo au plus, réencodé.
+- **THE-03** (Cx 3) **Couleurs et apparence** : deux couleurs, nuances calculées selon `UI.md`, clair / sombre / automatique, arrondis, densité, aperçu en direct, retour aux valeurs d'origine.
+  - ✅ Jaune pâle en couleur principale : textes et boutons restent lisibles.
+  - ✅ Le changement s'applique aux pages, à la connexion, aux e-mails et aux PDF sans redéploiement.
+- **THE-04** (Cx 1) **Import / export du thème** en JSON, compatible avec OnAir-Desk.

@@ -1,0 +1,93 @@
+# Installation et exploitation
+
+Spécification du script livré à l'**étape 12e**, la dernière. Le script n'existe pas encore : il a besoin de l'image du portail et du plugin terminés.
+
+## Cible
+| Élément | Valeur |
+|---|---|
+| Système | Debian 13 (stable) et 12, `amd64` ; `arm64` à confirmer ⚠️ |
+| Machine | 4 vCPU, 8 Go de mémoire conseillés. 2 vCPU et 4 Go au minimum ⚠️ à mesurer |
+| Disque | 40 Go, plus la musique, plus environ 125 Go pour 90 jours d'archive à 128 kbit/s |
+| Domaines | Deux noms pointant vers le serveur, par exemple `portail.` et `radio.` |
+| Ports ouverts | 80, 443, ports de flux AzuraCast utilisés, 2022 si SFTP |
+
+## Emplacements
+```
+/opt/azuraportail/        compose.yml, Caddyfile, plugin/, version installée
+/etc/azuraportail/        azuraportail.env (600, root)
+/var/azuracast/            installation officielle d'AzuraCast
+/var/backups/azuraportail/
+/var/log/azuraportail/    journaux du script
+```
+
+## Commandes
+```bash
+sudo ./azuraportail.sh install       # portail et AzuraCast
+sudo ./azuraportail.sh link          # relie le portail à AzuraCast après sa première configuration
+sudo ./azuraportail.sh status        # état, versions, certificats, espace disque
+sudo ./azuraportail.sh update        # met à jour le portail et son plugin
+sudo ./azuraportail.sh backup
+sudo ./azuraportail.sh restore <fichier>
+sudo ./azuraportail.sh rollback
+sudo ./azuraportail.sh reset-otp <e-mail>   # dernier recours, journalisé
+sudo ./azuraportail.sh uninstall     # garde les données, sauf --purge confirmé en toutes lettres
+```
+Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast`, `--version X.Y.Z`.
+
+## Déroulé de `install`
+1. **Contrôles, sans rien modifier** : root, Debian pris en charge, architecture, mémoire, disque, heure synchronisée, ports libres, DNS des deux domaines. Liste complète des problèmes en une fois.
+2. **Questions** : domaines, e-mail pour les certificats, SMTP, fuseau, conservation de l'archive. Récapitulatif et accord avant la première modification.
+3. **Paquets** : Docker et Compose depuis le dépôt APT officiel de Docker, signature vérifiée. Pas de `curl | sh`.
+4. **AzuraCast** par son script officiel, canal `stable` :
+   - préparer `/var/azuracast/.env` avec `AZURACAST_VERSION=stable`, `AZURACAST_HTTP_PORT=8080`, `AZURACAST_HTTPS_PORT=8443`, car Caddy occupe 80 et 443 ;
+   - récupérer `docker.sh`, le lancer avec les réponses par défaut ;
+   - ne modifier aucun fichier géré par AzuraCast : le plugin passe par `docker-compose.override.yml`.
+5. **Plugin** monté en lecture seule :
+   ```yaml
+   services:
+     web:
+       volumes:
+         - /opt/azuraportail/plugin/azuraportail:/var/azuracast/www/plugins/azuraportail:ro
+   ```
+   Si un `docker-compose.override.yml` existe : le fusionner après sauvegarde et accord, ne jamais l'écraser.
+6. **Portail** : secrets aléatoires, `compose.yml`, base, migrations, API, worker.
+7. **Caddy** : HTTPS automatique pour les deux domaines, WebSocket compris.
+8. **Pare-feu** : bloquer 8080 et 8443 depuis l'extérieur dans `DOCKER-USER`. Ne pas couper la session SSH ; ne pas activer un pare-feu absent sans accord.
+9. **Vérifications** : HTTPS, santé de chaque service, plugin chargé, redémarrage des conteneurs.
+10. **Suite affichée** : adresse d'AzuraCast pour créer son administrateur et la station, lien à usage unique du premier admin du portail (mot de passe, puis OTP obligatoire), commande `link`.
+
+## Déroulé de `link`
+AzuraCast exige la création de son administrateur et de sa station dans son interface : cette partie reste manuelle.
+1. Demander la clé d'API d'un compte dédié, saisie masquée.
+2. Vérifier la station, les droits et le plugin. Signaler un droit **en trop** comme un droit manquant.
+3. Créer le dossier `portail/` et la playlist technique de l'heure stricte.
+4. Planifier un son de test, avec accord car il passe à l'antenne, et vérifier que le passage remonte.
+
+## Exigences du script
+- Bash, `set -Eeuo pipefail`, `shellcheck` sans avertissement, messages en français.
+- **Relançable** : une étape déjà faite est reconnue et passée.
+- Échec : s'arrêter, dire quoi, où est le journal et comment reprendre. Aucune suppression automatique de données.
+- Aucun secret à l'écran, dans le journal ou en argument de commande.
+- Images fixées par version, empreintes des fichiers téléchargés vérifiées quand elles sont publiées.
+- AzuraCast déjà présent : `--existing-azuracast` obligatoire, sauvegarde d'abord, ports et domaine modifiés seulement après accord.
+- `update` refusé pendant un direct ou dans les 10 min avant un direct prévu. `--force` demande une confirmation.
+- AzuraCast garde sa propre commande de mise à jour ; le script prévient si la version n'a pas été testée avec le plugin.
+
+## Sauvegarde
+- Portail : base, sons originaux, réglages. Chiffrée, 7 quotidiennes et 4 hebdomadaires, copie distante conseillée.
+- AzuraCast : sa propre commande de sauvegarde, médias compris ou non selon le choix.
+- L'archive d'antenne est exclue par défaut à cause de sa taille.
+- Une restauration est essayée à la recette, puis une fois par trimestre.
+
+## Critères d'acceptation (étape 12e)
+- [ ] Debian 13 neuf : installation complète sans modification manuelle hors création du compte et de la station AzuraCast.
+- [ ] Même test sur Debian 12.
+- [ ] Deuxième lancement : aucun changement.
+- [ ] Coupure pendant le téléchargement des images : la reprise aboutit.
+- [ ] Redémarrage du serveur : tout revient seul, le H24 aussi.
+- [ ] Premier admin : OTP exigé avant tout accès aux réglages.
+- [ ] Portail arrêté : AzuraCast continue de diffuser.
+- [ ] Ports 8080, 8443 et 5432 injoignables depuis une autre machine.
+- [ ] Mode `--existing-azuracast` : médias, playlists et réglages intacts.
+- [ ] Sauvegarde restaurée sur une autre machine.
+- [ ] `shellcheck` et test d'installation automatisés en CI sur une machine virtuelle.

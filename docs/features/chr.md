@@ -1,0 +1,23 @@
+# CHR : chroniques et infos
+
+- **CHR-01** (N° 7, Cx 3) **Dépôt avec pré-écoute** : MP3, WAV, FLAC, AAC, OGG. Glisser-déposer, envoi par morceaux avec reprise, forme d'onde, utilisable au téléphone.
+  - ✅ Connexion coupée à 60 % : l'envoi reprend sans repartir de zéro.
+  - ✅ Un fichier renommé en `.mp3` qui n'est pas de l'audio est refusé avec un message clair.
+- **CHR-02** (N° 8, Cx 4) **Placement** : date et heure libres, ou rendez-vous récurrent de l'émission. Mode souple par défaut ; le mode strict demande le droit d'un responsable d'antenne.
+  - ✅ Conflit avec un écran pub ou une autre chronique signalé avant l'enregistrement, avec les heures libres proches.
+  - ✅ Changements d'heure testés (voir `DATA.md`).
+- **CHR-03** (N° 9, Cx 3) **Validation directe ou par un responsable** : réglage par émission, exception par personne. Refus avec motif obligatoire. Un responsable peut retirer un son déjà validé.
+  - ✅ Remplacer le son après validation annule la validation, sauf en mode direct.
+  - ✅ Personne ne valide son propre son en mode « responsable », admin excepté, et c'est journalisé.
+- **CHR-04** (N° 10, Cx 2) **Expiration** : fin de validité par son, durée par défaut par émission. Un son périmé ne part ni en H24 ni au studio.
+- **CHR-05** (N° 11, Cx 3) **Créneau vide et son de secours** : alerte à H-1 (réglable) à l'auteur puis au responsable. Son de secours par rendez-vous, sinon la musique continue.
+  - ✅ Un son déposé après l'alerte et avant l'heure remplace le secours, si la copie est confirmée côté diffusion.
+- **CHR-06** (N° 12, Cx 4) **Contrôle et correction audio** : volume, crête, blancs au début et à la fin, saturation, canal muet, durée attendue. Correction du volume et des blancs proposée d'office.
+  - ✅ Avant / après écoutable. Original toujours récupérable.
+- **CHR-07** (N° 13, Cx 3) **Enregistrement dans le navigateur** : choix du micro, vumètre, pause, reprise après un appel. Copie locale jusqu'à l'envoi confirmé.
+  - ✅ Onglet fermé par erreur : la prise est proposée à la réouverture.
+  - ⚠️ Formats différents selon Safari, Chrome et Firefox : conversion côté serveur.
+- **CHR-08** (N° 14, Cx 4) **Découpe simple** : début, fin, coupes internes, fondus, annuler / rétablir. Non destructif, rendu par le serveur.
+  - 🚫 Pas de multipiste, d'effets ni de mixage. Toute demande allant au-delà fait l'objet d'une nouvelle décision.
+- **CHR-09** (N° 15, Cx 4) **Circuit de montage** : brut, consignes, monteur, échéance, commentaires placés dans le son, versions, retour pour correction.
+  - ✅ Le monteur ne voit que les tâches qui lui sont confiées ou ouvertes à tous.
