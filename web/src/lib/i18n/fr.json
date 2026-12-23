@@ -1,0 +1,7 @@
+{
+  "app.title": "AzuraPortail",
+  "home.heading": "Portail en cours d’installation",
+  "errors.database_unavailable": "La base de données est indisponible.",
+  "errors.not_found": "Élément introuvable.",
+  "errors.unexpected_error": "Une erreur inattendue est survenue."
+}

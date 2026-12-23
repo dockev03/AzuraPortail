@@ -3,7 +3,7 @@
 Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne pas réécrire l'historique. « Proposée » = à valider avant l'étape qui en dépend.
 
 - **ADR-1 : Pas de fork d'AzuraCast** · proposée · Portail séparé et plugin. · Mises à jour simples ; le cœur n'a pas besoin d'être modifié pour le périmètre V1. Un fork resterait à étudier seulement si un point d'extension disparaissait.
-- **ADR-2 : Stack** · proposée · .NET 10, PostgreSQL, SvelteKit statique. · C# déjà utilisé pour AntennaLive et l'encodeur, Svelte pour OnAir-Desk.
+- **ADR-2 : Stack** · acceptée · .NET 10, PostgreSQL, SvelteKit statique. · C# déjà utilisé pour AntennaLive et l'encodeur, Svelte pour OnAir-Desk.
 - **ADR-3 : Plugin à part** · proposée · Dossier et licence propres, AGPL-3.0-or-later envisagée car il s'exécute dans AzuraCast. Rien n'est proposé au projet officiel. · Le projet AzuraCast restreint fortement le code généré par IA. Licence à faire confirmer.
 - **ADR-4 : Le studio appelle le portail** · acceptée · AntennaLive et l'encodeur sont clients. · Portail distant, aucun port ouvert au studio.
 - **ADR-5 : Hébergement** · acceptée · Même serveur qu'AzuraCast, à distance du studio.
