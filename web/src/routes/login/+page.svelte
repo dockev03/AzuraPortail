@@ -1,9 +1,14 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { ApiError, login } from '#lib/api.ts';
+  import CodeForm from '#lib/CodeForm.svelte';
+  import { ApiError, currentSession, login, logout, sendCode } from '#lib/api.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
 
+  let { data } = $props();
+  // Page rechargée entre le mot de passe et le code : on reprend au code.
+  let codeExpected = $derived(data.codeExpected);
+  let trust = $state(false);
   let email = $state('');
   let password = $state('');
   let error = $state('');
@@ -14,13 +19,27 @@
     error = '';
     try {
       await login(email, password);
-      await goto(resolve('/'));
+      if ((await currentSession())?.otpPending) codeExpected = true;
+      else await goto(resolve('/'));
+      password = '';
     } catch (cause) {
       password = '';
       error = cause instanceof ApiError ? cause.message : errorMessage(undefined);
     } finally {
       busy = false;
     }
+  }
+
+  async function verify(code: string) {
+    await sendCode(code, trust);
+    await goto(resolve('/'));
+  }
+
+  async function restart() {
+    // Session en attente déjà expirée : le résultat voulu est atteint.
+    await logout().catch(() => undefined);
+    codeExpected = false;
+    error = '';
   }
 </script>
 
@@ -30,30 +49,39 @@
 
 <main>
   <h1>{t('login.heading')}</h1>
-  <form
-    onsubmit={(event) => {
-      event.preventDefault();
-      void submit();
-    }}
-  >
-    <p>
-      <label for="email">{t('common.email')}</label>
-      <input id="email" type="email" autocomplete="username" required bind:value={email} />
-    </p>
-    <p>
-      <label for="password">{t('common.password')}</label>
-      <input
-        id="password"
-        type="password"
-        autocomplete="current-password"
-        required
-        bind:value={password}
-      />
-    </p>
-    {#if error}
-      <p role="alert">{error}</p>
-    {/if}
-    <button disabled={busy}>{t('login.submit')}</button>
-  </form>
-  <p>{t('login.forgotten')}</p>
+  {#if codeExpected}
+    <CodeForm label={t('otp.prompt')} onsubmit={verify} oncancel={restart}>
+      <p>
+        <label><input type="checkbox" bind:checked={trust} /> {t('otp.trust')}</label>
+      </p>
+    </CodeForm>
+    <p>{t('otp.lost')}</p>
+  {:else}
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <p>
+        <label for="email">{t('common.email')}</label>
+        <input id="email" type="email" autocomplete="username" required bind:value={email} />
+      </p>
+      <p>
+        <label for="password">{t('common.password')}</label>
+        <input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          bind:value={password}
+        />
+      </p>
+      {#if error}
+        <p role="alert">{error}</p>
+      {/if}
+      <button disabled={busy}>{t('login.submit')}</button>
+    </form>
+    <p>{t('login.forgotten')}</p>
+  {/if}
 </main>

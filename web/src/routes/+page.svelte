@@ -32,11 +32,13 @@
 
   {#if data.session.otpSetupRequired}
     <p role="status">{t('home.otp_required')}</p>
+    <p><a href={resolve('/security')}>{t('home.otp_activate')}</a></p>
   {/if}
 
   {#if !data.session.otpSetupRequired}
     <nav>
       <a href={resolve('/notifications')}>{t('home.notifications')}</a>
+      <a href={resolve('/security')}>{t('home.security')}</a>
       {#if roles.includes('admin')}
         <a href={resolve('/audit')}>{t('home.audit')}</a>
       {/if}

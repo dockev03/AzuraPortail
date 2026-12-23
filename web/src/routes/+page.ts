@@ -3,6 +3,6 @@ import { currentSession } from '#lib/api.ts';
 
 export async function load() {
   const session = await currentSession();
-  if (!session) redirect(307, '/login');
+  if (!session || session.otpPending) redirect(307, '/login');
   return { session };
 }
