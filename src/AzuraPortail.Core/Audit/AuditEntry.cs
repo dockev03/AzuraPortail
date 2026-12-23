@@ -1,0 +1,55 @@
+namespace AzuraPortail.Core.Audit;
+
+/// <summary>
+/// Une ligne du journal des actions. Ajout seulement : ni modification, ni corbeille, d'où l'absence
+/// d'héritage de <see cref="Entity"/>. La base refuse aussi ces écritures.
+/// </summary>
+public sealed class AuditEntry
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    public required Guid StationId { get; init; }
+
+    public required DateTimeOffset At { get; init; }
+
+    /// <summary>Nul : commande lancée sur le serveur.</summary>
+    public Guid? ActorId { get; init; }
+
+    /// <summary>Nom au moment de l'action.</summary>
+    public string? ActorName { get; init; }
+
+    public required string Action { get; init; }
+
+    public required string ObjectType { get; init; }
+
+    public Guid? ObjectId { get; init; }
+
+    public required string ObjectLabel { get; init; }
+
+    /// <summary>JSON. Jamais de secret : voir les vues dédiées de chaque action.</summary>
+    public string? Before { get; init; }
+
+    public string? After { get; init; }
+}
+
+/// <summary>Codes stables des actions journalisées.</summary>
+public static class AuditActions
+{
+    public const string AccountInvited = "account.invited";
+    public const string AccountUpdated = "account.updated";
+    public const string AccountRolesChanged = "account.roles_changed";
+    public const string AccountDeleted = "account.deleted";
+    public const string AccountLinkRenewed = "account.link_renewed";
+    public const string AccountSessionsRevoked = "account.sessions_revoked";
+    public const string AccountPasswordSet = "account.password_set";
+    public const string FirstAdminLink = "account.admin_created";
+    public const string StationCreated = "station.created";
+    public const string ShowCreated = "show.created";
+    public const string ShowUpdated = "show.updated";
+
+    public static readonly IReadOnlyList<string> All =
+    [
+        AccountInvited, AccountUpdated, AccountRolesChanged, AccountDeleted, AccountLinkRenewed,
+        AccountSessionsRevoked, AccountPasswordSet, FirstAdminLink, StationCreated, ShowCreated, ShowUpdated,
+    ];
+}

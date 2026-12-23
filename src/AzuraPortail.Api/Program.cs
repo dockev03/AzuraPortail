@@ -76,6 +76,7 @@ app.MapHealth();
 app.MapSession();
 app.MapAccounts();
 app.MapShows();
+app.MapAudit();
 app.Map("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound)).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 

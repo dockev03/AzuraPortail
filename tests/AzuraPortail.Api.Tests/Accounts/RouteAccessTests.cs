@@ -33,6 +33,9 @@ public sealed class RouteAccessTests
             { "DELETE", $"/api/users/{id}/sessions" },
             { "POST", "/api/shows" },
             { "PUT", $"/api/shows/{id}" },
+            { "GET", "/api/audit" },
+            { "GET", "/api/audit/actions" },
+            { "GET", "/api/audit/export" },
         };
     }
 

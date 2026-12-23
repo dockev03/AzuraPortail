@@ -1,5 +1,8 @@
+using System.Text.Json;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
+using AzuraPortail.Core.Audit;
+using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -18,7 +21,11 @@ public enum AccountError
 }
 
 /// <summary>Gestion des comptes. Les droits de l'appelant sont contrôlés par la route.</summary>
-public sealed class AccountService(PortalDbContext db, InvitationService invitations, TimeProvider timeProvider)
+public sealed class AccountService(
+    PortalDbContext db,
+    InvitationService invitations,
+    AuditLog audit,
+    TimeProvider timeProvider)
 {
     public async Task<(AccountError? Error, AppUser? User, IssuedInvitation? Invitation)> InviteAsync(
         string email,
@@ -47,6 +54,7 @@ public sealed class AccountService(PortalDbContext db, InvitationService invitat
         user.Grants.AddRange(grants.Distinct().Select(grant => ToEntity(user, grant)));
         db.Users.Add(user);
         var invitation = await invitations.IssueAsync(user, cancellationToken);
+        Log(AuditActions.AccountInvited, user, null, await SnapshotAsync(user, cancellationToken));
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (null, user, invitation);
@@ -65,6 +73,7 @@ public sealed class AccountService(PortalDbContext db, InvitationService invitat
         }
 
         var invitation = await invitations.IssueAsync(user, cancellationToken);
+        Log(AuditActions.AccountLinkRenewed, user);
         await db.SaveChangesAsync(cancellationToken);
         await db.RevokeSessionsAsync(user.Id, timeProvider.GetUtcNow(), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -78,6 +87,7 @@ public sealed class AccountService(PortalDbContext db, InvitationService invitat
         CancellationToken cancellationToken) =>
         ChangeAsync(
             userId,
+            AuditActions.AccountUpdated,
             user =>
             {
                 user.Name = name.Trim();
@@ -98,6 +108,7 @@ public sealed class AccountService(PortalDbContext db, InvitationService invitat
 
         return await ChangeAsync(
             userId,
+            AuditActions.AccountRolesChanged,
             user =>
             {
                 user.Grants.RemoveAll(existing => !grants.Contains(new Grant(existing.Role, existing.ShowId)));
@@ -117,23 +128,30 @@ public sealed class AccountService(PortalDbContext db, InvitationService invitat
     public Task<AccountError?> DeleteAsync(Guid userId, CancellationToken cancellationToken) =>
         ChangeAsync(
             userId,
+            AuditActions.AccountDeleted,
             user => user.DeletedAt = timeProvider.GetUtcNow(),
             closeAccess: true,
             cancellationToken);
 
     public async Task<AccountError?> RevokeSessionsAsync(Guid userId, CancellationToken cancellationToken)
     {
-        if (!await db.Users.AnyAsync(u => u.Id == userId, cancellationToken))
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null)
         {
             return AccountError.NotFound;
         }
 
         await db.RevokeSessionsAsync(userId, timeProvider.GetUtcNow(), cancellationToken);
+        Log(AuditActions.AccountSessionsRevoked, user);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return null;
     }
 
     private async Task<AccountError?> ChangeAsync(
         Guid userId,
+        string action,
         Action<AppUser> change,
         bool closeAccess,
         CancellationToken cancellationToken)
@@ -147,7 +165,18 @@ public sealed class AccountService(PortalDbContext db, InvitationService invitat
         }
 
         var hadWorkingAdmin = await HasWorkingAdminAsync(cancellationToken);
+        var before = await SnapshotAsync(user, cancellationToken);
         change(user);
+        var after = await SnapshotAsync(user, cancellationToken);
+        if (action == AuditActions.AccountDeleted)
+        {
+            Log(action, user, before);
+        }
+        else if (!before.Matches(after))
+        {
+            Log(action, user, before, after);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         if (hadWorkingAdmin && !await HasWorkingAdminAsync(cancellationToken))
         {
@@ -162,6 +191,33 @@ public sealed class AccountService(PortalDbContext db, InvitationService invitat
 
         await transaction.CommitAsync(cancellationToken);
         return null;
+    }
+
+    private void Log(string action, AppUser user, AccountSnapshot? before = null, AccountSnapshot? after = null)
+    {
+        audit.Add(user.StationId, action, "account", user.Id, user.Email, before, after);
+    }
+
+    /// <summary>Ce que le journal garde d'un compte : jamais le mot de passe.</summary>
+    private async Task<AccountSnapshot> SnapshotAsync(AppUser user, CancellationToken cancellationToken)
+    {
+        var showIds = user.Grants.Select(g => g.ShowId).OfType<Guid>().ToList();
+        var shows = await db.Shows.IgnoreQueryFilters()
+            .Where(s => showIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
+        var roles = user.Grants
+            .Select(g => new RoleSnapshot(JsonNamingPolicy.SnakeCaseLower.ConvertName(g.Role.ToString()), g.ShowId, g.ShowId is { } id ? shows.GetValueOrDefault(id) : null))
+            .OrderBy(r => r.Role, StringComparer.Ordinal).ThenBy(r => r.ShowId)
+            .ToList();
+        return new AccountSnapshot(user.Email, user.Name, user.IsActive, roles);
+    }
+
+    private sealed record RoleSnapshot(string Role, Guid? ShowId, string? Show);
+
+    private sealed record AccountSnapshot(string Email, string Name, bool IsActive, IReadOnlyList<RoleSnapshot> Roles)
+    {
+        public bool Matches(AccountSnapshot other) =>
+            Name == other.Name && IsActive == other.IsActive && Roles.SequenceEqual(other.Roles);
     }
 
     /// <summary>Un admin invité qui n'a pas encore choisi son mot de passe ne compte pas.</summary>

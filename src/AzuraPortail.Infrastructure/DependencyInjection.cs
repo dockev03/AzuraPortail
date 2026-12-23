@@ -1,4 +1,5 @@
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
@@ -33,6 +34,10 @@ public static class DependencyInjection
         services.AddSingleton(PeriodicJob.Daily(PurgeFinishedJobs.Type, PurgeFinishedJobs.Time));
         services.AddJobHandler<PurgeExpiredAccess>(PurgeExpiredAccess.Type);
         services.AddSingleton(PeriodicJob.Daily(PurgeExpiredAccess.Type, PurgeExpiredAccess.Time));
+        services.AddJobHandler<PurgeAuditLog>(PurgeAuditLog.Type);
+        services.AddSingleton(PeriodicJob.Daily(PurgeAuditLog.Type, PurgeAuditLog.Time));
+        services.AddScoped<AuditActor>();
+        services.AddScoped<AuditLog>();
         services.AddSingleton<PasswordHasher>();
         services.AddScoped<IOtpStatus, OtpNotAvailable>();
         services.AddScoped<InvitationService>();

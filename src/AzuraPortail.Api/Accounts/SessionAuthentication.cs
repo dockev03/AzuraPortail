@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Audit;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -15,7 +16,8 @@ public sealed class SessionAuthentication(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    SessionService sessions)
+    SessionService sessions,
+    AuditActor actor)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "Session";
@@ -53,6 +55,7 @@ public sealed class SessionAuthentication(
             return AuthenticateResult.Fail("Session inconnue, expirée ou révoquée.");
         }
 
+        actor.Set(user.UserId, user.Name);
         Context.Features.Set(user);
         Context.Features.Set(new CsrfFeature(CsrfToken(token)));
         var identity = new ClaimsIdentity(

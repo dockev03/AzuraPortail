@@ -1,0 +1,20 @@
+{
+  "audit.action.account.invited": "Compte invité",
+  "audit.action.account.updated": "Compte modifié",
+  "audit.action.account.roles_changed": "Droits modifiés",
+  "audit.action.account.deleted": "Compte supprimé",
+  "audit.action.account.link_renewed": "Nouveau lien créé",
+  "audit.action.account.sessions_revoked": "Sessions fermées",
+  "audit.action.account.password_set": "Mot de passe choisi",
+  "audit.action.account.admin_created": "Lien admin créé sur le serveur",
+  "audit.action.station.created": "Station créée",
+  "audit.action.show.created": "Émission créée",
+  "audit.action.show.updated": "Émission modifiée",
+  "audit.csv.date": "Date",
+  "audit.csv.actor": "Auteur",
+  "audit.csv.action": "Action",
+  "audit.csv.object": "Objet",
+  "audit.csv.before": "Avant",
+  "audit.csv.after": "Après",
+  "audit.actor.server": "Serveur"
+}

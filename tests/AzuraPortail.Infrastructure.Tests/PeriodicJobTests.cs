@@ -1,6 +1,7 @@
 using AzuraPortail.Core;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Jobs;
 using Xunit;
 
@@ -71,6 +72,7 @@ public sealed class PeriodicJobTests
                 "recent",
                 "waiting",
                 $"{PurgeFinishedJobs.Type}@20260618T014000Z",
+                $"{PurgeAuditLog.Type}@20260618T015000Z",
                 $"{PurgeExpiredAccess.Type}@20260618T014500Z",
             ],
             jobs.Select(j => j.DedupKey!).OrderBy(key => key.Length));

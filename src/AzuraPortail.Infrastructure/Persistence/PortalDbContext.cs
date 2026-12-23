@@ -2,6 +2,7 @@ using System.Text.Json;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,6 +24,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<UserSession> Sessions => Set<UserSession>();
 
     public DbSet<UserInvitation> Invitations => Set<UserInvitation>();
+
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -73,6 +76,19 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         });
 
         ConfigureAccounts(modelBuilder);
+
+        modelBuilder.Entity<AuditEntry>(entry =>
+        {
+            entry.ToTable("audit_log");
+            entry.Property(e => e.ActorName).HasMaxLength(200);
+            entry.Property(e => e.Action).HasMaxLength(64);
+            entry.Property(e => e.ObjectType).HasMaxLength(32);
+            entry.Property(e => e.ObjectLabel).HasMaxLength(254);
+            entry.Property(e => e.Before).HasColumnType("jsonb");
+            entry.Property(e => e.After).HasColumnType("jsonb");
+            entry.HasOne<Station>().WithMany().HasForeignKey(e => e.StationId).OnDelete(DeleteBehavior.Restrict);
+            entry.HasIndex(e => new { e.At, e.Id });
+        });
     }
 
     private static void ConfigureAccounts(ModelBuilder modelBuilder)

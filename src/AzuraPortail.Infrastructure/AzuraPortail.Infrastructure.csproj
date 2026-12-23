@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="Texts/fr.json" LogicalName="AzuraPortail.Texts.fr.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../AzuraPortail.Core/AzuraPortail.Core.csproj" />
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
