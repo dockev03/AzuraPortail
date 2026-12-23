@@ -167,3 +167,20 @@ export const preferences = () =>
 
 export const savePreferences = (emailDigest: boolean) =>
   request<void>('PUT', '/api/notifications/preferences', { emailDigest });
+
+export type DeviceKind = 'antenna_live' | 'encoder';
+
+export interface Device {
+  id: string;
+  name: string;
+  kind: DeviceKind;
+  status: 'pending' | 'expired' | 'paired' | 'revoked';
+  lastSeenAt: string | null;
+}
+
+export const devices = () => request<Device[]>('GET', '/api/devices');
+
+export const createDevice = (name: string, kind: DeviceKind) =>
+  request<{ id: string; code: string }>('POST', '/api/devices', { name, kind });
+
+export const revokeDevice = (id: string) => request<void>('DELETE', `/api/devices/${id}`);
