@@ -7,7 +7,30 @@ public static class ApiErrors
     public const string DatabaseUnavailable = "database_unavailable";
     public const string NotFound = "not_found";
     public const string Unexpected = "unexpected_error";
+    public const string InvalidRequest = "invalid_request";
+    public const string Unauthenticated = "unauthenticated";
+    public const string Forbidden = "forbidden";
+    public const string OtpSetupRequired = "otp_setup_required";
+    public const string CsrfFailed = "csrf_failed";
+    public const string TooManyAttempts = "too_many_attempts";
+    public const string InvalidCredentials = "invalid_credentials";
+    public const string InvitationInvalid = "invitation_invalid";
+    public const string PasswordRejected = "password_rejected";
+    public const string EmailTaken = "email_taken";
+    public const string InvalidRoles = "invalid_roles";
+    public const string LastAdmin = "last_admin";
+    public const string AccountDisabled = "account_disabled";
 
-    public static string DefaultCode(int? status) =>
-        status == StatusCodes.Status404NotFound ? NotFound : Unexpected;
+    public static string DefaultCode(int? status) => status switch
+    {
+        StatusCodes.Status400BadRequest or StatusCodes.Status415UnsupportedMediaType => InvalidRequest,
+        StatusCodes.Status401Unauthorized => Unauthenticated,
+        StatusCodes.Status403Forbidden => Forbidden,
+        StatusCodes.Status404NotFound => NotFound,
+        _ => Unexpected,
+    };
+
+    public static IResult Problem(int status, string code) => Results.Problem(
+        statusCode: status,
+        extensions: new Dictionary<string, object?> { [CodeKey] = code });
 }

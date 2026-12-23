@@ -13,5 +13,5 @@ public static class HealthEndpoint
                     extensions: new Dictionary<string, object?>
                     {
                         [ApiErrors.CodeKey] = ApiErrors.DatabaseUnavailable,
-                    }));
+                    })).AllowAnonymous();
 }
