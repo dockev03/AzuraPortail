@@ -1,3 +1,4 @@
+using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -21,6 +22,13 @@ public static class DependencyInjection
                     $"Chaîne de connexion '{ConnectionStringName}' absente.");
             options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
         });
+
+        services.TryAddSingleton(new JobOptions());
+        services.AddScoped<JobQueue>();
+        services.AddScoped<PeriodicJobScheduler>();
+        services.AddSingleton<JobRunner>();
+        services.AddJobHandler<PurgeFinishedJobs>(PurgeFinishedJobs.Type);
+        services.AddSingleton(PeriodicJob.Daily(PurgeFinishedJobs.Type, PurgeFinishedJobs.Time));
         return services;
     }
 }

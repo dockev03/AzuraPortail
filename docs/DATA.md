@@ -13,8 +13,11 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 | `show` | émission : nom, couleur, description, `review_mode` (`direct`, `review`) |
 | `show_member_policy` | exception de validation par personne et par émission |
 | `audit_log` | qui, quand, action, objet, avant / après. Ajout seulement |
-| `notification`, `job` | notifications ; file de travaux |
+| `notification` | notifications |
+| `job` | file de travaux : type, `payload` (jsonb), statut, `run_at`, tentatives, clé anti-doublon, bail, dernière erreur. `station_id` facultatif (ADR-16) |
 | `device` | AntennaLive ou encodeur associé : nom, type, empreinte du jeton, dernière vue, révoqué |
+
+Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à `pending` avec un délai croissant, puis passe à `failed` après la dernière tentative.
 
 ## Sons et chroniques
 | Table | Champs clés |
@@ -74,6 +77,7 @@ Statuts de campagne : `draft` → `approved` → `running` → `ended` → `clos
 
 ## Règles de temps
 - Stockage en UTC. Une récurrence est stockée en heure locale et convertie à chaque occurrence.
-- **Passage à l'heure d'été** : un créneau entre 2h et 3h inexistant est décalé à 3h, avec un avertissement.
+- **Passage à l'heure d'été** : un créneau entre 2h et 3h inexistant est décalé à 3h (2h30 devient 3h00, pas 3h30), avec un avertissement. S'il rejoint un créneau déjà prévu à 3h, les deux sont renvoyés : la grille (05a) et le plan (03c) traitent le conflit.
 - **Passage à l'heure d'hiver** : l'heure répétée n'est jouée qu'une fois, à la première occurrence.
-- Une journée de diffusion va de 0h à 24h, heure de la station. Une règle publicitaire se vérifie sur l'heure **réelle** de passage.
+- Les bornes viennent du fuseau de la station, jamais de « 2h-3h » en dur : certains fuseaux changent à minuit ou de 30 minutes.
+- Une journée de diffusion va de 0h à 24h, heure de la station, soit 23, 24 ou 25 h réelles. Une règle publicitaire se vérifie sur l'heure **réelle** de passage.

@@ -1,8 +1,9 @@
 using AzuraPortail.Infrastructure;
+using AzuraPortail.Worker;
 
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.AddPortalInfrastructure();
+builder.Services.AddHostedService<JobWorker>();
 
-// Les traitements de fond arrivent avec la file de travaux (étape 00b).
 await builder.Build().RunAsync();

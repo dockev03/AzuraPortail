@@ -10,13 +10,14 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-6 : Un seul plan de diffusion** · proposée · Pub, chroniques, secours et horloges passent par le même objet. · Un seul mécanisme de priorité, de preuve et de reprise à fiabiliser.
 - **ADR-7 : Facturation externe** · acceptée · Le portail prouve, l'outil externe facture. Références externes et clôture figée dès la V1.
 - **ADR-8 : Validation des chroniques au choix** · acceptée · Directe ou par un responsable, par émission, avec exception par personne.
-- **ADR-9 : Une station par installation** · proposée · `station_id` présent partout, mais une seule station en V1. · Évite une migration lourde plus tard sans payer le multi-station maintenant.
+- **ADR-9 : Une station par installation** · acceptée · `station_id` présent partout, mais une seule station en V1. · Évite une migration lourde plus tard sans payer le multi-station maintenant.
 - **ADR-10 : Archive faite par le serveur** · proposée · Enregistrement du flux public. · L'encodeur n'enregistre que la sortie studio, donc pas le H24.
 - **ADR-11 : Thème à deux couleurs** · acceptée sur le principe · Nom, logo et couleurs réglables, nuances calculées, couleurs d'état fixes. · Demande du responsable produit ; lisibilité garantie.
 - **ADR-12 : OTP** · acceptée · Double authentification TOTP obligatoire pour les admins et les responsables d'antenne, facultative pour les autres (SOC-05). · Portail exposé sur Internet.
 - **ADR-13 : Conducteurs** · acceptée · AzuraPortail pour la préparation, OnAir-Desk pour les scripts et le prompteur, AntennaLive pour l'exécution du direct. · Un seul maître par usage.
 - **ADR-14 : Nom** · acceptée · AzuraPortail. Dépôt et fichiers : `azuraportail`. Voir QO-11 avant toute diffusion publique.
 - **ADR-15 : Style** · acceptée · Tableau de bord clair à cartes arrondies, rail sombre, un seul accent, d'après la vidéo du 23/12/2026. Détail dans `UI.md`. · Demande du responsable produit.
+- **ADR-16 : File de travaux** · acceptée · Table `job` dans PostgreSQL, sans outil externe. `station_id` y est facultatif, seule exception à ADR-9. · Certains travaux existent avant la création de la station.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |
