@@ -11,13 +11,16 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `GET /plays?after={cursor}&limit=500` | Passages réels, y compris non visibles |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "0.2.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays"] }`.
+- `GET /health` : `{ "pluginVersion": "0.3.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items"] }`.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
-- Corps mal formé : 400 `invalid_plan`. Mode pas encore pris en charge : 422 `unsupported_mode` (`strict`, jusqu'à l'étape 03b).
+- Corps mal formé : 400 `invalid_plan`.
 
 ## `PUT /plan/items/{id}` et `DELETE`
-Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse. Ces deux routes ne changent pas la révision du plan. Annuler un élément inconnu : 404.
+Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse. Ces deux routes ne changent pas la révision du plan. Annuler un élément inconnu : 404 `not_found`.
+- **Urgence** : `PUT` d'un élément `strict` dont `dueAt` est maintenant. Il passe à la minute suivante, sauf direct ou autre élément strict en cours.
+- **Annulation** : possible tant qu'aucun son n'est remis à Liquidsoap, sinon 409 `item_started`. L'antenne n'est jamais coupée pour annuler.
+- Le portail reporte l'élément dans le plan suivant : absent d'un `PUT /plan` dont la fenêtre le couvre, il est retiré s'il n'a pas commencé.
 
 ## `PUT /plan`
 ```json
@@ -75,7 +78,7 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 ## Fonctionnement attendu
 1. Écouteur `BuildQueue` de priorité supérieure à celui d'AzuraCast.
 2. File normale : si l'heure de passage attendue atteint `dueAt` d'un élément souple non consommé, dans sa fenêtre, rendre tous ses médias en une fois.
-3. File d'interruption (`isInterrupting()`) : même règle pour les éléments stricts.
+3. Élément strict : une tâche du plugin l'envoie chaque minute dans la file d'interruption, dans sa fenêtre, jamais pendant un direct ni pendant un autre élément strict (ADR-26). Il attend sinon la minute suivante.
 4. Aucun élément dû : ne rien faire, AzuraCast continue normalement.
 5. **Toute exception est interceptée et journalisée.** Le plugin ne peut pas empêcher l'AutoDJ de choisir un titre.
 6. Tables propres au plugin, préfixe `portail_`, migrations par `BuildMigrationConfigurationArray`. Aucune table d'AzuraCast modifiée.
@@ -104,13 +107,12 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 - **Fondu** : trois secondes de recouvrement par défaut entre deux sons. Les sons du plan sont annotés sans fondu et joués en entier, points de repère d'AzuraCast ignorés. La musique qui précède garde le sien.
 - **Délai** : le choix se fait environ quatre titres à l'avance avec une file de 3. Avec des titres de 3 min 30, compter 10 à 15 min (extrapolé) : un élément envoyé plus tard passe en retard, ou jamais si sa fenêtre est trop courte.
 
-### Constats sur l'heure stricte (0.24.3, vérifications avant l'étape 03b)
-Relevés avec une sonde temporaire, avant tout code du plugin.
+### Constats sur l'heure stricte (0.24.3, étape 03b)
 - **Précision** : la tâche passe à la seconde 0, le son strict est à l'antenne 1,5 s après la minute environ.
 - **Reprise** : la musique coupée **reprend où elle en était** après le strict. Elle a alors deux lignes d'historique pour une seule ligne de file, dont `timestamp_played` est réécrit. Un spot souple coupé puis repris donne donc deux passages, dont un seul au plus porte `planItemId`.
-- **Perte de sons souples** : quand un son strict commence, AzuraCast marque « joués » (`is_played`, `sent_to_autodj`) tous les sons dont `timestamp_cued` est antérieur, y compris ceux **jamais remis à Liquidsoap**. Deux spots d'un écran souple ont été perdus ainsi. Parade vérifiée sur les sons déjà remis : antidater `timestamp_cued` des seules lignes strictes, après l'annotation d'AzuraCast (priorité inférieure à -10).
+- **Perte de sons souples** : quand un son strict commence, AzuraCast marque « joués » (`is_played`, `sent_to_autodj`) tous les sons dont `timestamp_cued` est antérieur, y compris ceux **jamais remis à Liquidsoap**. Deux spots d'un écran souple ont été perdus ainsi. Parade du plugin, vérifiée : antidater `timestamp_cued` des seules lignes strictes, après l'annotation d'AzuraCast.
 - **`is_played` ne prouve rien** : AzuraCast le met à 1 dès l'envoi d'un son strict. Seul l'historique prouve.
-- **Direct** : un son strict n'interrompt pas l'animateur, il attend et passe **après** le direct, en retard. Ne rien envoyer pendant un direct.
+- **Direct** : un son strict n'interrompt pas l'animateur, il attend et passe **après** le direct, en retard. Le plugin n'envoie donc rien pendant un direct. Limite connue : si le direct commence au milieu d'un élément strict, ses sons restants passent après le direct.
 - **Strict sur strict** : le second attend la fin du premier. Tant que la file stricte n'est pas vide, la tâche d'AzuraCast n'envoie rien et repasse à la minute suivante.
 
 ### Constats sur les sons déjà remis à Liquidsoap (0.24.3)

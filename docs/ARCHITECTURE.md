@@ -64,7 +64,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Mode | Comportement |
 |---|---|
 | Souple (défaut) | Départ à la fin du titre en cours |
-| Strict | Le titre est interrompu. AzuraCast contrôle cette file **une fois par minute** : précision à la minute, pas à la seconde |
+| Strict | Le titre est interrompu, puis reprend où il en était. Le plugin contrôle les éléments dus **une fois par minute** : précision à la minute, pas à la seconde. Attend la fin d'un direct |
 
 ### Bascule entre H24 et direct
 - Deux signaux : l'état `live` envoyé par AntennaLive et la connexion du DJ vue par AzuraCast. AntennaLive prime s'il a moins de 45 s.

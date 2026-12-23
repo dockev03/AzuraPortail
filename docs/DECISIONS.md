@@ -27,6 +27,7 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-23 : Icônes, police et fichier de thème** · acceptée · Icônes `@lucide/svelte` (ISC) et police Outfit par `@fontsource-variable/outfit` (OFL-1.1), incluses dans le site, sans appel à un tiers. Export du thème limité à `name` et `colors`. · Le schéma de thème d'OnAir-Desk refuse tout champ en plus.
 - **ADR-24 : Fin d'un passage coupé par un direct** · acceptée · Ramenée à la connexion de l'animateur, pour les sons du plan comme pour la musique. · AzuraCast compte sinon tout le direct ; sous-compter de quelques secondes vaut mieux qu'une fausse preuve.
 - **ADR-25 : Sons du plan sans fondu** · acceptée · Annotés par le plugin, joués en entier. · Le fondu par défaut fait se chevaucher les spots de trois secondes.
+- **ADR-26 : Heure stricte par une tâche du plugin** · acceptée · Le plugin envoie lui-même les sons stricts à Liquidsoap, sans playlist technique. · Rien à créer à l'installation, et personne ne peut couper l'heure stricte en désactivant une playlist. Dépend de classes internes d'AzuraCast, à revérifier à chaque montée de version.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |
