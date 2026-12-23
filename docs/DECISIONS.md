@@ -24,6 +24,7 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-20 : Codes OTP** · acceptée · TOTP écrit dans le projet (RFC 6238, testé sur ses vecteurs), sans paquet .NET. Un code ouvre les actions sensibles pendant 10 min dans la session. QR code dessiné dans le navigateur par `qrcode-generator` (MIT, sans dépendance). · Un code par action imposerait jusqu'à 30 s d'attente, puisqu'il ne sert qu'une fois ; le secret ne part chez aucun tiers.
 - **ADR-21 : Thème calculé par le serveur** · acceptée · Nuances et contrastes dans `Core`, servis par `/api/theme.css` avant l'affichage ; l'aperçu passe par la même règle. Apparence par personne dans le navigateur. Images décodées puis réencodées par SkiaSharp (MIT, Skia BSD-3) et gardées en base. · Une seule règle de lisibilité, aucun script en ligne, et la sauvegarde de la base suffit à les retrouver.
 - **ADR-22 : Contrat studio** · acceptée · OpenAPI écrit à la main, en JSON, qui fait foi ; un test vérifie que les routes servies sont celles non marquées `planned`. · Aucun paquet à ajouter, et le contrat existe avant le code des routes suivantes.
+- **ADR-23 : Icônes, police et fichier de thème** · acceptée · Icônes `@lucide/svelte` (ISC) et police Outfit par `@fontsource-variable/outfit` (OFL-1.1), incluses dans le site, sans appel à un tiers. Export du thème limité à `name` et `colors`. · Le schéma de thème d'OnAir-Desk refuse tout champ en plus.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |

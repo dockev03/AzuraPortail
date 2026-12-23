@@ -1,11 +1,11 @@
 <script lang="ts">
+  import '@fontsource-variable/outfit';
   import '../app.css';
-  import { resolve } from '$app/paths';
-  import { chooseAppearance, choices, currentAppearance, type Choice } from '#lib/appearance.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import AppearanceSelect from '#lib/components/AppearanceSelect.svelte';
+  import Brand from '#lib/components/Brand.svelte';
+  import Shell from '#lib/components/Shell.svelte';
 
   let { data, children } = $props();
-  let appearance = $state<Choice>(currentAppearance());
 </script>
 
 <svelte:head>
@@ -14,30 +14,25 @@
   {/if}
 </svelte:head>
 
-<header>
-  <a class="brand" href={resolve('/')}>
-    {#if data.branding.logoLight && data.branding.logoDark}
-      <img class="logo-light" src={data.branding.logoLight} alt="" />
-      <img class="logo-dark" src={data.branding.logoDark} alt="" />
-    {:else if data.branding.logoLight || data.branding.logoDark}
-      <img src={data.branding.logoLight ?? data.branding.logoDark} alt="" />
-    {/if}
-    <span>
-      <strong>{data.branding.name}</strong>
-      {#if data.branding.slogan}
-        <small>{data.branding.slogan}</small>
-      {/if}
-    </span>
-  </a>
-  <label>
-    {t('appearance.label')}
-    <select bind:value={appearance} onchange={() => chooseAppearance(appearance)}>
-      <option value="">{t('appearance.station')}</option>
-      {#each choices as choice (choice)}
-        <option value={choice}>{t(`appearance.${choice}`)}</option>
-      {/each}
-    </select>
-  </label>
-</header>
+{#if data.shell}
+  <Shell branding={data.branding} session={data.shell} unread={data.unread}>
+    {@render children()}
+  </Shell>
+{:else}
+  <header class="public">
+    <Brand branding={data.branding} />
+    <AppearanceSelect />
+  </header>
+  {@render children()}
+{/if}
 
-{@render children()}
+<style>
+  .public {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space);
+    padding: var(--space);
+  }
+</style>

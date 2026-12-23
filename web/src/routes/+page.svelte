@@ -1,28 +1,16 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import { ApiError, logout } from '#lib/api.ts';
-  import { errorMessage, t } from '#lib/i18n/index.ts';
   import { page } from '$app/state';
+  import Notice from '#lib/components/Notice.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { navItems } from '#lib/nav.ts';
   import { pageTitle } from '#lib/title.ts';
 
   let { data } = $props();
-  let error = $state('');
 
   const roles = $derived([...new Set(data.session.roles.map((grant) => grant.role))]);
-
-  async function leave() {
-    try {
-      await logout();
-    } catch (cause) {
-      // Session déjà fermée : le résultat voulu est atteint.
-      if (!(cause instanceof ApiError && cause.status === 401)) {
-        error = cause instanceof ApiError ? cause.message : errorMessage(undefined);
-        return;
-      }
-    }
-    await goto(resolve('/login'));
-  }
+  const links = $derived(navItems(data.session).filter((item) => item.path !== '/'));
 </script>
 
 <svelte:head>
@@ -30,38 +18,33 @@
 </svelte:head>
 
 <main>
-  <h1>{t('home.heading').replace('{name}', () => data.session.name)}</h1>
+  <PageHeader title={t('home.heading').replace('{name}', () => data.session.name)}>
+    <div class="row">
+      {#each roles as role (role)}
+        <span class="badge">{t(`roles.${role}`)}</span>
+      {/each}
+    </div>
+  </PageHeader>
 
   {#if data.session.otpSetupRequired}
-    <p role="status">{t('home.otp_required')}</p>
-    <p><a href={resolve('/security')}>{t('home.otp_activate')}</a></p>
+    <Notice kind="warning">
+      <p>{t('home.otp_required')}</p>
+      <a href={resolve('/security')}>{t('home.otp_activate')}</a>
+    </Notice>
+  {:else if roles.length === 0}
+    <Notice kind="warning">{t('home.no_role')}</Notice>
   {/if}
 
-  {#if !data.session.otpSetupRequired}
-    <nav>
-      <a href={resolve('/notifications')}>{t('home.notifications')}</a>
-      <a href={resolve('/security')}>{t('home.security')}</a>
-      {#if roles.includes('admin')}
-        <a href={resolve('/audit')}>{t('home.audit')}</a>
-        <a href={resolve('/settings/station')}>{t('home.settings')}</a>
-        <a href={resolve('/devices')}>{t('home.devices')}</a>
-      {/if}
-    </nav>
-  {/if}
-
-  {#if roles.length === 0}
-    <p>{t('home.no_role')}</p>
-  {:else}
-    <h2>{t('home.roles')}</h2>
-    <ul>
-      {#each roles as role (role)}
-        <li>{t(`roles.${role}`)}</li>
-      {/each}
-    </ul>
-  {/if}
-
-  {#if error}
-    <p role="alert">{error}</p>
-  {/if}
-  <button type="button" onclick={leave}>{t('home.logout')}</button>
+  <section class="grid">
+    {#if page.data.unread > 0}
+      <div class="card featured">
+        {t('home.unread')}
+        <span class="figure">{page.data.unread}</span>
+        <a href={resolve('/notifications')}>{t('home.unread_action')}</a>
+      </div>
+    {/if}
+    {#each links as item (item.path)}
+      <a class="card" href={resolve(item.path)}>{t(item.label)}</a>
+    {/each}
+  </section>
 </main>

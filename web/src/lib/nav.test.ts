@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import type { Session } from '#lib/api.ts';
+import { mobileNav, navItems } from './nav.ts';
+
+const session = (roles: Session['roles'], otpSetupRequired = false): Session => ({
+  userId: 'u',
+  email: 'u@example.test',
+  name: 'Test',
+  roles,
+  otpSetupRequired,
+  otpPending: false,
+  csrfToken: 't'
+});
+
+const paths = (value: Session) => navItems(value).map((item) => item.path);
+
+describe('menu selon le rôle', () => {
+  it('sans rôle admin, aucune page d’administration', () => {
+    expect(paths(session([{ role: 'contributor', showId: null }]))).toEqual([
+      '/',
+      '/notifications',
+      '/security'
+    ]);
+  });
+
+  it('l’admin voit les comptes et les émissions', () => {
+    expect(paths(session([{ role: 'admin', showId: null }]))).toEqual(
+      expect.arrayContaining(['/accounts', '/shows', '/settings/station'])
+    );
+  });
+
+  it('tant que la double authentification manque, seuls l’accueil et la sécurité restent', () => {
+    expect(paths(session([{ role: 'admin', showId: null }], true))).toEqual(['/', '/security']);
+  });
+
+  it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
+    const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
+    expect(bar).toHaveLength(3);
+    expect(more).toHaveLength(5);
+  });
+});

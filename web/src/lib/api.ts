@@ -149,7 +149,54 @@ export const auditEntries = (filter: AuditFilter, cursor?: string) =>
 export const auditActions = () =>
   request<{ code: string; label: string }[]>('GET', '/api/audit/actions');
 
-export const users = () => request<{ id: string; name: string }[]>('GET', '/api/users');
+export interface Account {
+  id: string;
+  email: string;
+  name: string;
+  isActive: boolean;
+  hasPassword: boolean;
+  otpActive: boolean;
+  lastLoginAt: string | null;
+  roles: Session['roles'];
+}
+
+/** Lien montré une seule fois. */
+export interface Invitation {
+  userId: string;
+  link: string;
+  expiresAt: string;
+}
+
+export const users = () => request<Account[]>('GET', '/api/users');
+
+export const inviteUser = (email: string, name: string, roles: Session['roles']) =>
+  request<Invitation>('POST', '/api/users', { email, name, roles });
+
+export const updateUser = (id: string, name: string, isActive: boolean) =>
+  request<void>('PUT', `/api/users/${id}`, { name, isActive });
+
+export const setRoles = (id: string, roles: Session['roles']) =>
+  request<void>('PUT', `/api/users/${id}/roles`, { roles });
+
+export const deleteUser = (id: string) => request<void>('DELETE', `/api/users/${id}`);
+
+export const renewInvitation = (id: string) =>
+  request<Invitation>('POST', `/api/users/${id}/invitation`);
+
+export const closeSessions = (id: string) => request<void>('DELETE', `/api/users/${id}/sessions`);
+
+export const resetOtp = (id: string) => request<void>('DELETE', `/api/users/${id}/otp`);
+
+export interface Show {
+  id: string;
+  name: string;
+  color: string | null;
+}
+
+export const shows = () => request<Show[]>('GET', '/api/shows');
+
+export const saveShow = (id: string | null, name: string, color: string | null) =>
+  request<Show>(id ? 'PUT' : 'POST', id ? `/api/shows/${id}` : '/api/shows', { name, color });
 
 export interface Notification {
   id: string;

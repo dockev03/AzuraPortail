@@ -4,6 +4,7 @@ export interface Branding {
   name: string;
   slogan: string | null;
   language: string;
+  timeZone: string | null;
   logoLight: string | null;
   logoDark: string | null;
   icon: string | null;
@@ -46,6 +47,7 @@ const fallback: Branding = {
   name: 'AzuraPortail',
   slogan: null,
   language: 'fr',
+  timeZone: null,
   logoLight: null,
   logoDark: null,
   icon: null
@@ -71,3 +73,6 @@ export const uploadImage = (kind: ImageKind, file: Blob) =>
 
 export const removeImage = (kind: ImageKind) =>
   request<void>('DELETE', `/api/settings/images/${kind}`);
+
+export const importTheme = (file: Blob) =>
+  request<{ theme: ThemeView; ignoredColors: boolean }>('POST', '/api/settings/theme/import', file);

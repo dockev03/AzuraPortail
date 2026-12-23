@@ -73,16 +73,18 @@ Réglable par un admin dans **Réglages → Station**, avec aperçu avant enregi
 | Couleur secondaire | Le rail, les boutons principaux et la carte sombre. Assombrie d'office si le blanc y est illisible |
 | Apparence | Clair, sombre ou automatique ; chacun peut choisir pour lui |
 | Arrondis, densité | 3 niveaux chacun |
-| Import / export | JSON compatible avec le thème d'OnAir-Desk |
+| Import / export | JSON au format d'OnAir-Desk |
 
 ```json
 {
   "name": "Ma Radio",
-  "colors": { "primary": "#FF8F00", "secondary": "#0B0B77" },
-  "radius": "large",
-  "density": "comfortable"
+  "colors": { "primary": "#FF8F00", "secondary": "#0B0B77" }
 }
 ```
+
+- Le schéma d'OnAir-Desk est strict : **l'export n'écrit que `name` (40 caractères au plus) et `colors`**, pour rester importable là-bas.
+- L'import accepte en plus `radius` (`small`, `medium`, `large`) et `density` (`compact`, `comfortable`, `spacious`), propres au portail. `background` et `text` sont contrôlés puis ignorés : le portail les calcule. Tout autre champ est refusé, 4 Ko au plus.
+- Un fichier importé remplit l'aperçu ; rien n'est enregistré sans validation.
 
 ### Règles
 - Deux couleurs suffisent : nuances, survols et texte sur couleur sont **calculés**.
@@ -91,6 +93,9 @@ Réglable par un admin dans **Réglages → Station**, avec aperçu avant enregi
 - Couleur principale rouge ou orange : elle se confond avec les alertes. Les états gardent donc toujours une icône et un texte, et le réglage affiche un avertissement.
 - Les **couleurs d'état ne suivent pas le thème** : vert = à l'antenne ou prêt, orange = bientôt, rouge = maintenant ou en échec. Toujours avec un texte ou une icône.
 - Thème servi avant l'affichage : pas de flash d'une autre charte.
+
+## État après 01c
+Coquille (rail, barre du haut, barre mobile), composants et pages existantes en place. Restent à venir avec leurs données : recherche (`Ctrl K`), titre à l'antenne et état du direct, photo de profil, accueil par rôle (SOC-02, 04d), compteurs animés, squelettes de chargement.
 
 ## Structure
 - **Bureau** : rail à gauche selon les rôles. Barre du haut : page, titre à l'antenne et état du direct, heure de la station, recherche, notifications, profil.

@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
   import { ApiError, auditEntries, auditQuery, type AuditFilter } from '#lib/api.ts';
+  import Empty from '#lib/components/Empty.svelte';
+  import Notice from '#lib/components/Notice.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import { stationTime } from '#lib/date.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
   import { page } from '$app/state';
@@ -39,10 +41,10 @@
 </svelte:head>
 
 <main>
-  <p><a href={resolve('/')}>{t('nav.home')}</a></p>
-  <h1>{t('audit.heading')}</h1>
+  <PageHeader title={t('audit.heading')} />
 
   <form
+    class="card row"
     onsubmit={(event) => {
       event.preventDefault();
       void load({ ...form });
@@ -78,48 +80,50 @@
   </p>
 
   {#if error}
-    <p role="alert">{error}</p>
+    <Notice kind="error">{error}</Notice>
   {/if}
 
   {#if entries.length === 0}
-    <p>{t('audit.empty')}</p>
+    <Empty text={t('audit.empty')} />
   {:else}
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">{t('audit.date')}</th>
-          <th scope="col">{t('audit.actor')}</th>
-          <th scope="col">{t('audit.action')}</th>
-          <th scope="col">{t('audit.object')}</th>
-          <th scope="col">{t('audit.details')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each entries as entry (entry.id)}
+    <div class="card scroll">
+      <table>
+        <thead>
           <tr>
-            <td>{stationTime(entry.at)}</td>
-            <td>{entry.actor}</td>
-            <td>{entry.actionLabel}</td>
-            <td>{entry.object}</td>
-            <td>
-              {#if entry.before || entry.after}
-                <details>
-                  <summary>{t('audit.details')}</summary>
-                  {#if entry.before}
-                    <p>{t('audit.before')}</p>
-                    <pre>{json(entry.before)}</pre>
-                  {/if}
-                  {#if entry.after}
-                    <p>{t('audit.after')}</p>
-                    <pre>{json(entry.after)}</pre>
-                  {/if}
-                </details>
-              {/if}
-            </td>
+            <th scope="col">{t('audit.date')}</th>
+            <th scope="col">{t('audit.actor')}</th>
+            <th scope="col">{t('audit.action')}</th>
+            <th scope="col">{t('audit.object')}</th>
+            <th scope="col">{t('audit.details')}</th>
           </tr>
-        {/each}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {#each entries as entry (entry.id)}
+            <tr>
+              <td>{stationTime(entry.at)}</td>
+              <td>{entry.actor}</td>
+              <td>{entry.actionLabel}</td>
+              <td>{entry.object}</td>
+              <td>
+                {#if entry.before || entry.after}
+                  <details>
+                    <summary>{t('audit.details')}</summary>
+                    {#if entry.before}
+                      <p>{t('audit.before')}</p>
+                      <pre>{json(entry.before)}</pre>
+                    {/if}
+                    {#if entry.after}
+                      <p>{t('audit.after')}</p>
+                      <pre>{json(entry.after)}</pre>
+                    {/if}
+                  </details>
+                {/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   {/if}
 
   {#if next}

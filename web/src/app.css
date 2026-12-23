@@ -1,40 +1,28 @@
-/* Mise en forme de base. Les valeurs viennent de /api/theme.css ; les composants arrivent en 01c. */
+/* Base et composants (UI.md). Les valeurs viennent de /api/theme.css. */
 body {
   margin: 0;
-  padding: var(--space);
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, sans-serif;
+  font-family: 'Outfit Variable', system-ui, sans-serif;
   line-height: 1.5;
 }
 
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space);
+h1 {
+  margin: 0;
+  font-size: 2.2rem;
+  font-weight: 400;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space);
-  color: var(--text);
-  text-decoration: none;
+h2 {
+  margin-top: 0;
+  font-size: 1.25rem;
+  font-weight: 500;
 }
 
-.brand img {
-  max-height: 48px;
-  max-width: 160px;
+a {
+  color: var(--color-accent-text);
 }
 
-.brand span {
-  display: flex;
-  flex-direction: column;
-}
-
-.brand small,
 .muted {
   color: var(--text-muted);
 }
@@ -57,28 +45,156 @@ main {
   margin-inline: auto;
 }
 
-.card {
+/* Pages hors session : connexion et invitation. */
+main.narrow {
+  max-width: 26rem;
   padding: var(--space);
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space);
+}
+
+.page-header p {
+  margin: 0;
+}
+
+.card {
+  padding: calc(var(--space) * 1.25);
   border-radius: var(--radius-card);
   background: var(--surface-1);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.card.featured {
+  background: var(--color-primary-strong);
+  color: var(--on-primary);
+}
+
+.card.featured a {
+  color: var(--on-primary);
+}
+
+a.card {
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 150ms ease;
+}
+
+a.card:hover {
+  transform: translateY(-3px);
+}
+
+.figure {
+  display: block;
+  font-size: 3rem;
+  font-weight: 300;
+  line-height: 1.1;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
   gap: var(--space);
 }
 
-a {
-  color: var(--color-accent-text);
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.list-plain {
+  display: grid;
+  gap: var(--space);
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.1em 0.7em;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  font-size: 0.85rem;
+}
+
+.badge.ok {
+  background: color-mix(in srgb, var(--state-live) 16%, var(--surface-1));
+}
+
+.badge.wait {
+  background: color-mix(in srgb, var(--state-soon) 18%, var(--surface-1));
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-block: var(--space);
+  padding: 0.75rem var(--space);
+  border-inline-start: 4px solid;
+  border-radius: var(--radius-block);
+  background: var(--surface-1);
+}
+
+.notice > div {
+  color: var(--text);
+}
+
+.notice.error {
+  color: var(--state-alert);
+}
+
+.notice.warning {
+  color: var(--state-soon);
+}
+
+.notice.success {
+  color: var(--state-live);
+}
+
+.avatar-letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 input,
 select,
-button {
+button,
+.button {
   box-sizing: border-box;
   min-height: var(--control-height);
-  padding-inline: 0.75em;
+  padding-inline: 1em;
   border: 1px solid var(--text-muted);
   border-radius: var(--radius-control);
   background: var(--surface-1);
@@ -101,12 +217,41 @@ input[type='file'] {
   border-radius: var(--radius-block);
 }
 
-/* Le contour détache un bouton sombre sur un fond sombre. */
-button {
-  border-color: var(--text-muted);
+/* Bouton principal : pilule sombre. Le contour la détache d'un fond sombre. */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
   background: var(--color-secondary);
   color: var(--on-secondary);
+  text-decoration: none;
   cursor: pointer;
+}
+
+button.ghost,
+.button.ghost {
+  background: transparent;
+  color: var(--text);
+}
+
+button.danger {
+  border-color: var(--state-alert);
+  background: transparent;
+  color: var(--state-alert);
+}
+
+/* Filtres : l'actif est sombre, les autres transparents. */
+.filters button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
+}
+
+.filters button[aria-pressed='true'] {
+  background: var(--color-secondary);
+  color: var(--on-secondary);
 }
 
 button:disabled {
@@ -119,19 +264,35 @@ button:disabled {
   outline-offset: 2px;
 }
 
-[role='alert'] {
-  color: var(--state-alert);
+[popover] {
+  position: fixed;
+  margin: 0;
+  padding: var(--space);
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+  color: var(--text);
+}
+
+[popover]:popover-open {
+  display: grid;
+  gap: var(--space);
+}
+
+/* Écrans denses : le tableau défile dans sa carte, pas la page. */
+.scroll {
+  overflow-x: auto;
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
-  background: var(--surface-1);
+  font-variant-numeric: tabular-nums;
 }
 
 th,
 td {
-  padding: 0.5em;
+  padding: 0.4em 0.5em;
   border-bottom: 1px solid var(--surface-2);
   text-align: start;
   vertical-align: top;
@@ -142,4 +303,39 @@ pre {
   overflow: auto;
   border-radius: var(--radius-block);
   background: var(--surface-2);
+}
+
+/* Entrée de page : fondu et montée, décalés. */
+main > * {
+  animation: rise 180ms ease-out backwards;
+}
+
+main > :nth-child(2) {
+  animation-delay: 30ms;
+}
+
+main > :nth-child(3) {
+  animation-delay: 60ms;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: fade 100ms !important;
+    transition: none !important;
+  }
 }

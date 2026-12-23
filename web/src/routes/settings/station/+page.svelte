@@ -1,11 +1,14 @@
 <script lang="ts">
   import { invalidateAll } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { untrack } from 'svelte';
   import { ApiError } from '#lib/api.ts';
   import { reloadTheme } from '#lib/appearance.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
+  import Download from '@lucide/svelte/icons/download';
+  import Notice from '#lib/components/Notice.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import {
+    importTheme,
     previewTheme,
     removeImage,
     resetTheme,
@@ -60,10 +63,29 @@
     };
   });
 
+  let imported = $state.raw<{ ignoredColors: boolean }>();
+
+  async function read(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    error = '';
+    status = '';
+    imported = undefined;
+    try {
+      const result = await importTheme(file);
+      theme = { ...result.theme.settings };
+      imported = result;
+    } catch (cause) {
+      error = message(cause);
+    }
+  }
+
   async function run(action: () => Promise<void>) {
     busy = true;
     error = '';
     status = '';
+    imported = undefined;
     try {
       await action();
       await invalidateAll();
@@ -95,13 +117,14 @@
 </svelte:head>
 
 <main>
-  <p><a href={resolve('/')}>{t('nav.home')}</a></p>
-  <h1>{t('station.heading')}</h1>
+  <PageHeader title={t('station.heading')} />
 
   {#if error}
-    <p role="alert">{error}</p>
+    <Notice kind="error">{error}</Notice>
   {/if}
-  <p role="status">{status}</p>
+  {#if status}
+    <Notice kind="success">{status}</Notice>
+  {/if}
 
   <section class="card">
     <h2>{t('station.identity')}</h2>
@@ -211,12 +234,36 @@
       </p>
     </form>
 
+    <h3>{t('station.theme_file')}</h3>
+    <p class="muted">{t('station.theme_file_hint')}</p>
+    <div class="row">
+      <label>
+        {t('station.theme_import')}
+        <input
+          type="file"
+          accept="application/json,.json"
+          disabled={busy}
+          onchange={(event) => read(event.currentTarget)}
+        />
+      </label>
+      <a class="button ghost" href="/api/settings/theme/export" rel="external" download>
+        <Download size={18} strokeWidth={1.5} aria-hidden="true" />
+        {t('station.theme_export')}
+      </a>
+    </div>
+    {#if imported}
+      <Notice kind="success">{t('station.theme_read')}</Notice>
+      {#if imported.ignoredColors}
+        <Notice kind="warning">{t('station.theme_ignored')}</Notice>
+      {/if}
+    {/if}
+
     {#if preview.warnings.length > 0}
-      <ul role="status">
+      <Notice kind="warning">
         {#each preview.warnings as warning (warning)}
-          <li>{t(`station.warning.${warning}`)}</li>
+          <p>{t(`station.warning.${warning}`)}</p>
         {/each}
-      </ul>
+      </Notice>
     {/if}
 
     <h3>{t('station.preview')}</h3>
