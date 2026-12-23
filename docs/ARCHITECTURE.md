@@ -88,10 +88,17 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Créneaux vides | 1 min |
 | Placement publicitaire | Chaque nuit et à chaque modification |
 | Archive | Continu, un fichier par heure |
-| Purges, sauvegardes | Nuit |
+| Purges, sauvegardes | Nuit (travaux terminés : 3h40, après 7 jours) |
 | État des composants | 15 s |
 
 Chaque tâche est idempotente et reprend après un redémarrage.
+
+### File de travaux
+- Table `job`, prise par `FOR UPDATE SKIP LOCKED`. Un travail pris a un **bail** d'une minute, prolongé toutes les 15 s. Worker disparu : le travail est repris à la fin du bail, et l'ancien worker ne peut plus le clôturer.
+- 5 tentatives par défaut : attente de 30 s, 2 min, 8 min puis 32 min. Un arrêt propre rend le travail sans compter la tentative.
+- Clé anti-doublon : un seul travail par clé tant que la ligne existe (7 jours après la fin). Mettre une révision dans la clé pour relancer après un changement.
+- Tâches périodiques : par intervalle, ou chaque jour à une heure de la station. Seul le dernier passage manqué est rattrapé. Un passage attend la fin du précédent. Sans station, les tâches à heure locale attendent.
+- Le contenu d'un travail n'est jamais journalisé ; ne pas l'inclure dans un message d'exception.
 
 ## Traitement audio
 - L'original est conservé, jamais modifié. FFmpeg produit la version de diffusion.
