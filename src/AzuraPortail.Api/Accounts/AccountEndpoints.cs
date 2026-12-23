@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Infrastructure;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;

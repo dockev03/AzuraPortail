@@ -18,12 +18,18 @@ public sealed class SessionTests
 
         var response = await host.Client().LoginAsync(" Chronique@Example.TEST ", PortalHost.Password);
 
-        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"));
-        Assert.StartsWith("__Host-", cookie, StringComparison.Ordinal);
-        foreach (var attribute in new[] { "secure", "httponly", "samesite=lax", "path=/" })
+        var cookies = response.Headers.GetValues("Set-Cookie").ToList();
+        Assert.Equal(2, cookies.Count);
+        foreach (var header in cookies)
         {
-            Assert.Contains("; " + attribute, cookie, StringComparison.OrdinalIgnoreCase);
+            Assert.StartsWith("__Host-", header, StringComparison.Ordinal);
+            foreach (var attribute in new[] { "secure", "httponly", "samesite=lax", "path=/" })
+            {
+                Assert.Contains("; " + attribute, header, StringComparison.OrdinalIgnoreCase);
+            }
         }
+
+        var cookie = cookies.Single(c => c.StartsWith(SessionAuthentication.CookieName, StringComparison.Ordinal));
 
         var token = cookie.Split(';')[0].Split('=', 2)[1];
         await host.WithDbAsync(async db =>

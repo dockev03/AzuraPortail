@@ -3,6 +3,7 @@ using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
 using AzuraPortail.Core.Audit;
+using AzuraPortail.Core.Notifications;
 using AzuraPortail.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,6 +27,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<UserInvitation> Invitations => Set<UserInvitation>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -76,6 +81,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         });
 
         ConfigureAccounts(modelBuilder);
+        ConfigureNotifications(modelBuilder);
 
         modelBuilder.Entity<AuditEntry>(entry =>
         {
@@ -141,6 +147,30 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             invitation.HasOne<AppUser>().WithMany().HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Cascade);
             invitation.HasIndex(i => i.UserId).IsUnique();
             invitation.HasIndex(i => i.TokenHash).IsUnique();
+        });
+    }
+
+    private static void ConfigureNotifications(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Notification>(notification =>
+        {
+            notification.ToTable("notification");
+            notification.Property(n => n.Type).HasMaxLength(64);
+            notification.Property(n => n.Data).HasColumnType("jsonb");
+            notification.HasOne<Station>().WithMany().HasForeignKey(n => n.StationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            notification.HasOne<AppUser>().WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
+            notification.HasIndex(n => new { n.UserId, n.CreatedAt });
+            notification.HasIndex(n => n.CreatedAt).HasFilter("mail_queued_at IS NULL")
+                .HasDatabaseName("ix_notification_waiting");
+        });
+
+        modelBuilder.Entity<KnownDevice>(device =>
+        {
+            device.ToTable("known_device");
+            device.HasOne<Station>().WithMany().HasForeignKey(d => d.StationId).OnDelete(DeleteBehavior.Restrict);
+            device.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
+            device.HasIndex(d => new { d.UserId, d.TokenHash }).IsUnique();
         });
     }
 

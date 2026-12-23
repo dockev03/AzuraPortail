@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Infrastructure.Accounts;
 
-public sealed record OpenedSession(string Token, DateTimeOffset ExpiresAt);
+public sealed record OpenedSession(Guid UserId, string Token, DateTimeOffset ExpiresAt);
 
 /// <summary>La personne connectée et ses droits, relus en base à chaque requête.</summary>
 public sealed record SignedInUser(
@@ -47,7 +47,7 @@ public sealed class SessionService(
             return null;
         }
 
-        var opened = new OpenedSession(SecretToken.Create(), now + Lifetime);
+        var opened = new OpenedSession(user.Id, SecretToken.Create(), now + Lifetime);
         db.Sessions.Add(new UserSession
         {
             StationId = user.StationId,

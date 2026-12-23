@@ -3,6 +3,7 @@ using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Jobs;
+using AzuraPortail.Infrastructure.Notifications;
 using Xunit;
 
 namespace AzuraPortail.Infrastructure.Tests;
@@ -74,6 +75,7 @@ public sealed class PeriodicJobTests
                 $"{PurgeFinishedJobs.Type}@20260618T014000Z",
                 $"{PurgeAuditLog.Type}@20260618T015000Z",
                 $"{PurgeExpiredAccess.Type}@20260618T014500Z",
+                $"{SendDigests.Type}@20260618T050000Z",
             ],
             jobs.Select(j => j.DedupKey!).OrderBy(key => key.Length));
         Assert.All(jobs.Where(j => j.Type == PurgeFinishedJobs.Type), j =>

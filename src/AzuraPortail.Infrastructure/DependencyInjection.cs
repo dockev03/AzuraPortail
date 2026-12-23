@@ -2,7 +2,10 @@ using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Jobs;
+using AzuraPortail.Infrastructure.Mail;
+using AzuraPortail.Infrastructure.Notifications;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,7 +47,52 @@ public static class DependencyInjection
         services.AddScoped<SessionService>();
         services.AddScoped<AccountService>();
         services.AddScoped<FirstAdminService>();
+        services.AddScoped<InvitationMail>();
+        services.AddMail();
         services.AddAzuraCast();
         return services;
+    }
+
+    private static void AddMail(this IServiceCollection services)
+    {
+        services.AddOptions<PortalOptions>().Configure<IConfiguration>((options, configuration) =>
+        {
+            var section = configuration.GetSection(PortalOptions.Section);
+            options.PublicUrl = Uri.TryCreate(section[nameof(PortalOptions.PublicUrl)], UriKind.Absolute, out var url)
+                ? url
+                : null;
+            options.SecretKey = section[nameof(PortalOptions.SecretKey)];
+            options.TrustedProxies = [.. section.GetSection(nameof(PortalOptions.TrustedProxies))
+                .GetChildren().Select(child => child.Value!)];
+        });
+        services.AddOptions<MailOptions>().Configure<IConfiguration>((options, configuration) =>
+        {
+            var section = configuration.GetSection(MailOptions.Section);
+            options.Host = section[nameof(MailOptions.Host)];
+            options.From = section[nameof(MailOptions.From)];
+            options.User = section[nameof(MailOptions.User)];
+            options.Password = section[nameof(MailOptions.Password)];
+            if (section[nameof(MailOptions.Port)] is { Length: > 0 } port)
+            {
+                options.Port = int.Parse(port, System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            // Une valeur inconnue arrête tout : jamais de repli silencieux sur une connexion plus faible.
+            if (section[nameof(MailOptions.Security)] is { Length: > 0 } security)
+            {
+                options.Security = Enum.Parse<SmtpSecurity>(security, ignoreCase: true);
+            }
+        });
+
+        services.AddSingleton<SecretProtector>();
+        services.AddSingleton<IMailSender, SmtpMailSender>();
+        services.AddScoped<MailQueue>();
+        services.AddJobHandler<SendMail>(SendMail.Type);
+
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.NewDevice, alwaysImmediate: true));
+        services.AddScoped<NotificationService>();
+        services.AddScoped<DeviceService>();
+        services.AddJobHandler<SendDigests>(SendDigests.Type);
+        services.AddSingleton(PeriodicJob.Daily(SendDigests.Type, SendDigests.Time));
     }
 }

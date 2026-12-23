@@ -16,5 +16,11 @@
   "audit.csv.object": "Objet",
   "audit.csv.before": "Avant",
   "audit.csv.after": "Après",
-  "audit.actor.server": "Serveur"
+  "audit.actor.server": "Serveur",
+  "mail.invitation.subject": "Votre accès au portail {station}",
+  "mail.invitation.body": "Bonjour {name},\n\nChoisissez votre mot de passe pour le portail {station} :\n{link}\n\nCe lien ne sert qu'une fois et expire le {expires}.\nSi vous n'attendiez pas ce message, ignorez-le.\n",
+  "mail.notification.body": "Bonjour {name},\n\n{content}\n\nVos notifications : {link}\n",
+  "mail.digest.subject": "Votre résumé du jour",
+  "notification.security.new_device.title": "Connexion depuis un nouvel appareil",
+  "notification.security.new_device.body": "Votre compte s'est connecté le {date} depuis : {device}. Si ce n'est pas vous, changez de mot de passe en demandant un nouveau lien à un administrateur."
 }

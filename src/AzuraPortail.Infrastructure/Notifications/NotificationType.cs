@@ -1,0 +1,23 @@
+using AzuraPortail.Infrastructure.Texts;
+
+namespace AzuraPortail.Infrastructure.Notifications;
+
+/// <summary>
+/// Un genre de notification, déclaré dans les services. <paramref name="Title"/> et
+/// <paramref name="Body"/> sont des modèles avec des « {nom} ». <paramref name="AlwaysImmediate"/> :
+/// alerte de sécurité, jamais retenue pour le résumé quotidien.
+/// </summary>
+public sealed record NotificationType(string Code, string Title, string Body, bool AlwaysImmediate = false)
+{
+    public const string NewDevice = "security.new_device";
+
+    public static NotificationType FromTexts(string code, bool alwaysImmediate = false) => new(
+        code,
+        ServerTexts.Get($"notification.{code}.title"),
+        ServerTexts.Get($"notification.{code}.body"),
+        alwaysImmediate);
+
+    public static string Fill(string template, IReadOnlyDictionary<string, string> data) => data.Aggregate(
+        template,
+        (text, pair) => text.Replace("{" + pair.Key + "}", pair.Value, StringComparison.Ordinal));
+}

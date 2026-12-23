@@ -25,6 +25,7 @@ public sealed class AccountService(
     PortalDbContext db,
     InvitationService invitations,
     AuditLog audit,
+    InvitationMail invitationMail,
     TimeProvider timeProvider)
 {
     public async Task<(AccountError? Error, AppUser? User, IssuedInvitation? Invitation)> InviteAsync(
@@ -56,6 +57,7 @@ public sealed class AccountService(
         var invitation = await invitations.IssueAsync(user, cancellationToken);
         Log(AuditActions.AccountInvited, user, null, await SnapshotAsync(user, cancellationToken));
         await db.SaveChangesAsync(cancellationToken);
+        await invitationMail.EnqueueAsync(user, invitation, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (null, user, invitation);
     }
@@ -76,6 +78,7 @@ public sealed class AccountService(
         Log(AuditActions.AccountLinkRenewed, user);
         await db.SaveChangesAsync(cancellationToken);
         await db.RevokeSessionsAsync(user.Id, timeProvider.GetUtcNow(), cancellationToken);
+        await invitationMail.EnqueueAsync(user, invitation, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (null, invitation);
     }

@@ -25,6 +25,8 @@ public sealed class SessionAuthentication(
     // Préfixe __Host- : le navigateur exige Secure, Path=/ et aucun domaine.
     public const string CookieName = "__Host-portal_session";
 
+    public const string DeviceCookieName = "__Host-portal_device";
+
     public const string CsrfHeader = "X-CSRF-Token";
 
     public static CookieOptions Cookie(DateTimeOffset? expires = null) => new()
