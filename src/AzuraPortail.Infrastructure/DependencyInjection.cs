@@ -80,6 +80,7 @@ public static class DependencyInjection
         services.AddScoped<AudioUploads>();
         services.AddSingleton(NotificationType.FromTexts(NotificationType.DiskAlmostFull));
         services.AddJobHandler<AnalyzeAudio>(AnalyzeAudio.Type);
+        services.AddJobHandler<CorrectAudio>(CorrectAudio.Type);
         services.AddJobHandler<AudioMaintenance>(AudioMaintenance.Type);
         services.AddSingleton(PeriodicJob.Daily(AudioMaintenance.Type, AudioMaintenance.Time));
     }

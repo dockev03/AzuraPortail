@@ -32,6 +32,12 @@ export interface ThemeView {
   dark: Record<string, string>;
 }
 
+/** Volume visé : LUFS intégrés et crête vraie en dBTP. */
+export interface Loudness {
+  lufs: number;
+  peakDb: number;
+}
+
 export interface StationSettings {
   identity: Identity;
   theme: ThemeView;
@@ -39,6 +45,7 @@ export interface StationSettings {
   logoDark: string | null;
   icon: string | null;
   customIcon: boolean;
+  loudness: Loudness;
 }
 
 export type ImageKind = 'logo-light' | 'logo-dark' | 'icon';
@@ -60,6 +67,9 @@ export const stationSettings = () => request<StationSettings>('GET', '/api/setti
 
 export const saveIdentity = (identity: Identity) =>
   request<void>('PUT', '/api/settings/station', identity);
+
+export const saveLoudness = (loudness: Loudness) =>
+  request<void>('PUT', '/api/settings/loudness', loudness);
 
 export const previewTheme = (theme: Theme) =>
   request<ThemeView>('POST', '/api/settings/theme/preview', theme);

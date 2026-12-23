@@ -47,6 +47,21 @@ Confirmé sur une vraie instance : une heure stricte n'interrompt pas un autre �
 ## AzuraCast : instance de développement
 Image `ghcr.io/azuracast/azuracast:0.24.3`, publiée sur `127.0.0.1:8080`. Après le premier démarrage : créer l'administrateur par `/setup/register`, une clé API et une station par l'API d'administration. Plugin copié dans `/var/azuracast/www/plugins/azuraportail`, puis `azuracast:setup:migrate`, vider `www_tmp/app_routes.cache.php`, redémarrer `php-fpm`. Contrôle : `plugin/azuraportail/tests/smoke.sh`. Pour les essais, des sons de 20 s générés avec `ffmpeg` et copiés dans le dossier `media` de la station, puis `azuracast:media:sync` et rattachement aux playlists par `PUT /file/{id}`. Direct : activer `enable_streamers`, créer un DJ, port d'entrée 8005 et point de montage `/` ; `ffmpeg` ne sait pas envoyer sur `/` : ouvrir une connexion TCP vers le port 8005, envoyer `SOURCE / HTTP/1.0` avec `Authorization: Basic` et `Content-Type: audio/mpeg`, puis y recopier la sortie MP3 de `ffmpeg -re`.
 
+## Volume : qui corrige quoi
+Lu dans les sources d'AzuraCast 0.24.3, de Liquidsoap 2.4.7 et d'AntennaLive le 23/12/2026, **pas encore mesuré à l'antenne**.
+
+| Réglage | Effet | Cible du portail |
+|---|---|---|
+| AzuraCast sans traitement, ou normalisation de base | Aucune cible LUFS | -16 |
+| Master_me | Tout le flux, -16 par défaut | -16 |
+| AutoCue | Gain par titre vers -14, sans tenir compte de la crête | -14 |
+| AutoCue puis Master_me | Gain par titre vers -14, puis Master_me ramène le flux à sa cible et limite les crêtes | -16 |
+| ReplayGain | Gain par titre calculé par AzuraCast, ignoré si AutoCue est actif | À mesurer |
+| AntennaLive | Gain à la lecture vers -18 par défaut, sur sa propre mesure | Sans effet |
+
+- Le portail répare le fichier une fois, AzuraCast traite tout le flux : les deux se cumulent, mais le volume n'est pas corrigé deux fois si les cibles concordent.
+- AutoCue et Master_me ensemble : le gain d'AutoCue (+2 dB sur un son à -16) peut porter la crête au-dessus de 0 dB avant Master_me. Liquidsoap calcule en virgule flottante, donc sans écrêter à ce stade ⚠️ (à écouter en 04c).
+
 ## AzuraCast : plugin
 Contrat : [api/plugin-azuracast.md](api/plugin-azuracast.md). Points d'extension constatés : `BuildRoutes`, `BuildPermissions`, `BuildQueue`, `BuildDoctrineMappingPaths`, `BuildMigrationConfigurationArray`, `GetSyncTasks`.
 

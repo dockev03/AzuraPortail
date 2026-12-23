@@ -27,8 +27,8 @@ Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à 
 ## Sons et chroniques
 | Table | Champs clés |
 |---|---|
-| `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), durée, `sha256`, LUFS et crête (04b), `azuracast_media_id` |
-| `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`), points de coupe et fondus |
+| `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), version retenue (`current_version_id`) dont il reprend durée, `sha256`, LUFS et crête, `azuracast_media_id` |
+| `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`, `correction`), mesures (LUFS, crête, blancs, saturation, canal muet, cible du moment), points de coupe et fondus |
 | `audio_upload` | envoi en cours : propriétaire, émission, nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
 | `segment` | un passage de chronique, à partir de 04c : émission, auteur, titre, texte de lancement, version retenue, statut, `valid_from` / `valid_to` |
 | `segment_comment` | commentaire horodaté dans le son |

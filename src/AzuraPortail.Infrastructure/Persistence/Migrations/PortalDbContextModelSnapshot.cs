@@ -448,6 +448,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("CurrentVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("current_version_id");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -510,6 +514,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_audio_asset");
+
+                    b.HasIndex("CurrentVersionId")
+                        .HasDatabaseName("ix_audio_asset_current_version_id");
 
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_audio_asset_owner_id");
@@ -630,6 +637,18 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("format");
 
+                    b.Property<bool>("IsClipped")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_clipped");
+
+                    b.Property<int?>("LeadingSilenceMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("leading_silence_ms");
+
+                    b.Property<double?>("Lufs")
+                        .HasColumnType("double precision")
+                        .HasColumnName("lufs");
+
                     b.Property<int>("Number")
                         .HasColumnType("integer")
                         .HasColumnName("number");
@@ -646,6 +665,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(255)")
                         .HasColumnName("original_name");
 
+                    b.Property<double?>("PeakDb")
+                        .HasColumnType("double precision")
+                        .HasColumnName("peak_db");
+
                     b.Property<byte[]>("Peaks")
                         .HasColumnType("bytea")
                         .HasColumnName("peaks");
@@ -655,9 +678,22 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("sha256");
 
+                    b.Property<string>("SilentChannel")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("silent_channel");
+
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint")
                         .HasColumnName("size_bytes");
+
+                    b.Property<double?>("TargetLufs")
+                        .HasColumnType("double precision")
+                        .HasColumnName("target_lufs");
+
+                    b.Property<int?>("TrailingSilenceMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("trailing_silence_ms");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -672,7 +708,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("audio_version", null, t =>
                         {
-                            t.HasCheckConstraint("ck_audio_version_origin", "origin IN ('upload', 'recording', 'edit', 'montage')");
+                            t.HasCheckConstraint("ck_audio_version_origin", "origin IN ('upload', 'recording', 'edit', 'montage', 'correction')");
                         });
                 });
 
@@ -1478,6 +1514,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<int?>("ExpectedSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_seconds");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1606,6 +1646,18 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("slogan");
+
+                    b.Property<double>("TargetLufs")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("double precision")
+                        .HasDefaultValue(-16.0)
+                        .HasColumnName("target_lufs");
+
+                    b.Property<double>("TargetPeakDb")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("double precision")
+                        .HasDefaultValue(-1.0)
+                        .HasColumnName("target_peak_db");
 
                     b.Property<string>("Theme")
                         .HasColumnType("jsonb")
@@ -1899,6 +1951,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AzuraPortail.Core.Audio.AudioAsset", b =>
                 {
+                    b.HasOne("AzuraPortail.Core.Audio.AudioVersion", null)
+                        .WithMany()
+                        .HasForeignKey("CurrentVersionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_audio_asset_audio_versions_current_version_id");
+
                     b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")

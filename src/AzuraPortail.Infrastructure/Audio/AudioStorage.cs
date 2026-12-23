@@ -1,3 +1,4 @@
+using AzuraPortail.Core.Audio;
 using Microsoft.Extensions.Options;
 
 namespace AzuraPortail.Infrastructure.Audio;
@@ -22,11 +23,23 @@ public class AudioStorage(IOptions<AudioOptions> options)
 {
     public string OriginalPath(Guid fileId) => PathOf("originals", fileId.ToString("N"));
 
+    /// <summary>Fichier fabriqué par le portail, à côté des originaux et jamais à leur place.</summary>
+    public string CorrectedPath(Guid fileId) => PathOf("corrected", fileId.ToString("N") + ".flac");
+
+    public string SourcePath(AudioVersion version) =>
+        version.Origin == AudioOrigin.Correction ? CorrectedPath(version.FileId) : OriginalPath(version.FileId);
+
     public string PreviewPath(Guid fileId) => PathOf("previews", fileId.ToString("N") + ".mp3");
 
     public void Delete(Guid fileId)
     {
         File.Delete(OriginalPath(fileId));
+        File.Delete(PreviewPath(fileId));
+    }
+
+    public void DeleteCorrected(Guid fileId)
+    {
+        File.Delete(CorrectedPath(fileId));
         File.Delete(PreviewPath(fileId));
     }
 

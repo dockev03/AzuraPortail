@@ -1,6 +1,7 @@
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Audit;
@@ -16,7 +17,7 @@ public static class ShowEndpoints
 {
     private const int MaxMembers = 100;
 
-    public sealed record ShowRequest(string Name, string Kind = ShowKind.Program, bool IsActive = true);
+    public sealed record ShowRequest(string Name, string Kind = ShowKind.Program, bool IsActive = true, int? ExpectedSeconds = null);
 
     public sealed record MemberView(Guid UserId, Role Role, string? Name = null);
 
@@ -30,7 +31,8 @@ public static class ShowEndpoints
         bool IsActive,
         string? Image,
         IReadOnlyList<MemberView> Members,
-        bool CanDeposit);
+        bool CanDeposit,
+        int? ExpectedSeconds);
 
     public static void MapShows(this IEndpointRouteBuilder routes)
     {
@@ -93,6 +95,7 @@ public static class ShowEndpoints
                 Name = request.Name.Trim(),
                 Kind = request.Kind,
                 IsActive = request.IsActive,
+                ExpectedSeconds = request.ExpectedSeconds,
             };
             db.Shows.Add(show);
             audit.Add(
@@ -100,7 +103,7 @@ public static class ShowEndpoints
             await db.SaveChangesAsync(cancellationToken);
             return Results.Created(
                 $"/api/shows/{show.Id}",
-                new ShowView(show.Id, show.Name, show.Kind, show.IsActive, null, [], false));
+                new ShowView(show.Id, show.Name, show.Kind, show.IsActive, null, [], false, show.ExpectedSeconds));
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
 
         shows.MapPut("/{id:guid}", async (
@@ -124,6 +127,7 @@ public static class ShowEndpoints
             show.Name = request.Name.Trim();
             show.Kind = request.Kind;
             show.IsActive = request.IsActive;
+            show.ExpectedSeconds = request.ExpectedSeconds;
             var after = Snapshot(show);
             if (before != after)
             {
@@ -213,16 +217,18 @@ public static class ShowEndpoints
             s.IsActive,
             images.TryGetValue(s.Id, out var hash) ? $"/api/shows/{s.Id}/image?v={hash[..12]}" : null,
             [.. members[s.Id]],
-            s.IsActive && rights.Allows(PortalAction.SubmitSegments, AccessLevel.Write, s.Id)))];
+            s.IsActive && rights.Allows(PortalAction.SubmitSegments, AccessLevel.Write, s.Id),
+            s.ExpectedSeconds))];
     }
 
-    private static ShowSnapshot Snapshot(Show show) => new(show.Name, show.Kind, show.IsActive);
+    private static ShowSnapshot Snapshot(Show show) => new(show.Name, show.Kind, show.IsActive, show.ExpectedSeconds);
 
-    private sealed record ShowSnapshot(string Name, string Kind, bool IsActive);
+    private sealed record ShowSnapshot(string Name, string Kind, bool IsActive, int? ExpectedSeconds);
 
     private static bool IsValid(ShowRequest request) =>
         request.Name.Trim().Length is > 0 and <= 200
-        && request.Kind is ShowKind.Program or ShowKind.Segment;
+        && request.Kind is ShowKind.Program or ShowKind.Segment
+        && (request.ExpectedSeconds is not { } seconds || (seconds > 0 && seconds <= AudioRules.MaxDuration.TotalSeconds));
 
     private static IResult Invalid() =>
         ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);

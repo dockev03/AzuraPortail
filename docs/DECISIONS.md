@@ -32,6 +32,7 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-28 : Une chronique est une émission courte** · acceptée · Même table `show` avec `kind`, image et état actif ; animateurs et chroniqueurs sont les rôles de la fiche. La couleur quitte la fiche : elle désignera le type de contenu dans la grille. · Demande du responsable produit ; les droits par émission s'appliquent sans doublon.
 - **ADR-29 : Pas de quota de dépôt** · acceptée · 500 Mo et 3 h par fichier, sans plafond par personne ; l'espace libre du disque est surveillé. · Demande du responsable produit.
 - **ADR-30 : Envoi par morceaux écrit dans le projet** · acceptée · Pas de protocole tus ni de paquet. FFmpeg, installé dans l'image depuis la distribution (GPL), est lancé comme programme séparé. · Cinq routes suffisent, et aucune dépendance NuGet ou npm de plus.
+- **ADR-31 : Correction audio retenue d'office** · acceptée · Le portail fabrique une version corrigée (blancs, canal muet, gain constant, limiteur léger) et la retient sans attendre un clic. L'original reste disponible. Cible -16 LUFS / -1 dBTP, réglable par station. · Sans cela, des sons partiraient non corrigés. Un gain constant garde la dynamique de la voix, contrairement à `loudnorm`.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |

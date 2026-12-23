@@ -1,18 +1,18 @@
 <script lang="ts">
   import Pause from '@lucide/svelte/icons/pause';
   import Play from '@lucide/svelte/icons/play';
-  import type { Sound } from '#lib/api.ts';
+  import type { Sound, SoundVersion } from '#lib/api.ts';
   import { bars, duration } from '#lib/audio.ts';
   import { t } from '#lib/i18n/index.ts';
 
-  let { sound }: { sound: Sound } = $props();
+  let { sound, version }: { sound: Sound; version: SoundVersion } = $props();
 
   let time = $state(0);
   let paused = $state(true);
   let audio = $state<HTMLAudioElement>();
 
-  const heights = $derived(bars(sound.peaks ?? '', 80));
-  const length = $derived((sound.durationMs ?? 0) / 1000);
+  const heights = $derived(bars(version.peaks ?? '', 80));
+  const length = $derived((version.durationMs ?? 0) / 1000);
   const label = (key: 'sounds.play' | 'sounds.pause' | 'sounds.position') =>
     t(key).replace('{title}', () => sound.title);
   const toggle = () => (paused ? void audio?.play() : audio?.pause());
@@ -56,11 +56,11 @@
       }}
     />
   </div>
-  <span class="muted">{duration(time * 1000)} / {duration(sound.durationMs ?? 0)}</span>
+  <span class="muted">{duration(time * 1000)} / {duration(version.durationMs ?? 0)}</span>
   <audio
     bind:this={audio}
     preload="none"
-    src="/api/sounds/{sound.id}/preview"
+    src="/api/sounds/{sound.id}/preview?version={version.id}"
     onplay={() => (paused = false)}
     onpause={() => (paused = true)}
     ontimeupdate={() => (time = audio?.currentTime ?? 0)}

@@ -1,15 +1,17 @@
-using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AzuraPortail.Core.Audio;
 using Microsoft.Extensions.Options;
+using static System.FormattableString;
 
 namespace AzuraPortail.Infrastructure.Audio;
 
-/// <summary>Résultat de l'analyse : un motif de refus, ou le format, la durée et la forme d'onde.</summary>
-public sealed record AudioAnalysis(string? Rejection, string? Format = null, int DurationMs = 0, byte[]? Peaks = null)
+/// <summary>Résultat de l'analyse : un motif de refus, ou le format et les mesures.</summary>
+public sealed record AudioAnalysis(string? Rejection, string? Format = null, AudioMeasure? Measure = null)
 {
     public static AudioAnalysis Refused(string rejection) => new(rejection);
 }
@@ -18,67 +20,158 @@ public sealed record AudioAnalysis(string? Rejection, string? Format = null, int
 /// FFmpeg face à un fichier hostile : formats d'une liste fermée, aucun protocole réseau, durée et mémoire
 /// bridées, arguments en liste, jamais par un shell.
 /// </summary>
-public sealed class AudioProbe(IOptions<AudioOptions> options)
+public sealed partial class AudioProbe(IOptions<AudioOptions> options)
 {
     private const string Formats = "mp3,wav,flac,aac,ogg";
 
-    private const int SampleRate = 8000;
+    /// <summary>Fréquence du fichier corrigé.</summary>
+    private const int OutputRate = 44100;
 
-    /// <summary>Une crête toutes les 50 ms avant réduction.</summary>
-    private const int WindowSamples = SampleRate / 20;
+    /// <summary>Le limiteur travaille à quatre fois cette fréquence, pour voir les crêtes entre les échantillons.</summary>
+    private const int LimiterRate = 4 * OutputRate;
 
     /// <summary>En dessous, ffprobe devine le format plus qu'il ne le reconnaît.</summary>
     private const int MinProbeScore = 25;
 
+    private const int MinSampleRate = 4000;
+
+    private const int MaxSampleRate = 384_000;
+
     private const int MaxOutput = 256 * 1024;
 
-    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(10);
+    /// <summary>Le bilan de volume est à la fin des messages.</summary>
+    private const int KeptMessages = 16 * 1024;
+
+    /// <summary>Large : le rendu de trois heures de son sur un petit serveur doit y tenir.</summary>
+    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(30);
 
     /// <summary>Communs aux deux outils : ils précèdent le fichier.</summary>
     private static readonly string[] _guards =
-        ["-v", "error", "-max_alloc", "268435456", "-protocol_whitelist", "file,pipe", "-format_whitelist", Formats];
+        ["-max_alloc", "268435456", "-protocol_whitelist", "file,pipe", "-format_whitelist", Formats];
 
     public async Task<AudioAnalysis> AnalyzeAsync(string source, string preview, CancellationToken cancellationToken)
     {
-        if (await ProbeAsync(source, cancellationToken) is not { } format)
+        if (await ProbeAsync(source, cancellationToken) is not { } found)
         {
             return AudioAnalysis.Refused(AudioRejection.NotAudio);
         }
 
-        var (samples, windows, decoded) = await DecodeAsync(source, cancellationToken);
-        var duration = TimeSpan.FromSeconds((double)samples / SampleRate);
+        var (duration, measure) = await MeasureAsync(source, found.SampleRate, cancellationToken);
         if (duration > AudioRules.MaxDuration)
         {
             return AudioAnalysis.Refused(AudioRejection.TooLong);
         }
 
-        if (!decoded || duration < TimeSpan.FromMilliseconds(100))
+        if (measure is null || duration < TimeSpan.FromMilliseconds(100)
+            || !await PreviewAsync(source, preview, cancellationToken))
         {
             return AudioAnalysis.Refused(AudioRejection.NotAudio);
         }
 
-        // Écrit à côté puis renommé : une pré-écoute n'est jamais servie à moitié.
-        var partial = preview + ".part";
-        var (code, _) = await RunAsync(
+        return new(null, found.Format, measure);
+    }
+
+    /// <summary>Écrit la version corrigée et sa pré-écoute, puis la mesure. L'original n'est que lu.</summary>
+    public async Task<AudioMeasure> CorrectAsync(
+        string source,
+        AudioMeasure original,
+        AudioCorrection correction,
+        LoudnessTarget target,
+        string output,
+        string preview,
+        CancellationToken cancellationToken)
+    {
+        var partial = output + ".part";
+        try
+        {
+            var ceiling = target.PeakDb;
+            var result = await RenderAsync(source, correction, ceiling, partial, cancellationToken);
+
+            // Le limiteur baisse le volume, et une crête peut renaître au retour à 44,1 kHz : un second rendu suffit.
+            var adjusted = correction.Adjusted(original, result, target);
+            var excess = (result.PeakDb ?? ceiling) - ceiling;
+            if (adjusted != correction || excess > 0)
+            {
+                adjusted = adjusted with { Limit = adjusted.Limit || excess > 0 };
+                result = await RenderAsync(
+                    source, adjusted, ceiling - Math.Max(excess, 0), partial, cancellationToken);
+            }
+
+            File.Move(partial, output, overwrite: true);
+            return await PreviewAsync(output, preview, cancellationToken)
+                ? result
+                : throw new InvalidOperationException("Pré-écoute de la version corrigée impossible.");
+        }
+        finally
+        {
+            File.Delete(partial);
+        }
+    }
+
+    private async Task<AudioMeasure> RenderAsync(
+        string source,
+        AudioCorrection correction,
+        double ceilingDb,
+        string output,
+        CancellationToken cancellationToken)
+    {
+        var filters = new List<string>
+        {
+            "aformat=sample_fmts=fltp:channel_layouts=stereo",
+            Invariant($"atrim=start={correction.StartMs / 1000.0:F3}:end={correction.EndMs / 1000.0:F3}"),
+            "asetpts=PTS-STARTPTS",
+        };
+        if (correction.SilentChannel is { } silent)
+        {
+            var live = silent == AudioChannel.Left ? "c1" : "c0";
+            filters.Add($"pan=stereo|c0={live}|c1={live}");
+        }
+
+        filters.Add(Invariant($"volume={correction.GainDb:F2}dB"));
+        if (correction.Limit)
+        {
+            // 0,3 dB de marge pour le retour à la fréquence de sortie.
+            var limit = Math.Pow(10, (ceilingDb - 0.3) / 20);
+            filters.Add(Invariant($"aresample={LimiterRate}"));
+            filters.Add(Invariant($"alimiter=limit={limit:F4}:level=0:attack=5:release=50:latency=1"));
+        }
+
+        filters.Add(Invariant($"aresample={OutputRate}:osf=s16:dither_method=triangular"));
+        var (code, _, _) = await RunAsync(
             options.Value.FFmpeg,
-            ["-nostdin", "-y", .. _guards, "-i", source, "-map", "0:a:0", "-vn", "-map_metadata", "-1",
-                "-threads", "1", "-ac", "2", "-ar", "44100", "-b:a", "128k", "-f", "mp3", partial],
+            ["-v", "error", "-nostdin", "-y", .. _guards, "-i", source, "-map", "0:a:0", "-vn",
+                "-map_metadata", "-1", "-threads", "1", "-af", string.Join(',', filters), "-f", "flac", output],
+            cancellationToken);
+        var measure = code == 0 ? (await MeasureAsync(output, OutputRate, cancellationToken)).Measure : null;
+        return measure ?? throw new InvalidOperationException("Rendu de la version corrigée impossible.");
+    }
+
+    /// <summary>Écrit à côté puis renommé : une pré-écoute n'est jamais servie à moitié.</summary>
+    private async Task<bool> PreviewAsync(string source, string preview, CancellationToken cancellationToken)
+    {
+        var partial = preview + ".part";
+        var (code, _, _) = await RunAsync(
+            options.Value.FFmpeg,
+            ["-v", "error", "-nostdin", "-y", .. _guards, "-i", source, "-map", "0:a:0", "-vn",
+                "-map_metadata", "-1", "-threads", "1", "-ac", "2", "-ar", "44100", "-b:a", "128k", "-f", "mp3",
+                partial],
             cancellationToken);
         if (code != 0)
         {
             File.Delete(partial);
-            return AudioAnalysis.Refused(AudioRejection.NotAudio);
+            return false;
         }
 
         File.Move(partial, preview, overwrite: true);
-        return new(null, format, (int)duration.TotalMilliseconds, AudioRules.Downsample(windows));
+        return true;
     }
 
-    private async Task<string?> ProbeAsync(string source, CancellationToken cancellationToken)
+    private async Task<(string Format, int SampleRate)?> ProbeAsync(string source, CancellationToken cancellationToken)
     {
-        var (code, output) = await RunAsync(
+        var (code, output, _) = await RunAsync(
             options.Value.FFprobe,
-            [.. _guards, "-show_entries", "format=format_name,probe_score:stream=codec_type,codec_name",
+            ["-v", "error", .. _guards, "-show_entries",
+                "format=format_name,probe_score:stream=codec_type,codec_name,sample_rate",
                 "-of", "json", source],
             cancellationToken);
         if (code != 0)
@@ -95,64 +188,65 @@ public sealed class AudioProbe(IOptions<AudioOptions> options)
         }
 
         var name = format.GetProperty("format_name").GetString()!;
-        var codec = streams.EnumerateArray()
-            .Where(s => s.GetProperty("codec_type").GetString() == "audio")
-            .Select(s => s.GetProperty("codec_name").GetString())
-            .FirstOrDefault();
+        var stream = streams.EnumerateArray()
+            .FirstOrDefault(s => s.TryGetProperty("codec_type", out var type) && type.GetString() == "audio");
+        if (stream.ValueKind == JsonValueKind.Undefined
+            || !stream.TryGetProperty("codec_name", out var codecName)
+            || !stream.TryGetProperty("sample_rate", out var rate)
+            || !int.TryParse(rate.GetString(), CultureInfo.InvariantCulture, out var sampleRate)
+            || sampleRate is < MinSampleRate or > MaxSampleRate)
+        {
+            return null;
+        }
+
+        var codec = codecName.GetString();
         var allowed = codec is "mp3" or "flac" or "aac" or "vorbis" or "opus"
             || codec?.StartsWith("pcm_", StringComparison.Ordinal) == true;
-        return allowed && Formats.Split(',').Contains(name) ? name : null;
+        return allowed && Formats.Split(',').Contains(name) ? (name, sampleRate) : null;
     }
 
-    /// <summary>Décode tout le son en mono 8 kHz : la durée réelle et les crêtes, sans croire l'en-tête.</summary>
-    private async Task<(long Samples, List<short> Windows, bool Success)> DecodeAsync(
-        string source, CancellationToken cancellationToken)
+    /// <summary>
+    /// Décode tout le son en stéréo, à sa fréquence : durée réelle, forme d'onde, blancs, saturation et canal muet
+    /// lus sur les échantillons, volume et crête vraie donnés par FFmpeg. L'en-tête n'est jamais cru.
+    /// </summary>
+    private async Task<(TimeSpan Duration, AudioMeasure? Measure)> MeasureAsync(
+        string source, int sampleRate, CancellationToken cancellationToken)
     {
         var limit = ((int)AudioRules.MaxDuration.TotalSeconds + 1).ToString(CultureInfo.InvariantCulture);
-        var windows = new List<short>();
-        long samples = 0;
-        var (code, _) = await RunAsync(
+        var scan = new SampleScan(sampleRate);
+        var (code, _, messages) = await RunAsync(
             options.Value.FFmpeg,
-            ["-nostdin", .. _guards, "-i", source, "-map", "0:a:0", "-threads", "1", "-t", limit,
-                "-ac", "1", "-ar", SampleRate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", "pipe:1"],
+            ["-hide_banner", "-nostats", "-v", "info", "-nostdin", .. _guards, "-i", source, "-map", "0:a:0", "-vn",
+                "-threads", "1", "-t", limit,
+                "-af", "aformat=channel_layouts=stereo,ebur128=peak=true:framelog=quiet",
+                "-ac", "2", "-ar", sampleRate.ToString(CultureInfo.InvariantCulture), "-f", "f32le", "pipe:1"],
             cancellationToken,
-            async (stream, token) =>
-            {
-                var buffer = new byte[64 * 1024];
-                var pending = 0;
-                var peak = 0;
-                int read;
-                while ((read = await stream.ReadAsync(buffer.AsMemory(pending), token)) > 0)
-                {
-                    var available = pending + read;
-                    var offset = 0;
-                    for (; offset + 1 < available; offset += 2)
-                    {
-                        var value = BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(offset));
-                        peak = Math.Max(peak, Math.Min(Math.Abs((int)value), short.MaxValue));
-                        if (++samples % WindowSamples == 0)
-                        {
-                            windows.Add((short)peak);
-                            peak = 0;
-                        }
-                    }
+            scan.ReadAsync);
+        if (code != 0 || scan.Frames == 0)
+        {
+            return (scan.Duration, null);
+        }
 
-                    pending = available - offset;
-                    if (pending > 0)
-                    {
-                        buffer[0] = buffer[offset];
-                    }
-                }
-
-                if (samples % WindowSamples != 0)
-                {
-                    windows.Add((short)peak);
-                }
-            });
-        return (samples, windows, code == 0);
+        // Le dernier bilan est celui du filtre : les titres du fichier, écrits par l'expéditeur, sont affichés avant.
+        var summary = messages[Math.Max(messages.LastIndexOf("Summary:", StringComparison.Ordinal), 0)..];
+        var lufs = Number(LoudnessLine().Match(summary));
+        return (scan.Duration, scan.ToMeasure(lufs > SilentLufs ? lufs : null, Number(PeakLine().Match(summary))));
     }
 
-    private static async Task<(int Code, string Output)> RunAsync(
+    /// <summary>Valeur que FFmpeg donne quand rien ne dépasse le seuil de mesure.</summary>
+    private const double SilentLufs = -69.9;
+
+    [GeneratedRegex(@"\bI:\s+(-?[0-9.]+) LUFS")]
+    private static partial Regex LoudnessLine();
+
+    [GeneratedRegex(@"\bPeak:\s+(-?[0-9.]+) dBFS")]
+    private static partial Regex PeakLine();
+
+    /// <summary>Nul pour « -inf » et « nan ».</summary>
+    private static double? Number(Match match) =>
+        double.TryParse(match.Groups[1].ValueSpan, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    private static async Task<(int Code, string Output, string Messages)> RunAsync(
         string tool,
         IEnumerable<string> arguments,
         CancellationToken cancellationToken,
@@ -185,7 +279,7 @@ public sealed class AudioProbe(IOptions<AudioOptions> options)
         try
         {
             // Les messages sont lus pour ne pas bloquer le processus, et jamais journalisés.
-            var errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null, timeout.Token);
+            var errors = TailAsync(process.StandardError, timeout.Token);
             var output = string.Empty;
             if (read is null)
             {
@@ -199,13 +293,13 @@ public sealed class AudioProbe(IOptions<AudioOptions> options)
                 await read(process.StandardOutput.BaseStream, timeout.Token);
             }
 
-            await errors;
+            var messages = await errors;
             await process.WaitForExitAsync(timeout.Token);
-            return (process.ExitCode, output);
+            return (process.ExitCode, output, messages);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return (-1, string.Empty);
+            return (-1, string.Empty, string.Empty);
         }
         finally
         {
@@ -214,5 +308,23 @@ public sealed class AudioProbe(IOptions<AudioOptions> options)
                 process.Kill(entireProcessTree: true);
             }
         }
+    }
+
+    /// <summary>Garde la fin du texte seulement : un fichier abîmé peut en produire sans limite.</summary>
+    private static async Task<string> TailAsync(StreamReader reader, CancellationToken cancellationToken)
+    {
+        var tail = new StringBuilder();
+        var buffer = new char[4096];
+        int read;
+        while ((read = await reader.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            tail.Append(buffer, 0, read);
+            if (tail.Length > KeptMessages)
+            {
+                tail.Remove(0, tail.Length - KeptMessages);
+            }
+        }
+
+        return tail.ToString();
     }
 }

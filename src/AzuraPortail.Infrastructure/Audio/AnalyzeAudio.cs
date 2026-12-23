@@ -17,8 +17,12 @@ public sealed class AudioSlots : IDisposable
     public void Dispose() => Semaphore.Dispose();
 }
 
-/// <summary>Vérifie un son reçu, tire sa forme d'onde et sa pré-écoute, ou le refuse et l'efface.</summary>
-public sealed class AnalyzeAudio(PortalDbContext db, AudioStorage storage, AudioProbe probe, AudioSlots slots)
+/// <summary>
+/// Vérifie et mesure un son reçu, tire sa pré-écoute, ou le refuse et l'efface. S'il y a de quoi corriger, il reste
+/// « en cours » jusqu'à <see cref="CorrectAudio"/>.
+/// </summary>
+public sealed class AnalyzeAudio(
+    PortalDbContext db, AudioStorage storage, AudioProbe probe, AudioSlots slots, JobQueue queue)
     : IJobHandler
 {
     public const string Type = "audio.analyze";
@@ -35,25 +39,26 @@ public sealed class AnalyzeAudio(PortalDbContext db, AudioStorage storage, Audio
             return;
         }
 
+        var target = (await db.Stations.AsNoTracking().SingleAsync(s => s.Id == asset.StationId, cancellationToken))
+            .Loudness;
+        var correction = default(AudioCorrection);
         await slots.Semaphore.WaitAsync(cancellationToken);
         try
         {
             var source = storage.OriginalPath(version.FileId);
             var analysis = await probe.AnalyzeAsync(source, storage.PreviewPath(version.FileId), cancellationToken);
-            if (analysis.Rejection is null)
+            if (analysis.Measure is { } measure)
             {
-                await using var stream = File.OpenRead(source);
-                version.Sha256 = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken));
+                version.Sha256 = await HashAsync(source, cancellationToken);
                 version.Format = analysis.Format;
-                version.DurationMs = analysis.DurationMs;
-                version.Peaks = analysis.Peaks;
-                asset.Sha256 = version.Sha256;
-                asset.DurationMs = analysis.DurationMs;
-                asset.Status = AudioStatus.Ready;
+                version.Apply(measure, target.Lufs);
+                asset.Retain(version);
+                correction = AudioCorrection.For(measure, target);
+                asset.Status = correction is null ? AudioStatus.Ready : AudioStatus.Processing;
             }
             else
             {
-                Reject(asset, analysis.Rejection);
+                Reject(asset, analysis.Rejection!);
             }
         }
         catch (Exception) when (job.Attempts >= job.MaxAttempts && !cancellationToken.IsCancellationRequested)
@@ -68,11 +73,31 @@ public sealed class AnalyzeAudio(PortalDbContext db, AudioStorage storage, Audio
             slots.Semaphore.Release();
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            if (correction is not null)
+            {
+                await queue.EnqueueAsync(
+                    CorrectAudio.Type,
+                    new CorrectAudioPayload(version.Id, Guid.CreateVersion7()),
+                    asset.StationId,
+                    cancellationToken: cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         if (asset.Status == AudioStatus.Rejected)
         {
             storage.Delete(version.FileId);
         }
+    }
+
+    internal static async Task<string> HashAsync(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = File.OpenRead(path);
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken));
     }
 
     private static void Reject(AudioAsset asset, string rejection)

@@ -100,6 +100,11 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             station.Property(s => s.TimeZone).HasMaxLength(64);
             station.Property(s => s.Language).HasMaxLength(16);
             station.Property(s => s.Theme).HasColumnType("jsonb");
+            station.Property(s => s.TargetLufs)
+                .HasDefaultValue(LoudnessTarget.DefaultLufs).HasSentinel(LoudnessTarget.DefaultLufs);
+            station.Property(s => s.TargetPeakDb)
+                .HasDefaultValue(LoudnessTarget.DefaultPeakDb).HasSentinel(LoudnessTarget.DefaultPeakDb);
+            station.Ignore(s => s.Loudness);
             station.HasQueryFilter(s => s.DeletedAt == null);
         });
 
@@ -344,6 +349,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             asset.HasOne<AppUser>().WithMany().HasForeignKey(a => a.OwnerId).OnDelete(DeleteBehavior.Restrict);
             asset.HasOne<Show>().WithMany().HasForeignKey(a => a.ShowId).OnDelete(DeleteBehavior.Restrict);
             asset.HasMany(a => a.Versions).WithOne().HasForeignKey(v => v.AssetId).OnDelete(DeleteBehavior.Cascade);
+            asset.HasOne<AudioVersion>().WithMany().HasForeignKey(a => a.CurrentVersionId)
+                .OnDelete(DeleteBehavior.SetNull);
             asset.HasIndex(a => new { a.StationId, a.CreatedAt });
             asset.HasQueryFilter(a => a.DeletedAt == null);
         });
@@ -351,11 +358,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         modelBuilder.Entity<AudioVersion>(version =>
         {
             version.ToTable("audio_version", table => table.HasCheckConstraint(
-                "ck_audio_version_origin", "origin IN ('upload', 'recording', 'edit', 'montage')"));
+                "ck_audio_version_origin", "origin IN ('upload', 'recording', 'edit', 'montage', 'correction')"));
             version.Property(v => v.Origin).HasMaxLength(16);
             version.Property(v => v.OriginalName).HasMaxLength(AudioRules.MaxFileNameLength);
             version.Property(v => v.Format).HasMaxLength(16);
             version.Property(v => v.Sha256).HasMaxLength(64);
+            version.Property(v => v.SilentChannel).HasMaxLength(8);
             version.Property(v => v.Edits).HasColumnType("jsonb");
             version.HasIndex(v => new { v.AssetId, v.Number }).IsUnique();
         });

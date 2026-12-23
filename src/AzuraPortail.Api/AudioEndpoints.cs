@@ -1,8 +1,10 @@
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Audio;
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Audio;
+using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -28,8 +30,23 @@ public static class AudioEndpoints
         string? Rejection,
         int? DurationMs,
         DateTimeOffset CreatedAt,
-        byte[]? Peaks,
-        bool CanDelete);
+        Guid? VersionId,
+        IReadOnlyList<VersionView> Versions,
+        IReadOnlyList<string> Warnings,
+        bool CanEdit);
+
+    /// <summary>Une version écoutable. <paramref name="Origin"/> « correction » : celle du portail.</summary>
+    public sealed record VersionView(
+        Guid Id,
+        string Origin,
+        int? DurationMs,
+        double? Lufs,
+        double? PeakDb,
+        int? LeadingSilenceMs,
+        int? TrailingSilenceMs,
+        byte[]? Peaks);
+
+    public sealed record VersionRequest(Guid VersionId);
 
     public static void MapAudio(this IEndpointRouteBuilder routes)
     {
@@ -150,34 +167,38 @@ public static class AudioEndpoints
                         || (a.OwnerId == user.UserId && own.Contains(a.ShowId.Value))))
                 .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
                 .Take(MaxListed)
-                .Select(a => new
-                {
-                    Asset = a,
-                    Peaks = a.Versions.OrderByDescending(v => v.Number).Select(v => v.Peaks).First(),
-                })
+                .Include(a => a.Versions.OrderBy(v => v.Number))
                 .ToListAsync(cancellationToken);
+            var expected = await db.Shows.IgnoreQueryFilters()
+                .Where(s => s.ExpectedSeconds != null)
+                .ToDictionaryAsync(s => s.Id, s => s.ExpectedSeconds, cancellationToken);
 
             // Requête à part : ignorer les filtres vaut pour toute la requête, sons supprimés compris.
-            var ownerIds = assets.Select(x => x.Asset.OwnerId).Distinct().ToList();
+            var ownerIds = assets.Select(a => a.OwnerId).Distinct().ToList();
             var owners = await db.Users.IgnoreQueryFilters()
                 .Where(u => ownerIds.Contains(u.Id))
                 .ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken);
-            return assets.Select(x => new SoundView(
-                x.Asset.Id,
-                x.Asset.ShowId,
-                x.Asset.Title,
-                owners[x.Asset.OwnerId],
-                x.Asset.Status,
-                x.Asset.Rejection,
-                x.Asset.DurationMs,
-                x.Asset.CreatedAt,
-                x.Peaks,
-                CanDelete(user, x.Asset)));
+            return assets.Select(a => new SoundView(
+                a.Id,
+                a.ShowId,
+                a.Title,
+                owners[a.OwnerId],
+                a.Status,
+                a.Rejection,
+                a.DurationMs,
+                a.CreatedAt,
+                a.CurrentVersionId,
+                [.. a.Versions.Select(View)],
+                a.Status == AudioStatus.Ready && a.Versions.Find(v => v.Id == a.CurrentVersionId) is { } current
+                    ? AudioCorrection.Warnings(current, expected.GetValueOrDefault(a.ShowId!.Value))
+                    : [],
+                CanEdit(user, a)));
         }).RequireActiveAccount();
 
         // Jamais d'adresse publique : chaque écoute passe par le contrôle des droits.
         sounds.MapGet("/{id:guid}/preview", async (
             Guid id,
+            Guid? version,
             HttpContext context,
             PortalDbContext db,
             AudioStorage storage,
@@ -188,9 +209,11 @@ public static class AudioEndpoints
                 return NotFound();
             }
 
-            var fileId = await db.AudioVersions.Where(v => v.AssetId == asset.Id)
-                .OrderByDescending(v => v.Number).Select(v => v.FileId).FirstAsync(cancellationToken);
-            var path = storage.PreviewPath(fileId);
+            // Sans version demandée : celle qui est retenue. Celle d'un autre son n'existe pas ici.
+            var wanted = version ?? asset.CurrentVersionId;
+            var fileId = await db.AudioVersions.Where(v => v.AssetId == asset.Id && v.Id == wanted)
+                .Select(v => (Guid?)v.FileId).SingleOrDefaultAsync(cancellationToken);
+            var path = fileId is { } file ? storage.PreviewPath(file) : null;
             if (!File.Exists(path))
             {
                 return NotFound();
@@ -199,6 +222,44 @@ public static class AudioEndpoints
             context.Response.Headers.CacheControl = "private, no-cache";
             context.Response.Headers.XContentTypeOptions = "nosniff";
             return Results.File(path, "audio/mpeg", enableRangeProcessing: true);
+        }).RequireActiveAccount();
+
+        // Avant ou après correction : l'original reste toujours disponible.
+        sounds.MapPut("/{id:guid}/version", async (
+            Guid id,
+            VersionRequest request,
+            HttpContext context,
+            PortalDbContext db,
+            AuditLog audit,
+            CancellationToken cancellationToken) =>
+        {
+            if (await VisibleAsync(id, context, db, cancellationToken) is not { Status: AudioStatus.Ready } asset)
+            {
+                return NotFound();
+            }
+
+            if (!CanEdit(context.Features.GetRequiredFeature<SignedInUser>(), asset))
+            {
+                return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
+            }
+
+            var versions = await db.AudioVersions.Where(v => v.AssetId == asset.Id).ToListAsync(cancellationToken);
+            if (versions.Find(v => v.Id == request.VersionId) is not { } chosen)
+            {
+                return NotFound();
+            }
+
+            if (chosen.Id != asset.CurrentVersionId)
+            {
+                var before = versions.Find(v => v.Id == asset.CurrentVersionId);
+                asset.Retain(chosen);
+                audit.Add(
+                    asset.StationId, AuditActions.AudioVersionChosen, "audio", asset.Id, asset.Title,
+                    before is null ? null : new { before.Number, before.Origin }, new { chosen.Number, chosen.Origin });
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            return Results.NoContent();
         }).RequireActiveAccount();
 
         sounds.MapDelete("/{id:guid}", async (
@@ -213,7 +274,7 @@ public static class AudioEndpoints
                 return NotFound();
             }
 
-            if (!CanDelete(context.Features.GetRequiredFeature<SignedInUser>(), asset))
+            if (!CanEdit(context.Features.GetRequiredFeature<SignedInUser>(), asset))
             {
                 return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
             }
@@ -229,7 +290,8 @@ public static class AudioEndpoints
     private static bool CanSeeOthers(SignedInUser user, Guid showId) =>
         user.Rights.Allows(PortalAction.ViewOthersSegments, AccessLevel.Write, showId);
 
-    private static bool CanDelete(SignedInUser user, AudioAsset asset) =>
+    /// <summary>Choisir sa version ou le supprimer.</summary>
+    private static bool CanEdit(SignedInUser user, AudioAsset asset) =>
         asset.ShowId is { } showId
         && ((asset.OwnerId == user.UserId && CanDeposit(user, showId))
             || user.Rights.Allows(PortalAction.ApproveSegments, AccessLevel.Write, showId));
@@ -257,6 +319,10 @@ public static class AudioEndpoints
                 ? upload
                 : null;
     }
+
+    private static VersionView View(AudioVersion version) =>
+        new(version.Id, version.Origin, version.DurationMs, version.Lufs, version.PeakDb,
+            version.LeadingSilenceMs, version.TrailingSilenceMs, version.Peaks);
 
     private static UploadView View(AudioUpload upload) =>
         new(upload.Id, upload.SizeBytes, upload.ReceivedBytes, AudioRules.ChunkBytes);
