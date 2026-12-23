@@ -18,6 +18,7 @@ describe('menu selon le rôle', () => {
   it('sans rôle admin, aucune page d’administration', () => {
     expect(paths(session([{ role: 'contributor', showId: null }]))).toEqual([
       '/',
+      '/sounds',
       '/notifications',
       '/security'
     ]);
@@ -33,9 +34,13 @@ describe('menu selon le rôle', () => {
     expect(paths(session([{ role: 'admin', showId: null }], true))).toEqual(['/', '/security']);
   });
 
+  it('les sons ne sont proposés qu’aux rôles qui en déposent ou en écoutent', () => {
+    expect(paths(session([{ role: 'sales', showId: null }]))).not.toContain('/sounds');
+  });
+
   it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
     const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
     expect(bar).toHaveLength(3);
-    expect(more).toHaveLength(5);
+    expect(more).toHaveLength(6);
   });
 });
