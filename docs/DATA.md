@@ -5,7 +5,8 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 ## Socle
 | Table | Champs clés |
 |---|---|
-| `station` | nom, slogan, fuseau, langue, `theme` (jsonb), logos. Une seule ligne en V1, clé étrangère présente partout (ADR-9) |
+| `station` | nom, slogan, fuseau, langue, `theme` (jsonb, vide : couleurs d'origine). Une seule ligne en V1, clé étrangère présente partout (ADR-9) |
+| `station_asset` | logo clair, logo sombre, icône choisie, icône générée : octets réencodés, type, empreinte. Un par genre, remplacé ou effacé pour de bon |
 | `app_user` | e-mail unique hors corbeille, en minuscules, nom, mot de passe haché (nul avant l'invitation acceptée), actif, dernière connexion, résumé quotidien des e-mails |
 | `user_session` | session de 12 h : empreinte du jeton, expiration, révocation, second facteur franchi le (vide : code attendu), dernier code saisi le. Effacée la nuit après expiration |
 | `user_invitation` | lien à usage unique de 48 h : empreinte du jeton, expiration. Un seul par personne, effacé dès qu'il sert |
