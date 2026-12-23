@@ -1,0 +1,82 @@
+<script lang="ts">
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { ApiError, acceptInvitation } from '#lib/api.ts';
+  import { errorMessage, t } from '#lib/i18n/index.ts';
+
+  // Le jeton suit « # » : le navigateur ne l'envoie jamais au serveur avec l'adresse.
+  const token = page.url.hash.slice(1);
+
+  let password = $state('');
+  let confirmation = $state('');
+  let error = $state('');
+  let busy = $state(false);
+  let done = $state(false);
+
+  async function submit() {
+    if (password !== confirmation) {
+      error = t('invitation.mismatch');
+      return;
+    }
+    busy = true;
+    error = '';
+    try {
+      await acceptInvitation(token, password);
+      done = true;
+    } catch (cause) {
+      error = cause instanceof ApiError ? cause.message : errorMessage(undefined);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<svelte:head>
+  <title>{t('invitation.heading')} · {t('app.title')}</title>
+</svelte:head>
+
+<main>
+  <h1>{t('invitation.heading')}</h1>
+  {#if done}
+    <p role="status">{t('invitation.done')}</p>
+    <p><a href={resolve('/login')}>{t('login.submit')}</a></p>
+  {:else if !token}
+    <p role="alert">{t('invitation.missing')}</p>
+  {:else}
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <p id="rules">{t('invitation.rules')}</p>
+      <p>
+        <label for="password">{t('common.password')}</label>
+        <input
+          id="password"
+          type="password"
+          autocomplete="new-password"
+          aria-describedby="rules"
+          minlength="12"
+          maxlength="200"
+          required
+          bind:value={password}
+        />
+      </p>
+      <p>
+        <label for="confirmation">{t('invitation.confirm')}</label>
+        <input
+          id="confirmation"
+          type="password"
+          autocomplete="new-password"
+          required
+          bind:value={confirmation}
+        />
+      </p>
+      {#if error}
+        <p role="alert">{error}</p>
+      {/if}
+      <button disabled={busy}>{t('invitation.submit')}</button>
+    </form>
+  {/if}
+</main>

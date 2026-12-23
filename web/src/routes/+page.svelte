@@ -1,5 +1,26 @@
 <script lang="ts">
-  import { t } from '#lib/i18n/index.ts';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { ApiError, logout } from '#lib/api.ts';
+  import { errorMessage, t } from '#lib/i18n/index.ts';
+
+  let { data } = $props();
+  let error = $state('');
+
+  const roles = $derived([...new Set(data.session.roles.map((grant) => grant.role))]);
+
+  async function leave() {
+    try {
+      await logout();
+    } catch (cause) {
+      // Session déjà fermée : le résultat voulu est atteint.
+      if (!(cause instanceof ApiError && cause.status === 401)) {
+        error = cause instanceof ApiError ? cause.message : errorMessage(undefined);
+        return;
+      }
+    }
+    await goto(resolve('/login'));
+  }
 </script>
 
 <svelte:head>
@@ -7,5 +28,25 @@
 </svelte:head>
 
 <main>
-  <h1>{t('home.heading')}</h1>
+  <h1>{t('home.heading').replace('{name}', () => data.session.name)}</h1>
+
+  {#if data.session.otpSetupRequired}
+    <p role="status">{t('home.otp_required')}</p>
+  {/if}
+
+  {#if roles.length === 0}
+    <p>{t('home.no_role')}</p>
+  {:else}
+    <h2>{t('home.roles')}</h2>
+    <ul>
+      {#each roles as role (role)}
+        <li>{t(`roles.${role}`)}</li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if error}
+    <p role="alert">{error}</p>
+  {/if}
+  <button type="button" onclick={leave}>{t('home.logout')}</button>
 </main>

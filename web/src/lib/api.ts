@@ -1,0 +1,74 @@
+import { errorMessage } from '#lib/i18n/index.ts';
+
+export type Role =
+  'contributor' | 'editor' | 'host' | 'music_programmer' | 'station_manager' | 'sales' | 'admin';
+
+export interface Session {
+  userId: string;
+  email: string;
+  name: string;
+  roles: { role: Role; showId: string | null }[];
+  otpSetupRequired: boolean;
+  csrfToken: string;
+}
+
+/** Erreur de l'API. `message` est déjà traduit. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined
+  ) {
+    super(errorMessage(code));
+  }
+}
+
+let csrfToken: string | undefined;
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken;
+
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+  } catch {
+    throw new ApiError(0, 'network');
+  }
+
+  if (!response.ok) {
+    const problem = await response.json().catch(() => undefined);
+    throw new ApiError(response.status, problem?.code);
+  }
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+/** Session en cours, ou `null` si personne n'est connecté. */
+export async function currentSession(): Promise<Session | null> {
+  try {
+    const session = await request<Session>('GET', '/api/session');
+    csrfToken = session.csrfToken;
+    return session;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      csrfToken = undefined;
+      return null;
+    }
+    throw error;
+  }
+}
+
+export const login = (email: string, password: string) =>
+  request<void>('POST', '/api/session', { email, password });
+
+export async function logout(): Promise<void> {
+  await request<void>('DELETE', '/api/session');
+  csrfToken = undefined;
+}
+
+export const acceptInvitation = (token: string, password: string) =>
+  request<void>('POST', '/api/invitations/accept', { token, password });
