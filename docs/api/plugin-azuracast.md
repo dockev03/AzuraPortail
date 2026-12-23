@@ -104,8 +104,18 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 - **Fondu** : trois secondes de recouvrement par défaut entre deux sons. Les sons du plan sont annotés sans fondu et joués en entier, points de repère d'AzuraCast ignorés. La musique qui précède garde le sien.
 - **Délai** : le choix se fait environ quatre titres à l'avance avec une file de 3. Avec des titres de 3 min 30, compter 10 à 15 min (extrapolé) : un élément envoyé plus tard passe en retard, ou jamais si sa fenêtre est trop courte.
 
-## ⚠️ À vérifier à l'étape 03b, sur une vraie instance
-- Playlist technique exigée pour l'heure stricte (voir `INTEGRATIONS.md`).
+### Constats sur l'heure stricte (0.24.3, vérifications avant l'étape 03b)
+Relevés avec une sonde temporaire, avant tout code du plugin.
+- **Précision** : la tâche passe à la seconde 0, le son strict est à l'antenne 1,5 s après la minute environ.
+- **Reprise** : la musique coupée **reprend où elle en était** après le strict. Elle a alors deux lignes d'historique pour une seule ligne de file, dont `timestamp_played` est réécrit. Un spot souple coupé puis repris donne donc deux passages, dont un seul au plus porte `planItemId`.
+- **Perte de sons souples** : quand un son strict commence, AzuraCast marque « joués » (`is_played`, `sent_to_autodj`) tous les sons dont `timestamp_cued` est antérieur, y compris ceux **jamais remis à Liquidsoap**. Deux spots d'un écran souple ont été perdus ainsi. Parade vérifiée sur les sons déjà remis : antidater `timestamp_cued` des seules lignes strictes, après l'annotation d'AzuraCast (priorité inférieure à -10).
+- **`is_played` ne prouve rien** : AzuraCast le met à 1 dès l'envoi d'un son strict. Seul l'historique prouve.
+- **Direct** : un son strict n'interrompt pas l'animateur, il attend et passe **après** le direct, en retard. Ne rien envoyer pendant un direct.
+- **Strict sur strict** : le second attend la fin du premier. Tant que la file stricte n'est pas vide, la tâche d'AzuraCast n'envoie rien et repasse à la minute suivante.
+
+### Constats sur les sons déjà remis à Liquidsoap (0.24.3)
+- **File normale** : deux sons en plus de celui à l'antenne. Aucun retrait à l'unité. Seule commande : `next_song.flush_and_skip`, qui vide la file **et coupe le titre en cours**.
+- **File stricte** : `interrupting_requests.remove <rid>` vide **toute** la file en attente, pas seulement le son visé (trois essais sur trois). Le son à l'antenne continue. `interrupting_requests.flush_and_skip` coupe aussi le son à l'antenne, puis la musique reprend.
 
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.
