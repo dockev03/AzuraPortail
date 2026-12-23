@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AzuraPortail.Core;
+using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Theming;
 using AzuraPortail.Core.Time;
@@ -76,6 +77,24 @@ public sealed class StationSettingsService(PortalDbContext db, AuditLog audit, T
 
         await db.SaveChangesAsync(cancellationToken);
         return null;
+    }
+
+    /// <summary>Vaut pour les prochains sons : ceux déjà corrigés ne changent pas.</summary>
+    public async Task SetLoudnessAsync(LoudnessTarget target, CancellationToken cancellationToken)
+    {
+        var station = await db.Stations.SingleAsync(cancellationToken);
+        var before = station.Loudness;
+        if (before == target)
+        {
+            return;
+        }
+
+        station.TargetLufs = target.Lufs;
+        station.TargetPeakDb = target.PeakDb;
+        audit.Add(
+            station.Id, AuditActions.StationLoudnessChanged, "station", station.Id, station.Name,
+            new { before.Lufs, before.PeakDb }, new { target.Lufs, target.PeakDb });
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary><paramref name="theme"/> nul : retour aux valeurs d'origine.</summary>

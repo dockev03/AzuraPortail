@@ -40,10 +40,11 @@ public sealed class AudioTests
         Assert.Equal("ready", sound.GetProperty("status").GetString());
         Assert.Equal("Météo du matin", sound.GetProperty("title").GetString());
         Assert.InRange(sound.GetProperty("durationMs").GetInt32(), 1900, 2200);
-        Assert.Contains(sound.GetProperty("peaks").GetBytesFromBase64(), peak => peak > 0);
+        var version = sound.GetProperty("versions").EnumerateArray().First();
+        Assert.Contains(version.GetProperty("peaks").GetBytesFromBase64(), peak => peak > 0);
         var preview = await client.GetAsync($"/api/sounds/{id}/preview");
         Assert.Equal("audio/mpeg", preview.Content.Headers.ContentType?.MediaType);
-        await host.WithDbAsync(async db => Assert.Equal(format, (await db.AudioVersions.SingleAsync(Token)).Format));
+        await host.WithDbAsync(async db => Assert.Equal(format, (await db.AudioVersions.SingleAsync(v => v.Number == 1, Token)).Format));
     }
 
     [Fact]
@@ -77,7 +78,7 @@ public sealed class AudioTests
         await host.RunJobsAsync();
         Assert.Equal("ready", (await SoundAsync(client, id)).GetProperty("status").GetString());
         await host.WithDbAsync(async db =>
-            Assert.Equal(Hash(file), (await db.AudioAssets.SingleAsync(Token)).Sha256));
+            Assert.Equal(Hash(file), (await db.AudioVersions.SingleAsync(v => v.Number == 1, Token)).Sha256));
     }
 
     [Fact]
@@ -158,6 +159,10 @@ public sealed class AudioTests
         Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await presenter.GetAsync($"/api/sounds/{id}/preview")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await presenter.DeleteAsync($"/api/sounds/{id}")).StatusCode);
+        var version = new { versionId = (await SoundAsync(author, id)).GetProperty("versionId").GetGuid() };
+        Assert.Equal(HttpStatusCode.NotFound, (await elsewhere.PutAsync($"/api/sounds/{id}/version", version)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await presenter.PutAsync($"/api/sounds/{id}/version", version)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await host.Client().GetAsync("/api/sounds")).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await author.DeleteAsync($"/api/sounds/{id}")).StatusCode);
@@ -272,7 +277,7 @@ public sealed class AudioTests
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("id").GetGuid();
     }
 
-    private static async Task<Guid> DepositAsync(PortalClient client, Guid show, string name, byte[] file)
+    internal static async Task<Guid> DepositAsync(PortalClient client, Guid show, string name, byte[] file)
     {
         var uploadId = (await StartAsync(client, show, name, file)).GetProperty("id").GetGuid();
         for (var offset = 0; offset < file.Length; offset += Chunk)

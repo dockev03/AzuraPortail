@@ -2,6 +2,7 @@ using System.Data.Common;
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Theming;
 using AzuraPortail.Infrastructure.Branding;
 using Microsoft.Net.Http.Headers;
@@ -30,8 +31,16 @@ public static partial class StationEndpoints
     /// <summary>Thème lu dans un fichier, pas encore enregistré.</summary>
     public sealed record ImportView(ThemeView Theme, bool IgnoredColors);
 
+    public sealed record LoudnessView(double Lufs, double PeakDb);
+
     public sealed record SettingsView(
-        StationIdentity Identity, ThemeView Theme, string? LogoLight, string? LogoDark, string? Icon, bool CustomIcon);
+        StationIdentity Identity,
+        ThemeView Theme,
+        string? LogoLight,
+        string? LogoDark,
+        string? Icon,
+        bool CustomIcon,
+        LoudnessView Loudness);
 
     public static void MapStation(this IEndpointRouteBuilder routes)
     {
@@ -124,7 +133,8 @@ public static partial class StationEndpoints
                 Url(assets, AssetKind.LogoLight),
                 Url(assets, AssetKind.LogoDark),
                 Url(assets, AssetKind.Icon) ?? Url(assets, AssetKind.IconAuto),
-                assets.Any(a => a.Kind == AssetKind.Icon)));
+                assets.Any(a => a.Kind == AssetKind.Icon),
+                new(station.TargetLufs, station.TargetPeakDb)));
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Read);
 
         settings.MapPut("/station", async (
@@ -135,6 +145,19 @@ public static partial class StationEndpoints
                 IdentityError.UnknownTimeZone => Invalid(ApiErrors.InvalidTimeZone),
                 _ => Invalid(ApiErrors.InvalidRequest),
             }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
+
+        settings.MapPut("/loudness", async (
+            LoudnessView request, StationSettingsService service, CancellationToken cancellationToken) =>
+        {
+            var target = new LoudnessTarget(request.Lufs, request.PeakDb);
+            if (!target.IsValid)
+            {
+                return Invalid(ApiErrors.InvalidRequest);
+            }
+
+            await service.SetLoudnessAsync(target, cancellationToken);
+            return Results.NoContent();
+        }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
 
         settings.MapPost("/theme/preview", (ThemeSettings theme) =>
             theme.IsValid ? Results.Ok(View(theme)) : Invalid(ApiErrors.InvalidRequest))

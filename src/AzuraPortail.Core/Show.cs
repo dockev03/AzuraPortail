@@ -18,6 +18,9 @@ public sealed class Show : StationEntity
 
     /// <summary>Inactive : gardée avec son historique, mais plus aucun dépôt.</summary>
     public bool IsActive { get; set; } = true;
+
+    /// <summary>Durée attendue d'un son. Un écart est signalé, jamais refusé.</summary>
+    public int? ExpectedSeconds { get; set; }
 }
 
 /// <summary>Image d'une émission, réencodée par le serveur. Remplacée ou effacée pour de bon.</summary>

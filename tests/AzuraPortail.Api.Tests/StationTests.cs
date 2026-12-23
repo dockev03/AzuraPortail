@@ -45,6 +45,34 @@ public sealed class StationTests
     }
 
     [Fact]
+    public async Task Loudness_target_has_a_default_is_bounded_and_logged()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (admin, _) = await host.AdminAsync();
+        var loudness = (await admin.JsonAsync("/api/settings/station")).GetProperty("loudness");
+        Assert.Equal(-16, loudness.GetProperty("lufs").GetDouble());
+        Assert.Equal(-1, loudness.GetProperty("peakDb").GetDouble());
+
+        foreach (var wrong in new[] { new { lufs = -5.0, peakDb = -1.0 }, new { lufs = -16.0, peakDb = 1.0 } })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest,
+                (await admin.PutAsync("/api/settings/loudness", wrong)).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await admin.PutAsync("/api/settings/loudness", new { lufs = -14, peakDb = -1 })).StatusCode);
+
+        loudness = (await admin.JsonAsync("/api/settings/station")).GetProperty("loudness");
+        Assert.Equal(-14, loudness.GetProperty("lufs").GetDouble());
+        Assert.Single(await LogAsync(admin, AuditActions.StationLoudnessChanged));
+
+        await host.AddUserAsync("chronique@example.test", otp: false);
+        var other = await host.SignInAsync("chronique@example.test");
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await other.PutAsync("/api/settings/loudness", new { lufs = -16, peakDb = -1 })).StatusCode);
+    }
+
+    [Fact]
     public async Task Wrong_identity_is_refused_with_a_stable_code()
     {
         await using var host = await PortalHost.StartAsync();

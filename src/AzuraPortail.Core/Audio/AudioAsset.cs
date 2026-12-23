@@ -34,6 +34,9 @@ public static class AudioOrigin
     public const string Recording = "recording";
     public const string Edit = "edit";
     public const string Montage = "montage";
+
+    /// <summary>Corrigée par le portail à partir de la version envoyée (CHR-06).</summary>
+    public const string Correction = "correction";
 }
 
 /// <summary>Un son, tel qu'on le désigne. Ses fichiers sont des <see cref="AudioVersion"/>.</summary>
@@ -54,19 +57,33 @@ public sealed class AudioAsset : StationEntity
 
     public int? DurationMs { get; set; }
 
-    /// <summary>Empreinte du fichier de la version courante.</summary>
+    /// <summary>
+    /// Version retenue pour l'antenne. Nulle tant que le son n'est pas vérifié. Durée, empreinte et volume sont les siens.
+    /// </summary>
+    public Guid? CurrentVersionId { get; private set; }
+
+    /// <summary>Empreinte du fichier de la version retenue.</summary>
     public string? Sha256 { get; set; }
 
-    /// <summary>Volume intégré, mesuré à l'étape 04b.</summary>
+    /// <summary>Volume intégré. Nul pour un son muet ou trop court.</summary>
     public double? Lufs { get; set; }
 
-    /// <summary>Crête, mesurée à l'étape 04b.</summary>
+    /// <summary>Crête vraie, en dBTP.</summary>
     public double? PeakDb { get; set; }
 
     /// <summary>Identifiant unique AzuraCast, une fois le son envoyé.</summary>
     public string? AzuracastMediaId { get; set; }
 
     public List<AudioVersion> Versions { get; } = [];
+
+    public void Retain(AudioVersion version)
+    {
+        CurrentVersionId = version.Id;
+        DurationMs = version.DurationMs;
+        Sha256 = version.Sha256;
+        Lufs = version.Lufs;
+        PeakDb = version.PeakDb;
+    }
 }
 
 /// <summary>Un fichier d'un son. L'original n'est jamais modifié.</summary>
@@ -96,8 +113,47 @@ public sealed class AudioVersion : Entity
     /// <summary>Forme d'onde : une crête par tranche, de 0 à 255.</summary>
     public byte[]? Peaks { get; set; }
 
+    /// <summary>Volume intégré. Nul pour un son muet ou trop court.</summary>
+    public double? Lufs { get; set; }
+
+    /// <summary>Crête vraie, en dBTP.</summary>
+    public double? PeakDb { get; set; }
+
+    public int? LeadingSilenceMs { get; set; }
+
+    public int? TrailingSilenceMs { get; set; }
+
+    /// <summary>Saturation : une correction en hérite, elle ne la répare pas.</summary>
+    public bool IsClipped { get; set; }
+
+    /// <summary><see cref="AudioChannel"/> sans son, l'autre en ayant.</summary>
+    public string? SilentChannel { get; set; }
+
+    /// <summary>Cible de la station au moment de la mesure. Nulle : jamais mesurée.</summary>
+    public double? TargetLufs { get; set; }
+
     /// <summary>Points de coupe et fondus en JSON, à partir de l'étape 09b.</summary>
     public string? Edits { get; set; }
+
+    public void Apply(AudioMeasure measure, double targetLufs)
+    {
+        DurationMs = measure.DurationMs;
+        Peaks = measure.Peaks;
+        Lufs = measure.Lufs;
+        PeakDb = measure.PeakDb;
+        LeadingSilenceMs = measure.LeadingSilenceMs;
+        TrailingSilenceMs = measure.TrailingSilenceMs;
+        IsClipped = measure.IsClipped;
+        SilentChannel = measure.SilentChannel;
+        TargetLufs = targetLufs;
+    }
+
+    /// <summary>Les mesures enregistrées. Nul tant que la version n'est pas mesurée.</summary>
+    public AudioMeasure? Measure() =>
+        TargetLufs is null
+            ? null
+            : new(Lufs, PeakDb, DurationMs!.Value, LeadingSilenceMs!.Value, TrailingSilenceMs!.Value, IsClipped,
+                SilentChannel, Peaks!);
 }
 
 /// <summary>Envoi en cours, gardé pour reprendre après une coupure.</summary>
