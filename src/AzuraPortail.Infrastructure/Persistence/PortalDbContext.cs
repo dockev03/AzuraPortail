@@ -3,7 +3,9 @@ using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
 using AzuraPortail.Core.Audit;
+using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Notifications;
+using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Notifications;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +42,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<Notification> Notifications => Set<Notification>();
 
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
+
+    public DbSet<Device> Devices => Set<Device>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -95,6 +99,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         ConfigureAccounts(modelBuilder);
         ConfigureOtp(modelBuilder);
         ConfigureNotifications(modelBuilder);
+        ConfigureDevices(modelBuilder);
 
         modelBuilder.Entity<AuditEntry>(entry =>
         {
@@ -229,6 +234,23 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             device.HasOne<Station>().WithMany().HasForeignKey(d => d.StationId).OnDelete(DeleteBehavior.Restrict);
             device.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
             device.HasIndex(d => new { d.UserId, d.TokenHash }).IsUnique();
+        });
+    }
+
+    private static void ConfigureDevices(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Device>(device =>
+        {
+            device.ToTable("device", table => table.HasCheckConstraint(
+                "ck_device_kind", "kind IN ('antenna_live', 'encoder')"));
+            device.Property(d => d.Name).HasMaxLength(DeviceRegistry.MaxNameLength);
+            device.Property(d => d.Version).HasMaxLength(DeviceRegistry.MaxVersionLength);
+            device.Property(d => d.Kind).HasMaxLength(16).HasConversion(
+                kind => kind == DeviceKind.AntennaLive ? "antenna_live" : "encoder",
+                name => name == "antenna_live" ? DeviceKind.AntennaLive : DeviceKind.Encoder);
+            device.HasOne<Station>().WithMany().HasForeignKey(d => d.StationId).OnDelete(DeleteBehavior.Restrict);
+            device.HasIndex(d => d.CodeHash).IsUnique();
+            device.HasIndex(d => d.TokenHash).IsUnique();
         });
     }
 

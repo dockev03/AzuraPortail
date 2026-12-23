@@ -2,6 +2,7 @@ using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Branding;
+using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Mail;
 using AzuraPortail.Infrastructure.Notifications;
@@ -42,6 +43,7 @@ public static class DependencyInjection
         services.AddSingleton(PeriodicJob.Daily(PurgeAuditLog.Type, PurgeAuditLog.Time));
         services.AddScoped<AuditActor>();
         services.AddScoped<AuditLog>();
+        services.AddScoped<DeviceRegistry>();
         services.AddSingleton<PasswordHasher>();
         services.AddScoped<OtpService>();
         services.AddScoped<TrustedDeviceService>();

@@ -44,6 +44,7 @@
       {#if roles.includes('admin')}
         <a href={resolve('/audit')}>{t('home.audit')}</a>
         <a href={resolve('/settings/station')}>{t('home.settings')}</a>
+        <a href={resolve('/devices')}>{t('home.devices')}</a>
       {/if}
     </nav>
   {/if}

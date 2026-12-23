@@ -27,6 +27,7 @@ public static class ApiErrors
     public const string InvalidRoles = "invalid_roles";
     public const string LastAdmin = "last_admin";
     public const string AccountDisabled = "account_disabled";
+    public const string PairingInvalid = "pairing_invalid";
 
     public const string InvalidImage = "invalid_image";
     public const string ImageTooLarge = "image_too_large";

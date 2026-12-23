@@ -40,7 +40,7 @@ src/AzuraPortail.Worker          traitements de fond
 web/                             SvelteKit statique
 plugin/azuraportail/            plugin PHP (licence à part)
 tools/AzuraCastSimulator         API et plugin simulés, horloge accélérable
-tools/StudioSimulator            faux AntennaLive et faux encodeur
+tools/StudioSimulator            faux AntennaLive et faux encodeur (association, hello ; complété à chaque étape)
 tests/                           unitaires, intégration, bout en bout
 deploy/                          compose, Caddy, script final
 ```

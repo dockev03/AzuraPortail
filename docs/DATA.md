@@ -19,7 +19,7 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 | `notification` | destinataire, type, valeurs du texte (`jsonb`), lue le, e-mail mis en file le (vide : attend le résumé) |
 | `known_device` | navigateur déjà vu pour une personne : empreinte du jeton, dernière connexion. Oublié après 400 jours |
 | `job` | file de travaux : type, `payload` (jsonb), statut, `run_at`, tentatives, clé anti-doublon, bail, dernière erreur. `station_id` facultatif (ADR-16) |
-| `device` | AntennaLive ou encodeur associé : nom, type, empreinte du jeton, dernière vue, révoqué |
+| `device` | AntennaLive ou encodeur : nom, type (`antenna_live`, `encoder`), empreinte du code et expiration tant qu'il n'est pas associé, puis empreinte du jeton, associé le, dernière vue (à la minute), version, révoqué le |
 
 Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à `pending` avec un délai croissant, puis passe à `failed` après la dernière tentative.
 

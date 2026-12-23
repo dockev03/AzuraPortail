@@ -1,5 +1,6 @@
 using System.Net;
 using AzuraPortail.Api.Accounts;
+using AzuraPortail.Api.Devices;
 using AzuraPortail.Core.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
@@ -16,6 +17,7 @@ public sealed class RouteAccessTests
         "/api/branding/{kind}",
         "/api/invitations/accept",
         "/api/session",
+        "/api/studio/v1/pair",
         "/api/theme.css",
         "/api/{**path}",
         "/health",
@@ -47,6 +49,9 @@ public sealed class RouteAccessTests
             { "DELETE", "/api/settings/theme" },
             { "PUT", "/api/settings/images/logo-light" },
             { "DELETE", "/api/settings/images/logo-light" },
+            { "GET", "/api/devices" },
+            { "POST", "/api/devices" },
+            { "DELETE", $"/api/devices/{id}" },
         };
     }
 
@@ -62,7 +67,7 @@ public sealed class RouteAccessTests
         var open = routes.Where(r => r.Metadata.GetMetadata<IAllowAnonymous>() is not null).ToList();
         var undeclared = routes.Except(open).Where(r => !r.Metadata
             .GetOrderedMetadata<AuthorizationPolicy>()
-            .Any(policy => policy.Requirements.OfType<AccessRequirement>().Any()));
+            .Any(policy => policy.Requirements.Any(r => r is AccessRequirement or DeviceRequirement)));
 
         Assert.Empty(undeclared.Select(r => r.DisplayName));
         Assert.Equal(_openRoutes, open.Select(r => r.RoutePattern.RawText!).Order(StringComparer.Ordinal));
