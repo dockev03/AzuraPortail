@@ -33,6 +33,7 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-29 : Pas de quota de dépôt** · acceptée · 500 Mo et 3 h par fichier, sans plafond par personne ; l'espace libre du disque est surveillé. · Demande du responsable produit.
 - **ADR-30 : Envoi par morceaux écrit dans le projet** · acceptée · Pas de protocole tus ni de paquet. FFmpeg, installé dans l'image depuis la distribution (GPL), est lancé comme programme séparé. · Cinq routes suffisent, et aucune dépendance NuGet ou npm de plus.
 - **ADR-31 : Correction audio retenue d'office** · acceptée · Le portail fabrique une version corrigée (blancs, canal muet, gain constant, limiteur léger) et la retient sans attendre un clic. L'original reste disponible. Cible -16 LUFS / -1 dBTP, réglable par station. · Sans cela, des sons partiraient non corrigés. Un gain constant garde la dynamique de la voix, contrairement à `loudnorm`.
+- **ADR-32 : Chronique et plan** · acceptée · La chronique garde sa propre table ; seule une version validée part à AzuraCast et entre au plan, par un travail de fond. Changer le son ou le texte annule la validation, sauf en mode direct ; changer l'heure la garde. Le conflit prévient sans bloquer, sauf un son sur lui-même. · Le plan ne contient que ce qui doit passer, et AzuraCast en panne n'empêche pas de travailler.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |

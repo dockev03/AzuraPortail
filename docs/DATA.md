@@ -13,9 +13,9 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 | `user_otp`, `recovery_code` | secret TOTP chiffré, secret proposé pas encore confirmé, date d'activation, dernier pas utilisé, échecs et fin de blocage ; codes de secours hachés, effacés dès qu'ils servent |
 | `trusted_device` | appareil de confiance : empreinte, nom du navigateur, expiration. Effacé à la révocation |
 | `role_grant` | utilisateur, rôle, `show_id` facultatif (nul = toute la station, toujours nul pour un admin). Effacé pour de bon au retrait, l'historique va dans `audit_log` |
-| `show` | émission ou chronique (`kind` : `program`, `segment`), nom, active ou non. Pas de couleur (ADR-28). Ses animateurs et chroniqueurs sont les rôles `host` et `contributor` limités à elle. À venir en 04c : description, `review_mode` (`direct`, `review`) |
+| `show` | émission ou chronique (`kind` : `program`, `segment`), nom, active ou non. Pas de couleur (ADR-28). Ses animateurs et chroniqueurs sont les rôles `host` et `contributor` limités à elle. Description, `review_mode` (`direct`, `review`, défaut `review`) |
 | `show_image` | image d'une fiche : octets réencodés en WebP (512 px au plus), type, empreinte. Remplacée ou effacée pour de bon |
-| `show_member_policy` | exception de validation par personne et par émission |
+| `show_member_policy` | par personne et par émission : mode de validation propre (`review_mode`, vide : celui de la fiche) et délégation « peut valider » (`can_approve`, réservée à un animateur) |
 | `audit_log` | quand, qui (identifiant et nom du moment, vides pour le serveur), action, objet, avant / après en `jsonb`. Ajout seulement : ni corbeille ni `updated_at`, un déclencheur refuse la modification, et l'effacement avant 12 mois |
 | `notification` | destinataire, type, valeurs du texte (`jsonb`), lue le, e-mail mis en file le (vide : attend le résumé) |
 | `known_device` | navigateur déjà vu pour une personne : empreinte du jeton, dernière connexion. Oublié après 400 jours |
@@ -27,14 +27,20 @@ Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à 
 ## Sons et chroniques
 | Table | Champs clés |
 |---|---|
-| `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), version retenue (`current_version_id`) dont il reprend durée, `sha256`, LUFS et crête, `azuracast_media_id` |
-| `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`, `correction`), mesures (LUFS, crête, blancs, saturation, canal muet, cible du moment), points de coupe et fondus |
+| `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), version retenue (`current_version_id`) dont il reprend durée, `sha256`, LUFS et crête |
+| `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`, `correction`), mesures (LUFS, crête, blancs, saturation, canal muet, cible du moment), points de coupe et fondus, `azuracast_media_id` (rempli à l'envoi de la version validée) |
 | `audio_upload` | envoi en cours : propriétaire, émission, nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
-| `segment` | un passage de chronique, à partir de 04c : émission, auteur, titre, texte de lancement, version retenue, statut, `valid_from` / `valid_to` |
+| `segment` | un passage de chronique : émission, auteur et personne qui l'a soumis, son, titre, texte de lancement, `due_at` UTC, `window_end`, `mode`, rendez-vous d'origine, statut, version validée, qui a décidé et quand, motif de refus, élément du plan. `valid_from` / `valid_to` à venir en 04d |
 | `segment_comment` | commentaire horodaté dans le son |
 | `montage_task` | brut, consignes, monteur, échéance, rendu |
 
-Statuts d'une chronique : `draft` → `processing` → `submitted` → `approved` → `scheduled` → `aired`. Sorties : `rejected` (motif obligatoire), `expired`, `withdrawn`. En validation directe, `submitted` devient `approved` sans intervention.
+Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : `rejected` (motif obligatoire), `withdrawn` ; `expired` viendra en 04d. En validation directe, elle naît `approved`. « Diffusée », « en partie » et « non diffusée » ne sont pas des statuts : ils sont lus sur la preuve de l'élément du plan.
+
+- `approved` : validée, pas encore au plan. Le travail `segment.send` envoie le fichier à AzuraCast puis publie l'élément, qui passe `scheduled`.
+- Changer le son ou le texte de lancement d'une chronique validée annule la validation et retire l'élément du plan. En validation directe, l'élément est remplacé quand le nouveau fichier est prêt. Changer seulement le titre ne touche à rien.
+- Changer l'heure, la tolérance ou le mode garde la validation : l'élément est retiré puis republié.
+- Une chronique retirée, commencée ou dont la fenêtre est passée sans validation ne se modifie plus.
+- Conflit (autre chronique, écran publicitaire, heure stricte) : signalé avec les heures libres proches, et confirmable. Un même son ne peut pas se chevaucher avec lui-même.
 
 ## Grille
 | Table | Champs clés |
@@ -42,7 +48,7 @@ Statuts d'une chronique : `draft` → `processing` → `submitted` → `approved
 | `week_template`, `template_slot` | semaine type : jour, heure locale, durée, émission, type (`live`, `recorded`, `music`), horloge |
 | `schedule_version` | brouillon ou publiée, auteur, date |
 | `schedule_exception` | date, remplace ou annule un créneau |
-| `segment_slot` | rendez-vous récurrent : émission, heure, tolérance, mode, son de secours |
+| `segment_slot` | rendez-vous récurrent : émission, jours, heure locale, tolérance, mode. Son de secours en 04d |
 | `rundown`, `rundown_item` | conducteur : ligne, type, durée, son, heure fixe, verrouillée, « à couper » |
 | `shift`, `absence` | planning, absences, remplacements |
 | `studio_booking` | réservation, sans chevauchement (contrainte d'exclusion) |
