@@ -5,6 +5,9 @@
     <Project Path="src/AzuraPortail.Infrastructure/AzuraPortail.Infrastructure.csproj" />
     <Project Path="src/AzuraPortail.Worker/AzuraPortail.Worker.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/AzuraCastSimulator/AzuraCastSimulator.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AzuraPortail.Api.Tests/AzuraPortail.Api.Tests.csproj" />
     <Project Path="tests/AzuraPortail.Core.Tests/AzuraPortail.Core.Tests.csproj" />

@@ -1,0 +1,332 @@
+using System.Globalization;
+using System.Text.Json;
+using AzuraPortail.Infrastructure.AzuraCast;
+
+namespace AzuraCastSimulator;
+
+/// <summary>
+/// Antenne et plugin simulés. Chaque accès rattrape d'abord le temps écoulé.
+/// Les comportements marqués ⚠️ sont des hypothèses, à vérifier aux étapes 02a à 03b.
+/// </summary>
+public sealed class SimStation
+{
+    private const int HistoryLimit = 10_000;
+
+    private readonly Lock _lock = new();
+    private readonly Dictionary<Guid, Entry> _items = [];
+    private readonly Queue<Track> _queue = new();
+    private readonly List<PluginPlay> _plays = [];
+    private Track? _current;
+    private DateTimeOffset _idleSince;
+    private DateTimeOffset _lastTick;
+    private long _historyId;
+    private int _rotation;
+    private string? _planJson;
+
+    public SimStation(SimClock clock)
+    {
+        Clock = clock;
+        _idleSince = _lastTick = clock.Now;
+    }
+
+    public SimClock Clock { get; }
+
+    public SimLibrary Library { get; } = new();
+
+    public long Revision { get; private set; }
+
+    public bool IsLive { get; private set; }
+
+    public string Streamer { get; private set; } = "";
+
+    public DateTimeOffset? LiveSince { get; private set; }
+
+    public int Listeners { get; set; } = 12;
+
+    public T Read<T>(Func<SimStation, T> read)
+    {
+        lock (_lock)
+        {
+            Tick();
+            return read(this);
+        }
+    }
+
+    public void Write(Action<SimStation> write)
+    {
+        lock (_lock)
+        {
+            Tick();
+            write(this);
+            Tick();
+        }
+    }
+
+    public (SimMedia Media, DateTimeOffset StartedAt)? Current =>
+        _current is null ? null : (_current.Media, _current.StartedAt);
+
+    public PlayPage Plays(long after, int limit)
+    {
+        List<PluginPlay> page = [.. _plays.Where(play => play.HistoryId > after).Take(limit)];
+        var cursor = page.Count > 0 ? page[^1].HistoryId : after;
+        return new PlayPage(cursor.ToString(CultureInfo.InvariantCulture), page);
+    }
+
+    public void SetLive(bool live, string streamer)
+    {
+        if (live && !IsLive)
+        {
+            // ⚠️ Un élément entamé puis coupé par le direct est perdu.
+            Finish(Clock.Now);
+            _queue.Clear();
+            LiveSince = Clock.Now;
+        }
+        else if (!live && IsLive)
+        {
+            _idleSince = Clock.Now;
+            LiveSince = null;
+        }
+
+        IsLive = live;
+        Streamer = live ? streamer : "";
+    }
+
+    public void PutPlan(BroadcastPlan plan)
+    {
+        if (plan.Version != 1 || plan.From >= plan.To || plan.Items is null)
+        {
+            throw new SimException(400, "invalid_plan", "Plan mal formé.");
+        }
+
+        var json = JsonSerializer.Serialize(plan, JsonSerializerOptions.Web);
+        if (_planJson is not null && plan.Revision <= Revision)
+        {
+            if (plan.Revision == Revision && json == _planJson)
+            {
+                return;
+            }
+
+            throw new SimException(409, AzuraCastErrors.StaleRevision, "Révision périmée.");
+        }
+
+        // Tout est contrôlé avant la première modification : l'ancien plan reste actif en cas de refus.
+        EnsureKnownMedia(plan.Items);
+        foreach (var item in plan.Items)
+        {
+            EnsureNotModified(item);
+        }
+
+        foreach (var id in _items
+            .Where(pair => !pair.Value.Started && pair.Value.Item.DueAt >= plan.From && pair.Value.Item.DueAt < plan.To)
+            .Select(pair => pair.Key)
+            .ToList())
+        {
+            _items.Remove(id);
+        }
+
+        foreach (var item in plan.Items)
+        {
+            Store(item);
+        }
+
+        Revision = plan.Revision;
+        _planJson = json;
+    }
+
+    public void PutItem(PlanItem item)
+    {
+        EnsureKnownMedia([item]);
+        EnsureNotModified(item);
+        Store(item);
+    }
+
+    public void DeleteItem(Guid id)
+    {
+        if (!_items.TryGetValue(id, out var entry))
+        {
+            throw new SimException(404, AzuraCastErrors.NotFound, "Élément inconnu.");
+        }
+
+        if (entry.Started)
+        {
+            throw new SimException(409, AzuraCastErrors.ItemStarted, "Élément déjà commencé.");
+        }
+
+        _items.Remove(id);
+    }
+
+    private void Store(PlanItem item)
+    {
+        if (!_items.TryGetValue(item.Id, out var entry) || !entry.Started)
+        {
+            _items[item.Id] = new Entry(item);
+        }
+    }
+
+    private void EnsureKnownMedia(IReadOnlyList<PlanItem> items)
+    {
+        if (items.Any(item => item?.Media is null || item.Media.Count == 0))
+        {
+            throw new SimException(400, "invalid_plan", "Élément sans média.");
+        }
+
+        List<string> unknown = [.. items.SelectMany(item => item.Media).Where(id => Library.Find(id) is null).Distinct()];
+        if (unknown.Count > 0)
+        {
+            throw new SimException(422, AzuraCastErrors.UnknownMedia, "Médias inconnus.", unknown);
+        }
+    }
+
+    private void EnsureNotModified(PlanItem item)
+    {
+        if (_items.TryGetValue(item.Id, out var entry) && entry.Started
+            && JsonSerializer.Serialize(entry.Item, JsonSerializerOptions.Web)
+                != JsonSerializer.Serialize(item, JsonSerializerOptions.Web))
+        {
+            throw new SimException(409, AzuraCastErrors.ItemStarted, "Élément déjà commencé.");
+        }
+    }
+
+    private void Tick()
+    {
+        var now = Clock.Now;
+        while (!IsLive)
+        {
+            if (_current is null)
+            {
+                Start(Next(_idleSince), _idleSince);
+                continue;
+            }
+
+            if (NextStrict(now) is var (entry, minute))
+            {
+                Finish(minute);
+                _queue.Clear();
+                Enqueue(entry);
+                Start(_queue.Dequeue(), minute);
+            }
+            else if (_current.EndsAt <= now)
+            {
+                var end = _current.EndsAt;
+                Finish(end);
+                Start(Next(end), end);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        _lastTick = now;
+    }
+
+    /// <summary>La file d'interruption n'est contrôlée qu'à chaque minute entière.</summary>
+    private (Entry Entry, DateTimeOffset Minute)? NextStrict(DateTimeOffset now)
+    {
+        if (_current is not { Strict: false } current)
+        {
+            return null;
+        }
+
+        return _items.Values
+            .Where(entry => !entry.Started && entry.Item.Mode == PlanItemMode.Strict)
+            .Select(entry => (Entry: entry, Minute: NextMinute(Latest(entry.Item.DueAt, current.StartedAt, _lastTick))))
+            .Where(found => found.Minute <= now
+                && found.Minute < current.EndsAt
+                && found.Minute < found.Entry.Item.WindowEnd)
+            .OrderBy(found => found.Minute)
+            .ThenByDescending(found => found.Entry.Item.Priority)
+            .Select(found => ((Entry, DateTimeOffset)?)found)
+            .FirstOrDefault();
+    }
+
+    private Track Next(DateTimeOffset at)
+    {
+        if (_queue.Count == 0)
+        {
+            var due = _items.Values
+                .Where(entry => !entry.Started && entry.Item.Mode == PlanItemMode.Soft
+                    && entry.Item.DueAt <= at && at <= entry.Item.WindowEnd)
+                .OrderByDescending(entry => entry.Item.Priority)
+                .ThenBy(entry => entry.Item.DueAt)
+                .FirstOrDefault();
+            if (due is not null)
+            {
+                Enqueue(due);
+            }
+        }
+
+        if (_queue.TryDequeue(out var queued))
+        {
+            return queued;
+        }
+
+        var rotation = Library.Rotation;
+        return new Track(rotation[_rotation++ % rotation.Count]);
+    }
+
+    private void Enqueue(Entry entry)
+    {
+        entry.Started = true;
+        for (var position = 0; position < entry.Item.Media.Count; position++)
+        {
+            _queue.Enqueue(new Track(Library.Find(entry.Item.Media[position])!)
+            {
+                ItemId = entry.Item.Id,
+                Position = position,
+                Strict = entry.Item.Mode == PlanItemMode.Strict,
+            });
+        }
+    }
+
+    private void Start(Track track, DateTimeOffset at) =>
+        _current = track with { StartedAt = at, EndsAt = at.AddSeconds(Math.Max(1, track.Media.Length)) };
+
+    private void Finish(DateTimeOffset at)
+    {
+        // AzuraCast ignore dans l'historique un titre identique au précédent.
+        if (_current is { } track && (_plays.Count == 0 || _plays[^1].MediaId != track.Media.UniqueId))
+        {
+            _plays.Add(new PluginPlay(
+                ++_historyId, track.ItemId, track.Position, track.Media.UniqueId,
+                track.StartedAt, at, Listeners, Live: false));
+            if (_plays.Count > HistoryLimit)
+            {
+                _plays.RemoveAt(0);
+            }
+        }
+
+        _current = null;
+        _idleSince = at;
+    }
+
+    private static DateTimeOffset Latest(DateTimeOffset a, DateTimeOffset b, DateTimeOffset c) =>
+        new[] { a, b, c }.Max();
+
+    private static DateTimeOffset NextMinute(DateTimeOffset instant)
+    {
+        var utc = instant.ToUniversalTime();
+        var excess = utc.Ticks % TimeSpan.TicksPerMinute;
+        return excess == 0 ? utc : utc.AddTicks(TimeSpan.TicksPerMinute - excess);
+    }
+
+    private sealed class Entry(PlanItem item)
+    {
+        public PlanItem Item { get; } = item;
+
+        public bool Started { get; set; }
+    }
+
+    private sealed record Track(SimMedia Media)
+    {
+        public Guid? ItemId { get; init; }
+
+        public int? Position { get; init; }
+
+        public bool Strict { get; init; }
+
+        public DateTimeOffset StartedAt { get; init; }
+
+        public DateTimeOffset EndsAt { get; init; }
+    }
+}

@@ -1,0 +1,60 @@
+namespace AzuraCastSimulator;
+
+/// <summary>Commandes du simulateur, sans authentification : poste de développement seulement.</summary>
+public static class ControlApi
+{
+    public static void MapControlApi(this IEndpointRouteBuilder routes)
+    {
+        var group = routes.MapGroup("/_sim");
+
+        group.MapGet("/state", (SimStation station, SimFailure failure) => station.Read(s => new
+        {
+            now = s.Clock.Now,
+            speed = s.Clock.Speed,
+            live = s.IsLive,
+            revision = s.Revision,
+            current = s.Current?.Media.Path,
+            failure = failure.Status,
+        }));
+
+        group.MapPost("/clock", (ClockCommand command, SimStation station) =>
+        {
+            if (command.Speed is < 0 or > 1000 || command.AdvanceSeconds is < 0 or > 604_800)
+            {
+                return Results.BadRequest();
+            }
+
+            station.Write(s =>
+            {
+                s.Clock.Speed = command.Speed ?? s.Clock.Speed;
+                s.Clock.Advance(TimeSpan.FromSeconds(command.AdvanceSeconds ?? 0));
+            });
+            return Results.NoContent();
+        });
+
+        group.MapPost("/live", (LiveCommand command, SimStation station) =>
+        {
+            station.Write(s => s.SetLive(command.Live, command.Streamer ?? "Studio"));
+            return Results.NoContent();
+        });
+
+        group.MapPost("/media", (MediaCommand command, SimStation station) =>
+            station.Read(s => s.Library.Add(command.Path, command.LengthSeconds)));
+
+        // Panne : « status » nul et « delaySeconds » nul rétablissent le service.
+        group.MapPost("/failure", (FailureCommand command, SimFailure failure) =>
+        {
+            failure.Status = command.Status;
+            failure.Delay = TimeSpan.FromSeconds(command.DelaySeconds ?? 0);
+            return Results.NoContent();
+        });
+    }
+
+    private sealed record ClockCommand(double? Speed, double? AdvanceSeconds);
+
+    private sealed record LiveCommand(bool Live, string? Streamer);
+
+    private sealed record MediaCommand(string Path, double LengthSeconds);
+
+    private sealed record FailureCommand(int? Status, double? DelaySeconds);
+}
