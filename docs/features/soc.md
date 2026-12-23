@@ -15,6 +15,7 @@
   - ✅ Un nouvel admin sans OTP n'accède à aucune route d'administration, même en appelant l'API directement.
   - ✅ Un code réutilisé dans la même minute est refusé.
   - ✅ Le seul admin qui perd son téléphone retrouve l'accès depuis le serveur, et l'opération est journalisée.
+  - État après 01e : complet, sauf le bouton de réinitialisation d'un autre compte, qui arrive avec l'écran des comptes (01c). D'ici là : `DELETE /api/users/{id}/otp` ou `reset-otp` sur le serveur.
 - **THE-01** (Cx 2) **Identité de la station** : nom, slogan, fuseau, langue.
 - **THE-02** (Cx 2) **Logo** : versions claire et sombre, icône d'onglet générée. PNG ou WebP, 2 Mo au plus, réencodé.
 - **THE-03** (Cx 3) **Couleurs et apparence** : deux couleurs, nuances calculées selon `UI.md`, clair / sombre / automatique, arrondis, densité, aperçu en direct, retour aux valeurs d'origine.

@@ -7,10 +7,10 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 |---|---|
 | `station` | nom, slogan, fuseau, langue, `theme` (jsonb), logos. Une seule ligne en V1, clé étrangère présente partout (ADR-9) |
 | `app_user` | e-mail unique hors corbeille, en minuscules, nom, mot de passe haché (nul avant l'invitation acceptée), actif, dernière connexion, résumé quotidien des e-mails |
-| `user_session` | session de 12 h : empreinte du jeton, expiration, révocation. Effacée la nuit après expiration |
+| `user_session` | session de 12 h : empreinte du jeton, expiration, révocation, second facteur franchi le (vide : code attendu), dernier code saisi le. Effacée la nuit après expiration |
 | `user_invitation` | lien à usage unique de 48 h : empreinte du jeton, expiration. Un seul par personne, effacé dès qu'il sert |
-| `user_otp`, `recovery_code` | secret TOTP chiffré, date d'activation, dernier pas utilisé ; codes de secours hachés |
-| `trusted_device` | appareil de confiance : empreinte, expiration, révocation |
+| `user_otp`, `recovery_code` | secret TOTP chiffré, secret proposé pas encore confirmé, date d'activation, dernier pas utilisé, échecs et fin de blocage ; codes de secours hachés, effacés dès qu'ils servent |
+| `trusted_device` | appareil de confiance : empreinte, nom du navigateur, expiration. Effacé à la révocation |
 | `role_grant` | utilisateur, rôle, `show_id` facultatif (nul = toute la station, toujours nul pour un admin). Effacé pour de bon au retrait, l'historique va dans `audit_log` |
 | `show` | émission : nom, couleur. À venir en 04c : description, `review_mode` (`direct`, `review`) |
 | `show_member_policy` | exception de validation par personne et par émission |

@@ -21,6 +21,7 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-17 : Sessions et mots de passe** · acceptée · Session en base avec jeton opaque, sans ASP.NET Identity ni JWT. Argon2id par NSec.Cryptography (MIT, libsodium ISC). · Un droit retiré s'applique à la requête suivante ; .NET ne fournit pas Argon2id.
 - **ADR-18 : Premier admin à l'installation** · acceptée · Créé par la commande `create-admin`, appelée par le script d'installation, jamais par une page web. · Demande du responsable produit ; aucune fenêtre pendant laquelle un inconnu pourrait prendre le portail.
 - **ADR-19 : E-mails** · acceptée · Envoyés par le worker depuis la file, par MailKit (MIT, MimeKit MIT), contenu chiffré avec une clé hors base. Le lien d'invitation reste montré à l'admin. · Le `SmtpClient` de .NET est déconseillé et ignore le TLS implicite ; un SMTP en panne ne doit rien bloquer ; les jetons ne sont jamais en clair dans la base.
+- **ADR-20 : Codes OTP** · acceptée · TOTP écrit dans le projet (RFC 6238, testé sur ses vecteurs), sans paquet .NET. Un code ouvre les actions sensibles pendant 10 min dans la session. QR code dessiné dans le navigateur par `qrcode-generator` (MIT, sans dépendance). · Un code par action imposerait jusqu'à 30 s d'attente, puisqu'il ne sert qu'une fois ; le secret ne part chez aucun tiers.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |
