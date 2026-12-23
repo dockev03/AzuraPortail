@@ -8,6 +8,7 @@ using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Notifications;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
+using AzuraPortail.Core.Segments;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Notifications;
@@ -33,6 +34,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<AudioVersion> AudioVersions => Set<AudioVersion>();
 
     public DbSet<AudioUpload> AudioUploads => Set<AudioUpload>();
+
+    public DbSet<Segment> Segments => Set<Segment>();
+
+    public DbSet<SegmentSlot> SegmentSlots => Set<SegmentSlot>();
+
+    public DbSet<ShowMemberPolicy> ShowMemberPolicies => Set<ShowMemberPolicy>();
 
     public DbSet<AppUser> Users => Set<AppUser>();
 
@@ -129,11 +136,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             show.Property(s => s.Name).HasMaxLength(200);
             show.Property(s => s.Kind).HasMaxLength(16).HasDefaultValue(ShowKind.Program);
             show.Property(s => s.IsActive).HasDefaultValue(true).HasSentinel(true);
+            show.Property(s => s.Description).HasMaxLength(2000);
+            show.Property(s => s.ReviewMode).HasMaxLength(16).HasDefaultValue(ReviewMode.Review);
             show.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
             show.HasQueryFilter(s => s.DeletedAt == null);
         });
 
         ConfigureAudio(modelBuilder);
+        ConfigureSegments(modelBuilder);
         ConfigureAccounts(modelBuilder);
         ConfigureOtp(modelBuilder);
         ConfigureNotifications(modelBuilder);
@@ -344,7 +354,6 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             asset.Property(a => a.Status).HasMaxLength(16);
             asset.Property(a => a.Rejection).HasMaxLength(32);
             asset.Property(a => a.Sha256).HasMaxLength(64);
-            asset.Property(a => a.AzuracastMediaId).HasMaxLength(64);
             asset.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId).OnDelete(DeleteBehavior.Restrict);
             asset.HasOne<AppUser>().WithMany().HasForeignKey(a => a.OwnerId).OnDelete(DeleteBehavior.Restrict);
             asset.HasOne<Show>().WithMany().HasForeignKey(a => a.ShowId).OnDelete(DeleteBehavior.Restrict);
@@ -365,6 +374,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             version.Property(v => v.Sha256).HasMaxLength(64);
             version.Property(v => v.SilentChannel).HasMaxLength(8);
             version.Property(v => v.Edits).HasColumnType("jsonb");
+            version.Property(v => v.AzuracastMediaId).HasMaxLength(64);
             version.HasIndex(v => new { v.AssetId, v.Number }).IsUnique();
         });
 
@@ -377,6 +387,61 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             upload.HasOne<AppUser>().WithMany().HasForeignKey(u => u.OwnerId).OnDelete(DeleteBehavior.Cascade);
             upload.HasOne<Show>().WithMany().HasForeignKey(u => u.ShowId).OnDelete(DeleteBehavior.Cascade);
             upload.HasIndex(u => new { u.OwnerId, u.ShowId, u.Fingerprint });
+        });
+    }
+
+    private static void ConfigureSegments(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Segment>(segment =>
+        {
+            segment.ToTable("segment", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_segment_status", "status IN ('submitted', 'approved', 'scheduled', 'rejected', 'withdrawn')");
+                table.HasCheckConstraint("ck_segment_mode", "mode IN ('soft', 'strict')");
+                table.HasCheckConstraint("ck_segment_window", "window_end >= due_at");
+            });
+            segment.Property(s => s.Title).HasMaxLength(AudioRules.MaxTitleLength);
+            segment.Property(s => s.Intro).HasMaxLength(SegmentRules.MaxIntroLength);
+            segment.Property(s => s.RejectionReason).HasMaxLength(SegmentRules.MaxReasonLength);
+            segment.Property(s => s.Mode).HasMaxLength(16);
+            segment.Property(s => s.Status).HasMaxLength(16);
+            segment.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            segment.HasOne<Show>().WithMany().HasForeignKey(s => s.ShowId).OnDelete(DeleteBehavior.Restrict);
+            segment.HasOne<AppUser>().WithMany().HasForeignKey(s => s.AuthorId).OnDelete(DeleteBehavior.Restrict);
+            segment.HasOne<AudioAsset>().WithMany().HasForeignKey(s => s.AudioAssetId)
+                .OnDelete(DeleteBehavior.Restrict);
+            segment.HasOne<AudioVersion>().WithMany().HasForeignKey(s => s.ApprovedVersionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            segment.HasOne<SegmentSlot>().WithMany().HasForeignKey(s => s.SlotId).OnDelete(DeleteBehavior.Restrict);
+            segment.HasOne<PlayoutItem>().WithMany().HasForeignKey(s => s.PlayoutItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+            segment.HasIndex(s => new { s.StationId, s.DueAt });
+            segment.HasQueryFilter(s => s.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<SegmentSlot>(slot =>
+        {
+            slot.ToTable("segment_slot", table =>
+            {
+                table.HasCheckConstraint("ck_segment_slot_mode", "mode IN ('soft', 'strict')");
+                table.HasCheckConstraint("ck_segment_slot_days", "days BETWEEN 1 AND 127");
+            });
+            slot.Property(s => s.Mode).HasMaxLength(16);
+            slot.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            slot.HasOne<Show>().WithMany().HasForeignKey(s => s.ShowId).OnDelete(DeleteBehavior.Restrict);
+            slot.HasQueryFilter(s => s.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<ShowMemberPolicy>(policy =>
+        {
+            policy.ToTable("show_member_policy", table => table.HasCheckConstraint(
+                "ck_show_member_policy_mode", "review_mode IN ('direct', 'review')"));
+            policy.Property(p => p.ReviewMode).HasMaxLength(16);
+            policy.HasOne<Station>().WithMany().HasForeignKey(p => p.StationId).OnDelete(DeleteBehavior.Restrict);
+            policy.HasOne<Show>().WithMany().HasForeignKey(p => p.ShowId).OnDelete(DeleteBehavior.Cascade);
+            policy.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+            policy.HasIndex(p => new { p.ShowId, p.UserId }).IsUnique();
         });
     }
 

@@ -5,7 +5,13 @@
   import { bars, duration } from '#lib/audio.ts';
   import { t } from '#lib/i18n/index.ts';
 
-  let { sound, version }: { sound: Sound; version: SoundVersion } = $props();
+  let {
+    sound,
+    version
+  }: {
+    sound: Pick<Sound, 'id' | 'title'>;
+    version: Pick<SoundVersion, 'id' | 'peaks' | 'durationMs'>;
+  } = $props();
 
   let time = $state(0);
   let paused = $state(true);

@@ -17,6 +17,13 @@ public static class NativeApi
                 ? Results.Json(Media(found))
                 : Results.Json(Error(404, "Record not found"), statusCode: 404)));
 
+        group.MapPut("/file/{id:int}", (int id, Tags body, SimStation station) =>
+        {
+            var found = false;
+            station.Write(s => found = s.Library.SetTags(id, body.Title, body.Artist));
+            return found ? Results.Json(Created) : Results.Json(Error(404, "Record not found"), statusCode: 404);
+        });
+
         group.MapGet("/files/list", (string currentDirectory, SimStation station) => station.Read(s =>
             s.Library.List(currentDirectory)
                 .Select(entry => new
@@ -115,6 +122,8 @@ public static class NativeApi
             is_online = true,
         };
     }
+
+    private sealed record Tags(string Title, string Artist);
 
     private sealed record MakeDirectory(string? CurrentDirectory, string? Name);
 }

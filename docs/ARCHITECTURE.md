@@ -94,6 +94,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 |---|---|
 | Analyse d'un son | À la demande, 2 en parallèle |
 | Sons (`audio.maintenance`) : envois abandonnés, alerte disque | Nuit, 3h55 |
+| Envoi des chroniques validées (`segment.send`) : fichier vers AzuraCast, puis publication au plan dès que sa fenêtre est ouverte | 15 s |
 | Envoi du plan (`plan.push`) | À chaque changement, au moins toutes les 5 min ; nouvel essai toutes les 30 s après un échec |
 | Jugement des éléments (`plan.settle`) | 30 s |
 | État du direct (`live.watch`) | 15 s |

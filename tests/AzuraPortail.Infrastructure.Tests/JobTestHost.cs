@@ -2,6 +2,7 @@ using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
+using AzuraPortail.Infrastructure.Segments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -57,10 +58,10 @@ internal sealed class JobTestHost : IAsyncDisposable
         var registered = services.Where(d => d.ImplementationInstance is PeriodicJob)
             .Select(d => (PeriodicJob)d.ImplementationInstance!).ToList();
 
-        // Les essais de tâches périodiques comptent leurs propres travaux : la collecte et le plan ont les leurs.
+        // Les essais de tâches périodiques comptent leurs propres travaux : la collecte, le plan et les chroniques ont les leurs.
         services.RemoveAll<PeriodicJob>();
         foreach (var job in registered.Where(job => job.Type is not (
-            PlayCollector.Type or PlanPusher.Type or PlanSettler.Type or LiveMonitor.Type)))
+            PlayCollector.Type or PlanPusher.Type or PlanSettler.Type or LiveMonitor.Type or SendSegments.Type)))
         {
             services.AddSingleton(job);
         }

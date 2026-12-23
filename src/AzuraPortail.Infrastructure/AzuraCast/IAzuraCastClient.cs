@@ -9,6 +9,9 @@ public interface IAzuraCastClient
 
     Task<AzuraCastMedia> GetFileAsync(int id, CancellationToken cancellationToken);
 
+    /// <summary>Titre et artiste d'un son envoyé par le portail.</summary>
+    Task SetTagsAsync(int id, string title, string artist, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<AzuraCastEntry>> ListDirectoryAsync(string directory, CancellationToken cancellationToken);
 
     /// <summary>Crée <paramref name="name"/> dans <paramref name="parent"/> (vide : la racine).</summary>

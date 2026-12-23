@@ -213,11 +213,31 @@ export interface Show {
   canDeposit: boolean;
   /** Durée attendue d'un son, en secondes. */
   expectedSeconds: number | null;
+  description: string | null;
+  reviewMode: ReviewMode;
+  canPlaceStrict: boolean;
 }
+
+export type ReviewMode = 'direct' | 'review';
 
 export const shows = () => request<Show[]>('GET', '/api/shows');
 
-export type ShowSheet = Pick<Show, 'name' | 'kind' | 'isActive' | 'expectedSeconds'>;
+export type ShowSheet = Pick<
+  Show,
+  'name' | 'kind' | 'isActive' | 'expectedSeconds' | 'description' | 'reviewMode'
+>;
+
+/** Exception de validation d'une personne. */
+export interface Policy {
+  userId: string;
+  reviewMode: ReviewMode | null;
+  canApprove: boolean;
+}
+
+export const policies = (id: string) => request<Policy[]>('GET', `/api/shows/${id}/policies`);
+
+export const setPolicies = (id: string, list: Policy[]) =>
+  request<void>('PUT', `/api/shows/${id}/policies`, { policies: list });
 
 export const createShow = (sheet: ShowSheet) => request<Show>('POST', '/api/shows', sheet);
 
@@ -309,3 +329,103 @@ export const createDevice = (name: string, kind: DeviceKind) =>
   request<{ id: string; code: string }>('POST', '/api/devices', { name, kind });
 
 export const revokeDevice = (id: string) => request<void>('DELETE', `/api/devices/${id}`);
+
+export type PlayMode = 'soft' | 'strict';
+
+export interface Segment {
+  id: string;
+  showId: string;
+  show: string;
+  title: string;
+  intro: string | null;
+  author: string;
+  soundId: string;
+  /** Version à écouter. */
+  versionId: string | null;
+  durationMs: number | null;
+  peaks: string | null;
+  /** Heure de la station. */
+  date: string;
+  time: string;
+  mode: PlayMode;
+  toleranceMinutes: number;
+  slotId: string | null;
+  status: 'submitted' | 'approved' | 'scheduled' | 'rejected' | 'withdrawn';
+  outcome: 'aired' | 'partial' | 'missed' | 'not_sent' | null;
+  rejectionReason: string | null;
+  canApprove: boolean;
+  canEdit: boolean;
+}
+
+export interface Placement {
+  showId: string;
+  soundId: string;
+  date: string;
+  time: string;
+  mode: PlayMode;
+  slotId: string | null;
+  toleranceMinutes: number;
+  title: string | null;
+  intro: string | null;
+  acceptConflict: boolean;
+}
+
+export interface LocalTime {
+  date: string;
+  time: string;
+}
+
+export interface PlacementCheck extends LocalTime {
+  /** L'heure demandée n'existe pas ce jour-là. */
+  shifted: boolean;
+  /** Elle existe deux fois. */
+  repeated: boolean;
+  conflicts: (LocalTime & { label: string; durationMs: number })[];
+  freeTimes: LocalTime[];
+}
+
+export interface Slot {
+  id: string;
+  showId: string;
+  days: Weekday[];
+  time: string;
+  toleranceMinutes: number;
+  mode: PlayMode;
+  /** Prochaines dates. */
+  next: string[];
+}
+
+export type Weekday =
+  'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
+
+export const segments = () => request<Segment[]>('GET', '/api/segments');
+
+export const checkPlacement = (placement: Placement, segmentId?: string) =>
+  request<PlacementCheck>(
+    'POST',
+    `/api/segments/check${segmentId ? `?segmentId=${segmentId}` : ''}`,
+    placement
+  );
+
+export const savePlacement = (placement: Placement, segmentId?: string) =>
+  segmentId
+    ? request<void>('PUT', `/api/segments/${segmentId}`, placement)
+    : request<void>('POST', '/api/segments', placement);
+
+export const approveSegment = (id: string, versionId: string) =>
+  request<void>('POST', `/api/segments/${id}/approve`, { versionId });
+
+export const rejectSegment = (id: string, reason: string) =>
+  request<void>('POST', `/api/segments/${id}/reject`, { reason });
+
+export const withdrawSegment = (id: string) =>
+  request<void>('POST', `/api/segments/${id}/withdraw`);
+
+export const slots = () => request<Slot[]>('GET', '/api/slots');
+
+export const createSlot = (
+  showId: string,
+  slot: Pick<Slot, 'days' | 'time' | 'toleranceMinutes' | 'mode'>
+) => request<void>('POST', `/api/shows/${showId}/slots`, slot);
+
+export const removeSlot = (id: string) => request<void>('DELETE', `/api/slots/${id}`);

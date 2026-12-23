@@ -71,9 +71,6 @@ public sealed class AudioAsset : StationEntity
     /// <summary>Crête vraie, en dBTP.</summary>
     public double? PeakDb { get; set; }
 
-    /// <summary>Identifiant unique AzuraCast, une fois le son envoyé.</summary>
-    public string? AzuracastMediaId { get; set; }
-
     public List<AudioVersion> Versions { get; } = [];
 
     public void Retain(AudioVersion version)
@@ -134,6 +131,9 @@ public sealed class AudioVersion : Entity
 
     /// <summary>Points de coupe et fondus en JSON, à partir de l'étape 09b.</summary>
     public string? Edits { get; set; }
+
+    /// <summary>Identifiant unique AzuraCast, une fois ce fichier envoyé.</summary>
+    public string? AzuracastMediaId { get; set; }
 
     public void Apply(AudioMeasure measure, double targetLufs)
     {

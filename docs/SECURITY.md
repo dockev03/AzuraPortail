@@ -23,6 +23,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - « Ses émissions » : l'action vise une émission précise. Un rôle donné pour toute la station couvre toutes les émissions.
 - Case conditionnelle (tâche confiée, délégation, ses passages, extraits) : refusée tant que la route n'a pas vérifié la condition.
 - Le rôle admin vaut toujours pour toute la station.
+- Délégation de validation : case « peut valider » d'un animateur sur une fiche (`show_member_policy`), réglée par un admin avec un code récent.
+- Personne ne valide son son (auteur, personne qui l'a placé ou propriétaire du fichier), admin excepté, et c'est journalisé. Les rendez-vous récurrents et le mode strict sont réservés aux responsables d'antenne et aux admins.
 - Chaque route déclare sa règle d'accès. Une route sans règle est refusée à tous, et un test échoue.
 
 ## Comptes et sessions

@@ -188,6 +188,16 @@ label.check {
   gap: 0.5rem;
 }
 
+textarea {
+  box-sizing: border-box;
+  padding: 0.5em 1em;
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-block);
+  background: var(--surface-1);
+  color: var(--text);
+  font: inherit;
+}
+
 input,
 select,
 button,

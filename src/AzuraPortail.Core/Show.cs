@@ -21,6 +21,11 @@ public sealed class Show : StationEntity
 
     /// <summary>Durée attendue d'un son. Un écart est signalé, jamais refusé.</summary>
     public int? ExpectedSeconds { get; set; }
+
+    public string? Description { get; set; }
+
+    /// <summary>Validation directe ou par un responsable (<see cref="Segments.ReviewMode"/>).</summary>
+    public string ReviewMode { get; set; } = Segments.ReviewMode.Review;
 }
 
 /// <summary>Image d'une émission, réencodée par le serveur. Remplacée ou effacée pour de bon.</summary>

@@ -5,6 +5,7 @@ export interface NavItem {
   path:
     | '/'
     | '/sounds'
+    | '/segments'
     | '/notifications'
     | '/security'
     | '/accounts'
@@ -21,6 +22,7 @@ const home: NavItem = { path: '/', label: 'nav.home' };
 const inbox: NavItem = { path: '/notifications', label: 'home.notifications' };
 const security: NavItem = { path: '/security', label: 'home.security', short: 'nav.security' };
 const sounds: NavItem = { path: '/sounds', label: 'sounds.heading' };
+const segments: NavItem = { path: '/segments', label: 'segments.heading' };
 const admin: NavItem[] = [
   { path: '/accounts', label: 'accounts.heading' },
   { path: '/shows', label: 'shows.heading' },
@@ -43,7 +45,7 @@ export function navItems(session: Session): NavItem[] {
   if (session.otpSetupRequired) return [home, security];
   return [
     home,
-    ...(hasSounds(session) ? [sounds] : []),
+    ...(hasSounds(session) ? [sounds, segments] : []),
     inbox,
     security,
     ...(isAdmin(session) ? admin : [])

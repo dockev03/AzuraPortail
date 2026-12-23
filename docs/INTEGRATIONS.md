@@ -48,7 +48,7 @@ Confirmé sur une vraie instance : une heure stricte n'interrompt pas un autre �
 Image `ghcr.io/azuracast/azuracast:0.24.3`, publiée sur `127.0.0.1:8080`. Après le premier démarrage : créer l'administrateur par `/setup/register`, une clé API et une station par l'API d'administration. Plugin copié dans `/var/azuracast/www/plugins/azuraportail`, puis `azuracast:setup:migrate`, vider `www_tmp/app_routes.cache.php`, redémarrer `php-fpm`. Contrôle : `plugin/azuraportail/tests/smoke.sh`. Pour les essais, des sons de 20 s générés avec `ffmpeg` et copiés dans le dossier `media` de la station, puis `azuracast:media:sync` et rattachement aux playlists par `PUT /file/{id}`. Direct : activer `enable_streamers`, créer un DJ, port d'entrée 8005 et point de montage `/` ; `ffmpeg` ne sait pas envoyer sur `/` : ouvrir une connexion TCP vers le port 8005, envoyer `SOURCE / HTTP/1.0` avec `Authorization: Basic` et `Content-Type: audio/mpeg`, puis y recopier la sortie MP3 de `ffmpeg -re`.
 
 ## Volume : qui corrige quoi
-Lu dans les sources d'AzuraCast 0.24.3, de Liquidsoap 2.4.7 et d'AntennaLive le 23/12/2026, **pas encore mesuré à l'antenne**.
+Lu dans les sources d'AzuraCast 0.24.3, de Liquidsoap 2.4.7 et d'AntennaLive, puis mesuré sur le flux d'une instance 0.24.3 le 23/12/2026 (tableau plus bas).
 
 | Réglage | Effet | Cible du portail |
 |---|---|---|
@@ -60,7 +60,21 @@ Lu dans les sources d'AzuraCast 0.24.3, de Liquidsoap 2.4.7 et d'AntennaLive le 
 | AntennaLive | Gain à la lecture vers -18 par défaut, sur sa propre mesure | Sans effet |
 
 - Le portail répare le fichier une fois, AzuraCast traite tout le flux : les deux se cumulent, mais le volume n'est pas corrigé deux fois si les cibles concordent.
-- AutoCue et Master_me ensemble : le gain d'AutoCue (+2 dB sur un son à -16) peut porter la crête au-dessus de 0 dB avant Master_me. Liquidsoap calcule en virgule flottante, donc sans écrêter à ce stade ⚠️ (à écouter en 04c).
+- AutoCue et Master_me ensemble : le gain d'AutoCue (+2 dB sur un son à -16) peut porter la crête au-dessus de 0 dB avant Master_me. Liquidsoap calcule en virgule flottante, donc sans écrêter à ce stade.
+
+### Mesure sur le flux (04c)
+Voix de synthèse corrigée par le portail (-16,0 LUFS, -1,3 dBTP), envoyée en heure stricte par le plugin au milieu d'une musique d'essai à -11 LUFS. MP3 du flux mesuré avec `ebur128`.
+
+| Réglage | Voix | Musique | Écart | Avec `liq_amplify` = +2 dB |
+|---|---|---|---|---|
+| Sans traitement | -15,9 | -11,4 | -4,5 | sans objet |
+| AutoCue | -16,3 | -14,3 | **-2,0** | -14,3, écart nul, crête -0,2 dBTP |
+| Master_me (-16) | -17,6 | -16,2 | -1,4 | sans objet |
+| AutoCue et Master_me | -16,9 | -16,2 | -0,7 | -16,3, écart -0,1, crête -1,3 dBTP |
+
+- **AutoCue n'applique aucun gain aux sons du plan** ⚠️ : le plugin les annote `azuracast_autocue` (ADR-25) sans `liq_amplify`, et Liquidsoap ne calcule alors rien. La cible -14 du tableau ci-dessus n'est donc pas atteinte tant que le plugin n'ajoute pas ce gain. Correction à décider : annoter `liq_amplify` quand AutoCue est actif sur la station.
+- Musique et voix de synthèse : les écarts sont indicatifs, l'écoute sur la station reste à faire.
+- Envoi vérifié sur la même instance : le dépôt sous `portail/` crée le dossier, `PUT /api/station/{id}/file/{id}` pose titre et artiste. Un gain manuel se règle par `extra_metadata.amplify`, pas par `amplify`.
 
 ## AzuraCast : plugin
 Contrat : [api/plugin-azuracast.md](api/plugin-azuracast.md). Points d'extension constatés : `BuildRoutes`, `BuildPermissions`, `BuildQueue`, `BuildDoctrineMappingPaths`, `BuildMigrationConfigurationArray`, `GetSyncTasks`.
@@ -68,7 +82,7 @@ Contrat : [api/plugin-azuracast.md](api/plugin-azuracast.md). Points d'extension
 - **Interface** : aucun mécanisme trouvé pour ajouter un écran au frontend d'AzuraCast. Tous les écrans sont dans le portail.
 - **Heure stricte** : envoyée par une tâche du plugin, sans playlist technique (ADR-26). Celle d'AzuraCast, `QueueInterruptingTracks`, passe chaque minute, mais s'arrête aussitôt si la station n'a **aucune playlist jouable avec l'option d'interruption**. Vérifié sur la 0.24.3 : une playlist de **chansons**, type **avancé** (`custom`), option `interrupt`, avec **au moins un son**, suffit et n'est jamais choisie par l'AutoDJ. Vide, elle ne compte pas ; la source « demandes » perd l'option d'interruption.
 - **Historique** : les titres des playlists en mode jingle sont marqués non visibles. Ne pas s'appuyer sur les vues publiques pour prouver un passage.
-- **Titre identique deux fois de suite** (titre et artiste, même si le fichier diffère) : AzuraCast l'ignore dans l'historique. Le placement interdit donc deux occurrences consécutives, et le portail donne un titre propre à chaque son envoyé.
+- **Titre identique deux fois de suite** (titre et artiste, même si le fichier diffère) : AzuraCast l'ignore dans l'historique. Le placement refuse qu'un même son se chevauche, le plugin attend un autre titre avant de l'insérer à nouveau, et le portail donne un titre propre à chaque son envoyé (titre du son et date de dépôt).
 
 ## AntennaLive (étapes 🔗)
 Contrat : [api/studio-v1.md](api/studio-v1.md). **AntennaLive appelle le portail** en HTTPS public.

@@ -99,6 +99,7 @@ public sealed class PlayoutPlan(
             Title = Cut(sound.Title, PlayoutRules.MaxTitleLength),
             Artist = sound.Artist is null ? null : Cut(sound.Artist, PlayoutRules.MaxTitleLength),
             DurationMs = (int)sound.Duration.TotalMilliseconds,
+            AudioVersionId = sound.AudioVersionId,
         }));
     }
 

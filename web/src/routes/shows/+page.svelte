@@ -5,6 +5,10 @@
   import { page } from '$app/state';
   import {
     createShow,
+    policies,
+    setPolicies,
+    type Policy,
+    type ReviewMode,
     removeShowImage,
     setMembers,
     setShowImage,
@@ -34,6 +38,11 @@
     kind: ShowKind;
     isActive: boolean;
     expectedSeconds: number | null;
+    description: string;
+    reviewMode: ReviewMode;
+    /** Nul tant que la fiche n'est pas lue. */
+    policies: Policy[];
+    policiesChanged: boolean;
     image: string | null;
     file?: File;
     removeImage: boolean;
@@ -53,12 +62,40 @@
       kind: show?.kind ?? filter ?? 'segment',
       isActive: show?.isActive ?? true,
       expectedSeconds: show?.expectedSeconds ?? null,
+      description: show?.description ?? '',
+      reviewMode: show?.reviewMode ?? 'review',
+      policies: [],
+      policiesChanged: false,
       image: show?.image ?? null,
       removeImage: false,
       members: [...(show?.members ?? [])],
       membersChanged: false
     };
+    if (show) {
+      void actions.run(async () => {
+        const list = await policies(show.id);
+        if (form?.id === show.id) form.policies = list;
+      });
+    }
   }
+
+  const policy = (userId: string): Policy =>
+    form?.policies.find((p) => p.userId === userId) ?? {
+      userId,
+      reviewMode: null,
+      canApprove: false
+    };
+
+  function setPolicy(userId: string, change: Partial<Policy>) {
+    const next = { ...policy(userId), ...change };
+    form!.policies = [...form!.policies.filter((p) => p.userId !== userId), next];
+    form!.policiesChanged = true;
+  }
+
+  // Une ligne par personne de la fiche.
+  const people = $derived(
+    data.accounts.filter((account) => form?.members.some((m) => m.userId === account.id))
+  );
 
   const has = (userId: string, role: MemberRole) =>
     !!form?.members.some((m) => m.userId === userId && m.role === role);
@@ -77,13 +114,16 @@
         name: current.name,
         kind: current.kind,
         isActive: current.isActive,
-        expectedSeconds: current.expectedSeconds ?? null
+        expectedSeconds: current.expectedSeconds ?? null,
+        description: current.description.trim() || null,
+        reviewMode: current.reviewMode
       };
       if (current.id) await updateShow(current.id, sheet);
       else current.id = (await createShow(sheet)).id;
       if (current.file) await setShowImage(current.id, current.file);
       else if (current.removeImage) await removeShowImage(current.id);
       if (current.membersChanged) await setMembers(current.id, current.members);
+      if (current.policiesChanged) await setPolicies(current.id, current.policies);
       form = undefined;
       await invalidateAll();
     }, t('shows.saved'));
@@ -146,6 +186,19 @@
       </div>
 
       <label>
+        {t('shows.description')}
+        <textarea rows="2" maxlength="2000" bind:value={form.description}></textarea>
+      </label>
+
+      <label>
+        {t('shows.review')}
+        <select bind:value={form.reviewMode}>
+          <option value="review">{t('shows.review_review')}</option>
+          <option value="direct">{t('shows.review_direct')}</option>
+        </select>
+      </label>
+
+      <label>
         {t('shows.expected')}
         <input type="number" min="1" max="10800" bind:value={form.expectedSeconds} />
         <small class="muted">{t('shows.expected_hint')}</small>
@@ -188,6 +241,40 @@
           <p>{t('shows.no_account')}</p>
         {/each}
       </fieldset>
+
+      {#if people.length > 0}
+        <fieldset>
+          <legend>{t('shows.policies')}</legend>
+          {#each people as account (account.id)}
+            <div class="row member">
+              <span>{account.name}</span>
+              <select
+                aria-label={t('shows.policy_mode').replace('{name}', () => account.name)}
+                value={policy(account.id).reviewMode ?? ''}
+                onchange={(event) =>
+                  setPolicy(account.id, {
+                    reviewMode: (event.currentTarget.value || null) as ReviewMode | null
+                  })}
+              >
+                <option value="">{t('shows.policy_default')}</option>
+                <option value="review">{t('shows.review_review')}</option>
+                <option value="direct">{t('shows.review_direct')}</option>
+              </select>
+              {#if has(account.id, 'host')}
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    checked={policy(account.id).canApprove}
+                    onchange={(event) =>
+                      setPolicy(account.id, { canApprove: event.currentTarget.checked })}
+                  />
+                  {t('shows.can_approve')}
+                </label>
+              {/if}
+            </div>
+          {/each}
+        </fieldset>
+      {/if}
 
       <div class="row">
         <button disabled={actions.busy}>{t('common.save')}</button>

@@ -11,6 +11,7 @@ using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
 using AzuraPortail.Infrastructure.Security;
+using AzuraPortail.Infrastructure.Segments;
 using AzuraPortail.Infrastructure.Shows;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -62,7 +63,24 @@ public static class DependencyInjection
         services.AddPlayout();
         services.AddAudio();
         services.AddScoped<ShowSheets>();
+        services.AddSegments();
         return services;
+    }
+
+    private static void AddSegments(this IServiceCollection services)
+    {
+        services.AddScoped<SegmentService>();
+        foreach (var type in new[]
+        {
+            NotificationType.SegmentSubmitted, NotificationType.SegmentApproved, NotificationType.SegmentRejected,
+            NotificationType.SegmentWithdrawn, NotificationType.SegmentInvalidated,
+        })
+        {
+            services.AddSingleton(NotificationType.FromTexts(type));
+        }
+
+        services.AddJobHandler<SendSegments>(SendSegments.Type);
+        services.AddSingleton(PeriodicJob.Every(SendSegments.Type, SendSegments.Interval));
     }
 
     private static void AddAudio(this IServiceCollection services)

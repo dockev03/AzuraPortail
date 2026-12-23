@@ -1,0 +1,130 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using AzuraPortail.Api.Tests.Accounts;
+using AzuraPortail.Core;
+using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Audio;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace AzuraPortail.Api.Tests;
+
+/// <summary>Droits et forme des routes des chroniques. Le comportement est testé avec le moteur.</summary>
+public sealed class SegmentRouteTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_segment_is_placed_seen_and_approved_by_the_right_people()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var show = await host.AddShowAsync("Météo");
+        var other = await host.AddShowAsync("Nocturne");
+        var author = await host.AddUserAsync("auteur@example.test", otp: false, new Grant(Role.Contributor, show));
+        await host.AddUserAsync("ailleurs@example.test", otp: false, new Grant(Role.Contributor, other));
+        await host.AddUserAsync("resp@example.test", otp: true, new Grant(Role.StationManager, null));
+        var sound = await SoundAsync(host, show, author);
+        var client = await host.SignInAsync("auteur@example.test");
+        var stranger = await host.SignInAsync("ailleurs@example.test");
+        var manager = await host.SignInAsync("resp@example.test");
+        var request = new { showId = show, soundId = sound, date = "2026-06-11", time = "07:30:00" };
+
+        var check = await client.PostAsync("/api/segments/check", request);
+        var refused = await stranger.PostAsync("/api/segments", request);
+        var created = await client.PostAsync("/api/segments", request);
+
+        Assert.Equal("07:30:00", (await check.Content.ReadFromJsonAsync<JsonElement>(Token))
+            .GetProperty("time").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("id").GetGuid();
+        Assert.Empty((await stranger.JsonAsync("/api/segments")).EnumerateArray());
+        var view = Assert.Single((await manager.JsonAsync("/api/segments")).EnumerateArray());
+        Assert.Equal(("submitted", "07:30:00", true),
+            (view.GetProperty("status").GetString(), view.GetProperty("time").GetString(),
+                view.GetProperty("canApprove").GetBoolean()));
+        var version = view.GetProperty("versionId").GetGuid();
+        var own = await client.PostAsync($"/api/segments/{id}/approve", new { versionId = version });
+        Assert.Equal(HttpStatusCode.NotFound, own.StatusCode);
+        var stale = await manager.PostAsync($"/api/segments/{id}/approve", new { versionId = Guid.NewGuid() });
+        Assert.Equal("segment_changed", await PortalClient.CodeAsync(stale));
+        var approved = await manager.PostAsync($"/api/segments/{id}/approve", new { versionId = version });
+        Assert.Equal(HttpStatusCode.NoContent, approved.StatusCode);
+        Assert.Equal("approved", Assert.Single((await client.JsonAsync("/api/segments")).EnumerateArray())
+            .GetProperty("status").GetString());
+
+        // Le son supprimé par la route retire la chronique.
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/sounds/{sound}")).StatusCode);
+        Assert.Equal("withdrawn", Assert.Single((await manager.JsonAsync("/api/segments")).EnumerateArray())
+            .GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Slots_belong_to_managers_and_policies_to_admins()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var show = await host.AddShowAsync("Météo");
+        var user = await host.AddUserAsync("auteur@example.test", otp: false, new Grant(Role.Contributor, show));
+        await host.AddUserAsync("resp@example.test", otp: true, new Grant(Role.StationManager, null));
+        var client = await host.SignInAsync("auteur@example.test");
+        var manager = await host.SignInAsync("resp@example.test");
+        var (admin, _) = await host.AdminAsync();
+        var slot = new { days = new[] { "monday", "friday" }, time = "07:30:00" };
+        var policies = new { policies = new[] { new { userId = user, reviewMode = "direct", canApprove = false } } };
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await client.PostAsync($"/api/shows/{show}/slots", slot)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created,
+            (await manager.PostAsync($"/api/shows/{show}/slots", slot)).StatusCode);
+        var listed = Assert.Single((await client.JsonAsync("/api/slots")).EnumerateArray());
+        Assert.Equal("2026-06-12", listed.GetProperty("next")[0].GetString());
+        var id = listed.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync($"/api/slots/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await manager.DeleteAsync($"/api/slots/{id}")).StatusCode);
+        Assert.Empty((await client.JsonAsync("/api/slots")).EnumerateArray());
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await manager.PutAsync($"/api/shows/{show}/policies", policies)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await admin.PutAsync($"/api/shows/{show}/policies", policies)).StatusCode);
+        Assert.Equal("direct", Assert.Single((await admin.JsonAsync($"/api/shows/{show}/policies")).EnumerateArray())
+            .GetProperty("reviewMode").GetString());
+    }
+
+    private static async Task<Guid> SoundAsync(PortalHost host, Guid show, Guid owner)
+    {
+        var id = Guid.Empty;
+        await host.WithDbAsync(async db =>
+        {
+            var asset = new AudioAsset
+            {
+                StationId = await db.Stations.Select(s => s.Id).SingleAsync(Token),
+                OwnerId = owner,
+                ShowId = show,
+                Kind = AudioKind.Segment,
+                Title = "Météo",
+                Status = AudioStatus.Ready,
+            };
+            db.AudioAssets.Add(asset);
+            await db.SaveChangesAsync(Token);
+            var version = new AudioVersion
+            {
+                AssetId = asset.Id,
+                Number = 1,
+                Origin = AudioOrigin.Upload,
+                FileId = Guid.CreateVersion7(),
+                OriginalName = "meteo.mp3",
+                SizeBytes = 100,
+                Format = "mp3",
+                DurationMs = 30_000,
+            };
+            db.AudioVersions.Add(version);
+            await db.SaveChangesAsync(Token);
+            asset.Retain(version);
+            await db.SaveChangesAsync(Token);
+            id = asset.Id;
+        });
+        return id;
+    }
+}
