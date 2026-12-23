@@ -16,7 +16,7 @@ public sealed class DeviceService(PortalDbContext db, NotificationService notifi
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(400);
 
-    private const int MaxDeviceNameLength = 200;
+    public const int MaxDeviceNameLength = 200;
 
     /// <summary>Renvoie le jeton à garder dans le navigateur.</summary>
     public async Task<string> RecognizeAsync(
@@ -54,7 +54,7 @@ public sealed class DeviceService(PortalDbContext db, NotificationService notifi
                     NotificationType.NewDevice,
                     new Dictionary<string, string>
                     {
-                        ["date"] = await LocalDateAsync(now, cancellationToken),
+                        ["date"] = await db.LocalDateAsync(timeProvider, now, cancellationToken),
                         ["device"] = DeviceName(userAgent),
                     },
                     cancellationToken);
@@ -66,13 +66,21 @@ public sealed class DeviceService(PortalDbContext db, NotificationService notifi
     }
 
     // Texte fourni par le navigateur, repris dans un e-mail : une seule ligne, courte.
-    private static string DeviceName(string? userAgent)
+    internal static string DeviceName(string? userAgent)
     {
         var name = new string([.. (userAgent ?? string.Empty).Where(c => !char.IsControl(c))]).Trim();
         return name.Length == 0 ? "?" : name[..Math.Min(name.Length, MaxDeviceNameLength)];
     }
+}
 
-    private async Task<string> LocalDateAsync(DateTimeOffset instant, CancellationToken cancellationToken)
+internal static class StationDates
+{
+    /// <summary>Date à l'heure de la station, pour un e-mail.</summary>
+    public static async Task<string> LocalDateAsync(
+        this PortalDbContext db,
+        TimeProvider timeProvider,
+        DateTimeOffset instant,
+        CancellationToken cancellationToken)
     {
         var timeZone = await db.Stations.Select(s => s.TimeZone).SingleAsync(cancellationToken);
         var local = StationClock.TryCreate(timeZone, timeProvider)?.ToLocal(instant) ?? instant;

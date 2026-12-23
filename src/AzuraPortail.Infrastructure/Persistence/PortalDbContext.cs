@@ -5,6 +5,7 @@ using AzuraPortail.Core.Accounts;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Notifications;
 using AzuraPortail.Infrastructure.Jobs;
+using AzuraPortail.Infrastructure.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Infrastructure.Persistence;
@@ -25,6 +26,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<UserSession> Sessions => Set<UserSession>();
 
     public DbSet<UserInvitation> Invitations => Set<UserInvitation>();
+
+    public DbSet<UserOtp> UserOtps => Set<UserOtp>();
+
+    public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
+
+    public DbSet<TrustedDevice> TrustedDevices => Set<TrustedDevice>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
@@ -81,6 +88,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         });
 
         ConfigureAccounts(modelBuilder);
+        ConfigureOtp(modelBuilder);
         ConfigureNotifications(modelBuilder);
 
         modelBuilder.Entity<AuditEntry>(entry =>
@@ -147,6 +155,34 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             invitation.HasOne<AppUser>().WithMany().HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Cascade);
             invitation.HasIndex(i => i.UserId).IsUnique();
             invitation.HasIndex(i => i.TokenHash).IsUnique();
+        });
+    }
+
+    private static void ConfigureOtp(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<UserOtp>(otp =>
+        {
+            otp.ToTable("user_otp");
+            otp.HasOne<Station>().WithMany().HasForeignKey(o => o.StationId).OnDelete(DeleteBehavior.Restrict);
+            otp.HasOne<AppUser>().WithMany().HasForeignKey(o => o.UserId).OnDelete(DeleteBehavior.Cascade);
+            otp.HasIndex(o => o.UserId).IsUnique();
+        });
+
+        modelBuilder.Entity<RecoveryCode>(code =>
+        {
+            code.ToTable("recovery_code");
+            code.HasOne<Station>().WithMany().HasForeignKey(c => c.StationId).OnDelete(DeleteBehavior.Restrict);
+            code.HasOne<AppUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+            code.HasIndex(c => new { c.UserId, c.CodeHash }).IsUnique();
+        });
+
+        modelBuilder.Entity<TrustedDevice>(device =>
+        {
+            device.ToTable("trusted_device");
+            device.Property(d => d.Name).HasMaxLength(DeviceService.MaxDeviceNameLength);
+            device.HasOne<Station>().WithMany().HasForeignKey(d => d.StationId).OnDelete(DeleteBehavior.Restrict);
+            device.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
+            device.HasIndex(d => new { d.UserId, d.TokenHash }).IsUnique();
         });
     }
 

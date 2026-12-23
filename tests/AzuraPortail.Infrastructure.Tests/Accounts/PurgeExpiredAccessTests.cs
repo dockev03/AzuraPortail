@@ -10,7 +10,7 @@ namespace AzuraPortail.Infrastructure.Tests.Accounts;
 public sealed class PurgeExpiredAccessTests
 {
     [Fact]
-    public async Task Deletes_expired_sessions_and_invitations_only()
+    public async Task Deletes_only_what_has_expired()
     {
         var token = TestContext.Current.CancellationToken;
         await using var host = await JobTestHost.StartAsync();
@@ -34,6 +34,14 @@ public sealed class PurgeExpiredAccessTests
                     TokenHash = hash,
                     ExpiresAt = expiresAt,
                 });
+                db.TrustedDevices.Add(new TrustedDevice
+                {
+                    StationId = station.Id,
+                    UserId = user.Id,
+                    TokenHash = hash,
+                    Name = "Navigateur",
+                    ExpiresAt = expiresAt,
+                });
                 db.Invitations.Add(new UserInvitation
                 {
                     StationId = station.Id,
@@ -49,6 +57,7 @@ public sealed class PurgeExpiredAccessTests
                 new Job { Type = PurgeExpiredAccess.Type, Payload = "{}" }, token);
 
             Assert.True((await db.Sessions.AsNoTracking().SingleAsync(token)).ExpiresAt > now);
+            Assert.True((await db.TrustedDevices.AsNoTracking().SingleAsync(token)).ExpiresAt > now);
             Assert.True((await db.Invitations.AsNoTracking().SingleAsync(token)).ExpiresAt > now);
         });
     }

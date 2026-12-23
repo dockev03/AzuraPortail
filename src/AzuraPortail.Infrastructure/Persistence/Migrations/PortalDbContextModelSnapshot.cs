@@ -88,6 +88,51 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("app_user", (string)null);
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Accounts.RecoveryCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recovery_code");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_recovery_code_station_id");
+
+                    b.HasIndex("UserId", "CodeHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_recovery_code_user_id_code_hash");
+
+                    b.ToTable("recovery_code", (string)null);
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Accounts.RoleGrant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -148,6 +193,61 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Accounts.TrustedDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trusted_device");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_trusted_device_station_id");
+
+                    b.HasIndex("UserId", "TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_trusted_device_user_id_token_hash");
+
+                    b.ToTable("trusted_device", (string)null);
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Accounts.UserInvitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -201,6 +301,70 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("user_invitation", (string)null);
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Accounts.UserOtp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at");
+
+                    b.Property<DateTimeOffset?>("BlockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("blocked_until");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer")
+                        .HasColumnName("failures");
+
+                    b.Property<long>("LastStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_step");
+
+                    b.Property<byte[]>("PendingSecret")
+                        .HasColumnType("bytea")
+                        .HasColumnName("pending_secret");
+
+                    b.Property<byte[]>("Secret")
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_otp");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_user_otp_station_id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_user_otp_user_id");
+
+                    b.ToTable("user_otp", (string)null);
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Accounts.UserSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -219,6 +383,14 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset?>("OtpCodeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("otp_code_at");
+
+                    b.Property<DateTimeOffset?>("OtpPassedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("otp_passed_at");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
@@ -631,6 +803,23 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_app_user_station_station_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Accounts.RecoveryCode", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_recovery_code_station_station_id");
+
+                    b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_recovery_code_app_user_user_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Accounts.RoleGrant", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Show", null)
@@ -654,6 +843,23 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_role_grant_app_user_user_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Accounts.TrustedDevice", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trusted_device_station_station_id");
+
+                    b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_trusted_device_app_user_user_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Accounts.UserInvitation", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -669,6 +875,23 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_invitation_app_user_user_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Accounts.UserOtp", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_otp_station_station_id");
+
+                    b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_otp_app_user_user_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Accounts.UserSession", b =>

@@ -27,6 +27,8 @@ public sealed class SessionAuthentication(
 
     public const string DeviceCookieName = "__Host-portal_device";
 
+    public const string TrustedDeviceCookieName = "__Host-portal_trusted";
+
     public const string CsrfHeader = "X-CSRF-Token";
 
     public static CookieOptions Cookie(DateTimeOffset? expires = null) => new()
@@ -71,9 +73,12 @@ public sealed class SessionAuthentication(
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties) =>
         ApiErrors.Problem(
             StatusCodes.Status403Forbidden,
-            Context.Features.Get<SignedInUser>()?.Rights.OtpSetupRequired == true
-                ? ApiErrors.OtpSetupRequired
-                : ApiErrors.Forbidden).ExecuteAsync(Context);
+            Context.Features.Get<SignedInUser>() switch
+            {
+                { Otp.Pending: true } => ApiErrors.OtpRequired,
+                { Rights.OtpSetupRequired: true } => ApiErrors.OtpSetupRequired,
+                _ => Context.Features.Get<AccessRefusal>()?.Code ?? ApiErrors.Forbidden,
+            }).ExecuteAsync(Context);
 }
 
 public sealed record CsrfFeature(string Token);

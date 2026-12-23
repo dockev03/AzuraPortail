@@ -42,9 +42,15 @@ public sealed class UserSession : StationEntity
 
     public required byte[] TokenHash { get; init; }
 
-    public required DateTimeOffset ExpiresAt { get; init; }
+    public required DateTimeOffset ExpiresAt { get; set; }
 
     public DateTimeOffset? RevokedAt { get; set; }
+
+    /// <summary>Second facteur franchi, par un code ou un appareil de confiance. Nul : en attente.</summary>
+    public DateTimeOffset? OtpPassedAt { get; set; }
+
+    /// <summary>Dernier code saisi dans cette session, exigé récent pour les actions sensibles.</summary>
+    public DateTimeOffset? OtpCodeAt { get; set; }
 }
 
 /// <summary>Lien à usage unique pour choisir son mot de passe. Un seul par personne.</summary>

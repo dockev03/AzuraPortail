@@ -1,8 +1,10 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Infrastructure.Audit;
+using AzuraPortail.Infrastructure.Notifications;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -16,6 +18,8 @@ public enum AccountError
     InvalidRoles,
     LastAdmin,
     AccountDisabled,
+    OtpSelfReset,
+    OtpNotActive,
     InvitationInvalid,
     PasswordRejected,
 }
@@ -26,6 +30,7 @@ public sealed class AccountService(
     InvitationService invitations,
     AuditLog audit,
     InvitationMail invitationMail,
+    NotificationService notifications,
     TimeProvider timeProvider)
 {
     public async Task<(AccountError? Error, AppUser? User, IssuedInvitation? Invitation)> InviteAsync(
@@ -152,6 +157,69 @@ public sealed class AccountService(
         return null;
     }
 
+    /// <summary>Téléphone perdu : un autre admin efface la double authentification.</summary>
+    public async Task<AccountError?> ResetOtpAsync(Guid userId, Guid adminId, CancellationToken cancellationToken)
+    {
+        if (userId == adminId)
+        {
+            return AccountError.OtpSelfReset;
+        }
+
+        await using var transaction = await LockAsync(cancellationToken);
+        if (await ClearOtpAsync(u => u.Id == userId, cancellationToken) is { } error)
+        {
+            return error;
+        }
+
+        if (!await HasWorkingAdminAsync(cancellationToken))
+        {
+            return AccountError.LastAdmin; // Deux admins se réinitialisent au même instant.
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return null;
+    }
+
+    /// <summary>Dernier recours, depuis le serveur seulement : vaut aussi pour le seul admin.</summary>
+    public async Task<AccountError?> ResetOtpFromServerAsync(string email, CancellationToken cancellationToken)
+    {
+        var normalized = AppUser.NormalizeEmail(email);
+        await using var transaction = await LockAsync(cancellationToken);
+        if (await ClearOtpAsync(u => u.Email == normalized, cancellationToken) is { } error)
+        {
+            return error;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return null;
+    }
+
+    private async Task<AccountError?> ClearOtpAsync(
+        Expression<Func<AppUser, bool>> who,
+        CancellationToken cancellationToken)
+    {
+        var user = await db.Users.SingleOrDefaultAsync(who, cancellationToken);
+        if (user is null)
+        {
+            return AccountError.NotFound;
+        }
+
+        if (!await db.DeleteOtpAsync(user.Id, cancellationToken))
+        {
+            return AccountError.OtpNotActive;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        await db.RevokeSessionsAsync(user.Id, now, cancellationToken);
+        Log(AuditActions.OtpReset, user);
+        await notifications.NotifyAsync(
+            user,
+            NotificationType.OtpReset,
+            new Dictionary<string, string> { ["date"] = await db.LocalDateAsync(timeProvider, now, cancellationToken) },
+            cancellationToken);
+        return null;
+    }
+
     private async Task<AccountError?> ChangeAsync(
         Guid userId,
         string action,
@@ -192,6 +260,11 @@ public sealed class AccountService(
             await db.Invitations.Where(i => i.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
         }
 
+        if (user.DeletedAt is not null)
+        {
+            await db.DeleteOtpAsync(user.Id, cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return null;
     }
@@ -223,10 +296,13 @@ public sealed class AccountService(
             Name == other.Name && IsActive == other.IsActive && Roles.SequenceEqual(other.Roles);
     }
 
-    /// <summary>Un admin invité qui n'a pas encore choisi son mot de passe ne compte pas.</summary>
-    internal Task<bool> HasWorkingAdminAsync(CancellationToken cancellationToken) =>
+    /// <summary>
+    /// Un admin compte s'il peut agir : mot de passe choisi et double authentification active.
+    /// </summary>
+    private Task<bool> HasWorkingAdminAsync(CancellationToken cancellationToken) =>
         db.Users.AnyAsync(
-            u => u.IsActive && u.PasswordHash != null && u.Grants.Any(g => g.Role == Role.Admin),
+            u => u.IsActive && u.PasswordHash != null && u.Grants.Any(g => g.Role == Role.Admin)
+                && db.UserOtps.Any(o => o.UserId == u.Id && o.Secret != null),
             cancellationToken);
 
     /// <summary>
