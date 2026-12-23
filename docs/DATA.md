@@ -78,6 +78,7 @@ Statuts de campagne : `draft` → `approved` → `running` → `ended` → `clos
 | `listener_message` | texte, canal, statut de modération, date d'effacement |
 | `archive_hour`, `archive_gap` | fichier par heure, durée réelle, empreinte ; trous détectés |
 | `listener_sample` | auditeurs par minute |
+| `listener_stat_day` | agrégat quotidien d'AzuraCast (PIL-06) : jour de la station, dimension (`total`, `country`, `region`, `city`, `device`, `client`), valeur, auditeurs uniques, écoutes, durée d'écoute. Aucune IP. Gardé plusieurs années, trous de collecte marqués |
 
 ## Règles de temps
 - Stockage en UTC. Une récurrence est stockée en heure locale et convertie à chaque occurrence.
