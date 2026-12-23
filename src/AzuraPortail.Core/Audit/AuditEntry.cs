@@ -49,6 +49,10 @@ public static class AuditActions
     public const string RecoveryCodeUsed = "account.recovery_code_used";
     public const string FirstAdminLink = "account.admin_created";
     public const string StationCreated = "station.created";
+    public const string StationUpdated = "station.updated";
+    public const string StationThemeChanged = "station.theme_changed";
+    public const string StationLogoChanged = "station.logo_changed";
+    public const string StationLogoRemoved = "station.logo_removed";
     public const string ShowCreated = "show.created";
     public const string ShowUpdated = "show.updated";
     public const string DeviceCreated = "device.created";
@@ -60,6 +64,7 @@ public static class AuditActions
         AccountInvited, AccountUpdated, AccountRolesChanged, AccountDeleted, AccountLinkRenewed,
         AccountSessionsRevoked, AccountPasswordSet, OtpEnabled, OtpDisabled, OtpReset,
         RecoveryCodesRenewed, RecoveryCodeUsed, FirstAdminLink, StationCreated, ShowCreated, ShowUpdated,
+        StationUpdated, StationThemeChanged, StationLogoChanged, StationLogoRemoved,
         DeviceCreated, DevicePaired, DeviceRevoked,
     ];
 }

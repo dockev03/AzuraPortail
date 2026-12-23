@@ -1,8 +1,9 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { page } from '$app/state';
   import { ApiError, acceptInvitation } from '#lib/api.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
+  import { page } from '$app/state';
+  import { pageTitle } from '#lib/title.ts';
 
   // Le jeton suit « # » : le navigateur ne l'envoie jamais au serveur avec l'adresse.
   const token = page.url.hash.slice(1);
@@ -32,7 +33,7 @@
 </script>
 
 <svelte:head>
-  <title>{t('invitation.heading')} · {t('app.title')}</title>
+  <title>{pageTitle(page.data.branding.name, t('invitation.heading'))}</title>
 </svelte:head>
 
 <main>

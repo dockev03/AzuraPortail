@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AzuraPortail.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PortalDbContext))]
-    [Migration("20261223144826_AddDevices")]
-    partial class AddDevices
+    [Migration("20261223144936_AddStationTheme")]
+    partial class AddStationTheme
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -501,90 +501,6 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("audit_log", (string)null);
                 });
 
-            modelBuilder.Entity("AzuraPortail.Core.Devices.Device", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset?>("CodeExpiresAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("code_expires_at");
-
-                    b.Property<byte[]>("CodeHash")
-                        .HasColumnType("bytea")
-                        .HasColumnName("code_hash");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<DateTimeOffset?>("DeletedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("deleted_at");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("kind");
-
-                    b.Property<DateTimeOffset?>("LastSeenAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_seen_at");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("name");
-
-                    b.Property<DateTimeOffset?>("PairedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("paired_at");
-
-                    b.Property<DateTimeOffset?>("RevokedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("revoked_at");
-
-                    b.Property<Guid>("StationId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("station_id");
-
-                    b.Property<byte[]>("TokenHash")
-                        .HasColumnType("bytea")
-                        .HasColumnName("token_hash");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<string>("Version")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("version");
-
-                    b.HasKey("Id")
-                        .HasName("pk_device");
-
-                    b.HasIndex("CodeHash")
-                        .IsUnique()
-                        .HasDatabaseName("ix_device_code_hash");
-
-                    b.HasIndex("StationId")
-                        .HasDatabaseName("ix_device_station_id");
-
-                    b.HasIndex("TokenHash")
-                        .IsUnique()
-                        .HasDatabaseName("ix_device_token_hash");
-
-                    b.ToTable("device", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_device_kind", "kind IN ('antenna_live', 'encoder')");
-                        });
-                });
-
             modelBuilder.Entity("AzuraPortail.Core.Notifications.KnownDevice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -771,6 +687,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("slogan");
 
+                    b.Property<string>("Theme")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("theme");
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -785,6 +705,65 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasName("pk_station");
 
                     b.ToTable("station", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.StationAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_station_asset");
+
+                    b.HasIndex("StationId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_station_asset_station_id_kind");
+
+                    b.ToTable("station_asset", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_station_asset_kind", "kind IN ('logo_light', 'logo_dark', 'icon', 'icon_auto')");
+                        });
                 });
 
             modelBuilder.Entity("AzuraPortail.Infrastructure.Jobs.Job", b =>
@@ -1008,16 +987,6 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_audit_log_station_station_id");
                 });
 
-            modelBuilder.Entity("AzuraPortail.Core.Devices.Device", b =>
-                {
-                    b.HasOne("AzuraPortail.Core.Station", null)
-                        .WithMany()
-                        .HasForeignKey("StationId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_device_station_station_id");
-                });
-
             modelBuilder.Entity("AzuraPortail.Core.Notifications.KnownDevice", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -1060,6 +1029,16 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_show_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.StationAsset", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_station_asset_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Infrastructure.Jobs.Job", b =>

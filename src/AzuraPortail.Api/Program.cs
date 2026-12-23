@@ -91,6 +91,7 @@ app.MapSession();
 app.MapOtp();
 app.MapAccounts();
 app.MapShows();
+app.MapStation();
 app.MapAudit();
 app.MapNotifications();
 app.MapDevices();

@@ -13,9 +13,12 @@ public sealed class RouteAccessTests
 {
     private static readonly string[] _openRoutes =
     [
+        "/api/branding",
+        "/api/branding/{kind}",
         "/api/invitations/accept",
         "/api/session",
         "/api/studio/v1/pair",
+        "/api/theme.css",
         "/api/{**path}",
         "/health",
         "{*path:nonfile}",
@@ -39,6 +42,13 @@ public sealed class RouteAccessTests
             { "GET", "/api/audit" },
             { "GET", "/api/audit/actions" },
             { "GET", "/api/audit/export" },
+            { "GET", "/api/settings/station" },
+            { "PUT", "/api/settings/station" },
+            { "POST", "/api/settings/theme/preview" },
+            { "PUT", "/api/settings/theme" },
+            { "DELETE", "/api/settings/theme" },
+            { "PUT", "/api/settings/images/logo-light" },
+            { "DELETE", "/api/settings/images/logo-light" },
             { "GET", "/api/devices" },
             { "POST", "/api/devices" },
             { "DELETE", $"/api/devices/{id}" },

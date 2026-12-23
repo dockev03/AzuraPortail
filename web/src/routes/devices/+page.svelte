@@ -1,10 +1,12 @@
 <script lang="ts">
   import { invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import { ApiError, createDevice, revokeDevice, sendCode, type DeviceKind } from '#lib/api.ts';
   import CodeForm from '#lib/CodeForm.svelte';
   import { stationTime } from '#lib/date.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
+  import { pageTitle } from '#lib/title.ts';
 
   let { data } = $props();
   let error = $state('');
@@ -46,7 +48,7 @@
 </script>
 
 <svelte:head>
-  <title>{t('devices.heading')} · {t('app.title')}</title>
+  <title>{pageTitle(page.data.branding.name, t('devices.heading'))}</title>
 </svelte:head>
 
 <main>

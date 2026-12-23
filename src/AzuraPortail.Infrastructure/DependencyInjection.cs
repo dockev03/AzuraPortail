@@ -1,6 +1,7 @@
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
+using AzuraPortail.Infrastructure.Branding;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Mail;
@@ -50,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<SessionService>();
         services.AddScoped<AccountService>();
         services.AddScoped<FirstAdminService>();
+        services.AddScoped<StationSettingsService>();
         services.AddScoped<InvitationMail>();
         services.AddMail();
         services.AddAzuraCast();

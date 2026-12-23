@@ -26,9 +26,13 @@ export class ApiError extends Error {
 
 let csrfToken: string | undefined;
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** Un `Blob` part tel quel, tout le reste en JSON. */
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const file = body instanceof Blob;
+  if (body !== undefined) {
+    headers['Content-Type'] = file ? body.type || 'application/octet-stream' : 'application/json';
+  }
   if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken;
 
   let response: Response;
@@ -36,7 +40,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     response = await fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body)
+      body: body === undefined ? undefined : file ? body : JSON.stringify(body)
     });
   } catch {
     throw new ApiError(0, 'network');

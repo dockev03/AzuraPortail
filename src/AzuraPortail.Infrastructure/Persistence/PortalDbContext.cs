@@ -17,6 +17,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 {
     public DbSet<Station> Stations => Set<Station>();
 
+    public DbSet<StationAsset> StationAssets => Set<StationAsset>();
+
     public DbSet<Job> Jobs => Set<Job>();
 
     public DbSet<Show> Shows => Set<Show>();
@@ -66,8 +68,11 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             station.Property(s => s.Slogan).HasMaxLength(300);
             station.Property(s => s.TimeZone).HasMaxLength(64);
             station.Property(s => s.Language).HasMaxLength(16);
+            station.Property(s => s.Theme).HasColumnType("jsonb");
             station.HasQueryFilter(s => s.DeletedAt == null);
         });
+
+        ConfigureStationAssets(modelBuilder);
 
         modelBuilder.Entity<Job>(job =>
         {
@@ -109,6 +114,23 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             entry.HasIndex(e => new { e.At, e.Id });
         });
     }
+
+    private static void ConfigureStationAssets(ModelBuilder modelBuilder) =>
+        modelBuilder.Entity<StationAsset>(asset =>
+        {
+            var kinds = Enum.GetValues<AssetKind>().ToDictionary(
+                kind => kind,
+                kind => JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString()));
+            var kindsByName = kinds.ToDictionary(pair => pair.Value, pair => pair.Key);
+            asset.ToTable("station_asset", table => table.HasCheckConstraint(
+                "ck_station_asset_kind", $"kind IN ({string.Join(", ", kinds.Values.Select(name => $"'{name}'"))})"));
+            asset.Property(a => a.Kind).HasMaxLength(16)
+                .HasConversion(kind => kinds[kind], name => kindsByName[name]);
+            asset.Property(a => a.ContentType).HasMaxLength(32);
+            asset.Property(a => a.Hash).HasMaxLength(64);
+            asset.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId).OnDelete(DeleteBehavior.Restrict);
+            asset.HasIndex(a => new { a.StationId, a.Kind }).IsUnique();
+        });
 
     private static void ConfigureAccounts(ModelBuilder modelBuilder)
     {

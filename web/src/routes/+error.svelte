@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { errorMessage } from '#lib/i18n/index.ts';
   import { page } from '$app/state';
-  import { errorMessage, t } from '#lib/i18n/index.ts';
+  import { pageTitle } from '#lib/title.ts';
 </script>
 
 <svelte:head>
-  <title>{t('app.title')}</title>
+  <title>{pageTitle(page.data.branding.name)}</title>
 </svelte:head>
 
 <main>

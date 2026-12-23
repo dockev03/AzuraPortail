@@ -11,4 +11,7 @@ public sealed class Station : Entity
     public required string TimeZone { get; set; }
 
     public required string Language { get; set; }
+
+    /// <summary>Réglages du thème en JSON. Nul : couleurs d'origine.</summary>
+    public string? Theme { get; set; }
 }

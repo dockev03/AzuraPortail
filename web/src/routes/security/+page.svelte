@@ -14,6 +14,8 @@
   import CodeForm from '#lib/CodeForm.svelte';
   import { errorMessage, t } from '#lib/i18n/index.ts';
   import { qrPath } from '#lib/qr.ts';
+  import { page } from '$app/state';
+  import { pageTitle } from '#lib/title.ts';
 
   let { data } = $props();
   let error = $state('');
@@ -68,7 +70,7 @@
 </script>
 
 <svelte:head>
-  <title>{t('security.heading')} · {t('app.title')}</title>
+  <title>{pageTitle(page.data.branding.name, t('security.heading'))}</title>
 </svelte:head>
 
 <main>
