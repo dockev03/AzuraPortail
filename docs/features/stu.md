@@ -4,6 +4,8 @@
 - **STU-02** (choix C, Cx 4) **Journal unique** : tous les passages H24 et direct au même format. Base des justificatifs, statistiques, relevés et écarts musicaux.
   - ✅ Un passage renvoyé dix fois n'est compté qu'une fois.
   - ✅ Trou de collecte détecté et comblé depuis le dernier curseur ; ce qui manque est signalé.
+  - Livré (02b) : collecte H24 toutes les 30 s (tâche `plays.collect`), curseur et passages écrits dans une même transaction. Source muette depuis 5 min : trou ouvert, comblé au retour. Curseur refusé (`invalid_cursor`) : trou `lost`, notification aux admins et responsables d'antenne, relecture depuis le début sans doublon.
+  - Reste : route `PUT /plays/{eventId}` du studio (origine `studio`), avec STU-03.
 - **STU-03** (Cx 4) 🔗 **Synchronisation avec AntennaLive** : 48 h de plan, sons vérifiés par empreinte, conducteurs.
 - **STU-04** (choix A, Cx 3) 🔗 **Chroniques validées dans AntennaLive** : disponibles dans la médiathèque, catégorie Chroniques, avec lancement et dates de validité.
   - ✅ Retirée au portail : grisée au studio à la synchronisation suivante, sans couper une lecture en cours.

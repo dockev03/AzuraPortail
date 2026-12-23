@@ -84,7 +84,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 |---|---|
 | Analyse d'un son | À la demande, 2 en parallèle |
 | Envoi du plan | À chaque changement, au moins toutes les 5 min |
-| Collecte des passages | 30 s |
+| Collecte des passages | 30 s, curseur persistant, trou ouvert après 5 min sans réponse |
 | Créneaux vides | 1 min |
 | Placement publicitaire | Chaque nuit et à chaque modification |
 | Archive | Continu, un fichier par heure |

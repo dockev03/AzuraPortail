@@ -26,9 +26,9 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 ## Lot 2 : preuves de diffusion
 | | Étape | Contenu | IDs |
 |---|---|---|---|
-| [ ] | 02a-1 🧠 ⚠️ | Plugin : squelette, installation, permission, migrations, `health` | |
-| [ ] | 02a-2 🧠 ⚠️ | Plugin : `plays` (curseur, passages terminés, direct, titres non visibles) | |
-| [ ] | 02b | Journal unique, collecte H24, reprise après coupure | STU-02 |
+| [x] | 02a-1 🧠 ⚠️ | Plugin : squelette, installation, permission, migrations, `health` | |
+| [x] | 02a-2 🧠 ⚠️ | Plugin : `plays` (curseur, passages terminés, direct, titres non visibles) | |
+| [x] | 02b | Journal unique, collecte H24, reprise après coupure | STU-02 |
 | [x] | 02c | Association des appareils, contrat studio en OpenAPI, simulateur studio | STU-01 |
 
 ## Lot 3 : plan de diffusion
