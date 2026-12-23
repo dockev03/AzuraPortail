@@ -62,6 +62,29 @@ public sealed class PluginClientTests
     }
 
     [Fact]
+    public async Task Interrupted_break_resumes_after_the_strict_item_and_loses_nothing()
+    {
+        await using var host = new SimulatorHost();
+        host.Start();
+        var first = host.AddSound("spot-1", 600);
+        var second = host.AddSound("spot-2");
+        var urgent = host.AddSound("urgence");
+        await host.Plugin.PutPlanAsync(Plan(1, Item(At(12, 0), media: [first, second])), Token);
+        host.Advance(400);
+        await host.Plugin.PutItemAsync(Item(host.Time.Now, PlanItemMode.Strict, urgent), Token);
+
+        host.Advance(1200);
+        var plays = (await host.Plugin.GetPlaysAsync(null, 500, Token)).Plays;
+        var start = plays.ToList().FindIndex(play => play.MediaId == first);
+
+        Assert.Equal([first, urgent, first, second], plays.Skip(start).Take(4).Select(play => play.MediaId));
+        // La reprise n'est pas une seconde preuve, et le son dure en tout le temps prévu.
+        Assert.Null(plays[start + 2].PlanItemId);
+        var aired = (plays[start].EndedAt - plays[start].StartedAt) + (plays[start + 2].EndedAt - plays[start + 2].StartedAt);
+        Assert.Equal(TimeSpan.FromSeconds(600), aired);
+    }
+
+    [Fact]
     public async Task Item_is_never_played_after_its_window()
     {
         await using var host = new SimulatorHost();

@@ -6,7 +6,7 @@ namespace AzuraCastSimulator;
 
 /// <summary>
 /// Antenne et plugin simulés. Chaque accès rattrape d'abord le temps écoulé.
-/// L'heure stricte reste une hypothèse, à vérifier à l'étape 03b.
+/// L'heure stricte suit les constats de l'étape 03b : le titre coupé reprend où il en était.
 /// </summary>
 public sealed class SimStation
 {
@@ -15,8 +15,10 @@ public sealed class SimStation
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, Entry> _items = [];
     private readonly Queue<Track> _queue = new();
+    private readonly Queue<Track> _strictQueue = new();
     private readonly List<PluginPlay> _plays = [];
     private Track? _current;
+    private Track? _interrupted;
     private DateTimeOffset _idleSince;
     private DateTimeOffset _lastTick;
     private long _historyId;
@@ -78,6 +80,7 @@ public sealed class SimStation
         {
             // Le titre coupé finit à la connexion ; le reste de l'élément attend la fin du direct.
             Finish(Clock.Now);
+            _interrupted = null;
             LiveSince = Clock.Now;
         }
         else if (!live && IsLive)
@@ -202,10 +205,11 @@ public sealed class SimStation
 
             if (NextStrict(now) is var (entry, minute))
             {
+                // La suite du titre coupé n'est pas rattachée au plan : une seule preuve par son.
+                _interrupted = _current with { ItemId = null, Position = null, Seconds = (_current.EndsAt - minute).TotalSeconds };
                 Finish(minute);
-                _queue.Clear();
-                Enqueue(entry);
-                Start(_queue.Dequeue(), minute);
+                Enqueue(entry, _strictQueue);
+                Start(_strictQueue.Dequeue(), minute);
             }
             else if (_current.EndsAt <= now)
             {
@@ -244,6 +248,17 @@ public sealed class SimStation
 
     private Track Next(DateTimeOffset at)
     {
+        if (_strictQueue.TryDequeue(out var strict))
+        {
+            return strict;
+        }
+
+        if (_interrupted is { } interrupted)
+        {
+            _interrupted = null;
+            return interrupted;
+        }
+
         if (_queue.Count == 0)
         {
             var due = _items.Values
@@ -254,7 +269,7 @@ public sealed class SimStation
                 .FirstOrDefault();
             if (due is not null)
             {
-                Enqueue(due);
+                Enqueue(due, _queue);
             }
         }
 
@@ -267,12 +282,12 @@ public sealed class SimStation
         return new Track(rotation[_rotation++ % rotation.Count]);
     }
 
-    private void Enqueue(Entry entry)
+    private void Enqueue(Entry entry, Queue<Track> queue)
     {
         entry.Started = true;
         for (var position = 0; position < entry.Item.Media.Count; position++)
         {
-            _queue.Enqueue(new Track(Library.Find(entry.Item.Media[position])!)
+            queue.Enqueue(new Track(Library.Find(entry.Item.Media[position])!)
             {
                 ItemId = entry.Item.Id,
                 Position = position,
@@ -283,7 +298,7 @@ public sealed class SimStation
     }
 
     private void Start(Track track, DateTimeOffset at) =>
-        _current = track with { StartedAt = at, EndsAt = at.AddSeconds(Math.Max(1, track.Media.Length)) };
+        _current = track with { StartedAt = at, EndsAt = at.AddSeconds(Math.Max(1, track.Seconds ?? track.Media.Length)) };
 
     private void Finish(DateTimeOffset at)
     {
@@ -329,6 +344,9 @@ public sealed class SimStation
         public int? Position { get; init; }
 
         public bool Strict { get; init; }
+
+        /// <summary>Durée restante d'un titre coupé ; sinon celle du son.</summary>
+        public double? Seconds { get; init; }
 
         public DateTimeOffset WindowEnd { get; init; }
 
