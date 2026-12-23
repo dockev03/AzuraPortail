@@ -101,6 +101,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [ ] | 11b 🔗 | Messages des auditeurs, jusqu'au studio | PIL-02 |
 | [ ] | 11c 🔗 | Supervision, état de l'encodeur | STU-07 STU-08 |
 | [ ] | 11d | Rapport d'émission | PIL-05 |
+| [ ] | 11e ⚠️ | Statistiques d'audience sur plusieurs années : collecte des rapports d'écoute d'AzuraCast, agrégats sans IP, géographie, appareils, comparaison annuelle, export CSV | PIL-06 |
 
 ## Lot 12 : mise en production
 | | Étape | Contenu | IDs |
@@ -118,6 +119,6 @@ Tag `v0.N.0` à la fin de chaque lot. Tag `v1.0.0` quand 12e est validée sur un
 0 → 1 → 2 → 3 → 4 → 5 ─┬─► 6 ─► 7 ─► 8 ─► 12
                        ├─► 9
                        ├─► 10 (après 3)
-                       └─► 11 (11b et 11c après 6, 11d après 6)
+                       └─► 11 (11b et 11c après 6, 11d après 6, 11e après 11a)
 ```
 Les lots 9, 10 et 11 peuvent changer d'ordre. 07e dépend de 06b, 08b dépend de 08a.

@@ -10,7 +10,7 @@ Lire **uniquement** le fichier du module concerné. « N° » renvoie à la list
 | MUS | Musique | [mus.md](mus.md) | 5 |
 | PUB | Publicité | [pub.md](pub.md) | 10 |
 | STU | Liaison studio et journal unique | [stu.md](stu.md) | 8 |
-| PIL | Auditeurs et pilotage | [pil.md](pil.md) | 5 |
+| PIL | Auditeurs et pilotage | [pil.md](pil.md) | 6 |
 | INS | Installation et exploitation | [ins.md](ins.md) | 6 |
 
 ## Correspondance avec les choix du responsable produit
@@ -23,6 +23,7 @@ Lire **uniquement** le fichier du module concerné. « N° » renvoie à la list
 | 24 à 28 | MUS-01 à MUS-05 |
 | 30 | PUB-01 à PUB-10 |
 | 32 à 35 | PIL-01 à PIL-04 |
+| Statistiques d'audience sur plusieurs années (23/12/2026) | PIL-06 |
 | A chroniques dans AntennaLive | STU-04 |
 | B remplacement de dernière minute | STU-05 |
 | C journal unique | STU-02 |
