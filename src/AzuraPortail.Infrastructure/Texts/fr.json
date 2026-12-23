@@ -38,5 +38,7 @@
   "notification.security.otp_reset.title": "Double authentification réinitialisée",
   "notification.security.otp_reset.body": "Votre double authentification a été réinitialisée le {date}. Vos sessions sont fermées et vos anciens codes ne marchent plus. Si vous ne l'avez pas demandé, prévenez tout de suite un administrateur.",
   "notification.supervision.plays_lost.title": "Passages manquants dans le journal",
-  "notification.supervision.plays_lost.body": "Le journal des passages a un trou irrattrapable entre le {from} et le {to} : AzuraCast ne garde plus cette période. Les passages de cette période ne seront pas dans les justificatifs et les relevés."
+  "notification.supervision.plays_lost.body": "Le journal des passages a un trou irrattrapable entre le {from} et le {to} : AzuraCast ne garde plus cette période. Les passages de cette période ne seront pas dans les justificatifs et les relevés.",
+  "notification.playout.unknown_media.title": "Son introuvable dans AzuraCast",
+  "notification.playout.unknown_media.body": "« {label} », prévu le {date}, contient un son qu'AzuraCast ne connaît pas. Il a été écarté du plan et ne passera pas tant que le son manque. Le reste du plan est bien envoyé."
 }

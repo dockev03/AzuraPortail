@@ -5,6 +5,7 @@ using AzuraPortail.Core.Accounts;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Notifications;
+using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
@@ -51,6 +52,20 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<PlayCursor> PlayCursors => Set<PlayCursor>();
 
     public DbSet<PlayGap> PlayGaps => Set<PlayGap>();
+
+    public DbSet<PlayoutItem> PlayoutItems => Set<PlayoutItem>();
+
+    public DbSet<PlayoutItemMedia> PlayoutItemMedia => Set<PlayoutItemMedia>();
+
+    public DbSet<PlayoutState> PlayoutStates => Set<PlayoutState>();
+
+    public DbSet<LiveSession> LiveSessions => Set<LiveSession>();
+
+    public DbSet<LiveSignal> LiveSignals => Set<LiveSignal>();
+
+    /// <summary>La station de l'installation (ADR-9), ou null avant sa création.</summary>
+    public Task<Guid?> FirstStationIdAsync(CancellationToken cancellationToken) =>
+        Stations.OrderBy(s => s.CreatedAt).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(cancellationToken);
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -108,6 +123,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         ConfigureNotifications(modelBuilder);
         ConfigureDevices(modelBuilder);
         ConfigurePlays(modelBuilder);
+        ConfigurePlayout(modelBuilder);
 
         modelBuilder.Entity<AuditEntry>(entry =>
         {
@@ -262,6 +278,9 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             play.HasOne<Station>().WithMany().HasForeignKey(p => p.StationId).OnDelete(DeleteBehavior.Restrict);
             play.HasIndex(p => new { p.StationId, p.EventId }).IsUnique();
             play.HasIndex(p => new { p.StationId, p.StartedAt });
+
+            // Sans clé étrangère : le journal garde un passage même si l'élément est inconnu du portail.
+            play.HasIndex(p => p.PlanItemId).HasFilter("plan_item_id IS NOT NULL");
         });
 
         modelBuilder.Entity<PlayCursor>(cursor =>
@@ -282,6 +301,79 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
             // Un seul trou ouvert à la fois par station.
             gap.HasIndex(g => g.StationId).IsUnique().HasFilter("status = 'open'");
+        });
+    }
+
+    private static void ConfigurePlayout(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<PlayoutItem>(item =>
+        {
+            item.ToTable("playout_item", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_playout_item_source", "source IN ('segment', 'ad_break', 'clock', 'fallback')");
+                table.HasCheckConstraint("ck_playout_item_mode", "mode IN ('soft', 'strict')");
+                table.HasCheckConstraint(
+                    "ck_playout_item_status",
+                    "status IN ('planned', 'synced', 'aired', 'partial', 'missed', 'cancelled')");
+                table.HasCheckConstraint("ck_playout_item_window", "window_end >= due_at");
+            });
+            item.Property(i => i.Source).HasMaxLength(16);
+            item.Property(i => i.Label).HasMaxLength(PlayoutRules.MaxLabelLength);
+            item.Property(i => i.Mode).HasMaxLength(16);
+            item.Property(i => i.Status).HasMaxLength(16);
+            item.Property(i => i.Issue).HasMaxLength(64);
+            item.Ignore(i => i.Duration);
+            item.HasOne<Station>().WithMany().HasForeignKey(i => i.StationId).OnDelete(DeleteBehavior.Restrict);
+            item.HasMany(i => i.Media).WithOne().HasForeignKey(m => m.ItemId).OnDelete(DeleteBehavior.Cascade);
+            item.HasIndex(i => new { i.StationId, i.DueAt });
+            item.HasIndex(i => new { i.StationId, i.Status });
+        });
+
+        modelBuilder.Entity<PlayoutItemMedia>(media =>
+        {
+            media.ToTable("playout_item_media", table =>
+            {
+                table.HasCheckConstraint("ck_playout_item_media_duration", "duration_ms > 0");
+                table.HasCheckConstraint(
+                    "ck_playout_item_media_status", "status IN ('aired', 'partial', 'missed')");
+            });
+            media.Property(m => m.MediaRef).HasMaxLength(PlayoutRules.MaxMediaRefLength);
+            media.Property(m => m.Title).HasMaxLength(PlayoutRules.MaxTitleLength);
+            media.Property(m => m.Artist).HasMaxLength(PlayoutRules.MaxTitleLength);
+            media.Property(m => m.Status).HasMaxLength(16);
+            media.HasIndex(m => new { m.ItemId, m.Position }).IsUnique();
+        });
+
+        modelBuilder.Entity<PlayoutState>(state =>
+        {
+            state.ToTable("playout_state");
+            state.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            state.HasIndex(s => s.StationId).IsUnique();
+        });
+
+        modelBuilder.Entity<LiveSession>(session =>
+        {
+            session.ToTable("live_session", table =>
+            {
+                table.HasCheckConstraint("ck_live_session_source", "source IN ('studio', 'azuracast')");
+                table.HasCheckConstraint("ck_live_session_order", "ended_at >= started_at");
+            });
+            session.Property(s => s.Source).HasMaxLength(16);
+            session.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            session.HasIndex(s => new { s.StationId, s.StartedAt });
+
+            // Une seule prise d'antenne ouverte à la fois par station.
+            session.HasIndex(s => s.StationId).IsUnique().HasFilter("ended_at IS NULL");
+        });
+
+        modelBuilder.Entity<LiveSignal>(signal =>
+        {
+            signal.ToTable("live_signal", table => table.HasCheckConstraint(
+                "ck_live_signal_source", "source IN ('studio', 'azuracast')"));
+            signal.Property(s => s.Source).HasMaxLength(16);
+            signal.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            signal.HasIndex(s => new { s.StationId, s.Source }).IsUnique();
         });
     }
 

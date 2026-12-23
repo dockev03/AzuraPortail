@@ -1,0 +1,168 @@
+using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Playout;
+using AzuraPortail.Infrastructure.AzuraCast;
+using AzuraPortail.Infrastructure.Jobs;
+using AzuraPortail.Infrastructure.Notifications;
+using AzuraPortail.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace AzuraPortail.Infrastructure.Playout;
+
+/// <summary>
+/// Envoie au plugin le plan des 48 prochaines heures : dès un changement, sinon toutes les 5 minutes.
+/// Un échec ne perd rien : le changement reste à envoyer, le passage suivant recommence.
+/// </summary>
+public sealed partial class PlanPusher(
+    PortalDbContext db,
+    IAzuraCastPluginClient plugin,
+    NotificationService notifications,
+    TimeProvider timeProvider,
+    ILogger<PlanPusher> logger) : IJobHandler
+{
+    public const string Type = "plan.push";
+
+    /// <summary>Rythme de contrôle. Sans changement, l'envoi suit <see cref="Refresh"/>.</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+
+    public static readonly TimeSpan Refresh = TimeSpan.FromMinutes(5);
+
+    private const int MaxTries = 4;
+
+    public async Task HandleAsync(Job job, CancellationToken cancellationToken)
+    {
+        if (await db.FirstStationIdAsync(cancellationToken) is not { } stationId)
+        {
+            return;
+        }
+
+        await using var scope = await PlayoutLock.TakeAsync(db, stationId, cancellationToken);
+        var state = scope.State;
+        var now = timeProvider.GetUtcNow();
+        if (!state.HasChanges && state.SentAt is { } sentAt && now - sentAt < Refresh)
+        {
+            return;
+        }
+
+        try
+        {
+            await SendAsync(state, now, cancellationToken);
+            state.HasChanges = false;
+            state.SentAt = now;
+        }
+        catch (AzuraCastException exception)
+        {
+            LogNotSent(exception.Code);
+        }
+
+        // Même en échec : la révision a pu être reçue, elle ne resservira pas avec un autre contenu.
+        await scope.CommitAsync(cancellationToken);
+    }
+
+    private async Task SendAsync(PlayoutState state, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var to = now + PlayoutPlan.Horizon;
+        var open = await db.PlayoutItems.Include(i => i.Media)
+            .Where(i => i.StationId == state.StationId && i.WindowEnd >= now && i.DueAt < to)
+            .OrderBy(i => i.DueAt).ThenBy(i => i.Id)
+            .ToListAsync(cancellationToken);
+
+        // La fenêtre du plan couvre aussi les éléments annulés ou pris par le studio : absents, ils sont retirés.
+        var from = open.Select(i => i.DueAt).Append(now).Min();
+        List<PlayoutItem> items = [.. open.Where(i => i.StudioStartedAt is null
+            && i.Status is (PlayoutStatus.Planned or PlayoutStatus.Synced))];
+        HashSet<string> unknown = new(StringComparer.Ordinal);
+
+        for (var tries = 1; ; tries++)
+        {
+            List<PlayoutItem> sent = [.. items.Where(i => !i.Media.Any(m => unknown.Contains(m.MediaRef)))];
+            state.Revision++;
+            try
+            {
+                await plugin.PutPlanAsync(
+                    new BroadcastPlan(1, state.Revision, from, to, [.. sent.Select(ToContract)]), cancellationToken);
+                await RecordAsync(state, items, sent, cancellationToken);
+                return;
+            }
+            catch (AzuraCastException exception) when (tries < MaxTries)
+            {
+                switch (exception.Code)
+                {
+                    // Base du portail restaurée : on repart au-dessus de la révision du plugin.
+                    case AzuraCastErrors.StaleRevision:
+                        var health = await plugin.GetHealthAsync(cancellationToken);
+                        state.Revision = Math.Max(state.Revision, health.PlanRevision);
+                        break;
+
+                    // Le plugin refuse le plan entier : on écarte les éléments fautifs, le reste part.
+                    case AzuraCastErrors.UnknownMedia when exception.Media.Any(unknown.Add):
+                        unknown.UnionWith(exception.Media);
+                        break;
+
+                    default:
+                        throw;
+                }
+            }
+        }
+    }
+
+    private async Task RecordAsync(
+        PlayoutState state,
+        List<PlayoutItem> items,
+        List<PlayoutItem> sent,
+        CancellationToken cancellationToken)
+    {
+        foreach (var item in sent)
+        {
+            item.Status = PlayoutStatus.Synced;
+            item.Revision ??= state.Revision;
+            item.Issue = null;
+        }
+
+        foreach (var item in items.Except(sent))
+        {
+            var isNew = item.Issue is null;
+            item.Status = PlayoutStatus.Planned;
+            item.Issue = AzuraCastErrors.UnknownMedia;
+            if (isNew)
+            {
+                await NotifyAsync(item, cancellationToken);
+            }
+        }
+    }
+
+    private async Task NotifyAsync(PlayoutItem item, CancellationToken cancellationToken)
+    {
+        var data = new Dictionary<string, string>
+        {
+            ["label"] = item.Label,
+            ["date"] = await db.LocalDateAsync(timeProvider, item.DueAt, cancellationToken),
+        };
+        var recipients = await db.Users
+            .Where(u => u.StationId == item.StationId && u.IsActive
+                && u.Grants.Any(g => g.Role == Role.Admin || g.Role == Role.StationManager))
+            .ToListAsync(cancellationToken);
+        foreach (var user in recipients)
+        {
+            await notifications.NotifyAsync(user, NotificationType.PlayoutUnknownMedia, data, cancellationToken);
+        }
+    }
+
+    private static PlanItem ToContract(PlayoutItem item) => new(
+        item.Id,
+        item.Source switch
+        {
+            PlayoutSource.AdBreak => PlanItemKind.AdBreak,
+            PlayoutSource.Segment => PlanItemKind.Segment,
+            PlayoutSource.Fallback => PlanItemKind.Fallback,
+            _ => PlanItemKind.Clock,
+        },
+        item.DueAt,
+        item.WindowEnd,
+        item.Mode == PlayoutMode.Strict ? PlanItemMode.Strict : PlanItemMode.Soft,
+        item.Priority,
+        [.. item.Media.OrderBy(m => m.Position).Select(m => m.MediaRef)]);
+
+    [LoggerMessage(LogLevel.Warning, "Plan non envoyé au plugin : {Code}. Nouvel essai au passage suivant.")]
+    private partial void LogNotSent(string code);
+}
