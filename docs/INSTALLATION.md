@@ -53,6 +53,8 @@ Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast
    Si un `docker-compose.override.yml` existe : le fusionner après sauvegarde et accord, ne jamais l'écraser.
 6. **Portail** : secrets aléatoires, `compose.yml`, base, migrations, API, worker.
    - Réglages : `Portal__PublicUrl` (adresse publique, avec `https://`) et `Portal__TrustedProxies__0` (réseau Docker de Caddy, en CIDR). Sans le second, tous les visiteurs partagent la même limite de connexion.
+   - `Portal__SecretKey` : 32 octets aléatoires en base64 (`openssl rand -base64 32`), la même pour l'API et le worker. À sauvegarder avec la base, mais dans un fichier à part : sans elle, les e-mails en attente sont perdus.
+   - E-mails, pour le worker et l'API : `Smtp__Host`, `Smtp__Port` (587), `Smtp__Security` (`StartTls` par défaut, ou `Tls`), `Smtp__User`, `Smtp__Password`, `Smtp__From`. Le worker a aussi besoin de `Portal__PublicUrl`.
    - **Premier admin**, toujours créé ici, juste après les migrations :
      ```bash
      dotnet AzuraPortail.Api.dll create-admin <e-mail> --name <nom> --station-name <nom> --time-zone Europe/Paris

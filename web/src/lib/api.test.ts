@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, currentSession, login, logout } from './api';
+import { ApiError, auditQuery, currentSession, login, logout } from './api';
 
 const respond = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -47,5 +47,13 @@ describe('api', () => {
 
     stub(new Response('<html>', { status: 502 }));
     await expect(login('a@example.test', 'x')).rejects.toMatchObject({ status: 502 });
+  });
+});
+
+describe('auditQuery', () => {
+  it('ignore les filtres vides', () => {
+    expect(auditQuery({ from: '2026-06-01', to: '', action: undefined }, 'abc')).toBe(
+      'from=2026-06-01&cursor=abc'
+    );
   });
 });

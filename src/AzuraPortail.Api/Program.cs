@@ -4,10 +4,12 @@ using AzuraPortail.Api;
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Infrastructure;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,7 +19,6 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
         ApiErrors.CodeKey,
         ApiErrors.DefaultCode(context.ProblemDetails.Status)));
 
-builder.Services.Configure<PortalOptions>(builder.Configuration.GetSection(PortalOptions.Section));
 builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<IConfiguration>((options, configuration) =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -62,6 +63,10 @@ if (args is [CreateAdminCommand.Name, .. var arguments])
     return await CreateAdminCommand.RunAsync(app.Services, arguments, Console.Out, Console.Error);
 }
 
+// Réglage absent : refus de démarrer, plutôt qu'une erreur à la première invitation ou connexion.
+app.Services.GetRequiredService<SecretProtector>();
+_ = app.Services.GetRequiredService<IOptions<PortalOptions>>().Value.Link("/");
+
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -76,6 +81,8 @@ app.MapHealth();
 app.MapSession();
 app.MapAccounts();
 app.MapShows();
+app.MapAudit();
+app.MapNotifications();
 app.Map("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound)).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 

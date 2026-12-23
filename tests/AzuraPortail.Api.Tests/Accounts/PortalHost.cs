@@ -6,6 +6,9 @@ using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Jobs;
+using AzuraPortail.Infrastructure.Mail;
+using AzuraPortail.Infrastructure.Notifications;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -34,9 +37,16 @@ internal sealed class PortalHost : IAsyncDisposable
             {
                 services.AddSingleton<TimeProvider>(Time);
                 services.AddSingleton<IOtpStatus>(Otp);
+                services.AddSingleton<IMailSender>(Mail);
+                services.AddSingleton(new NotificationType(TestEvent, "Essai {n}", "Détail {n}"));
             });
         });
     }
+
+    /// <summary>Genre factice : aucun vrai événement n'est encore regroupable.</summary>
+    public const string TestEvent = "test.event";
+
+    public TestMail Mail { get; } = new();
 
     public TestTime Time { get; } = new();
 
@@ -73,6 +83,15 @@ internal sealed class PortalHost : IAsyncDisposable
     {
         await using var scope = Services.CreateAsyncScope();
         await action(scope.ServiceProvider.GetRequiredService<PortalDbContext>());
+    }
+
+    /// <summary>Joue les travaux dus, comme le ferait le worker.</summary>
+    public async Task RunJobsAsync()
+    {
+        var runner = Services.GetRequiredService<JobRunner>();
+        while (await runner.RunNextAsync(Token))
+        {
+        }
     }
 
     public async Task<Guid> AddShowAsync(string name)
@@ -126,6 +145,31 @@ internal sealed class PortalHost : IAsyncDisposable
     }
 }
 
+/// <summary>Faux serveur d'envoi : garde les e-mails, ou échoue comme un SMTP en panne.</summary>
+internal sealed class TestMail : IMailSender
+{
+    private readonly Lock _lock = new();
+
+    public List<OutgoingMail> Sent { get; } = [];
+
+    public bool Down { get; set; }
+
+    public Task SendAsync(OutgoingMail mail, CancellationToken cancellationToken)
+    {
+        if (Down)
+        {
+            throw new IOException("Serveur SMTP injoignable.");
+        }
+
+        lock (_lock)
+        {
+            Sent.Add(mail);
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
 internal sealed class TestTime : TimeProvider
 {
     public DateTimeOffset Now { get; set; } = new(2026, 6, 10, 12, 0, 0, TimeSpan.Zero);
@@ -146,6 +190,9 @@ internal sealed class PortalClient(HttpClient http)
 {
     public string? Cookie { get; set; }
 
+    /// <summary>Cookie qui reconnaît le navigateur, gardé d'une connexion à l'autre.</summary>
+    public string? Device { get; set; }
+
     public string? Csrf { get; set; }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -158,7 +205,9 @@ internal sealed class PortalClient(HttpClient http)
         var response = await PostAsync("/api/session", new { email, password });
         if (response.IsSuccessStatusCode)
         {
-            Cookie = Assert.Single(response.Headers.GetValues("Set-Cookie")).Split(';')[0];
+            var cookies = response.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]).ToList();
+            Cookie = cookies.Single(c => c.StartsWith(SessionAuthentication.CookieName, StringComparison.Ordinal));
+            Device = cookies.Single(c => c.StartsWith(SessionAuthentication.DeviceCookieName, StringComparison.Ordinal));
             Csrf = (await JsonAsync("/api/session")).GetProperty("csrfToken").GetString();
         }
 
@@ -189,9 +238,10 @@ internal sealed class PortalClient(HttpClient http)
             request.Content = JsonContent.Create(body);
         }
 
-        if (Cookie is not null)
+        var sent = string.Join("; ", new[] { Cookie, Device }.OfType<string>());
+        if (sent.Length > 0)
         {
-            request.Headers.Add("Cookie", Cookie);
+            request.Headers.Add("Cookie", sent);
         }
 
         if (Csrf is not null)

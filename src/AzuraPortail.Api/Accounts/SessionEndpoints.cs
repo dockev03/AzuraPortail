@@ -1,5 +1,6 @@
 using AzuraPortail.Core.Accounts;
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Notifications;
 using Microsoft.AspNetCore.Http.Features;
 
 namespace AzuraPortail.Api.Accounts;
@@ -53,6 +54,8 @@ public static class SessionEndpoints
         HttpContext context,
         LoginThrottle throttle,
         SessionService sessions,
+        DeviceService devices,
+        TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
         if (request.Email.Length > AccountEndpoints.MaxEmailLength
@@ -75,6 +78,16 @@ public static class SessionEndpoints
         throttle.Reset(email);
         context.Response.Cookies.Append(
             SessionAuthentication.CookieName, opened.Token, SessionAuthentication.Cookie(opened.ExpiresAt));
+
+        var device = await devices.RecognizeAsync(
+            opened.UserId,
+            context.Request.Cookies[SessionAuthentication.DeviceCookieName],
+            context.Request.Headers.UserAgent.ToString(),
+            cancellationToken);
+        context.Response.Cookies.Append(
+            SessionAuthentication.DeviceCookieName,
+            device,
+            SessionAuthentication.Cookie(timeProvider.GetUtcNow() + DeviceService.Lifetime));
         return Results.NoContent();
     }
 

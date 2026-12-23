@@ -16,6 +16,9 @@ public sealed class AppUser : StationEntity
 
     public DateTimeOffset? LastLoginAt { get; set; }
 
+    /// <summary>E-mails de notification regroupés une fois par jour. Sans effet sur la sécurité.</summary>
+    public bool EmailDigest { get; set; }
+
     public List<RoleGrant> Grants { get; } = [];
 
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();

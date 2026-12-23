@@ -72,3 +72,60 @@ export async function logout(): Promise<void> {
 
 export const acceptInvitation = (token: string, password: string) =>
   request<void>('POST', '/api/invitations/accept', { token, password });
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actor: string;
+  actionLabel: string;
+  object: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface AuditFilter {
+  from?: string;
+  to?: string;
+  actorId?: string;
+  action?: string;
+}
+
+/** Paramètres d'adresse, sans les filtres laissés vides. */
+export function auditQuery(filter: AuditFilter, cursor?: string): string {
+  const entries = Object.entries({ ...filter, cursor }).filter(
+    (entry): entry is [string, string] => !!entry[1]
+  );
+  return new URLSearchParams(entries).toString();
+}
+
+export const auditEntries = (filter: AuditFilter, cursor?: string) =>
+  request<{ entries: AuditEntry[]; next: string | null }>(
+    'GET',
+    `/api/audit?${auditQuery(filter, cursor)}`
+  );
+
+export const auditActions = () =>
+  request<{ code: string; label: string }[]>('GET', '/api/audit/actions');
+
+export const users = () => request<{ id: string; name: string }[]>('GET', '/api/users');
+
+export interface Notification {
+  id: string;
+  createdAt: string;
+  title: string;
+  text: string;
+  isRead: boolean;
+}
+
+export const notifications = () =>
+  request<{ items: Notification[]; unread: number }>('GET', '/api/notifications');
+
+export const markRead = (id: string) => request<void>('POST', `/api/notifications/${id}/read`);
+
+export const markAllRead = () => request<void>('POST', '/api/notifications/read-all');
+
+export const preferences = () =>
+  request<{ emailDigest: boolean }>('GET', '/api/notifications/preferences');
+
+export const savePreferences = (emailDigest: boolean) =>
+  request<void>('PUT', '/api/notifications/preferences', { emailDigest });

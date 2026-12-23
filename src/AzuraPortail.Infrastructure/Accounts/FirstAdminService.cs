@@ -1,7 +1,9 @@
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Time;
+using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,6 +32,7 @@ public sealed class FirstAdminService(
     PortalDbContext db,
     AccountService accounts,
     InvitationService invitations,
+    AuditLog audit,
     TimeProvider timeProvider)
 {
     public async Task<(FirstAdminOutcome Outcome, IssuedInvitation? Invitation)> RunAsync(
@@ -80,6 +83,7 @@ public sealed class FirstAdminService(
         }
 
         var invitation = await invitations.IssueAsync(user, cancellationToken);
+        audit.Add(user.StationId, AuditActions.FirstAdminLink, "account", user.Id, user.Email);
         await db.SaveChangesAsync(cancellationToken);
         await db.RevokeSessionsAsync(user.Id, timeProvider.GetUtcNow(), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -105,12 +109,20 @@ public sealed class FirstAdminService(
             return FirstAdminOutcome.InvalidTimeZone;
         }
 
-        db.Stations.Add(new Station
+        var station = new Station
         {
             Name = settings.Name,
             TimeZone = settings.TimeZone,
             Language = settings.Language,
-        });
+        };
+        db.Stations.Add(station);
+        audit.Add(
+            station.Id,
+            AuditActions.StationCreated,
+            "station",
+            station.Id,
+            station.Name,
+            after: new { station.Name, station.TimeZone, station.Language });
         await db.SaveChangesAsync(cancellationToken);
         return null;
     }

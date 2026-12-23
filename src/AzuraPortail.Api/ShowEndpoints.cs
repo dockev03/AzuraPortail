@@ -2,7 +2,9 @@ using System.Text.RegularExpressions;
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -38,7 +40,11 @@ public static partial class ShowEndpoints
                 ? Results.Ok(ToView(show))
                 : NotFound()).RequireActiveAccount();
 
-        shows.MapPost("", async (ShowRequest request, PortalDbContext db, CancellationToken cancellationToken) =>
+        shows.MapPost("", async (
+            ShowRequest request,
+            PortalDbContext db,
+            AuditLog audit,
+            CancellationToken cancellationToken) =>
         {
             if (!IsValid(request))
             {
@@ -52,6 +58,8 @@ public static partial class ShowEndpoints
                 Color = request.Color,
             };
             db.Shows.Add(show);
+            audit.Add(
+                show.StationId, AuditActions.ShowCreated, "show", show.Id, show.Name, after: Snapshot(show));
             await db.SaveChangesAsync(cancellationToken);
             return Results.Created($"/api/shows/{show.Id}", ToView(show));
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
@@ -60,6 +68,7 @@ public static partial class ShowEndpoints
             Guid id,
             ShowRequest request,
             PortalDbContext db,
+            AuditLog audit,
             CancellationToken cancellationToken) =>
         {
             if (!IsValid(request))
@@ -72,14 +81,25 @@ public static partial class ShowEndpoints
                 return NotFound();
             }
 
+            var before = Snapshot(show);
             show.Name = request.Name.Trim();
             show.Color = request.Color;
+            var after = Snapshot(show);
+            if (before != after)
+            {
+                audit.Add(show.StationId, AuditActions.ShowUpdated, "show", show.Id, show.Name, before, after);
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             return Results.Ok(ToView(show));
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
     }
 
     private static ShowView ToView(Show show) => new(show.Id, show.Name, show.Color);
+
+    private static ShowSnapshot Snapshot(Show show) => new(show.Name, show.Color);
+
+    private sealed record ShowSnapshot(string Name, string? Color);
 
     private static bool IsValid(ShowRequest request) =>
         request.Name.Trim().Length is > 0 and <= 200

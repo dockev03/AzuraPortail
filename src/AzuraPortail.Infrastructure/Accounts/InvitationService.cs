@@ -1,4 +1,6 @@
 using AzuraPortail.Core.Accounts;
+using AzuraPortail.Core.Audit;
+using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,7 +10,12 @@ namespace AzuraPortail.Infrastructure.Accounts;
 public sealed record IssuedInvitation(string Token, DateTimeOffset ExpiresAt);
 
 /// <summary>Liens à usage unique : première connexion ou mot de passe oublié.</summary>
-public sealed class InvitationService(PortalDbContext db, PasswordHasher hasher, TimeProvider timeProvider)
+public sealed class InvitationService(
+    PortalDbContext db,
+    PasswordHasher hasher,
+    AuditActor actor,
+    AuditLog audit,
+    TimeProvider timeProvider)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(48);
 
@@ -57,6 +64,9 @@ public sealed class InvitationService(PortalDbContext db, PasswordHasher hasher,
             set => set.SetProperty(u => u.PasswordHash, passwordHash).SetProperty(u => u.UpdatedAt, now),
             cancellationToken);
         await db.RevokeSessionsAsync(user.Id, now, cancellationToken);
+        actor.Set(user.Id, user.Name);
+        audit.Add(user.StationId, AuditActions.AccountPasswordSet, "account", user.Id, user.Email);
+        await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return null;
     }

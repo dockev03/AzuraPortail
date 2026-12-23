@@ -34,6 +34,15 @@
     <p role="status">{t('home.otp_required')}</p>
   {/if}
 
+  {#if !data.session.otpSetupRequired}
+    <nav>
+      <a href={resolve('/notifications')}>{t('home.notifications')}</a>
+      {#if roles.includes('admin')}
+        <a href={resolve('/audit')}>{t('home.audit')}</a>
+      {/if}
+    </nav>
+  {/if}
+
   {#if roles.length === 0}
     <p>{t('home.no_role')}</p>
   {:else}

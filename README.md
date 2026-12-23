@@ -13,7 +13,7 @@ npm --prefix web ci
 dotnet run --project src/AzuraPortail.Api -- migrate
 dotnet run --project src/AzuraPortail.Api -- create-admin moi@example.test --station-name "Ma Radio" --time-zone Europe/Paris
 dotnet run --project src/AzuraPortail.Api     # API : http://localhost:5080
-dotnet run --project src/AzuraPortail.Worker  # traitements de fond
+DOTNET_ENVIRONMENT=Development dotnet run --project src/AzuraPortail.Worker  # traitements de fond, e-mails
 npm --prefix web run dev                      # site : http://localhost:5173
 ```
 `create-admin` affiche le lien pour choisir le mot de passe du premier admin. Ses droits restent bloqués jusqu'à l'étape 01e (OTP).

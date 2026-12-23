@@ -20,6 +20,7 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-16 : File de travaux** · acceptée · Table `job` dans PostgreSQL, sans outil externe. `station_id` y est facultatif, seule exception à ADR-9. · Certains travaux existent avant la création de la station.
 - **ADR-17 : Sessions et mots de passe** · acceptée · Session en base avec jeton opaque, sans ASP.NET Identity ni JWT. Argon2id par NSec.Cryptography (MIT, libsodium ISC). · Un droit retiré s'applique à la requête suivante ; .NET ne fournit pas Argon2id.
 - **ADR-18 : Premier admin à l'installation** · acceptée · Créé par la commande `create-admin`, appelée par le script d'installation, jamais par une page web. · Demande du responsable produit ; aucune fenêtre pendant laquelle un inconnu pourrait prendre le portail.
+- **ADR-19 : E-mails** · acceptée · Envoyés par le worker depuis la file, par MailKit (MIT, MimeKit MIT), contenu chiffré avec une clé hors base. Le lien d'invitation reste montré à l'admin. · Le `SmtpClient` de .NET est déconseillé et ignore le TLS implicite ; un SMTP en panne ne doit rien bloquer ; les jetons ne sont jamais en clair dans la base.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |
