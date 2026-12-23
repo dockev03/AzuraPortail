@@ -6,11 +6,13 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 | Table | Champs clés |
 |---|---|
 | `station` | nom, slogan, fuseau, langue, `theme` (jsonb), logos. Une seule ligne en V1, clé étrangère présente partout (ADR-9) |
-| `app_user` | e-mail unique, nom, mot de passe haché, actif, dernière connexion |
+| `app_user` | e-mail unique hors corbeille, en minuscules, nom, mot de passe haché (nul avant l'invitation acceptée), actif, dernière connexion |
+| `user_session` | session de 12 h : empreinte du jeton, expiration, révocation. Effacée la nuit après expiration |
+| `user_invitation` | lien à usage unique de 48 h : empreinte du jeton, expiration. Un seul par personne, effacé dès qu'il sert |
 | `user_otp`, `recovery_code` | secret TOTP chiffré, date d'activation, dernier pas utilisé ; codes de secours hachés |
 | `trusted_device` | appareil de confiance : empreinte, expiration, révocation |
-| `role_grant` | utilisateur, rôle, `show_id` facultatif (nul = toute la station) |
-| `show` | émission : nom, couleur, description, `review_mode` (`direct`, `review`) |
+| `role_grant` | utilisateur, rôle, `show_id` facultatif (nul = toute la station, toujours nul pour un admin). Effacé pour de bon au retrait, l'historique va dans `audit_log` |
+| `show` | émission : nom, couleur. À venir en 04c : description, `review_mode` (`direct`, `review`) |
 | `show_member_policy` | exception de validation par personne et par émission |
 | `audit_log` | qui, quand, action, objet, avant / après. Ajout seulement |
 | `notification` | notifications |

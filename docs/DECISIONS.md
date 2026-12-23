@@ -18,6 +18,8 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-14 : Nom** · acceptée · AzuraPortail. Dépôt et fichiers : `azuraportail`. Voir QO-11 avant toute diffusion publique.
 - **ADR-15 : Style** · acceptée · Tableau de bord clair à cartes arrondies, rail sombre, un seul accent, d'après la vidéo du 23/12/2026. Détail dans `UI.md`. · Demande du responsable produit.
 - **ADR-16 : File de travaux** · acceptée · Table `job` dans PostgreSQL, sans outil externe. `station_id` y est facultatif, seule exception à ADR-9. · Certains travaux existent avant la création de la station.
+- **ADR-17 : Sessions et mots de passe** · acceptée · Session en base avec jeton opaque, sans ASP.NET Identity ni JWT. Argon2id par NSec.Cryptography (MIT, libsodium ISC). · Un droit retiré s'applique à la requête suivante ; .NET ne fournit pas Argon2id.
+- **ADR-18 : Premier admin à l'installation** · acceptée · Créé par la commande `create-admin`, appelée par le script d'installation, jamais par une page web. · Demande du responsable produit ; aucune fenêtre pendant laquelle un inconnu pourrait prendre le portail.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |

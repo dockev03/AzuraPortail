@@ -29,6 +29,7 @@ sudo ./azuraportail.sh update        # met à jour le portail et son plugin
 sudo ./azuraportail.sh backup
 sudo ./azuraportail.sh restore <fichier>
 sudo ./azuraportail.sh rollback
+sudo ./azuraportail.sh admin-link <e-mail>  # nouveau lien pour un admin existant
 sudo ./azuraportail.sh reset-otp <e-mail>   # dernier recours, journalisé
 sudo ./azuraportail.sh uninstall     # garde les données, sauf --purge confirmé en toutes lettres
 ```
@@ -36,7 +37,7 @@ Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast
 
 ## Déroulé de `install`
 1. **Contrôles, sans rien modifier** : root, Debian pris en charge, architecture, mémoire, disque, heure synchronisée, ports libres, DNS des deux domaines. Liste complète des problèmes en une fois.
-2. **Questions** : domaines, e-mail pour les certificats, SMTP, fuseau, conservation de l'archive. Récapitulatif et accord avant la première modification.
+2. **Questions** : domaines, e-mail pour les certificats, nom de la station, nom et e-mail du **premier admin**, SMTP, fuseau, conservation de l'archive. Récapitulatif et accord avant la première modification.
 3. **Paquets** : Docker et Compose depuis le dépôt APT officiel de Docker, signature vérifiée. Pas de `curl | sh`.
 4. **AzuraCast** par son script officiel, canal `stable` :
    - préparer `/var/azuracast/.env` avec `AZURACAST_VERSION=stable`, `AZURACAST_HTTP_PORT=8080`, `AZURACAST_HTTPS_PORT=8443`, car Caddy occupe 80 et 443 ;
@@ -51,6 +52,13 @@ Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast
    ```
    Si un `docker-compose.override.yml` existe : le fusionner après sauvegarde et accord, ne jamais l'écraser.
 6. **Portail** : secrets aléatoires, `compose.yml`, base, migrations, API, worker.
+   - Réglages : `Portal__PublicUrl` (adresse publique, avec `https://`) et `Portal__TrustedProxies__0` (réseau Docker de Caddy, en CIDR). Sans le second, tous les visiteurs partagent la même limite de connexion.
+   - **Premier admin**, toujours créé ici, juste après les migrations :
+     ```bash
+     dotnet AzuraPortail.Api.dll create-admin <e-mail> --name <nom> --station-name <nom> --time-zone Europe/Paris
+     ```
+     Aucune question posée. Le lien est la seule ligne de la sortie standard, les messages vont sur la sortie d'erreur. Code 0 : fait, ou admin déjà en service (sortie vide) ; 1 : refusé ; 2 : arguments invalides.
+   - Relancée avant que l'admin ait choisi son mot de passe, la commande remplace le lien. `--new-link` en crée un pour un admin déjà en service.
 7. **Caddy** : HTTPS automatique pour les deux domaines, WebSocket compris.
 8. **Pare-feu** : bloquer 8080 et 8443 depuis l'extérieur dans `DOCKER-USER`. Ne pas couper la session SSH ; ne pas activer un pare-feu absent sans accord.
 9. **Vérifications** : HTTPS, santé de chaque service, plugin chargé, redémarrage des conteneurs.
@@ -85,6 +93,7 @@ AzuraCast exige la création de son administrateur et de sa station dans son int
 - [ ] Deuxième lancement : aucun changement.
 - [ ] Coupure pendant le téléchargement des images : la reprise aboutit.
 - [ ] Redémarrage du serveur : tout revient seul, le H24 aussi.
+- [ ] Premier admin créé pendant l'installation, sans page web d'inscription. Relancer le script n'en crée pas un second.
 - [ ] Premier admin : OTP exigé avant tout accès aux réglages.
 - [ ] Portail arrêté : AzuraCast continue de diffuser.
 - [ ] Ports 8080, 8443 et 5432 injoignables depuis une autre machine.

@@ -1,5 +1,6 @@
 using AzuraPortail.Core;
 using AzuraPortail.Core.Time;
+using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Jobs;
 using Xunit;
 
@@ -66,7 +67,12 @@ public sealed class PeriodicJobTests
 
         var jobs = await host.JobsAsync();
         Assert.Equal(
-            ["recent", "waiting", $"{PurgeFinishedJobs.Type}@20260618T014000Z"],
+            [
+                "recent",
+                "waiting",
+                $"{PurgeFinishedJobs.Type}@20260618T014000Z",
+                $"{PurgeExpiredAccess.Type}@20260618T014500Z",
+            ],
             jobs.Select(j => j.DedupKey!).OrderBy(key => key.Length));
         Assert.All(jobs.Where(j => j.Type == PurgeFinishedJobs.Type), j =>
         {

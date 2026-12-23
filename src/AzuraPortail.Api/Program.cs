@@ -1,6 +1,12 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using AzuraPortail.Api;
+using AzuraPortail.Api.Accounts;
 using AzuraPortail.Infrastructure;
 using AzuraPortail.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,23 +17,67 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
         ApiErrors.CodeKey,
         ApiErrors.DefaultCode(context.ProblemDetails.Status)));
 
+builder.Services.Configure<PortalOptions>(builder.Configuration.GetSection(PortalOptions.Section));
+builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<IConfiguration>((options, configuration) =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    var portal = configuration.GetSection(PortalOptions.Section).Get<PortalOptions>();
+    foreach (var network in portal?.TrustedProxies ?? [])
+    {
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+    }
+});
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(
+        new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false));
+    options.SerializerOptions.RespectNullableAnnotations = true;
+    options.SerializerOptions.RespectRequiredConstructorParameters = true;
+});
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<LoginThrottle>();
+builder.Services.AddSingleton<IAuthorizationHandler, AccessRequirementHandler>();
+builder.Services.AddAuthentication(SessionAuthentication.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthentication>(SessionAuthentication.SchemeName, null);
+
+// Une route qui n'a déclaré aucune règle est refusée à tout le monde.
+builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder()
+    .RequireAssertion(context => context.Resource is HttpContext http && http.GetEndpoint() is null)
+    .Build());
+
 var app = builder.Build();
 
-// Migrations lancées à la demande, jamais au démarrage.
+// Migrations et premier admin : lancés à la demande, jamais au démarrage.
 if (args is ["migrate"])
 {
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<PortalDbContext>().Database.MigrateAsync();
-    return;
+    return 0;
 }
 
+if (args is [CreateAdminCommand.Name, .. var arguments])
+{
+    return await CreateAdminCommand.RunAsync(app.Services, arguments, Console.Out, Console.Error);
+}
+
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseCsrfProtection();
 
 app.MapHealth();
-app.Map("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound));
-app.MapFallbackToFile("index.html");
+app.MapSession();
+app.MapAccounts();
+app.MapShows();
+app.Map("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound)).AllowAnonymous();
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 await app.RunAsync();
+return 0;
