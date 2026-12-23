@@ -86,6 +86,9 @@ public sealed class PlayoutItemMedia : Entity
 
     public required int DurationMs { get; init; }
 
+    /// <summary>Fichier du portail dont vient ce son. Rempli à partir du placement (04c).</summary>
+    public Guid? AudioVersionId { get; init; }
+
     /// <summary>Nul tant que rien n'est jugé, puis <c>aired</c>, <c>partial</c> ou <c>missed</c>.</summary>
     public string? Status { get; set; }
 

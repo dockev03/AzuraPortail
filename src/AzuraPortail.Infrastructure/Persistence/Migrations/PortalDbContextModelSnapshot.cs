@@ -432,6 +432,250 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("user_session", (string)null);
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Audio.AudioAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AzuracastMediaId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("azuracast_media_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int?>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<double?>("Lufs")
+                        .HasColumnType("double precision")
+                        .HasColumnName("lufs");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<double?>("PeakDb")
+                        .HasColumnType("double precision")
+                        .HasColumnName("peak_db");
+
+                    b.Property<string>("Rejection")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("rejection");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<Guid?>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audio_asset");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_audio_asset_owner_id");
+
+                    b.HasIndex("ShowId")
+                        .HasDatabaseName("ix_audio_asset_show_id");
+
+                    b.HasIndex("StationId", "CreatedAt")
+                        .HasDatabaseName("ix_audio_asset_station_id_created_at");
+
+                    b.ToTable("audio_asset", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audio_asset_kind", "kind IN ('segment', 'spot', 'jingle', 'music', 'fallback')");
+
+                            t.HasCheckConstraint("ck_audio_asset_status", "status IN ('processing', 'ready', 'rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Audio.AudioUpload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<long>("ReceivedBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("received_bytes");
+
+                    b.Property<Guid>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audio_upload");
+
+                    b.HasIndex("ShowId")
+                        .HasDatabaseName("ix_audio_upload_show_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_audio_upload_station_id");
+
+                    b.HasIndex("OwnerId", "ShowId", "Fingerprint")
+                        .HasDatabaseName("ix_audio_upload_owner_id_show_id_fingerprint");
+
+                    b.ToTable("audio_upload", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Audio.AudioVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int?>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("Edits")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("edits");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<string>("Format")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("format");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("origin");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("original_name");
+
+                    b.Property<byte[]>("Peaks")
+                        .HasColumnType("bytea")
+                        .HasColumnName("peaks");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audio_version");
+
+                    b.HasIndex("AssetId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_audio_version_asset_id_number");
+
+                    b.ToTable("audio_version", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audio_version_origin", "origin IN ('upload', 'recording', 'edit', 'montage')");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Audit.AuditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -912,6 +1156,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("artist");
 
+                    b.Property<Guid?>("AudioVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_version_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -959,6 +1207,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_playout_item_media");
+
+                    b.HasIndex("AudioVersionId")
+                        .HasDatabaseName("ix_playout_item_media_audio_version_id");
 
                     b.HasIndex("ItemId", "Position")
                         .IsUnique()
@@ -1219,11 +1470,6 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("Color")
-                        .HasMaxLength(7)
-                        .HasColumnType("character varying(7)")
-                        .HasColumnName("color");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1231,6 +1477,20 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("program")
+                        .HasColumnName("kind");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1252,7 +1512,67 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("StationId")
                         .HasDatabaseName("ix_show_station_id");
 
-                    b.ToTable("show", (string)null);
+                    b.ToTable("show", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_show_kind", "kind IN ('program', 'segment')");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.ShowImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.Property<Guid>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_show_image");
+
+                    b.HasIndex("ShowId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_show_image_show_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_show_image_station_id");
+
+                    b.ToTable("show_image", (string)null);
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Station", b =>
@@ -1577,6 +1897,63 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_user_session_app_user_user_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Audio.AudioAsset", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audio_asset_users_owner_id");
+
+                    b.HasOne("AzuraPortail.Core.Show", null)
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_audio_asset_show_show_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audio_asset_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Audio.AudioUpload", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_audio_upload_users_owner_id");
+
+                    b.HasOne("AzuraPortail.Core.Show", null)
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_audio_upload_show_show_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audio_upload_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Audio.AudioVersion", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Audio.AudioAsset", null)
+                        .WithMany("Versions")
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_audio_version_audio_asset_asset_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Audit.AuditEntry", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -1663,6 +2040,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AzuraPortail.Core.Playout.PlayoutItemMedia", b =>
                 {
+                    b.HasOne("AzuraPortail.Core.Audio.AudioVersion", null)
+                        .WithMany()
+                        .HasForeignKey("AudioVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_playout_item_media_audio_version_audio_version_id");
+
                     b.HasOne("AzuraPortail.Core.Playout.PlayoutItem", null)
                         .WithMany("Media")
                         .HasForeignKey("ItemId")
@@ -1721,6 +2104,23 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_show_station_station_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.ShowImage", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Show", null)
+                        .WithOne()
+                        .HasForeignKey("AzuraPortail.Core.ShowImage", "ShowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_show_image_show_show_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_show_image_station_station_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.StationAsset", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -1743,6 +2143,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("AzuraPortail.Core.Accounts.AppUser", b =>
                 {
                     b.Navigation("Grants");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Audio.AudioAsset", b =>
+                {
+                    b.Navigation("Versions");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Playout.PlayoutItem", b =>

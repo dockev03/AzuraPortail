@@ -7,3 +7,4 @@ web/.svelte-kit/
 **/.env
 **/*.env
 .git/
+**/.data/

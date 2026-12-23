@@ -16,6 +16,13 @@ RUN dotnet publish src/AzuraPortail.Worker -c Release -o /app \
     && dotnet publish src/AzuraPortail.Api -c Release -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# FFmpeg (paquet de la distribution, GPL) : lancé comme programme séparé, pour vérifier les sons.
+# Le dossier des sons appartient à l'utilisateur non root : un volume neuf hérite de ce droit.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data/audio \
+    && chown $APP_UID /data/audio
 WORKDIR /app
 COPY --from=build /app ./
 COPY --from=web /src/web/build ./wwwroot

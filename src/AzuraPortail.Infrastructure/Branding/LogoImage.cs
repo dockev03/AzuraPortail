@@ -27,7 +27,7 @@ public static class LogoImage
 
     public static (EncodedImage? Image, ImageError? Error) Reencode(byte[] file)
     {
-        var (bitmap, format, error) = Decode(file);
+        var (bitmap, format, _, error) = Decode(file);
         if (bitmap is null)
         {
             return (null, error);
@@ -42,10 +42,58 @@ public static class LogoImage
         }
     }
 
+    public const int PictureSide = 512;
+
+    /// <summary>
+    /// Image d'une émission : PNG, WebP ou JPEG (les photos de téléphone), remise droite, réduite à 512
+    /// pixels de côté au plus et réencodée en WebP.
+    /// </summary>
+    public static (EncodedImage? Image, ImageError? Error) Picture(byte[] file)
+    {
+        var (bitmap, _, origin, error) = Decode(file, allowJpeg: true);
+        if (bitmap is null)
+        {
+            return (null, error);
+        }
+
+        using (bitmap)
+        {
+            var swapped = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
+                or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+            var scale = Math.Min(1f, (float)PictureSide / Math.Max(bitmap.Width, bitmap.Height));
+            var (width, height) = (Math.Max(1, (int)(bitmap.Width * scale)), Math.Max(1, (int)(bitmap.Height * scale)));
+            using var picture = new SKBitmap(new SKImageInfo(
+                swapped ? height : width, swapped ? width : height, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using (var canvas = new SKCanvas(picture))
+            {
+                canvas.Clear(SKColors.Transparent);
+                canvas.SetMatrix(Upright(origin, width, height));
+                using var image = SKImage.FromBitmap(bitmap);
+                canvas.DrawImage(
+                    image, SKRect.Create(width, height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            }
+
+            return (Encode(picture, SKEncodedImageFormat.Webp), null);
+        }
+    }
+
+    /// <summary>Orientation EXIF : passe des pixels enregistrés à l'image droite.</summary>
+    private static SKMatrix Upright(SKEncodedOrigin origin, int width, int height) => origin switch
+    {
+        SKEncodedOrigin.TopRight => new(-1, 0, width, 0, 1, 0, 0, 0, 1),
+        SKEncodedOrigin.BottomRight => new(-1, 0, width, 0, -1, height, 0, 0, 1),
+        SKEncodedOrigin.BottomLeft => new(1, 0, 0, 0, -1, height, 0, 0, 1),
+        SKEncodedOrigin.LeftTop => new(0, 1, 0, 1, 0, 0, 0, 0, 1),
+        SKEncodedOrigin.RightTop => new(0, -1, height, 1, 0, 0, 0, 0, 1),
+        SKEncodedOrigin.RightBottom => new(0, -1, height, -1, 0, width, 0, 0, 1),
+        SKEncodedOrigin.LeftBottom => new(0, 1, 0, -1, 0, width, 0, 0, 1),
+        _ => SKMatrix.Identity,
+    };
+
     /// <summary>Carré transparent de 64 pixels, proportions gardées.</summary>
     public static EncodedImage Icon(byte[] file)
     {
-        var (bitmap, _, _) = Decode(file);
+        var (bitmap, _, _, _) = Decode(file);
         using var source = bitmap ?? throw new InvalidOperationException("Image déjà validée devenue illisible.");
         using var icon = new SKBitmap(new SKImageInfo(IconSide, IconSide, SKColorType.Rgba8888, SKAlphaType.Premul));
         using (var canvas = new SKCanvas(icon))
@@ -63,24 +111,27 @@ public static class LogoImage
         return Encode(icon, SKEncodedImageFormat.Png);
     }
 
-    private static (SKBitmap? Bitmap, SKEncodedImageFormat Format, ImageError? Error) Decode(byte[] file)
+    private static (SKBitmap? Bitmap, SKEncodedImageFormat Format, SKEncodedOrigin Origin, ImageError? Error) Decode(
+        byte[] file, bool allowJpeg = false)
     {
         if (file.Length > MaxBytes)
         {
-            return (null, default, ImageError.TooLarge);
+            return (null, default, default, ImageError.TooLarge);
         }
 
         using var data = SKData.CreateCopy(file);
         using var codec = SKCodec.Create(data);
-        if (codec is null || codec.EncodedFormat is not (SKEncodedImageFormat.Png or SKEncodedImageFormat.Webp))
+        if (codec is null
+            || !(codec.EncodedFormat is SKEncodedImageFormat.Png or SKEncodedImageFormat.Webp
+                || (allowJpeg && codec.EncodedFormat is SKEncodedImageFormat.Jpeg)))
         {
-            return (null, default, ImageError.Invalid);
+            return (null, default, default, ImageError.Invalid);
         }
 
         // Dimensions lues dans l'en-tête : une « bombe » est refusée avant d'allouer ses pixels.
         if (codec.Info.Width > MaxSide || codec.Info.Height > MaxSide)
         {
-            return (null, default, ImageError.TooLarge);
+            return (null, default, default, ImageError.TooLarge);
         }
 
         var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
@@ -88,10 +139,10 @@ public static class LogoImage
         if (codec.GetPixels(info, bitmap.GetPixels()) != SKCodecResult.Success)
         {
             bitmap.Dispose();
-            return (null, default, ImageError.Invalid);
+            return (null, default, default, ImageError.Invalid);
         }
 
-        return (bitmap, codec.EncodedFormat, null);
+        return (bitmap, codec.EncodedFormat, codec.EncodedOrigin, null);
     }
 
     private static EncodedImage Encode(SKBitmap bitmap, SKEncodedImageFormat format)

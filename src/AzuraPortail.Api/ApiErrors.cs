@@ -33,6 +33,13 @@ public static class ApiErrors
     public const string ImageTooLarge = "image_too_large";
     public const string InvalidTimeZone = "invalid_time_zone";
     public const string InvalidTheme = "invalid_theme";
+    public const string InvalidPicture = "invalid_picture";
+    public const string ShowInactive = "show_inactive";
+    public const string AudioTooLarge = "audio_too_large";
+    public const string StorageFull = "storage_full";
+    public const string UploadOffset = "upload_offset";
+    public const string UploadCorrupted = "upload_corrupted";
+    public const string UploadIncomplete = "upload_incomplete";
 
     public static string DefaultCode(int? status) => status switch
     {

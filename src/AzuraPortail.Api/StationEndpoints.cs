@@ -171,7 +171,7 @@ public static partial class StationEndpoints
         settings.MapPost("/theme/import", async (
             HttpRequest request, StationSettingsService service, CancellationToken cancellationToken) =>
         {
-            if (await ReadAsync(request, ThemeFile.MaxBytes, cancellationToken) is not { } file
+            if (await RequestBody.ReadAsync(request, ThemeFile.MaxBytes, cancellationToken) is not { } file
                 || ThemeFile.Read(file, StationSettingsService.ThemeOf(await service.FindAsync(cancellationToken)))
                     is not { } theme)
             {
@@ -193,7 +193,7 @@ public static partial class StationEndpoints
                 return NotFound();
             }
 
-            if (await ReadAsync(request, LogoImage.MaxBytes, cancellationToken) is not { } file)
+            if (await RequestBody.ReadAsync(request, LogoImage.MaxBytes, cancellationToken) is not { } file)
             {
                 return Invalid(ApiErrors.ImageTooLarge);
             }
@@ -227,15 +227,6 @@ public static partial class StationEndpoints
         static Dictionary<string, string> Merge(
             IReadOnlyDictionary<string, string> colors, IReadOnlyDictionary<string, string> shape) =>
             colors.Concat(shape).ToDictionary();
-    }
-
-    /// <summary>Lit au plus la taille permise : nul au-delà.</summary>
-    private static async Task<byte[]?> ReadAsync(HttpRequest request, int maxBytes, CancellationToken cancellationToken)
-    {
-        var buffer = new byte[maxBytes + 1];
-        var length = await request.Body.ReadAtLeastAsync(
-            buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken);
-        return length > maxBytes ? null : buffer[..length];
     }
 
     private static bool TryKind(string kind, out AssetKind assetKind)
