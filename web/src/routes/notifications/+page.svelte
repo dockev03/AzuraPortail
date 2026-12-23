@@ -1,7 +1,9 @@
 <script lang="ts">
   import { invalidateAll } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { ApiError, markAllRead, markRead, savePreferences } from '#lib/api.ts';
+  import Empty from '#lib/components/Empty.svelte';
+  import Notice from '#lib/components/Notice.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import { stationTime } from '#lib/date.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
   import { page } from '$app/state';
@@ -29,11 +31,14 @@
 </svelte:head>
 
 <main>
-  <p><a href={resolve('/')}>{t('nav.home')}</a></p>
-  <h1>{t('notifications.heading')}</h1>
+  <PageHeader title={t('notifications.heading')}>
+    {#if data.list.unread > 0}
+      <button type="button" onclick={() => run(markAllRead)}>{t('notifications.read_all')}</button>
+    {/if}
+  </PageHeader>
 
   <p>
-    <label>
+    <label class="check">
       <input
         type="checkbox"
         checked={data.settings.emailDigest}
@@ -47,28 +52,28 @@
   </p>
 
   {#if error}
-    <p role="alert">{error}</p>
+    <Notice kind="error">{error}</Notice>
   {/if}
-  <p role="status">{status}</p>
-
-  {#if data.list.unread > 0}
-    <button type="button" onclick={() => run(markAllRead)}>{t('notifications.read_all')}</button>
+  {#if status}
+    <Notice kind="success">{status}</Notice>
   {/if}
 
   {#if data.list.items.length === 0}
-    <p>{t('notifications.empty')}</p>
+    <Empty text={t('notifications.empty')} />
   {:else}
-    <ul>
+    <ul class="list-plain">
       {#each data.list.items as item (item.id)}
-        <li>
+        <li class="card">
           <h2>{item.title}</h2>
-          <p>{stationTime(item.createdAt)}</p>
+          <p class="muted">{stationTime(item.createdAt)}</p>
           <p>{item.text}</p>
           {#if !item.isRead}
-            <strong>{t('notifications.unread')}</strong>
-            <button type="button" onclick={() => run(() => markRead(item.id))}>
-              {t('notifications.read')}
-            </button>
+            <div class="row">
+              <span class="badge">● {t('notifications.unread')}</span>
+              <button type="button" class="ghost" onclick={() => run(() => markRead(item.id))}>
+                {t('notifications.read')}
+              </button>
+            </div>
           {/if}
         </li>
       {/each}

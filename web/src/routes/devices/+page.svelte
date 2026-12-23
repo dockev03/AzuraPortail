@@ -1,37 +1,21 @@
 <script lang="ts">
   import { invalidateAll } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { ApiError, createDevice, revokeDevice, sendCode, type DeviceKind } from '#lib/api.ts';
+  import { createDevice, revokeDevice, type DeviceKind } from '#lib/api.ts';
   import CodeForm from '#lib/CodeForm.svelte';
+  import Empty from '#lib/components/Empty.svelte';
+  import Messages from '#lib/components/Messages.svelte';
+  import PageHeader from '#lib/components/PageHeader.svelte';
   import { stationTime } from '#lib/date.ts';
-  import { errorMessage, t } from '#lib/i18n/index.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { Actions } from '#lib/sensitive.svelte.ts';
   import { pageTitle } from '#lib/title.ts';
 
   let { data } = $props();
-  let error = $state('');
+  const actions = new Actions();
   let name = $state('');
   let kind = $state<DeviceKind>('antenna_live');
   let pairingCode = $state('');
-  /** Action sensible en attente d'un code récent. */
-  let waiting = $state<() => Promise<void>>();
-
-  async function run(action: () => Promise<void>) {
-    error = '';
-    try {
-      await action();
-    } catch (cause) {
-      if (cause instanceof ApiError && cause.code === 'otp_code_required') waiting = action;
-      else error = cause instanceof ApiError ? cause.message : errorMessage(undefined);
-    }
-  }
-
-  async function resume(code: string) {
-    await sendCode(code);
-    const action = waiting;
-    waiting = undefined;
-    if (action) await run(action);
-  }
 
   const create = async () => {
     pairingCode = (await createDevice(name, kind)).code;
@@ -44,7 +28,7 @@
     await invalidateAll();
   };
 
-  const submit = () => run(create);
+  const submit = () => actions.run(create);
 </script>
 
 <svelte:head>
@@ -52,28 +36,30 @@
 </svelte:head>
 
 <main>
-  <p><a href={resolve('/')}>{t('nav.home')}</a></p>
-  <h1>{t('devices.heading')}</h1>
+  <PageHeader title={t('devices.heading')} />
 
-  {#if error}
-    <p role="alert">{error}</p>
-  {/if}
+  <Messages {actions} />
 
-  {#if waiting}
-    <CodeForm
-      label={t('otp.prompt_sensitive')}
-      onsubmit={resume}
-      oncancel={() => (waiting = undefined)}
-    />
+  {#if actions.waiting}
+    <div class="card">
+      <CodeForm
+        label={t('otp.prompt_sensitive')}
+        onsubmit={actions.resume}
+        oncancel={actions.cancel}
+      />
+    </div>
   {:else if pairingCode}
-    <p role="status">{t('devices.code')}</p>
-    <p><code>{pairingCode}</code></p>
-    <button type="button" onclick={() => (pairingCode = '')}>{t('devices.done')}</button>
+    <div class="card">
+      <p role="status">{t('devices.code')}</p>
+      <code class="figure">{pairingCode}</code>
+      <button type="button" onclick={() => (pairingCode = '')}>{t('devices.done')}</button>
+    </div>
   {:else}
     <form
+      class="card row"
       onsubmit={(event) => {
         event.preventDefault();
-        submit();
+        void submit();
       }}
     >
       <label>{t('devices.name')} <input bind:value={name} maxlength="100" required /></label>
@@ -84,24 +70,30 @@
           <option value="encoder">{t('devices.kind_encoder')}</option>
         </select>
       </label>
-      <button type="submit">{t('devices.add')}</button>
+      <button type="submit" disabled={actions.busy}>{t('devices.add')}</button>
     </form>
   {/if}
 
   {#if data.devices.length === 0}
-    <p>{t('devices.empty')}</p>
+    <Empty text={t('devices.empty')} />
   {:else}
-    <ul>
+    <ul class="list-plain">
       {#each data.devices as device (device.id)}
-        <li>
-          {device.name} · {t(`devices.kind_${device.kind}`)} · {t(
-            `devices.status_${device.status}`
-          )}
+        <li class="card row">
+          <strong>{device.name}</strong>
+          <span class="muted">{t(`devices.kind_${device.kind}`)}</span>
+          <span
+            class={['badge', { ok: device.status === 'paired', wait: device.status === 'pending' }]}
+          >
+            {t(`devices.status_${device.status}`)}
+          </span>
           {#if device.lastSeenAt}
-            · {t('devices.last_seen').replace('{date}', () => stationTime(device.lastSeenAt!))}
+            <span class="muted">
+              {t('devices.last_seen').replace('{date}', () => stationTime(device.lastSeenAt!))}
+            </span>
           {/if}
           {#if device.status !== 'revoked'}
-            <button type="button" onclick={() => run(revoke(device.id))}>
+            <button type="button" class="ghost" onclick={() => actions.run(revoke(device.id))}>
               {t('devices.revoke')}
             </button>
           {/if}

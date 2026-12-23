@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Notice from '#lib/components/Notice.svelte';
   import { ApiError } from '#lib/api.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
 
@@ -53,8 +54,8 @@
   <p id="otp-hint">{t('otp.code_hint')}</p>
   {@render children?.()}
   {#if error}
-    <p role="alert">{error}</p>
+    <Notice kind="error">{error}</Notice>
   {/if}
   <button disabled={busy}>{t('otp.submit')}</button>
-  <button type="button" onclick={oncancel}>{t('security.cancel')}</button>
+  <button type="button" class="ghost" onclick={oncancel}>{t('security.cancel')}</button>
 </form>
