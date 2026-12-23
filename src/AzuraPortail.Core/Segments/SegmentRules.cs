@@ -15,6 +15,7 @@ public static class SegmentErrors
     public const string Changed = "segment_changed";
     public const string Closed = "segment_closed";
     public const string ReasonRequired = "segment_reason_required";
+    public const string SameSound = "segment_same_sound";
 }
 
 /// <summary>Un passage déjà prévu, pour chercher les conflits.</summary>

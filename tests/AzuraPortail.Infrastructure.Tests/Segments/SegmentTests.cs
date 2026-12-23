@@ -147,6 +147,9 @@ public sealed class SegmentTests
         var check = (await test.WithServiceAsync(s => s.CheckAsync(test.Author, request, null, Token))).Value!;
         var (error, _) = await test.WithServiceAsync(s => s.CreateAsync(test.Author, request, Token));
 
+        var twice = await test.WithServiceAsync(s => s.CreateAsync(
+            test.Author, first with { AcceptConflict = true }, Token));
+        Assert.Equal(SegmentErrors.SameSound, twice.Error);
         Assert.Equal([other.Title, "Écran"], check.Conflicts.Select(c => c.Label).Order(StringComparer.Ordinal));
         Assert.Equal(At(12, 59), check.FreeTimes[0]);
         Assert.Equal(SegmentErrors.Conflict, error);

@@ -1,6 +1,7 @@
 <script lang="ts">
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Bell from '@lucide/svelte/icons/bell';
+  import CalendarClock from '@lucide/svelte/icons/calendar-clock';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import History from '@lucide/svelte/icons/history';
   import House from '@lucide/svelte/icons/house';
@@ -38,6 +39,7 @@
   const icons = {
     '/': House,
     '/sounds': AudioLines,
+    '/segments': CalendarClock,
     '/notifications': Bell,
     '/security': ShieldCheck,
     '/accounts': Users,

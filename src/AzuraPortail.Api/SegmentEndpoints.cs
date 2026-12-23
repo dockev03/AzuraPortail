@@ -94,7 +94,8 @@ public static class SegmentEndpoints
             SegmentErrors.NotFound or PlayoutErrors.NotFound => StatusCodes.Status404NotFound,
             SegmentErrors.Forbidden or SegmentErrors.StrictForbidden or SegmentErrors.SelfApproval =>
                 StatusCodes.Status403Forbidden,
-            SegmentErrors.Conflict or SegmentErrors.Changed or SegmentErrors.Closed or SegmentErrors.ShowInactive
+            SegmentErrors.Conflict or SegmentErrors.SameSound or SegmentErrors.Changed or SegmentErrors.Closed
+                or SegmentErrors.ShowInactive
                 or PlayoutErrors.AlreadyStarted => StatusCodes.Status409Conflict,
             PlayoutErrors.Unreachable => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status400BadRequest,

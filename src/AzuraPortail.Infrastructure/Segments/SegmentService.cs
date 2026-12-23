@@ -108,6 +108,11 @@ public sealed class SegmentService(
             return SegmentResult<Segment>.Fail(error!);
         }
 
+        if (await OverlapsItselfAsync(placement, null, cancellationToken))
+        {
+            return SegmentResult<Segment>.Fail(SegmentErrors.SameSound);
+        }
+
         if (!request.AcceptConflict && await HasConflictAsync(placement, null, cancellationToken))
         {
             return SegmentResult<Segment>.Fail(SegmentErrors.Conflict);
@@ -163,6 +168,12 @@ public sealed class SegmentService(
         var moved = placement.DueAt != segment.DueAt || placement.WindowEnd != segment.WindowEnd
             || placement.Mode != segment.Mode;
         var changed = placement.Sound.Id != segment.AudioAssetId || Clean(request.Intro) != segment.Intro;
+        if ((moved || placement.Sound.Id != segment.AudioAssetId)
+            && await OverlapsItselfAsync(placement, segment.Id, cancellationToken))
+        {
+            return SegmentResult<Segment>.Fail(SegmentErrors.SameSound);
+        }
+
         if ((moved || placement.Sound.Id != segment.AudioAssetId) && !request.AcceptConflict
             && await HasConflictAsync(placement, segment.Id, cancellationToken))
         {
@@ -536,6 +547,21 @@ public sealed class SegmentService(
             await BusyAsync(placement, except, cancellationToken),
             placement.DueAt,
             TimeSpan.FromMilliseconds(placement.Sound.DurationMs!.Value)).Count > 0;
+
+    /// <summary>
+    /// Deux fois le même son à la suite : AzuraCast n'en garderait qu'une preuve (INTEGRATIONS.md). Ce refus ne
+    /// se confirme pas.
+    /// </summary>
+    private Task<bool> OverlapsItselfAsync(Placement placement, Guid? except, CancellationToken cancellationToken)
+    {
+        var duration = TimeSpan.FromMilliseconds(placement.Sound.DurationMs!.Value);
+        var from = placement.DueAt - duration;
+        var to = placement.DueAt + duration;
+        return db.Segments.AnyAsync(
+            s => s.AudioAssetId == placement.Sound.Id && s.Id != except && SegmentStatus.Open.Contains(s.Status)
+                && s.DueAt > from && s.DueAt < to,
+            cancellationToken);
+    }
 
     /// <summary>
     /// Les autres chroniques, validées ou non, et ce que le plan porte d'autre : écrans publicitaires et
