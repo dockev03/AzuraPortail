@@ -18,19 +18,28 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 | Modérer les messages | non | non | ses émissions | non | oui | non | oui |
 | Réglages, comptes, appareils | non | non | non | non | non | non | oui |
 
-La matrice est du code testé : un test par case.
+La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des cases :
+- La portée du rôle s'applique toujours : « oui » pour un rôle limité à une émission vaut pour cette émission seulement.
+- « Ses émissions » : l'action vise une émission précise. Un rôle donné pour toute la station couvre toutes les émissions.
+- Case conditionnelle (tâche confiée, délégation, ses passages, extraits) : refusée tant que la route n'a pas vérifié la condition.
+- Le rôle admin vaut toujours pour toute la station.
+- Chaque route déclare sa règle d'accès. Une route sans règle est refusée à tous, et un test échoue.
 
 ## Comptes et sessions
-- Création sur invitation (lien à usage unique, 48 h). Pas d'inscription libre.
-- Argon2id, 12 caractères au moins, refus des mots de passe les plus courants.
-- Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, jeton anti-CSRF, session de 12 h, révocable.
-- Limitation par compte et par adresse. Réponse identique que le compte existe ou non.
+- Premier admin créé **à l'installation** par `create-admin`, depuis le serveur seulement. Aucune page web ne permet de le créer.
+- Création sur invitation (lien à usage unique, 48 h). Pas d'inscription libre. Le jeton suit `#` dans le lien : il n'arrive pas dans les journaux du serveur.
+- Mot de passe oublié : un admin crée un nouveau lien, ce qui ferme les sessions de la personne. L'ancien mot de passe reste valable jusqu'à l'utilisation du lien.
+- Argon2id (64 Mio, 3 passes), 12 à 200 caractères, refus des mots de passe courants, des répétitions et de l'adresse e-mail.
+- Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, en-tête `X-CSRF-Token` pour toute écriture, session de 12 h, révocable. Compte et droits relus en base à chaque requête.
+- Limitation sur 15 min : 10 tentatives par compte, 50 par adresse (par réseau /64 en IPv6). Réponse identique que le compte existe ou non. Compteurs en mémoire : remis à zéro au redémarrage.
+- Adresse du visiteur lue dans `X-Forwarded-For` seulement si l'appel vient d'un réseau de `Portal:TrustedProxies`.
+- Le dernier admin en service ne peut être ni supprimé, ni désactivé, ni privé de son rôle. Un admin qui n'a pas encore choisi son mot de passe ne compte pas.
 - Alerte par e-mail à toute connexion d'un admin ou d'un responsable depuis un nouvel appareil.
 
 ## Double authentification (SOC-05)
 - **Obligatoire** pour les admins et les responsables d'antenne. Facultative pour les autres.
 - Code à usage unique (TOTP, RFC 6238) par application : 6 chiffres, 30 s, un pas de tolérance. Ni SMS, ni e-mail.
-- Attribution d'un rôle concerné : accès au portail limité à l'écran d'activation tant que l'OTP n'est pas en place. Les droits du rôle ne s'appliquent qu'après.
+- Attribution d'un rôle concerné : accès au portail limité à l'écran d'activation tant que l'OTP n'est pas en place. Les droits du rôle ne s'appliquent qu'après, ceux de ses autres rôles non plus. En place depuis 01a : jusqu'à l'étape 01e, aucun droit d'admin ni de responsable ne s'applique.
 - 10 codes de secours à usage unique, montrés une fois, stockés hachés.
 - Secret TOTP chiffré en base, clé hors de la base. Un code déjà utilisé est refusé. 5 échecs : blocage progressif.
 - Code redemandé pour : gérer les comptes et les droits, associer un appareil, voir ou créer une clé d'API, désactiver l'OTP.
