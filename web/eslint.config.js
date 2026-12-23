@@ -10,6 +10,8 @@ export default defineConfig(
   svelte.configs.recommended,
   {
     files: ['**/*.svelte'],
-    languageOptions: { parserOptions: { parser: ts.parser } }
+    languageOptions: { parserOptions: { parser: ts.parser } },
+    // Les globales du navigateur sont vérifiées par svelte-check, comme pour les fichiers .ts.
+    rules: { 'no-undef': 'off' }
   }
 );
