@@ -14,12 +14,12 @@ use Slim\Routing\RouteCollectorProxy;
  */
 final class Plugin
 {
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.2.0';
     public const PERMISSION = 'manage portail playout';
     /** Versions d'AzuraCast sur lesquelles le plugin est testé. */
     public const TESTED_AZURACAST = ['0.24.3'];
-    /** Capacités annoncées par `health` (le contrat en prévoit `plan` et `plays`). */
-    public const CAPABILITIES = ['plays'];
+    /** Capacités annoncées par `health`. */
+    public const CAPABILITIES = ['plan', 'plays'];
 
     public static function buildPermissions(Event\BuildPermissions $event): void
     {
@@ -35,6 +35,8 @@ final class Plugin
             function (RouteCollectorProxy $group): void {
                 $group->get('/health', Controller\HealthAction::class)
                     ->setName('api:portail:health');
+                $group->put('/plan', Controller\PutPlanAction::class)
+                    ->setName('api:portail:plan');
                 $group->get('/plays', Controller\PlaysAction::class)
                     ->setName('api:portail:plays');
             }
@@ -51,5 +53,10 @@ final class Plugin
         $configuration = $event->getMigrationConfigurations();
         $configuration['migrations_paths']['Plugin\AzuraPortail\Migration'] = __DIR__ . '/Migration';
         $event->setMigrationConfigurations($configuration);
+    }
+
+    public static function buildSyncTasks(Event\GetSyncTasks $event): void
+    {
+        $event->addTask(Plan\PlanTask::class);
     }
 }

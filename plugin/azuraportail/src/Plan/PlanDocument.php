@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Plugin\AzuraPortail\Plan;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use JsonException;
+use Throwable;
+
+/** Corps de `PUT /plan`, contrôlé. Pur : aucune dépendance à AzuraCast. */
+final class PlanDocument
+{
+    private const KINDS = ['ad_break', 'segment', 'fallback', 'clock'];
+    private const UUID = '/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D';
+    private const INSTANT = '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,9})?(Z|[+-]\d\d:\d\d)$/D';
+
+    /** @param array<string, PlanItem> $items par identifiant */
+    private function __construct(
+        public readonly int $revision,
+        public readonly string $from,
+        public readonly string $to,
+        public readonly array $items,
+    ) {
+    }
+
+    public static function parse(string $json): self
+    {
+        try {
+            $data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw self::invalid('JSON illisible.');
+        }
+
+        if (!is_array($data) || ($data['version'] ?? null) !== 1) {
+            throw self::invalid('Version de plan inconnue.');
+        }
+        $revision = $data['revision'] ?? null;
+        if (!is_int($revision) || $revision < 0) {
+            throw self::invalid('Révision absente ou négative.');
+        }
+        $from = self::instant($data['from'] ?? null, 'from');
+        $to = self::instant($data['to'] ?? null, 'to');
+        if ($from >= $to) {
+            throw self::invalid('La fenêtre est vide.');
+        }
+        if (!is_array($data['items'] ?? null) || !array_is_list($data['items'])) {
+            throw self::invalid('Liste `items` absente.');
+        }
+
+        $items = [];
+        foreach ($data['items'] as $raw) {
+            $item = self::item($raw);
+            if (isset($items[$item->id])) {
+                throw self::invalid("Élément {$item->id} en double.");
+            }
+            $items[$item->id] = $item;
+        }
+
+        return new self($revision, $from, $to, $items);
+    }
+
+    /** Empreinte du contenu, indépendante de la mise en forme et de l'ordre des éléments. */
+    public function hash(): string
+    {
+        $items = $this->items;
+        ksort($items);
+        return hash('sha256', json_encode(
+            [$this->from, $this->to, array_map(static fn(PlanItem $i): array => $i->toRow(), array_values($items))],
+            JSON_THROW_ON_ERROR
+        ));
+    }
+
+    /** @return list<string> */
+    public function mediaIds(): array
+    {
+        $ids = [];
+        foreach ($this->items as $item) {
+            array_push($ids, ...$item->media);
+        }
+        return array_values(array_unique($ids));
+    }
+
+    private static function item(mixed $raw): PlanItem
+    {
+        if (!is_array($raw)) {
+            throw self::invalid('Élément mal formé.');
+        }
+        $id = is_string($raw['id'] ?? null) ? strtolower($raw['id']) : '';
+        if (preg_match(self::UUID, $id) !== 1) {
+            throw self::invalid('Identifiant d\'élément invalide.');
+        }
+        if (!in_array($raw['kind'] ?? null, self::KINDS, true)) {
+            throw self::invalid("Élément $id : `kind` inconnu.");
+        }
+        $mode = $raw['mode'] ?? null;
+        if ($mode === 'strict') {
+            // Accepté puis jamais joué serait un mensonge : refusé jusqu'à l'étape 03b.
+            throw new PlanException(422, 'unsupported_mode', "Élément $id : le mode strict n'est pas encore pris en charge.");
+        }
+        if ($mode !== 'soft') {
+            throw self::invalid("Élément $id : `mode` inconnu.");
+        }
+        $dueAt = self::instant($raw['dueAt'] ?? null, 'dueAt');
+        $windowEnd = self::instant($raw['windowEnd'] ?? null, 'windowEnd');
+        if ($windowEnd < $dueAt) {
+            throw self::invalid("Élément $id : la fenêtre finit avant l'heure prévue.");
+        }
+        $priority = $raw['priority'] ?? null;
+        if (!is_int($priority) || abs($priority) > 1_000_000) {
+            throw self::invalid("Élément $id : `priority` invalide.");
+        }
+        $media = $raw['media'] ?? null;
+        if (!is_array($media) || $media === [] || !array_is_list($media)) {
+            throw self::invalid("Élément $id : aucun média.");
+        }
+        foreach ($media as $unique) {
+            if (!is_string($unique) || $unique === '') {
+                throw self::invalid("Élément $id : média invalide.");
+            }
+        }
+
+        return new PlanItem($id, $raw['kind'], $dueAt, $windowEnd, $mode, $priority, $media);
+    }
+
+    private static function instant(mixed $value, string $field): string
+    {
+        if (!is_string($value) || preg_match(self::INSTANT, $value) !== 1) {
+            throw self::invalid("`$field` doit être un instant ISO 8601 avec fuseau.");
+        }
+        try {
+            return (new DateTimeImmutable($value))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        } catch (Throwable) {
+            throw self::invalid("`$field` illisible.");
+        }
+    }
+
+    private static function invalid(string $message): PlanException
+    {
+        return new PlanException(400, 'invalid_plan', $message);
+    }
+}

@@ -7,7 +7,7 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-3 : Plugin à part** · proposée · Dossier et licence propres, AGPL-3.0-or-later envisagée car il s'exécute dans AzuraCast. Rien n'est proposé au projet officiel. · Le projet AzuraCast restreint fortement le code généré par IA. Licence à faire confirmer.
 - **ADR-4 : Le studio appelle le portail** · acceptée · AntennaLive et l'encodeur sont clients. · Portail distant, aucun port ouvert au studio.
 - **ADR-5 : Hébergement** · acceptée · Même serveur qu'AzuraCast, à distance du studio.
-- **ADR-6 : Un seul plan de diffusion** · proposée · Pub, chroniques, secours et horloges passent par le même objet. · Un seul mécanisme de priorité, de preuve et de reprise à fiabiliser.
+- **ADR-6 : Un seul plan de diffusion** · acceptée · Pub, chroniques, secours et horloges passent par le même objet. · Un seul mécanisme de priorité, de preuve et de reprise à fiabiliser.
 - **ADR-7 : Facturation externe** · acceptée · Le portail prouve, l'outil externe facture. Références externes et clôture figée dès la V1.
 - **ADR-8 : Validation des chroniques au choix** · acceptée · Directe ou par un responsable, par émission, avec exception par personne.
 - **ADR-9 : Une station par installation** · acceptée · `station_id` présent partout, mais une seule station en V1. · Évite une migration lourde plus tard sans payer le multi-station maintenant.
@@ -25,6 +25,8 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-21 : Thème calculé par le serveur** · acceptée · Nuances et contrastes dans `Core`, servis par `/api/theme.css` avant l'affichage ; l'aperçu passe par la même règle. Apparence par personne dans le navigateur. Images décodées puis réencodées par SkiaSharp (MIT, Skia BSD-3) et gardées en base. · Une seule règle de lisibilité, aucun script en ligne, et la sauvegarde de la base suffit à les retrouver.
 - **ADR-22 : Contrat studio** · acceptée · OpenAPI écrit à la main, en JSON, qui fait foi ; un test vérifie que les routes servies sont celles non marquées `planned`. · Aucun paquet à ajouter, et le contrat existe avant le code des routes suivantes.
 - **ADR-23 : Icônes, police et fichier de thème** · acceptée · Icônes `@lucide/svelte` (ISC) et police Outfit par `@fontsource-variable/outfit` (OFL-1.1), incluses dans le site, sans appel à un tiers. Export du thème limité à `name` et `colors`. · Le schéma de thème d'OnAir-Desk refuse tout champ en plus.
+- **ADR-24 : Fin d'un passage coupé par un direct** · acceptée · Ramenée à la connexion de l'animateur, pour les sons du plan comme pour la musique. · AzuraCast compte sinon tout le direct ; sous-compter de quelques secondes vaut mieux qu'une fausse preuve.
+- **ADR-25 : Sons du plan sans fondu** · acceptée · Annotés par le plugin, joués en entier. · Le fondu par défaut fait se chevaucher les spots de trois secondes.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |

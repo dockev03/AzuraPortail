@@ -52,15 +52,18 @@ public sealed record PluginHealth(
     long PlanRevision,
     IReadOnlyList<string> Capabilities);
 
-/// <summary>Passage terminé. <paramref name="MediaPosition"/> commence à 0.</summary>
+/// <summary>
+/// Passage terminé. <paramref name="MediaPosition"/> commence à 0. <paramref name="MediaId"/> est nul pour un
+/// titre du direct ou un fichier supprimé.
+/// </summary>
 public sealed record PluginPlay(
     long HistoryId,
     Guid? PlanItemId,
     int? MediaPosition,
-    string MediaId,
+    string? MediaId,
     DateTimeOffset StartedAt,
     DateTimeOffset EndedAt,
-    int Listeners,
+    int? Listeners,
     bool Live);
 
 public sealed record PlayPage(string Cursor, IReadOnlyList<PluginPlay> Plays);

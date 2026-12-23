@@ -9,6 +9,7 @@ use App\Http\Response;
 use App\Http\ServerRequest;
 use App\Version;
 use Doctrine\DBAL\Connection;
+use Plugin\AzuraPortail\Plan\PlanStore;
 use Plugin\AzuraPortail\Plugin;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
@@ -26,16 +27,15 @@ final class HealthAction implements SingleActionInterface
         return $response->withJson([
             'pluginVersion' => Plugin::VERSION,
             'azuracastVersion' => $this->version->getVersion(),
-            'planRevision' => $this->planRevision(),
+            'planRevision' => $this->planRevision($request->getStation()->id),
             'capabilities' => Plugin::CAPABILITIES,
         ]);
     }
 
-    private function planRevision(): int
+    private function planRevision(int $stationId): int
     {
         try {
-            $value = $this->db->fetchOne("SELECT value FROM portail_state WHERE name = 'plan_revision'");
-            return $value === false ? 0 : (int)$value;
+            return (new PlanStore($this->db))->revision($stationId);
         } catch (Throwable) {
             // Migrations pas encore passées : la santé reste lisible.
             return 0;
