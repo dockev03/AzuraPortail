@@ -35,12 +35,7 @@ final class PlanStore
 
     public function replace(int $stationId, PlanDocument $plan): void
     {
-        // Hors transaction : la ligne à verrouiller doit exister.
-        $this->db->executeStatement(
-            'INSERT IGNORE INTO portail_state (name, value) VALUES (?, ?), (?, ?)',
-            [self::revisionKey($stationId), '0', self::hashKey($stationId), '']
-        );
-
+        $this->ensureState($stationId);
         $this->db->transactional(function () use ($stationId, $plan): void {
             $this->lock($stationId);
             $hash = (string)$this->db->fetchOne(
@@ -87,19 +82,46 @@ final class PlanStore
                 }
             }
 
-            $this->unqueue($stationId, $remove);
-            if ($remove !== []) {
-                $this->db->executeStatement(
-                    'DELETE FROM portail_plan_item WHERE station_id = ? AND id IN (?)',
-                    [$stationId, $remove],
-                    [1 => ArrayParameterType::STRING]
-                );
-            }
+            $this->remove($stationId, $remove);
             foreach ($insert as $item) {
                 $this->db->insert('portail_plan_item', ['station_id' => $stationId] + $item->toRow());
             }
             $this->db->update('portail_state', ['value' => (string)$plan->revision], ['name' => self::revisionKey($stationId)]);
             $this->db->update('portail_state', ['value' => $plan->hash()], ['name' => self::hashKey($stationId)]);
+        });
+    }
+
+    /** Ajoute ou remplace un élément, sans changer la révision du plan. */
+    public function putItem(int $stationId, PlanItem $item): void
+    {
+        $this->ensureState($stationId);
+        $this->db->transactional(function () use ($stationId, $item): void {
+            $this->lock($stationId);
+            $this->ensureKnownMedia($stationId, array_values(array_unique($item->media)));
+            $this->releaseLost($stationId);
+            $current = $this->find($stationId, $item->id);
+            if ($current !== null) {
+                if (PlanItem::fromRow($current)->toRow() === $item->toRow()) {
+                    return;
+                }
+                self::ensureNotStarted($current);
+                $this->remove($stationId, [$item->id]);
+            }
+            $this->db->insert('portail_plan_item', ['station_id' => $stationId] + $item->toRow());
+        });
+    }
+
+    /** Annule un élément non commencé, sans changer la révision du plan. */
+    public function deleteItem(int $stationId, string $id): void
+    {
+        $this->ensureState($stationId);
+        $this->db->transactional(function () use ($stationId, $id): void {
+            $this->lock($stationId);
+            $this->releaseLost($stationId);
+            $current = $this->find($stationId, $id)
+                ?? throw new PlanException(404, 'not_found', "Élément $id inconnu.");
+            self::ensureNotStarted($current);
+            $this->remove($stationId, [$id]);
         });
     }
 
@@ -109,16 +131,46 @@ final class PlanStore
         $this->db->fetchOne('SELECT value FROM portail_state WHERE name = ? FOR UPDATE', [self::revisionKey($stationId)]);
     }
 
-    /** @return list<PlanItem> éléments souples dus à cette heure et jamais mis en file, le prioritaire d'abord */
-    public function due(int $stationId, string $at): array
+    /** @return list<PlanItem> éléments de ce mode dus à cette heure et jamais mis en file, le prioritaire d'abord */
+    public function due(int $stationId, string $at, string $mode): array
     {
         return array_map(PlanItem::fromRow(...), $this->db->fetchAllAssociative(
             "SELECT i.* FROM portail_plan_item i
-             WHERE i.station_id = :station AND i.mode = 'soft' AND i.due_at <= :at AND i.window_end >= :at
+             WHERE i.station_id = :station AND i.mode = :mode AND i.due_at <= :at AND i.window_end >= :at
              AND NOT EXISTS (SELECT 1 FROM portail_plan_queue l WHERE l.station_id = i.station_id AND l.item_id = i.id)
              ORDER BY i.priority DESC, i.due_at, i.id",
-            ['station' => $stationId, 'at' => $at]
+            ['station' => $stationId, 'at' => $at, 'mode' => $mode]
         ));
+    }
+
+    public function isLive(int $stationId): bool
+    {
+        return (bool)$this->db->fetchOne(
+            'SELECT is_streamer_live = 1 OR current_streamer_id IS NOT NULL FROM station WHERE id = ?',
+            [$stationId]
+        );
+    }
+
+    /** Titre à l'antenne d'après l'historique. */
+    public function currentSongId(int $stationId): ?string
+    {
+        $id = $this->db->fetchOne(
+            'SELECT h.song_id FROM station s JOIN song_history h ON h.id = s.current_song_id WHERE s.id = ?',
+            [$stationId]
+        );
+        return $id === false ? null : (string)$id;
+    }
+
+    /**
+     * Oublie des lignes strictes que Liquidsoap n'a pas reçues.
+     *
+     * @param list<int> $queueIds
+     */
+    public function discard(array $queueIds): void
+    {
+        $types = [ArrayParameterType::INTEGER];
+        $this->db->executeStatement('DELETE FROM portail_plan_queue WHERE history_id IS NULL AND queue_id IN (?)', [$queueIds], $types);
+        $this->db->executeStatement('DELETE FROM station_queue WHERE id IN (?)', [$queueIds], $types);
     }
 
     public function link(int $queueId, int $stationId, string $itemId, int $position): void
@@ -213,8 +265,34 @@ final class PlanStore
         return array_map('intval', $this->db->fetchFirstColumn('SELECT DISTINCT station_id FROM portail_plan_item'));
     }
 
-    /** @param list<string> $itemIds éléments non commencés */
-    private function unqueue(int $stationId, array $itemIds): void
+    /** Hors transaction : la ligne à verrouiller doit exister. */
+    private function ensureState(int $stationId): void
+    {
+        $this->db->executeStatement(
+            'INSERT IGNORE INTO portail_state (name, value) VALUES (?, ?), (?, ?)',
+            [self::revisionKey($stationId), '0', self::hashKey($stationId), '']
+        );
+    }
+
+    /** @return array<string, mixed>|null ligne de l'élément, avec `started` */
+    private function find(int $stationId, string $id): ?array
+    {
+        return $this->db->fetchAssociative(
+            'SELECT i.*, ' . self::STARTED . ' AS started FROM portail_plan_item i WHERE i.station_id = ? AND i.id = ?',
+            [$stationId, $id]
+        ) ?: null;
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function ensureNotStarted(array $row): void
+    {
+        if ($row['started']) {
+            throw new PlanException(409, 'item_started', "Élément {$row['id']} déjà commencé.");
+        }
+    }
+
+    /** @param list<string> $itemIds éléments non commencés, retirés de la file et du plan */
+    private function remove(int $stationId, array $itemIds): void
     {
         if ($itemIds === []) {
             return;
@@ -224,6 +302,11 @@ final class PlanStore
             [$stationId, $itemIds],
             [1 => ArrayParameterType::STRING]
         ));
+        $this->db->executeStatement(
+            'DELETE FROM portail_plan_item WHERE station_id = ? AND id IN (?)',
+            [$stationId, $itemIds],
+            [1 => ArrayParameterType::STRING]
+        );
     }
 
     /**

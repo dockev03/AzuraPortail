@@ -27,10 +27,21 @@ put() { # <statut attendu> <code attendu> <révision> <éléments>
 }
 item() { echo "{\"id\":\"0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10\",\"kind\":\"ad_break\",\"dueAt\":\"2099-01-01T06:20:00Z\",\"windowEnd\":\"2099-01-01T06:35:00Z\",\"mode\":\"$1\",\"priority\":80,\"media\":[\"$2\"]}"; }
 media=$(curl -fsS -H "X-API-Key: $key" "$base/api/station/$station/files" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["unique_id"])')
-put 422 unsupported_mode "$revision" "$(item strict "$media")"
 put 422 unknown_media "$revision" "$(item soft inconnu)"
 put 204 "" "$revision" "$(item soft "$media")"
 put 204 "" "$revision" "$(item soft "$media")"
 put 409 stale_revision "$revision" ""
+one() { # <statut attendu> <code attendu> <méthode> <id> [corps]
+  local out
+  out=$(curl -s -w '\n%{http_code}' -X "$3" -H "X-API-Key: $key" -H 'Content-Type: application/json' "$base/api/station/$station/portail/plan/items/$4" -d "${5:-}")
+  [ "${out##*$'\n'}" = "$1" ] && [[ "$out" == *"$2"* ]] || { echo "$3 : attendu $1 $2, reçu : $out"; exit 1; }
+}
+id=0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10
+one 204 "" PUT "$id" "$(item strict "$media")"
+one 204 "" PUT "$id" "$(item strict "$media")"
+one 422 unknown_media PUT "$id" "$(item strict inconnu)"
+one 400 invalid_plan PUT "${id/0194/0195}" "$(item strict "$media")"
+one 204 "" DELETE "$id"
+one 404 not_found DELETE "$id"
 put 204 "" "$((revision + 1))" ""
 echo "plan OK, révision $((revision + 1))"

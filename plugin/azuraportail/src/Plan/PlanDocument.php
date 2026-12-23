@@ -27,12 +27,7 @@ final class PlanDocument
 
     public static function parse(string $json): self
     {
-        try {
-            $data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            throw self::invalid('JSON illisible.');
-        }
-
+        $data = self::decode($json);
         if (!is_array($data) || ($data['version'] ?? null) !== 1) {
             throw self::invalid('Version de plan inconnue.');
         }
@@ -61,6 +56,16 @@ final class PlanDocument
         return new self($revision, $from, $to, $items);
     }
 
+    /** Corps de `PUT /plan/items/{id}`. */
+    public static function parseItem(string $json, string $id): PlanItem
+    {
+        $item = self::item(self::decode($json));
+        if ($item->id !== strtolower($id)) {
+            throw self::invalid('Identifiant différent de celui de l\'adresse.');
+        }
+        return $item;
+    }
+
     /** Empreinte du contenu, indépendante de la mise en forme et de l'ordre des éléments. */
     public function hash(): string
     {
@@ -82,6 +87,15 @@ final class PlanDocument
         return array_values(array_unique($ids));
     }
 
+    private static function decode(string $json): mixed
+    {
+        try {
+            return json_decode($json, true, 16, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw self::invalid('JSON illisible.');
+        }
+    }
+
     private static function item(mixed $raw): PlanItem
     {
         if (!is_array($raw)) {
@@ -95,11 +109,7 @@ final class PlanDocument
             throw self::invalid("Élément $id : `kind` inconnu.");
         }
         $mode = $raw['mode'] ?? null;
-        if ($mode === 'strict') {
-            // Accepté puis jamais joué serait un mensonge : refusé jusqu'à l'étape 03b.
-            throw new PlanException(422, 'unsupported_mode', "Élément $id : le mode strict n'est pas encore pris en charge.");
-        }
-        if ($mode !== 'soft') {
+        if ($mode !== PlanItem::SOFT && $mode !== PlanItem::STRICT) {
             throw self::invalid("Élément $id : `mode` inconnu.");
         }
         $dueAt = self::instant($raw['dueAt'] ?? null, 'dueAt');
