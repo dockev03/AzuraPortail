@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/AzuraPortail.Api/AzuraPortail.Api.csproj" />
+    <ProjectReference Include="../../tools/StudioSimulator/StudioSimulator.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />

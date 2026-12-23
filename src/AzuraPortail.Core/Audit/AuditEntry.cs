@@ -51,11 +51,15 @@ public static class AuditActions
     public const string StationCreated = "station.created";
     public const string ShowCreated = "show.created";
     public const string ShowUpdated = "show.updated";
+    public const string DeviceCreated = "device.created";
+    public const string DevicePaired = "device.paired";
+    public const string DeviceRevoked = "device.revoked";
 
     public static readonly IReadOnlyList<string> All =
     [
         AccountInvited, AccountUpdated, AccountRolesChanged, AccountDeleted, AccountLinkRenewed,
         AccountSessionsRevoked, AccountPasswordSet, OtpEnabled, OtpDisabled, OtpReset,
         RecoveryCodesRenewed, RecoveryCodeUsed, FirstAdminLink, StationCreated, ShowCreated, ShowUpdated,
+        DeviceCreated, DevicePaired, DeviceRevoked,
     ];
 }

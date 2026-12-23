@@ -27,6 +27,7 @@ public static class ApiErrors
     public const string InvalidRoles = "invalid_roles";
     public const string LastAdmin = "last_admin";
     public const string AccountDisabled = "account_disabled";
+    public const string PairingInvalid = "pairing_invalid";
 
     public static string DefaultCode(int? status) => status switch
     {

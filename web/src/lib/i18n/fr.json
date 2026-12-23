@@ -102,5 +102,22 @@
   "notifications.read": "Marquer comme lue",
   "notifications.read_all": "Tout marquer comme lu",
   "notifications.saved": "Préférence enregistrée.",
-  "notifications.unread": "Non lue"
+  "notifications.unread": "Non lue",
+  "home.devices": "Appareils du studio",
+  "devices.add": "Ajouter et obtenir un code",
+  "devices.code": "Code d’association, à saisir dans l’appareil. Il ne sert qu’une fois, expire dans 10 minutes et ne sera plus affiché.",
+  "devices.done": "J’ai noté le code",
+  "devices.empty": "Aucun appareil.",
+  "devices.heading": "Appareils du studio",
+  "devices.kind": "Type",
+  "devices.kind_antenna_live": "AntennaLive",
+  "devices.kind_encoder": "Encodeur",
+  "devices.last_seen": "Dernière activité : {date}",
+  "devices.name": "Nom",
+  "devices.revoke": "Révoquer",
+  "devices.status_expired": "Code expiré",
+  "devices.status_paired": "Associé",
+  "devices.status_pending": "En attente du code",
+  "devices.status_revoked": "Révoqué",
+  "errors.pairing_invalid": "Code d’association faux, expiré ou déjà utilisé."
 }
