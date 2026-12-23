@@ -42,7 +42,8 @@ public static class DependencyInjection
         services.AddScoped<AuditActor>();
         services.AddScoped<AuditLog>();
         services.AddSingleton<PasswordHasher>();
-        services.AddScoped<IOtpStatus, OtpNotAvailable>();
+        services.AddScoped<OtpService>();
+        services.AddScoped<TrustedDeviceService>();
         services.AddScoped<InvitationService>();
         services.AddScoped<SessionService>();
         services.AddScoped<AccountService>();
@@ -90,6 +91,7 @@ public static class DependencyInjection
         services.AddJobHandler<SendMail>(SendMail.Type);
 
         services.AddSingleton(NotificationType.FromTexts(NotificationType.NewDevice, alwaysImmediate: true));
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.OtpReset, alwaysImmediate: true));
         services.AddScoped<NotificationService>();
         services.AddScoped<DeviceService>();
         services.AddJobHandler<SendDigests>(SendDigests.Type);

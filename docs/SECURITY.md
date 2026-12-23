@@ -28,12 +28,12 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 ## Comptes et sessions
 - Premier admin créé **à l'installation** par `create-admin`, depuis le serveur seulement. Aucune page web ne permet de le créer.
 - Création sur invitation (lien à usage unique, 48 h). Pas d'inscription libre. Le jeton suit `#` dans le lien : il n'arrive pas dans les journaux du serveur.
-- Mot de passe oublié : un admin crée un nouveau lien, ce qui ferme les sessions de la personne. L'ancien mot de passe reste valable jusqu'à l'utilisation du lien.
+- Mot de passe oublié : un admin crée un nouveau lien, ce qui ferme les sessions de la personne. L'ancien mot de passe reste valable jusqu'à l'utilisation du lien. L'OTP reste en place : un nouveau mot de passe n'en dispense jamais.
 - Argon2id (64 Mio, 3 passes), 12 à 200 caractères, refus des mots de passe courants, des répétitions et de l'adresse e-mail.
 - Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, en-tête `X-CSRF-Token` pour toute écriture, session de 12 h, révocable. Compte et droits relus en base à chaque requête.
 - Limitation sur 15 min : 10 tentatives par compte, 50 par adresse (par réseau /64 en IPv6). Réponse identique que le compte existe ou non. Compteurs en mémoire : remis à zéro au redémarrage.
 - Adresse du visiteur lue dans `X-Forwarded-For` seulement si l'appel vient d'un réseau de `Portal:TrustedProxies`.
-- Le dernier admin en service ne peut être ni supprimé, ni désactivé, ni privé de son rôle. Un admin qui n'a pas encore choisi son mot de passe ne compte pas.
+- Le dernier admin en service ne peut être ni supprimé, ni désactivé, ni privé de son rôle. Un admin compte seulement s'il a choisi son mot de passe et activé l'OTP.
 - Alerte par e-mail à toute connexion d'un admin ou d'un responsable depuis un nouvel appareil. L'appareil est le navigateur, reconnu par un cookie `__Host-` de 400 jours dont seule l'empreinte est en base. Aucune adresse IP n'est conservée.
 
 ## Journal et e-mails
@@ -44,12 +44,15 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 ## Double authentification (SOC-05)
 - **Obligatoire** pour les admins et les responsables d'antenne. Facultative pour les autres.
 - Code à usage unique (TOTP, RFC 6238) par application : 6 chiffres, 30 s, un pas de tolérance. Ni SMS, ni e-mail.
-- Attribution d'un rôle concerné : accès au portail limité à l'écran d'activation tant que l'OTP n'est pas en place. Les droits du rôle ne s'appliquent qu'après, ceux de ses autres rôles non plus. En place depuis 01a : jusqu'à l'étape 01e, aucun droit d'admin ni de responsable ne s'applique.
+- Attribution d'un rôle concerné : accès au portail limité à l'écran d'activation tant que l'OTP n'est pas en place. Les droits du rôle ne s'appliquent qu'après, ceux de ses autres rôles non plus.
+- Connexion : le mot de passe ouvre une session **en attente** de 10 min, sans aucun droit. Elle ne permet que de saisir le code ou de se déconnecter, pas d'activer un autre téléphone.
 - 10 codes de secours à usage unique, montrés une fois, stockés hachés.
-- Secret TOTP chiffré en base, clé hors de la base. Un code déjà utilisé est refusé. 5 échecs : blocage progressif.
-- Code redemandé pour : gérer les comptes et les droits, associer un appareil, voir ou créer une clé d'API, désactiver l'OTP.
-- Appareil de confiance : 30 jours au plus, révocable, jamais pour les actions ci-dessus.
-- Téléphone perdu : réinitialisation par un **autre** admin, journalisée, avec e-mail à l'intéressé. Dernier recours sur le serveur : `azuraportail.sh reset-otp <e-mail>`.
+- Secret TOTP chiffré en base, clé hors de la base. Un code déjà utilisé est refusé. Échecs comptés par compte, en base : au 5e puis à chacun des suivants, blocage de 1, 5, 15 puis 60 min, jusqu'au prochain code juste.
+- Activation ou changement de téléphone : confirmé par un premier code, l'ancien téléphone marche jusque-là. Les autres sessions sont fermées et les codes de secours remplacés.
+- Désactivation refusée tant qu'un rôle exige l'OTP.
+- Code redemandé s'il date de plus de 10 min dans la session, connexion comprise (`RequireRecentCode`, ADR-20), pour : gérer les comptes et les droits, associer un appareil, voir ou créer une clé d'API, désactiver l'OTP.
+- Appareil de confiance : 30 jours au plus, révocable, jamais pour les actions ci-dessus. Oublié aussi quand les sessions de la personne sont fermées : nouveau lien, nouveau mot de passe, compte désactivé, OTP réinitialisé.
+- Téléphone perdu : réinitialisation par un **autre** admin, journalisée, avec e-mail à l'intéressé. Elle ferme ses sessions. Dernier recours sur le serveur : `azuraportail.sh reset-otp <e-mail>`.
 - Les appareils du studio utilisent leur jeton, pas l'OTP.
 
 ## Appareils du studio

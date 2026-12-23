@@ -19,7 +19,7 @@ using Xunit;
 
 namespace AzuraPortail.Api.Tests.Accounts;
 
-/// <summary>API complète sur une base jetable, avec heure réglable et OTP simulé.</summary>
+/// <summary>API complète sur une base jetable, avec heure réglable. Les codes OTP sont de vrais codes.</summary>
 internal sealed class PortalHost : IAsyncDisposable
 {
     public const string Password = "Grille-du-matin-42";
@@ -36,7 +36,6 @@ internal sealed class PortalHost : IAsyncDisposable
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<TimeProvider>(Time);
-                services.AddSingleton<IOtpStatus>(Otp);
                 services.AddSingleton<IMailSender>(Mail);
                 services.AddSingleton(new NotificationType(TestEvent, "Essai {n}", "Détail {n}"));
             });
@@ -50,7 +49,8 @@ internal sealed class PortalHost : IAsyncDisposable
 
     public TestTime Time { get; } = new();
 
-    public TestOtp Otp { get; } = new();
+    /// <summary>L'application d'authentification de chaque personne.</summary>
+    public Dictionary<string, TestPhone> Phones { get; } = [];
 
     public IServiceProvider Services => _factory.Services;
 
@@ -119,7 +119,7 @@ internal sealed class PortalHost : IAsyncDisposable
         Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
         if (otp)
         {
-            Otp.Active.Add(user!.Id);
+            await EnableOtpAsync(user!.Id, email, scope.ServiceProvider);
         }
 
         return user!.Id;
@@ -129,7 +129,33 @@ internal sealed class PortalHost : IAsyncDisposable
     {
         var client = Client();
         Assert.Equal(HttpStatusCode.NoContent, (await client.LoginAsync(email, Password)).StatusCode);
+        if (Phones.ContainsKey(email))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await client.SendCodeAsync(NextCode(email))).StatusCode);
+        }
+
         return client;
+    }
+
+    /// <summary>Un code jamais utilisé. Avance l'heure si ceux du moment ont tous servi.</summary>
+    public string NextCode(string email)
+    {
+        var phone = Phones[email];
+        phone.LastStep = Math.Max(phone.LastStep + 1, Totp.StepAt(Time.Now) - Totp.Tolerance);
+        var ahead = phone.LastStep - Totp.StepAt(Time.Now) - Totp.Tolerance;
+        if (ahead > 0)
+        {
+            Time.Now += TimeSpan.FromSeconds(ahead * Totp.StepSeconds);
+        }
+
+        return Totp.Code(phone.Secret, phone.LastStep);
+    }
+
+    private async Task EnableOtpAsync(Guid userId, string email, IServiceProvider services)
+    {
+        var otp = services.GetRequiredService<OtpService>();
+        Phones[email] = TestPhone.Scan((await otp.StartAsync(userId, Token)).Secret);
+        Assert.NotNull(await otp.ConfirmAsync(userId, Guid.Empty, NextCode(email), Token));
     }
 
     public async Task<(PortalClient Client, Guid Id)> AdminAsync()
@@ -177,12 +203,20 @@ internal sealed class TestTime : TimeProvider
     public override DateTimeOffset GetUtcNow() => Now;
 }
 
-internal sealed class TestOtp : IOtpStatus
+internal sealed class TestPhone(byte[] secret)
 {
-    public HashSet<Guid> Active { get; } = [];
+    private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-    public Task<bool> IsActiveAsync(Guid userId, CancellationToken cancellationToken) =>
-        Task.FromResult(Active.Contains(userId));
+    public byte[] Secret => secret;
+
+    public long LastStep { get; set; }
+
+    /// <summary>Lit le secret affiché, comme le ferait une application.</summary>
+    public static TestPhone Scan(string base32)
+    {
+        var bits = string.Concat(base32.Select(c => Convert.ToString(Alphabet.IndexOf(c, StringComparison.Ordinal), 2).PadLeft(5, '0')));
+        return new([.. bits.Chunk(8).Where(b => b.Length == 8).Select(b => Convert.ToByte(new string(b), 2))]);
+    }
 }
 
 /// <summary>Navigateur minimal : garde le cookie de session et le jeton anti-CSRF.</summary>
@@ -192,6 +226,9 @@ internal sealed class PortalClient(HttpClient http)
 
     /// <summary>Cookie qui reconnaît le navigateur, gardé d'une connexion à l'autre.</summary>
     public string? Device { get; set; }
+
+    /// <summary>Cookie de l'appareil de confiance.</summary>
+    public string? Trusted { get; set; }
 
     public string? Csrf { get; set; }
 
@@ -209,6 +246,18 @@ internal sealed class PortalClient(HttpClient http)
             Cookie = cookies.Single(c => c.StartsWith(SessionAuthentication.CookieName, StringComparison.Ordinal));
             Device = cookies.Single(c => c.StartsWith(SessionAuthentication.DeviceCookieName, StringComparison.Ordinal));
             Csrf = (await JsonAsync("/api/session")).GetProperty("csrfToken").GetString();
+        }
+
+        return response;
+    }
+
+    public async Task<HttpResponseMessage> SendCodeAsync(string code, bool trustDevice = false)
+    {
+        var response = await PostAsync("/api/session/otp", new { code, trustDevice });
+        if (response.Headers.TryGetValues("Set-Cookie", out var cookies))
+        {
+            Trusted = cookies.Select(c => c.Split(';')[0]).SingleOrDefault(c =>
+                c.StartsWith(SessionAuthentication.TrustedDeviceCookieName, StringComparison.Ordinal)) ?? Trusted;
         }
 
         return response;
@@ -238,7 +287,7 @@ internal sealed class PortalClient(HttpClient http)
             request.Content = JsonContent.Create(body);
         }
 
-        var sent = string.Join("; ", new[] { Cookie, Device }.OfType<string>());
+        var sent = string.Join("; ", new[] { Cookie, Device, Trusted }.OfType<string>());
         if (sent.Length > 0)
         {
             request.Headers.Add("Cookie", sent);

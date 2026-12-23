@@ -16,9 +16,9 @@ La V1 est large. Chaque lot est utilisable seul : une mise en service partielle 
 |---|---|---|---|
 | [x] | 01a 🧠 | Comptes, sessions, rôles, droits par émission | SOC-01 |
 | [x] | 01d | Journal des actions, notifications | SOC-03 SOC-04 |
-| [ ] | 01e 🧠 | Double authentification, codes de secours, réinitialisation, OTP exigé pour compter comme « dernier admin » | SOC-05 |
+| [x] | 01e 🧠 | Double authentification, codes de secours, réinitialisation, OTP exigé pour compter comme « dernier admin » | SOC-05 |
 | [ ] | 01b | Identité, logo, couleurs | THE-01 THE-02 THE-03 |
-| [ ] | 01c | Composants d'interface selon `UI.md`, rail, mobile, clair et sombre, import / export du thème, écran de gestion des comptes et des émissions | THE-04 SOC-01 |
+| [ ] | 01c | Composants d'interface selon `UI.md`, rail, mobile, clair et sombre, import / export du thème, écran de gestion des comptes et des émissions, avec réinitialisation de l'OTP | THE-04 SOC-01 |
 
 Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent bloqués sans OTP, et la réinitialisation de l'OTP a besoin du journal et des e-mails.
 01d reprend aussi : invitation envoyée par e-mail, alerte de connexion depuis un nouvel appareil, comptes et droits au journal.

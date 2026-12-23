@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using AzuraPortail.Api.Tests.Accounts;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Accounts;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Jobs;
@@ -85,6 +86,8 @@ public sealed class AuditTests
 
         Assert.DoesNotContain(PortalHost.Password, csv, StringComparison.Ordinal);
         Assert.DoesNotContain(invitation, csv, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            Base32.Encode(host.Phones["admin@example.test"].Secret), csv, StringComparison.Ordinal);
         Assert.DoesNotContain("argon2", csv, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("hash", csv, StringComparison.OrdinalIgnoreCase);
     }

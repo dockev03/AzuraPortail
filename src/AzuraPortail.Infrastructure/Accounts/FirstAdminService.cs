@@ -52,7 +52,7 @@ public sealed class FirstAdminService(
         var user = await db.Users.Include(u => u.Grants)
             .SingleOrDefaultAsync(u => u.Email == normalized, cancellationToken);
 
-        if (await accounts.HasWorkingAdminAsync(cancellationToken))
+        if (await HasAdminWithPasswordAsync(cancellationToken))
         {
             if (!newLink)
             {
@@ -89,6 +89,15 @@ public sealed class FirstAdminService(
         await transaction.CommitAsync(cancellationToken);
         return (FirstAdminOutcome.LinkCreated, invitation);
     }
+
+    /// <summary>
+    /// Sans attendre la double authentification : sinon, relancer l'installation avec une autre adresse
+    /// avant son activation créerait un second admin.
+    /// </summary>
+    private Task<bool> HasAdminWithPasswordAsync(CancellationToken cancellationToken) =>
+        db.Users.AnyAsync(
+            u => u.IsActive && u.PasswordHash != null && u.Grants.Any(g => g.Role == Role.Admin),
+            cancellationToken);
 
     private async Task<FirstAdminOutcome?> EnsureStationAsync(
         StationSettings? settings,

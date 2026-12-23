@@ -9,6 +9,8 @@ export interface Session {
   name: string;
   roles: { role: Role; showId: string | null }[];
   otpSetupRequired: boolean;
+  /** Mot de passe accepté, code encore attendu : rien d'autre n'est permis. */
+  otpPending: boolean;
   csrfToken: string;
 }
 
@@ -65,6 +67,10 @@ export async function currentSession(): Promise<Session | null> {
 export const login = (email: string, password: string) =>
   request<void>('POST', '/api/session', { email, password });
 
+/** Code de l'application ou code de secours : fin de la connexion, ou avant une action sensible. */
+export const sendCode = (code: string, trustDevice = false) =>
+  request<void>('POST', '/api/session/otp', { code, trustDevice });
+
 export async function logout(): Promise<void> {
   await request<void>('DELETE', '/api/session');
   csrfToken = undefined;
@@ -72,6 +78,38 @@ export async function logout(): Promise<void> {
 
 export const acceptInvitation = (token: string, password: string) =>
   request<void>('POST', '/api/invitations/accept', { token, password });
+
+export interface TrustedDevice {
+  id: string;
+  name: string;
+}
+
+export interface Otp {
+  isActive: boolean;
+  isMandatory: boolean;
+  recoveryCodesLeft: number;
+  trustedDevices: TrustedDevice[];
+}
+
+export interface OtpSetup {
+  secret: string;
+  uri: string;
+}
+
+export const otp = () => request<Otp>('GET', '/api/account/otp');
+
+export const setupOtp = () => request<OtpSetup>('POST', '/api/account/otp/setup');
+
+export const confirmOtp = (code: string) =>
+  request<{ recoveryCodes: string[] }>('POST', '/api/account/otp/confirm', { code });
+
+export const renewRecoveryCodes = () =>
+  request<{ recoveryCodes: string[] }>('POST', '/api/account/otp/recovery-codes');
+
+export const disableOtp = () => request<void>('DELETE', '/api/account/otp');
+
+export const revokeTrustedDevice = (id: string) =>
+  request<void>('DELETE', `/api/account/otp/trusted-devices/${id}`);
 
 export interface AuditEntry {
   id: string;

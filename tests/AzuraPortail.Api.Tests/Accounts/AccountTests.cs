@@ -131,6 +131,9 @@ public sealed class AccountTests
         // Un admin invité qui n'a jamais ouvert son lien ne suffit pas à prendre le relais.
         await InviteAsync(admin, "admin");
 
+        // Ni un admin qui n'a pas encore activé la double authentification.
+        await host.AddUserAsync("sans-otp@example.test", otp: false, new Grant(Role.Admin, null));
+
         var noRole = new { roles = Array.Empty<object>() };
         await AssertProblemAsync(await admin.DeleteAsync($"/api/users/{adminId}"), 409, "last_admin");
         await AssertProblemAsync(await admin.PutAsync($"/api/users/{adminId}/roles", noRole), 409, "last_admin");

@@ -17,6 +17,7 @@ public static class SessionEndpoints
         string Name,
         IReadOnlyList<GrantView> Roles,
         bool OtpSetupRequired,
+        bool OtpPending,
         string CsrfToken);
 
     public static void MapSession(this IEndpointRouteBuilder routes)
@@ -34,6 +35,7 @@ public static class SessionEndpoints
                 user.Name,
                 [.. user.Grants.Select(g => new GrantView(g.Role, g.ShowId))],
                 user.Rights.OtpSetupRequired,
+                user.Otp.Pending,
                 csrf.Token);
         }).RequireSession();
 
@@ -70,7 +72,11 @@ public static class SessionEndpoints
             return TooManyAttempts(context);
         }
 
-        if (await sessions.OpenAsync(email, request.Password, cancellationToken) is not { } opened)
+        if (await sessions.OpenAsync(
+                email,
+                request.Password,
+                context.Request.Cookies[SessionAuthentication.TrustedDeviceCookieName],
+                cancellationToken) is not { } opened)
         {
             return ApiErrors.Problem(StatusCodes.Status401Unauthorized, ApiErrors.InvalidCredentials);
         }
@@ -108,7 +114,7 @@ public static class SessionEndpoints
             : Results.NoContent();
     }
 
-    private static IResult TooManyAttempts(HttpContext context)
+    internal static IResult TooManyAttempts(HttpContext context)
     {
         context.Response.Headers.RetryAfter =
             ((int)LoginThrottle.Window.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);

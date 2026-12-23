@@ -50,7 +50,7 @@ builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPo
 
 var app = builder.Build();
 
-// Migrations et premier admin : lancés à la demande, jamais au démarrage.
+// Migrations, premier admin et dernier recours : lancés à la demande, jamais au démarrage.
 if (args is ["migrate"])
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -61,6 +61,11 @@ if (args is ["migrate"])
 if (args is [CreateAdminCommand.Name, .. var arguments])
 {
     return await CreateAdminCommand.RunAsync(app.Services, arguments, Console.Out, Console.Error);
+}
+
+if (args is [ResetOtpCommand.Name, .. var target])
+{
+    return await ResetOtpCommand.RunAsync(app.Services, target, Console.Error);
 }
 
 // Réglage absent : refus de démarrer, plutôt qu'une erreur à la première invitation ou connexion.
@@ -79,6 +84,7 @@ app.UseCsrfProtection();
 
 app.MapHealth();
 app.MapSession();
+app.MapOtp();
 app.MapAccounts();
 app.MapShows();
 app.MapAudit();

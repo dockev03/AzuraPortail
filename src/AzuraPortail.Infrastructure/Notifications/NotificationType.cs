@@ -11,6 +11,8 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 {
     public const string NewDevice = "security.new_device";
 
+    public const string OtpReset = "security.otp_reset";
+
     public static NotificationType FromTexts(string code, bool alwaysImmediate = false) => new(
         code,
         ServerTexts.Get($"notification.{code}.title"),

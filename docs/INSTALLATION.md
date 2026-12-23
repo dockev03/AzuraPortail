@@ -53,7 +53,7 @@ Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast
    Si un `docker-compose.override.yml` existe : le fusionner après sauvegarde et accord, ne jamais l'écraser.
 6. **Portail** : secrets aléatoires, `compose.yml`, base, migrations, API, worker.
    - Réglages : `Portal__PublicUrl` (adresse publique, avec `https://`) et `Portal__TrustedProxies__0` (réseau Docker de Caddy, en CIDR). Sans le second, tous les visiteurs partagent la même limite de connexion.
-   - `Portal__SecretKey` : 32 octets aléatoires en base64 (`openssl rand -base64 32`), la même pour l'API et le worker. À sauvegarder avec la base, mais dans un fichier à part : sans elle, les e-mails en attente sont perdus.
+   - `Portal__SecretKey` : 32 octets aléatoires en base64 (`openssl rand -base64 32`), la même pour l'API et le worker. À sauvegarder avec la base, mais dans un fichier à part : sans elle, les e-mails en attente sont perdus et les codes OTP ne sont plus vérifiables. Il reste alors les codes de secours, ou `reset-otp` compte par compte.
    - E-mails, pour le worker et l'API : `Smtp__Host`, `Smtp__Port` (587), `Smtp__Security` (`StartTls` par défaut, ou `Tls`), `Smtp__User`, `Smtp__Password`, `Smtp__From`. Le worker a aussi besoin de `Portal__PublicUrl`.
    - **Premier admin**, toujours créé ici, juste après les migrations :
      ```bash
@@ -61,6 +61,11 @@ Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast
      ```
      Aucune question posée. Le lien est la seule ligne de la sortie standard, les messages vont sur la sortie d'erreur. Code 0 : fait, ou admin déjà en service (sortie vide) ; 1 : refusé ; 2 : arguments invalides.
    - Relancée avant que l'admin ait choisi son mot de passe, la commande remplace le lien. `--new-link` en crée un pour un admin déjà en service.
+   - Dernier recours si le seul admin a perdu son téléphone et ses codes de secours :
+     ```bash
+     dotnet AzuraPortail.Api.dll reset-otp <e-mail>
+     ```
+     Journalisé, avec un e-mail à la personne. Code 0 : fait ; 1 : compte inconnu ou OTP inactif ; 2 : arguments invalides.
 7. **Caddy** : HTTPS automatique pour les deux domaines, WebSocket compris.
 8. **Pare-feu** : bloquer 8080 et 8443 depuis l'extérieur dans `DOCKER-USER`. Ne pas couper la session SSH ; ne pas activer un pare-feu absent sans accord.
 9. **Vérifications** : HTTPS, santé de chaque service, plugin chargé, redémarrage des conteneurs.

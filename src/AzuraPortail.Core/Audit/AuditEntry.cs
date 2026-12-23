@@ -42,6 +42,11 @@ public static class AuditActions
     public const string AccountLinkRenewed = "account.link_renewed";
     public const string AccountSessionsRevoked = "account.sessions_revoked";
     public const string AccountPasswordSet = "account.password_set";
+    public const string OtpEnabled = "account.otp_enabled";
+    public const string OtpDisabled = "account.otp_disabled";
+    public const string OtpReset = "account.otp_reset";
+    public const string RecoveryCodesRenewed = "account.recovery_codes_renewed";
+    public const string RecoveryCodeUsed = "account.recovery_code_used";
     public const string FirstAdminLink = "account.admin_created";
     public const string StationCreated = "station.created";
     public const string ShowCreated = "show.created";
@@ -50,6 +55,7 @@ public static class AuditActions
     public static readonly IReadOnlyList<string> All =
     [
         AccountInvited, AccountUpdated, AccountRolesChanged, AccountDeleted, AccountLinkRenewed,
-        AccountSessionsRevoked, AccountPasswordSet, FirstAdminLink, StationCreated, ShowCreated, ShowUpdated,
+        AccountSessionsRevoked, AccountPasswordSet, OtpEnabled, OtpDisabled, OtpReset,
+        RecoveryCodesRenewed, RecoveryCodeUsed, FirstAdminLink, StationCreated, ShowCreated, ShowUpdated,
     ];
 }

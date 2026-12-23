@@ -3,6 +3,7 @@ using AzuraPortail.Core.Access;
 using AzuraPortail.Infrastructure;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -30,6 +31,7 @@ public static class AccountEndpoints
         string Name,
         bool IsActive,
         bool HasPassword,
+        bool OtpActive,
         DateTimeOffset? LastLoginAt,
         IReadOnlyList<GrantView> Roles);
 
@@ -38,9 +40,10 @@ public static class AccountEndpoints
 
     public static void MapAccounts(this IEndpointRouteBuilder routes)
     {
-        var users = routes.MapGroup("/api/users").RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
+        var all = routes.MapGroup("/api/users").RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
+        var users = all.MapGroup("").RequireRecentCode();
 
-        users.MapGet("", async (PortalDbContext db, CancellationToken cancellationToken) =>
+        all.MapGet("", async (PortalDbContext db, CancellationToken cancellationToken) =>
             await db.Users.AsNoTracking()
                 .OrderBy(u => u.Name).ThenBy(u => u.Id)
                 .Select(u => new UserView(
@@ -49,6 +52,7 @@ public static class AccountEndpoints
                     u.Name,
                     u.IsActive,
                     u.PasswordHash != null,
+                    db.UserOtps.Any(o => o.UserId == u.Id && o.Secret != null),
                     u.LastLoginAt,
                     u.Grants.Select(g => new GrantView(g.Role, g.ShowId)).ToList()))
                 .ToListAsync(cancellationToken));
@@ -112,6 +116,14 @@ public static class AccountEndpoints
             AccountService accounts,
             CancellationToken cancellationToken) =>
             ToResult(await accounts.RevokeSessionsAsync(id, cancellationToken)));
+
+        users.MapDelete("/{id:guid}/otp", async (
+            Guid id,
+            HttpContext context,
+            AccountService accounts,
+            CancellationToken cancellationToken) =>
+            ToResult(await accounts.ResetOtpAsync(
+                id, context.Features.GetRequiredFeature<SignedInUser>().UserId, cancellationToken)));
     }
 
     public static bool IsEmail(string email) =>
@@ -126,6 +138,8 @@ public static class AccountEndpoints
         AccountError.LastAdmin => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.LastAdmin),
         AccountError.AccountDisabled =>
             ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.AccountDisabled),
+        AccountError.OtpSelfReset => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.OtpSelfReset),
+        AccountError.OtpNotActive => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.OtpNotActive),
         AccountError.InvalidRoles => ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRoles),
         AccountError.InvitationInvalid =>
             ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvitationInvalid),

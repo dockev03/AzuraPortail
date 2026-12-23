@@ -16,7 +16,7 @@ dotnet run --project src/AzuraPortail.Api     # API : http://localhost:5080
 DOTNET_ENVIRONMENT=Development dotnet run --project src/AzuraPortail.Worker  # traitements de fond, e-mails
 npm --prefix web run dev                      # site : http://localhost:5173
 ```
-`create-admin` affiche le lien pour choisir le mot de passe du premier admin. Ses droits restent bloqués jusqu'à l'étape 01e (OTP).
+`create-admin` affiche le lien pour choisir le mot de passe du premier admin. Ses droits s'appliquent dès qu'il a activé la double authentification, même en développement.
 
 Boîte e-mail de test : http://localhost:8025. Simulateur AzuraCast : http://localhost:8081 ([commandes](docs/INTEGRATIONS.md#simulateur-azuracast)). Les tests .NET utilisent le PostgreSQL de `compose.dev.yml`, ou celui désigné par `TEST_POSTGRES`.
 

@@ -31,6 +31,7 @@ public sealed class RouteAccessTests
             { "DELETE", $"/api/users/{id}" },
             { "POST", $"/api/users/{id}/invitation" },
             { "DELETE", $"/api/users/{id}/sessions" },
+            { "DELETE", $"/api/users/{id}/otp" },
             { "POST", "/api/shows" },
             { "PUT", $"/api/shows/{id}" },
             { "GET", "/api/audit" },
@@ -65,6 +66,9 @@ public sealed class RouteAccessTests
         await host.AddUserAsync("new-admin@example.test", otp: false, new Grant(Role.Admin, null));
         var anonymous = host.Client();
         var manager = await host.SignInAsync("manager@example.test");
+        await host.AddUserAsync("admin@example.test", otp: true, new Grant(Role.Admin, null));
+        var passwordOnly = host.Client();
+        await passwordOnly.LoginAsync("admin@example.test", PortalHost.Password);
         var adminWithoutOtp = await host.SignInAsync("new-admin@example.test");
 
         foreach (var row in AdminRoutes())
@@ -73,6 +77,7 @@ public sealed class RouteAccessTests
             await AssertRefusedAsync(anonymous, HttpStatusCode.Unauthorized, "unauthenticated");
             await AssertRefusedAsync(manager, HttpStatusCode.Forbidden, "forbidden");
             await AssertRefusedAsync(adminWithoutOtp, HttpStatusCode.Forbidden, "otp_setup_required");
+            await AssertRefusedAsync(passwordOnly, HttpStatusCode.Forbidden, "otp_required");
 
             async Task AssertRefusedAsync(PortalClient client, HttpStatusCode status, string code)
             {

@@ -11,6 +11,13 @@ public static class ApiErrors
     public const string Unauthenticated = "unauthenticated";
     public const string Forbidden = "forbidden";
     public const string OtpSetupRequired = "otp_setup_required";
+    public const string OtpRequired = "otp_required";
+    public const string OtpCodeRequired = "otp_code_required";
+    public const string OtpInvalid = "otp_invalid";
+    public const string OtpBlocked = "otp_blocked";
+    public const string OtpNotActive = "otp_not_active";
+    public const string OtpMandatory = "otp_mandatory";
+    public const string OtpSelfReset = "otp_self_reset";
     public const string CsrfFailed = "csrf_failed";
     public const string TooManyAttempts = "too_many_attempts";
     public const string InvalidCredentials = "invalid_credentials";
