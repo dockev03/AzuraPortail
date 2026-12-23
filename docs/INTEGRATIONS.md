@@ -44,6 +44,9 @@ Constats sur la 0.24.3 (définition OpenAPI et sources publiques), pris en compt
 
 Hypothèses du simulateur, ⚠️ à confirmer aux étapes 02a à 03b : un élément entamé puis coupé par un direct est perdu ; aucun passage n'est relevé pendant un direct ; une heure stricte n'interrompt pas un autre élément strict ; la file de l'AutoDJ n'est pas construite à l'avance.
 
+## AzuraCast : instance de développement
+Image `ghcr.io/azuracast/azuracast:0.24.3`, publiée sur `127.0.0.1:8080`. Après le premier démarrage : créer l'administrateur par `/setup/register`, une clé API et une station par l'API d'administration. Plugin copié dans `/var/azuracast/www/plugins/azuraportail`, puis `azuracast:setup:migrate`, vider `www_tmp/app_routes.cache.php`, redémarrer `php-fpm`. Contrôle : `plugin/azuraportail/tests/smoke.sh`.
+
 ## AzuraCast : plugin
 Contrat : [api/plugin-azuracast.md](api/plugin-azuracast.md). Points d'extension constatés : `BuildRoutes`, `BuildPermissions`, `BuildQueue`, `BuildDoctrineMappingPaths`, `BuildMigrationConfigurationArray`, `GetSyncTasks`.
 

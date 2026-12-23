@@ -73,7 +73,14 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 5. **Toute exception est interceptée et journalisée.** Le plugin ne peut pas empêcher l'AutoDJ de choisir un titre.
 6. Tables propres au plugin, préfixe `portail_`, migrations par `BuildMigrationConfigurationArray`. Aucune table d'AzuraCast modifiée.
 
-## ⚠️ À vérifier aux étapes 02a à 03b, sur une vraie instance
+## Constats sur une vraie instance (0.24.3, étape 02a-1)
+- Un plugin est un dossier de `plugins/` avec un `events.php` ; l'espace de noms `Plugin\` n'est pas chargé par AzuraCast, le plugin porte son chargeur.
+- **Les routes sont mises en cache** (`app_routes.cache.php`, en production) : un gestionnaire de route doit être une **classe**, jamais une fonction anonyme, et la fonction de groupe ne doit pas être `static`. Vider ce cache et redémarrer `php-fpm` à l'installation et à la mise à jour du plugin.
+- Il faut ajouter à la main `InjectSession`, `ApiAuth`, `Module\Api`, `GetStation`, `RequireStation` et `Permissions` sur le groupe de routes.
+- Clé absente ou fausse : **403**, comme l'API native.
+- Les migrations du plugin passent avec celles d'AzuraCast (`azuracast:setup:migrate`), dans la table `app_migrations`.
+
+## ⚠️ À vérifier aux étapes 02a-2 à 03b, sur une vraie instance
 - Rattachement d'une ligne d'historique à l'élément du plan : l'historique ne garde pas l'identifiant de la file. Prévoir une table de correspondance (file, média, heure prévue) et un test avec deux passages proches du même son.
 - Effet de la longueur de file de l'AutoDJ : la file est construite à l'avance, un élément tardif peut arriver après le choix des titres suivants. Mesurer le délai minimal réel.
 - Élément mis en file mais non joué à cause d'un direct : remis à disposition ou perdu.
