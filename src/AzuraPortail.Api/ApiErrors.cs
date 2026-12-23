@@ -28,6 +28,10 @@ public static class ApiErrors
     public const string LastAdmin = "last_admin";
     public const string AccountDisabled = "account_disabled";
 
+    public const string InvalidImage = "invalid_image";
+    public const string ImageTooLarge = "image_too_large";
+    public const string InvalidTimeZone = "invalid_time_zone";
+
     public static string DefaultCode(int? status) => status switch
     {
         StatusCodes.Status400BadRequest or StatusCodes.Status415UnsupportedMediaType => InvalidRequest,
