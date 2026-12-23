@@ -1,0 +1,66 @@
+using System.Text.Json.Serialization;
+
+namespace AzuraPortail.Infrastructure.AzuraCast;
+
+// Contrat docs/api/plugin-azuracast.md : noms en camelCase, instants en ISO 8601 UTC.
+
+[JsonConverter(typeof(JsonStringEnumConverter<PlanItemKind>))]
+public enum PlanItemKind
+{
+    [JsonStringEnumMemberName("ad_break")]
+    AdBreak,
+
+    [JsonStringEnumMemberName("segment")]
+    Segment,
+
+    [JsonStringEnumMemberName("fallback")]
+    Fallback,
+
+    [JsonStringEnumMemberName("clock")]
+    Clock,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<PlanItemMode>))]
+public enum PlanItemMode
+{
+    [JsonStringEnumMemberName("soft")]
+    Soft,
+
+    [JsonStringEnumMemberName("strict")]
+    Strict,
+}
+
+public sealed record PlanItem(
+    Guid Id,
+    PlanItemKind Kind,
+    DateTimeOffset DueAt,
+    DateTimeOffset WindowEnd,
+    PlanItemMode Mode,
+    int Priority,
+    IReadOnlyList<string> Media);
+
+public sealed record BroadcastPlan(
+    int Version,
+    long Revision,
+    DateTimeOffset From,
+    DateTimeOffset To,
+    IReadOnlyList<PlanItem> Items);
+
+public sealed record PluginHealth(
+    string PluginVersion,
+    string AzuracastVersion,
+    long PlanRevision,
+    IReadOnlyList<string> Capabilities);
+
+/// <summary>Passage terminé. <paramref name="MediaPosition"/> commence à 0.</summary>
+public sealed record PluginPlay(
+    long HistoryId,
+    Guid? PlanItemId,
+    int? MediaPosition,
+    string MediaId,
+    DateTimeOffset StartedAt,
+    DateTimeOffset EndedAt,
+    int Listeners,
+    bool Live);
+
+public sealed record PlayPage(string Cursor, IReadOnlyList<PluginPlay> Plays);

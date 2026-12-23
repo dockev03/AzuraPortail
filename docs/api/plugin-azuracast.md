@@ -10,6 +10,14 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `DELETE /plan/items/{id}` | Annule un élément non commencé |
 | `GET /plays?after={cursor}&limit=500` | Passages réels, y compris non visibles |
 
+## Réponses et erreurs
+- `GET /health` : `{ "pluginVersion": "1.0.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays"] }`.
+- `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
+- Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
+
+## `PUT /plan/items/{id}` et `DELETE`
+Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse. Ces deux routes ne changent pas la révision du plan. Annuler un élément inconnu : 404.
+
 ## `PUT /plan`
 ```json
 {
@@ -33,6 +41,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 - `kind` : `ad_break`, `segment`, `fallback`, `clock`. `mode` : `soft`, `strict`.
 - `media` : identifiants uniques AzuraCast (`unique_id`), dans l'ordre.
 - Une révision plus ancienne ou égale avec un contenu différent : 409 `stale_revision`.
+- Même révision et même contenu : succès sans effet.
 - Média inconnu : 422 `unknown_media` avec la liste. **Le plan entier est refusé**, l'ancien reste actif.
 - Un élément déjà commencé n'est jamais modifié : 409 `item_started`.
 
@@ -54,7 +63,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
   ]
 }
 ```
-`planItemId` est nul pour un titre choisi par l'AutoDJ. Un passage en cours a `endedAt` nul : il n'est livré qu'une fois terminé.
+`planItemId` et `mediaPosition` sont nuls pour un titre choisi par l'AutoDJ. `mediaPosition` commence à 0. `cursor` est celui à renvoyer dans `after` ; sans nouveau passage, il ne change pas. Un passage en cours a `endedAt` nul : il n'est livré qu'une fois terminé.
 
 ## Fonctionnement attendu
 1. Écouteur `BuildQueue` de priorité supérieure à celui d'AzuraCast.

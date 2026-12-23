@@ -19,6 +19,31 @@ Authentification `X-API-Key`, avec la clé d'un compte dédié au portail, limit
 - Le portail range ses sons dans `portail/`. Il ne modifie et ne supprime rien en dehors, sauf les tags demandés par le programmateur musical.
 - AntennaLive possède déjà un client AzuraCast (lecture, envoi) : s'inspirer de ses règles et de ses constats.
 
+Constats sur la 0.24.3 (définition OpenAPI et sources publiques), pris en compte par le client :
+- noms JSON en `snake_case`, instants en secondes Unix ;
+- `GET /files` rend un tableau complet, sans pagination ;
+- `POST /files/upload` suit Flow.js (champs `flow*`, fichier `file`, dossier `currentDirectory`) et ne décrit pas le média créé : le client le relit par `GET /files/list?flushCache=true&currentDirectory=` ;
+- `POST /files/mkdir` attend `currentDirectory` et `name` ;
+- un refus peut arriver avec un statut 2xx et `success: false`.
+
+⚠️ À vérifier sur une vraie instance (étapes 03a et 04a) : statut HTTP d'une clé absente ou fausse, renommage éventuel des fichiers à l'envoi (le client cherche le nom envoyé), présence de tous les champs lus.
+
+### Client du portail
+`src/AzuraPortail.Infrastructure/AzuraCast/` : `IAzuraCastClient` (API publique) et `IAzuraCastPluginClient` (plugin). Configuration `AzuraCast:BaseUrl`, `AzuraCast:StationId`, `AzuraCast:ApiKey` (en variables d'environnement : `AzuraCast__ApiKey`, etc.). Les redirections ne sont pas suivies, pour ne pas transmettre la clé. Les échecs lèvent `AzuraCastException` avec un `code` stable.
+
+### Simulateur AzuraCast
+`tools/AzuraCastSimulator`, lancé par `compose.dev.yml` sur `127.0.0.1:8081`. Tout est en mémoire, aucun son n'est conservé. Clé de développement : `cle-de-developpement`.
+
+| Commande | Corps | Effet |
+|---|---|---|
+| `GET /_sim/state` | | heure simulée, titre en cours, révision, direct |
+| `POST /_sim/clock` | `{"speed":60,"advanceSeconds":3600}` | accélère ou avance l'horloge |
+| `POST /_sim/live` | `{"live":true,"streamer":"Studio"}` | ouvre ou ferme un direct |
+| `POST /_sim/media` | `{"path":"portail/a.mp3","lengthSeconds":20}` | ajoute un son ou change sa durée (30 s par défaut à l'envoi) |
+| `POST /_sim/failure` | `{"status":503,"delaySeconds":0}` | panne ou lenteur ; `{}` rétablit |
+
+Hypothèses du simulateur, ⚠️ à confirmer aux étapes 02a à 03b : un élément entamé puis coupé par un direct est perdu ; aucun passage n'est relevé pendant un direct ; une heure stricte n'interrompt pas un autre élément strict ; la file de l'AutoDJ n'est pas construite à l'avance.
+
 ## AzuraCast : plugin
 Contrat : [api/plugin-azuracast.md](api/plugin-azuracast.md). Points d'extension constatés : `BuildRoutes`, `BuildPermissions`, `BuildQueue`, `BuildDoctrineMappingPaths`, `BuildMigrationConfigurationArray`, `GetSyncTasks`.
 
