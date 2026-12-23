@@ -7,6 +7,9 @@ namespace Plugin\AzuraPortail\Plan;
 /** Élément du plan, instants en UTC au format de la base (`Y-m-d H:i:s`). */
 final class PlanItem
 {
+    public const SOFT = 'soft';
+    public const STRICT = 'strict';
+
     /** @param non-empty-list<string> $media identifiants uniques AzuraCast, dans l'ordre */
     public function __construct(
         public readonly string $id,

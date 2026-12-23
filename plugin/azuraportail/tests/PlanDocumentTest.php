@@ -59,6 +59,24 @@ final class PlanDocumentTest extends TestCase
         self::assertNotSame($a->hash(), $c->hash());
     }
 
+    public function testAccepteLesDeuxModes(): void
+    {
+        foreach (['soft', 'strict'] as $mode) {
+            $plan = PlanDocument::parse(self::plan([self::item(['mode' => $mode])]));
+            self::assertSame($mode, $plan->items[self::ID]->mode);
+        }
+    }
+
+    public function testElementSeulAvecLIdentifiantDeLAdresse(): void
+    {
+        $json = json_encode(self::item(['mode' => 'strict']));
+
+        self::assertSame(self::ID, PlanDocument::parseItem($json, strtoupper(self::ID))->id);
+
+        $this->expectException(PlanException::class);
+        PlanDocument::parseItem($json, str_replace('0194', '0195', self::ID));
+    }
+
     public static function invalid(): iterable
     {
         yield 'json' => ['{', 400, 'invalid_plan'];
@@ -74,7 +92,6 @@ final class PlanDocumentTest extends TestCase
         yield 'fin avant début' => [self::plan([self::item(['windowEnd' => '2027-01-11T06:19:00Z'])]), 400, 'invalid_plan'];
         yield 'sans média' => [self::plan([self::item(['media' => []])]), 400, 'invalid_plan'];
         yield 'média' => [self::plan([self::item(['media' => [1]])]), 400, 'invalid_plan'];
-        yield 'strict' => [self::plan([self::item(['mode' => 'strict'])]), 422, 'unsupported_mode'];
     }
 
     #[DataProvider('invalid')]

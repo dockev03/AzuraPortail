@@ -14,12 +14,12 @@ use Slim\Routing\RouteCollectorProxy;
  */
 final class Plugin
 {
-    public const VERSION = '0.2.0';
+    public const VERSION = '0.3.0';
     public const PERMISSION = 'manage portail playout';
     /** Versions d'AzuraCast sur lesquelles le plugin est testé. */
     public const TESTED_AZURACAST = ['0.24.3'];
     /** Capacités annoncées par `health`. */
-    public const CAPABILITIES = ['plan', 'plays'];
+    public const CAPABILITIES = ['plan', 'plays', 'strict', 'items'];
 
     public static function buildPermissions(Event\BuildPermissions $event): void
     {
@@ -37,6 +37,9 @@ final class Plugin
                     ->setName('api:portail:health');
                 $group->put('/plan', Controller\PutPlanAction::class)
                     ->setName('api:portail:plan');
+                $group->put('/plan/items/{id}', Controller\PutPlanItemAction::class)
+                    ->setName('api:portail:plan:item');
+                $group->delete('/plan/items/{id}', Controller\DeletePlanItemAction::class);
                 $group->get('/plays', Controller\PlaysAction::class)
                     ->setName('api:portail:plays');
             }
@@ -57,6 +60,7 @@ final class Plugin
 
     public static function buildSyncTasks(Event\GetSyncTasks $event): void
     {
+        $event->addTask(Plan\StrictTask::class);
         $event->addTask(Plan\PlanTask::class);
     }
 }

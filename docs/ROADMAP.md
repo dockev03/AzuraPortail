@@ -35,7 +35,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | | Étape | Contenu | IDs |
 |---|---|---|---|
 | [x] | 03a 🧠 ⚠️ | Plugin : plan, insertion souple, rattachement des passages | |
-| [ ] | 03b 🧠 ⚠️ | Heure stricte, urgence, annulation | |
+| [x] | 03b 🧠 ⚠️ | Heure stricte, urgence, annulation | |
 | [ ] | 03c 🧠 | Moteur du plan dans le portail : priorités, conflits, manqués, passages complets ou coupés, bascule direct / H24 | |
 
 ## Lot 4 : chroniques

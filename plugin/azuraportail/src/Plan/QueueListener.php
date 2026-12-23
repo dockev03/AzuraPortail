@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace Plugin\AzuraPortail\Plan;
 
 use App\Doctrine\ReloadableEntityManagerInterface;
-use App\Entity\Station;
-use App\Entity\StationMedia;
-use App\Entity\StationQueue;
 use App\Event\Radio\AnnotateNextSong;
 use App\Event\Radio\BuildQueue;
 use DateTimeImmutable;
@@ -30,7 +27,7 @@ final class QueueListener
     public function onBuildQueue(BuildQueue $event): void
     {
         if ($event->isInterrupting()) {
-            return; // Heure stricte : étape 03b.
+            return; // Heure stricte : StrictTask.
         }
 
         try {
@@ -64,71 +61,13 @@ final class QueueListener
 
     private function insertDue(BuildQueue $event): void
     {
-        $station = $event->getStation();
-        $db = $this->em->getConnection();
-        $store = new PlanStore($db);
         $at = DateTimeImmutable::createFromInterface($event->getExpectedPlayTime())
             ->setTimezone(new DateTimeZone('UTC'))
             ->format('Y-m-d H:i:s');
-
-        $store->releaseLost($station->id);
-        if ($store->due($station->id, $at) === []) {
-            return;
-        }
-
-        $rows = [];
-        $db->beginTransaction();
-        try {
-            $store->lock($station->id);
-            // Relu sous verrou : un nouveau plan a pu arriver entre-temps.
-            foreach ($store->due($station->id, $at) as $item) {
-                $rows = $this->rows($station, $item);
-                $first = reset($rows);
-                if ($first !== false && $first->song_id !== $event->getLastPlayedSongId()) {
-                    break;
-                }
-                // Aucun son restant, ou même titre que le précédent : AzuraCast n'en garderait aucune preuve.
-                $this->logger->warning('Portail : élément non inséré à ce tour.', ['item' => $item->id]);
-                $rows = [];
-            }
-
-            if ($rows !== []) {
-                foreach ($rows as $row) {
-                    $this->em->persist($row);
-                }
-                $this->em->flush();
-                foreach ($rows as $position => $row) {
-                    $store->link($row->id, $station->id, $item->id, $position);
-                }
-            }
-            $db->commit();
-        } catch (Throwable $e) {
-            $db->rollBack();
-            foreach ($rows as $row) {
-                $this->em->detach($row);
-            }
-            throw $e;
-        }
-
+        $rows = (new ItemQueuer($this->em, $this->logger))
+            ->insertDue($event->getStation(), $at, PlanItem::SOFT, $event->getLastPlayedSongId());
         if ($rows !== []) {
-            $event->setNextSongs(array_values($rows));
-            $this->logger->info('Portail : élément mis en file.', ['item' => $item->id, 'expected' => $at]);
+            $event->setNextSongs($rows);
         }
-    }
-
-    /** @return array<int, StationQueue> par position ; un son supprimé depuis l'envoi du plan est sauté */
-    private function rows(Station $station, PlanItem $item): array
-    {
-        $rows = [];
-        foreach ($item->media as $position => $uniqueId) {
-            $media = $this->em->getRepository(StationMedia::class)->findOneBy([
-                'unique_id' => $uniqueId,
-                'storage_location' => $station->media_storage_location,
-            ]);
-            if ($media instanceof StationMedia) {
-                $rows[$position] = StationQueue::fromMedia($station, $media);
-            }
-        }
-        return $rows;
     }
 }
