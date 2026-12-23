@@ -28,7 +28,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 |---|---|---|---|
 | [ ] | 02a 🧠 ⚠️ | Plugin : installation, `health`, `plays` | |
 | [ ] | 02b | Journal unique, collecte H24, reprise après coupure | STU-02 |
-| [ ] | 02c | Association des appareils, contrat studio en OpenAPI, simulateur studio | STU-01 |
+| [x] | 02c | Association des appareils, contrat studio en OpenAPI, simulateur studio | STU-01 |
 
 ## Lot 3 : plan de diffusion
 | | Étape | Contenu | IDs |

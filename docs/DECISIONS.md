@@ -22,6 +22,7 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-18 : Premier admin à l'installation** · acceptée · Créé par la commande `create-admin`, appelée par le script d'installation, jamais par une page web. · Demande du responsable produit ; aucune fenêtre pendant laquelle un inconnu pourrait prendre le portail.
 - **ADR-19 : E-mails** · acceptée · Envoyés par le worker depuis la file, par MailKit (MIT, MimeKit MIT), contenu chiffré avec une clé hors base. Le lien d'invitation reste montré à l'admin. · Le `SmtpClient` de .NET est déconseillé et ignore le TLS implicite ; un SMTP en panne ne doit rien bloquer ; les jetons ne sont jamais en clair dans la base.
 - **ADR-20 : Codes OTP** · acceptée · TOTP écrit dans le projet (RFC 6238, testé sur ses vecteurs), sans paquet .NET. Un code ouvre les actions sensibles pendant 10 min dans la session. QR code dessiné dans le navigateur par `qrcode-generator` (MIT, sans dépendance). · Un code par action imposerait jusqu'à 30 s d'attente, puisqu'il ne sert qu'une fois ; le secret ne part chez aucun tiers.
+- **ADR-21 : Contrat studio** · acceptée · OpenAPI écrit à la main, en JSON, qui fait foi ; un test vérifie que les routes servies sont celles non marquées `planned`. · Aucun paquet à ajouter, et le contrat existe avant le code des routes suivantes.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |

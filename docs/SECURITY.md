@@ -57,6 +57,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 
 ## Appareils du studio
 - Association par code à usage unique (10 min), puis jeton de 256 bits, un par appareil, stocké haché, révocable.
+- Code de 8 caractères ; `/pair` limité à 50 essais par adresse sur 15 min, compteur distinct des connexions.
+- Les routes du studio ignorent les sessions : seul le jeton d'appareil compte.
 - Portée minimale : AntennaLive ne voit que le plan, les conducteurs et les messages ; l'encodeur n'envoie que son état.
 
 ## Fichiers envoyés

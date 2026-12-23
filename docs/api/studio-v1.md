@@ -1,6 +1,6 @@
 # Contrat : studio vers portail, version 1
 
-HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-tête `Authorization: Bearer <jeton d'appareil>`. Erreurs `ProblemDetails` avec `code`. À l'étape 02c, ce document devient un fichier OpenAPI, qui fera foi.
+HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-tête `Authorization: Bearer <jeton d'appareil>`. Erreurs `ProblemDetails` avec `code`. Le fichier [`studio-v1.openapi.json`](studio-v1.openapi.json) fait foi ; ce document l'explique. Étape 02c : `pair` et `hello` sont servies, les autres routes sont marquées `planned` et répondent 404.
 
 | Route | Appareil | Rythme | Rôle |
 |---|---|---|---|
@@ -15,6 +15,14 @@ HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-
 | `PUT /plays/{eventId}` | AntennaLive | à la fin du son | Passage réel |
 | `PUT /events/{eventId}` | AntennaLive | | Marqueur, incident, micro |
 | `PUT /encoder/state` | encodeur | 15 s | État de l'encodeur |
+
+## Association
+1. Un admin ajoute l'appareil dans le portail (nom, type) et obtient un code `XXXX-XXXX`, à usage unique, valable 10 minutes.
+2. L'appareil envoie `POST /pair` avec `{ "code": "…", "version": "…" }` (`version` facultative).
+3. Réponse : `{ "token", "deviceId", "name", "kind" }`, `kind` valant `antenna_live` ou `encoder`. Le jeton n'est montré qu'une fois : l'appareil le garde chiffré.
+4. `401 unauthenticated` plus tard : appareil révoqué, il faut l'associer à nouveau.
+
+`GET /hello` renvoie `{ "version", "serverTime", "stationName" }`.
 
 ## `GET /plan`
 ```json
