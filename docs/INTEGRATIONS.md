@@ -42,10 +42,10 @@ Constats sur la 0.24.3 (définition OpenAPI et sources publiques), pris en compt
 | `POST /_sim/media` | `{"path":"portail/a.mp3","lengthSeconds":20}` | ajoute un son ou change sa durée (30 s par défaut à l'envoi) |
 | `POST /_sim/failure` | `{"status":503,"delaySeconds":0}` | panne ou lenteur ; `{}` rétablit |
 
-Hypothèses du simulateur, ⚠️ à confirmer aux étapes 02a à 03b : un élément entamé puis coupé par un direct est perdu ; aucun passage n'est relevé pendant un direct ; une heure stricte n'interrompt pas un autre élément strict ; la file de l'AutoDJ n'est pas construite à l'avance.
+Hypothèses du simulateur, ⚠️ à confirmer à l'étape 03b : une heure stricte n'interrompt pas un autre élément strict. Simplifications connues : aucun passage n'est relevé pendant un direct ; la file de l'AutoDJ n'est pas construite à l'avance ; le mode `strict` est accepté, alors que le plugin le refuse encore.
 
 ## AzuraCast : instance de développement
-Image `ghcr.io/azuracast/azuracast:0.24.3`, publiée sur `127.0.0.1:8080`. Après le premier démarrage : créer l'administrateur par `/setup/register`, une clé API et une station par l'API d'administration. Plugin copié dans `/var/azuracast/www/plugins/azuraportail`, puis `azuracast:setup:migrate`, vider `www_tmp/app_routes.cache.php`, redémarrer `php-fpm`. Contrôle : `plugin/azuraportail/tests/smoke.sh`. Pour les essais, des sons de 20 s générés avec `ffmpeg` et copiés dans le dossier `media` de la station, puis `azuracast:media:sync` et rattachement aux playlists par `PUT /file/{id}`. Direct : activer `enable_streamers`, créer un DJ, port d'entrée 8005 et point de montage `/` ; `ffmpeg` ne sait pas envoyer sur `/`, il faut un autre client (à trouver avant de lever le ⚠️ du direct).
+Image `ghcr.io/azuracast/azuracast:0.24.3`, publiée sur `127.0.0.1:8080`. Après le premier démarrage : créer l'administrateur par `/setup/register`, une clé API et une station par l'API d'administration. Plugin copié dans `/var/azuracast/www/plugins/azuraportail`, puis `azuracast:setup:migrate`, vider `www_tmp/app_routes.cache.php`, redémarrer `php-fpm`. Contrôle : `plugin/azuraportail/tests/smoke.sh`. Pour les essais, des sons de 20 s générés avec `ffmpeg` et copiés dans le dossier `media` de la station, puis `azuracast:media:sync` et rattachement aux playlists par `PUT /file/{id}`. Direct : activer `enable_streamers`, créer un DJ, port d'entrée 8005 et point de montage `/` ; `ffmpeg` ne sait pas envoyer sur `/` : ouvrir une connexion TCP vers le port 8005, envoyer `SOURCE / HTTP/1.0` avec `Authorization: Basic` et `Content-Type: audio/mpeg`, puis y recopier la sortie MP3 de `ffmpeg -re`.
 
 ## AzuraCast : plugin
 Contrat : [api/plugin-azuracast.md](api/plugin-azuracast.md). Points d'extension constatés : `BuildRoutes`, `BuildPermissions`, `BuildQueue`, `BuildDoctrineMappingPaths`, `BuildMigrationConfigurationArray`, `GetSyncTasks`.
@@ -53,7 +53,7 @@ Contrat : [api/plugin-azuracast.md](api/plugin-azuracast.md). Points d'extension
 - **Interface** : aucun mécanisme trouvé pour ajouter un écran au frontend d'AzuraCast. Tous les écrans sont dans le portail.
 - **Heure stricte** : la tâche `QueueInterruptingTracks` passe chaque minute, mais s'arrête aussitôt si la station n'a **aucune playlist jouable avec l'option d'interruption**. L'installation doit créer une playlist technique « Portail (heure stricte) » ⚠️ : vérifier qu'elle reste jouable sans jamais passer d'elle-même.
 - **Historique** : les titres des playlists en mode jingle sont marqués non visibles. Ne pas s'appuyer sur les vues publiques pour prouver un passage.
-- **Titre identique deux fois de suite** : AzuraCast l'ignore dans l'historique. Le placement interdit donc deux occurrences consécutives du même son.
+- **Titre identique deux fois de suite** (titre et artiste, même si le fichier diffère) : AzuraCast l'ignore dans l'historique. Le placement interdit donc deux occurrences consécutives, et le portail donne un titre propre à chaque son envoyé.
 
 ## AntennaLive (étapes 🔗)
 Contrat : [api/studio-v1.md](api/studio-v1.md). **AntennaLive appelle le portail** en HTTPS public.

@@ -11,9 +11,10 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `GET /plays?after={cursor}&limit=500` | Passages réels, y compris non visibles |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "1.0.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays"] }`.
+- `GET /health` : `{ "pluginVersion": "0.2.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays"] }`.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
+- Corps mal formé : 400 `invalid_plan`. Mode pas encore pris en charge : 422 `unsupported_mode` (`strict`, jusqu'à l'étape 03b).
 
 ## `PUT /plan/items/{id}` et `DELETE`
 Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse. Ces deux routes ne changent pas la révision du plan. Annuler un élément inconnu : 404.
@@ -43,7 +44,9 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 - Une révision plus ancienne ou égale avec un contenu différent : 409 `stale_revision`.
 - Même révision et même contenu : succès sans effet.
 - Média inconnu : 422 `unknown_media` avec la liste. **Le plan entier est refusé**, l'ancien reste actif.
-- Un élément déjà commencé n'est jamais modifié : 409 `item_started`.
+- Un élément déjà commencé n'est jamais modifié : 409 `item_started`. « Commencé » : un de ses sons est remis à Liquidsoap, jusqu'à trois titres avant de passer. Absent du nouveau plan, il est conservé.
+- Un élément inchangé garde sa place dans la file. Un élément modifié ou absent, dans la fenêtre et non commencé, est retiré de la file.
+- La révision est propre à chaque station.
 
 ## `GET /plays`
 ```json
@@ -64,6 +67,10 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 }
 ```
 `planItemId` et `mediaPosition` sont nuls pour un titre choisi par l'AutoDJ. `mediaPosition` commence à 0. `cursor` est celui à renvoyer dans `after` ; sans nouveau passage, il ne change pas. Un passage en cours a `endedAt` nul : il n'est livré qu'une fois terminé.
+
+`mediaId` est nul pour un titre du direct ou un fichier supprimé, `listeners` si AzuraCast ne le connaît pas.
+
+**Passage coupé par un direct** : `endedAt` est l'heure de connexion de l'animateur, environ 5 s avant la bascule réelle. On sous-compte un peu, on ne déclare jamais trop. Un passage commencé entre la connexion et la bascule a `endedAt` égal à `startedAt` et `live` vrai.
 
 ## Fonctionnement attendu
 1. Écouteur `BuildQueue` de priorité supérieure à celui d'AzuraCast.
@@ -87,15 +94,18 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 - **Ligne jamais refermée** : après un redémarrage de la station, une ligne est restée sans fin alors que d'autres ont suivi. Seule la dernière ligne de la station peut être « en cours » ; une ligne plus ancienne sans fin est écartée (jamais livrée, jamais devinée) et ne bloque pas le curseur.
 - `listeners` : `unique_listeners`, à défaut `listeners_start`, à défaut nul. `live` : `streamer_id` non nul.
 - `limit` : 500 par défaut et au plus ; `after` illisible : 400 `invalid_cursor`.
-- `planItemId` et `mediaPosition` sont toujours nuls tant que `PUT /plan` n'existe pas (étape 03a).
-- **Non vérifié** : un vrai direct (connexion DJ refusée par le client de test, voir `INTEGRATIONS.md`). La colonne `streamer_id` est supposée, de même que l'absence de passage relevé pendant un direct.
+- Direct vérifié à l'étape 03a : voir ci-dessous.
 
-## ⚠️ À vérifier aux étapes 02a-2 à 03b, sur une vraie instance
-- Rattachement d'une ligne d'historique à l'élément du plan : l'historique ne garde pas l'identifiant de la file. Prévoir une table de correspondance (file, média, heure prévue) et un test avec deux passages proches du même son.
-- Effet de la longueur de file de l'AutoDJ : la file est construite à l'avance, un élément tardif peut arriver après le choix des titres suivants. Mesurer le délai minimal réel.
-- Élément mis en file mais non joué à cause d'un direct : remis à disposition ou perdu.
+### Constats sur le plan (0.24.3, étape 03a)
+- **Rattachement** : `station_queue.timestamp_played` précède `song_history.timestamp_start` de moins de 10 ms, car la ligne de file (`sq_id`) fait l'aller-retour par Liquidsoap. Le plugin garde la ligne de file de chaque son dans `portail_plan_queue`, puis fige le numéro d'historique (même son, 2 s au plus, le plus proche). Deux passages proches du même son sont distingués.
+- **Direct** : AzuraCast ne referme la ligne en cours qu'au retour de l'AutoDJ. Un spot coupé après 6 s y dure tout le direct, et sans `streamer_id` s'il a commencé avant la connexion. D'où la correction de `endedAt` par `station_streamer_broadcasts`.
+- **Reste d'un élément coupé** : il n'est pas perdu, il passe après le direct. Le plugin retire chaque minute les sons dont la fenêtre est passée, sauf ceux déjà remis à Liquidsoap (trois constatés).
+- **Doublon** : AzuraCast compare **titre et artiste**, pas le fichier. Le second de deux passages consécutifs n'est pas dans l'historique. Le plugin repousse d'un tour un élément qui commence par le titre précédent ; à l'intérieur d'un élément, c'est au portail de l'éviter et de donner un titre propre à chaque son.
+- **Fondu** : trois secondes de recouvrement par défaut entre deux sons. Les sons du plan sont annotés sans fondu et joués en entier, points de repère d'AzuraCast ignorés. La musique qui précède garde le sien.
+- **Délai** : le choix se fait environ quatre titres à l'avance avec une file de 3. Avec des titres de 3 min 30, compter 10 à 15 min (extrapolé) : un élément envoyé plus tard passe en retard, ou jamais si sa fenêtre est trop courte.
+
+## ⚠️ À vérifier à l'étape 03b, sur une vraie instance
 - Playlist technique exigée pour l'heure stricte (voir `INTEGRATIONS.md`).
-- Fondu enchaîné entre les spots d'un même écran.
 
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.
