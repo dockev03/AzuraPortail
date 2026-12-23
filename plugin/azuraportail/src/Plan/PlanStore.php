@@ -1,0 +1,274 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Plugin\AzuraPortail\Plan;
+
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+
+/**
+ * Plan en base. Un élément est « commencé » dès qu'un de ses sons est remis à Liquidsoap : il n'est plus
+ * rattrapable. Le verrou sur la ligne d'état sépare `PUT /plan` et la construction de la file.
+ */
+final class PlanStore
+{
+    private const KEEP_DAYS = 90;
+
+    /** Condition SQL : l'élément `i` a au moins un son remis à Liquidsoap ou joué. */
+    private const STARTED = 'EXISTS (SELECT 1 FROM portail_plan_queue l
+        LEFT JOIN station_queue q ON q.id = l.queue_id
+        WHERE l.station_id = i.station_id AND l.item_id = i.id
+        AND (l.history_id IS NOT NULL OR q.sent_to_autodj = 1 OR q.is_played = 1))';
+
+    public function __construct(private readonly Connection $db)
+    {
+    }
+
+    public function revision(int $stationId): int
+    {
+        return (int)$this->db->fetchOne(
+            'SELECT value FROM portail_state WHERE name = ?',
+            [self::revisionKey($stationId)]
+        );
+    }
+
+    public function replace(int $stationId, PlanDocument $plan): void
+    {
+        // Hors transaction : la ligne à verrouiller doit exister.
+        $this->db->executeStatement(
+            'INSERT IGNORE INTO portail_state (name, value) VALUES (?, ?), (?, ?)',
+            [self::revisionKey($stationId), '0', self::hashKey($stationId), '']
+        );
+
+        $this->db->transactional(function () use ($stationId, $plan): void {
+            $this->lock($stationId);
+            $hash = (string)$this->db->fetchOne(
+                'SELECT value FROM portail_state WHERE name = ?',
+                [self::hashKey($stationId)]
+            );
+            $revision = $this->revision($stationId);
+            if ($hash !== '' && $plan->revision <= $revision) {
+                if ($plan->revision === $revision && $plan->hash() === $hash) {
+                    return;
+                }
+                throw new PlanException(409, 'stale_revision', "Révision périmée, la révision active est $revision.");
+            }
+
+            // Tout est contrôlé avant la première modification.
+            $this->ensureKnownMedia($stationId, $plan->mediaIds());
+            $this->releaseLost($stationId);
+
+            $existing = $this->db->fetchAllAssociative(
+                'SELECT i.*, ' . self::STARTED . ' AS started FROM portail_plan_item i
+                 WHERE i.station_id = :station
+                 AND ((i.due_at >= :from AND i.due_at < :to) OR i.id IN (:ids))',
+                [
+                    'station' => $stationId,
+                    'from' => $plan->from,
+                    'to' => $plan->to,
+                    'ids' => array_map('strval', array_keys($plan->items)) ?: [''],
+                ],
+                ['ids' => ArrayParameterType::STRING]
+            );
+
+            $insert = $plan->items;
+            $remove = [];
+            foreach ($existing as $row) {
+                $current = PlanItem::fromRow($row);
+                $wanted = $plan->items[$current->id] ?? null;
+                if ($wanted?->toRow() === $current->toRow()) {
+                    // Inchangé : il garde sa place dans la file.
+                    unset($insert[$current->id]);
+                } elseif (!$row['started']) {
+                    $remove[] = $current->id;
+                } elseif ($wanted !== null) {
+                    throw new PlanException(409, 'item_started', "Élément {$current->id} déjà commencé.");
+                }
+            }
+
+            $this->unqueue($stationId, $remove);
+            if ($remove !== []) {
+                $this->db->executeStatement(
+                    'DELETE FROM portail_plan_item WHERE station_id = ? AND id IN (?)',
+                    [$stationId, $remove],
+                    [1 => ArrayParameterType::STRING]
+                );
+            }
+            foreach ($insert as $item) {
+                $this->db->insert('portail_plan_item', ['station_id' => $stationId] + $item->toRow());
+            }
+            $this->db->update('portail_state', ['value' => (string)$plan->revision], ['name' => self::revisionKey($stationId)]);
+            $this->db->update('portail_state', ['value' => $plan->hash()], ['name' => self::hashKey($stationId)]);
+        });
+    }
+
+    /** À appeler dans une transaction. */
+    public function lock(int $stationId): void
+    {
+        $this->db->fetchOne('SELECT value FROM portail_state WHERE name = ? FOR UPDATE', [self::revisionKey($stationId)]);
+    }
+
+    /** @return list<PlanItem> éléments souples dus à cette heure et jamais mis en file, le prioritaire d'abord */
+    public function due(int $stationId, string $at): array
+    {
+        return array_map(PlanItem::fromRow(...), $this->db->fetchAllAssociative(
+            "SELECT i.* FROM portail_plan_item i
+             WHERE i.station_id = :station AND i.mode = 'soft' AND i.due_at <= :at AND i.window_end >= :at
+             AND NOT EXISTS (SELECT 1 FROM portail_plan_queue l WHERE l.station_id = i.station_id AND l.item_id = i.id)
+             ORDER BY i.priority DESC, i.due_at, i.id",
+            ['station' => $stationId, 'at' => $at]
+        ));
+    }
+
+    public function link(int $queueId, int $stationId, string $itemId, int $position): void
+    {
+        $this->db->insert('portail_plan_queue', [
+            'queue_id' => $queueId,
+            'station_id' => $stationId,
+            'item_id' => $itemId,
+            'position' => $position,
+        ]);
+    }
+
+    public function isLinked(int $queueId): bool
+    {
+        return $this->db->fetchOne('SELECT 1 FROM portail_plan_queue WHERE queue_id = ?', [$queueId]) !== false;
+    }
+
+    /**
+     * Lignes de file supprimées par AzuraCast sans avoir été jouées (redémarrage, file vidée) :
+     * un élément dont rien n'a été joué redevient disponible.
+     */
+    public function releaseLost(int $stationId): void
+    {
+        $this->db->executeStatement(
+            'DELETE l FROM portail_plan_queue l
+             LEFT JOIN station_queue q ON q.id = l.queue_id
+             WHERE l.station_id = ? AND l.history_id IS NULL AND q.id IS NULL',
+            [$stationId]
+        );
+    }
+
+    /**
+     * Retire de la file nos lignes périmées, pas encore remises à Liquidsoap : élément non commencé, ou reste
+     * d'un élément coupé par un direct, une fois la fenêtre passée.
+     */
+    public function removeExpired(int $stationId, string $now): int
+    {
+        return $this->db->transactional(function () use ($stationId, $now): int {
+            $this->lock($stationId);
+            $this->releaseLost($stationId);
+            $ids = $this->db->fetchFirstColumn(
+                'SELECT l.queue_id FROM portail_plan_queue l
+                 JOIN portail_plan_item i ON i.station_id = l.station_id AND i.id = l.item_id
+                 JOIN station_queue q ON q.id = l.queue_id
+                 JOIN station s ON s.id = l.station_id
+                 WHERE l.station_id = ? AND q.sent_to_autodj = 0 AND i.window_end < ?
+                 AND (s.current_streamer_id IS NOT NULL OR NOT ' . self::STARTED . ')',
+                [$stationId, $now]
+            );
+            $this->deleteQueueRows($ids);
+            return count($ids);
+        });
+    }
+
+    /** Fige le lien entre les lignes de file jouées et l'historique. */
+    public function resolvePlays(int $stationId): void
+    {
+        $pairs = $this->db->fetchAllAssociative(
+            'SELECT l.queue_id, h.id AS history_id,
+                    TIMESTAMPDIFF(MICROSECOND, q.timestamp_played, h.timestamp_start) / 1000000 AS delay
+             FROM portail_plan_queue l
+             JOIN station_queue q ON q.id = l.queue_id AND q.is_played = 1
+             JOIN song_history h ON h.station_id = l.station_id AND h.media_id = q.media_id
+                 AND h.timestamp_start BETWEEN q.timestamp_played
+                     AND DATE_ADD(q.timestamp_played, INTERVAL ' . PlayMatcher::TOLERANCE . ' SECOND)
+             WHERE l.station_id = ? AND l.history_id IS NULL
+             AND NOT EXISTS (SELECT 1 FROM portail_plan_queue o WHERE o.history_id = h.id)',
+            [$stationId]
+        );
+        foreach (PlayMatcher::match($pairs) as $queueId => $historyId) {
+            // IGNORE : `GET /plays` et la tâche de fond peuvent figer le même lien en même temps.
+            $this->db->executeStatement(
+                'UPDATE IGNORE portail_plan_queue SET history_id = ? WHERE queue_id = ? AND history_id IS NULL',
+                [$historyId, $queueId]
+            );
+        }
+    }
+
+    public function purge(int $stationId): void
+    {
+        $this->db->executeStatement(
+            'DELETE i, l FROM portail_plan_item i
+             LEFT JOIN portail_plan_queue l ON l.station_id = i.station_id AND l.item_id = i.id
+             WHERE i.station_id = ? AND i.window_end < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ' . self::KEEP_DAYS . ' DAY)',
+            [$stationId]
+        );
+    }
+
+    /** @return list<int> stations qui ont un plan */
+    public function stations(): array
+    {
+        return array_map('intval', $this->db->fetchFirstColumn('SELECT DISTINCT station_id FROM portail_plan_item'));
+    }
+
+    /** @param list<string> $itemIds éléments non commencés */
+    private function unqueue(int $stationId, array $itemIds): void
+    {
+        if ($itemIds === []) {
+            return;
+        }
+        $this->deleteQueueRows($this->db->fetchFirstColumn(
+            'SELECT queue_id FROM portail_plan_queue WHERE station_id = ? AND item_id IN (?)',
+            [$stationId, $itemIds],
+            [1 => ArrayParameterType::STRING]
+        ));
+    }
+
+    /**
+     * Ne touche que des lignes créées par le plugin et non remises à Liquidsoap.
+     *
+     * @param list<int|string> $queueIds
+     */
+    private function deleteQueueRows(array $queueIds): void
+    {
+        if ($queueIds === []) {
+            return;
+        }
+        $types = [ArrayParameterType::INTEGER];
+        $this->db->executeStatement('DELETE FROM station_queue WHERE sent_to_autodj = 0 AND id IN (?)', [$queueIds], $types);
+        $this->db->executeStatement(
+            'DELETE l FROM portail_plan_queue l LEFT JOIN station_queue q ON q.id = l.queue_id
+             WHERE q.id IS NULL AND l.queue_id IN (?)',
+            [$queueIds],
+            $types
+        );
+    }
+
+    /** @param list<string> $ids */
+    private function ensureKnownMedia(int $stationId, array $ids): void
+    {
+        $known = $ids === [] ? [] : $this->db->fetchFirstColumn(
+            'SELECT m.unique_id FROM station_media m
+             JOIN station s ON s.media_storage_location_id = m.storage_location_id
+             WHERE s.id = ? AND m.unique_id IN (?)',
+            [$stationId, $ids],
+            [1 => ArrayParameterType::STRING]
+        );
+        $unknown = array_values(array_diff($ids, $known));
+        if ($unknown !== []) {
+            throw new PlanException(422, 'unknown_media', 'Médias inconnus, le plan entier est refusé.', $unknown);
+        }
+    }
+
+    private static function revisionKey(int $stationId): string
+    {
+        return "plan_revision:$stationId";
+    }
+
+    private static function hashKey(int $stationId): string
+    {
+        return "plan_hash:$stationId";
+    }
+}

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Contrôle sur une instance AzuraCast réelle : ./smoke.sh <url> <station_id> <clé API>
+# Contrôle sur une instance AzuraCast réelle : ./smoke.sh <url> <station_id> <clé API> [--plan]
+# --plan REMPLACE le plan de la station : instance d'essai seulement.
 set -euo pipefail
 base="${1:?url}"; station="${2:?station}"; key="${3:?clé}"
 url="$base/api/station/$station/portail/health"
@@ -15,3 +16,21 @@ echo "$plays" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isin
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "X-API-Key: $key" "$base/api/station/$station/portail/plays?after=abc")
 [ "$code" = 400 ] || { echo "attendu 400 pour un curseur invalide, reçu $code"; exit 1; }
 echo "health et plays OK : $body"
+[ "${4:-}" = "--plan" ] || exit 0
+
+revision=$(echo "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin)["planRevision"]+1)')
+put() { # <statut attendu> <code attendu> <révision> <éléments>
+  local out
+  out=$(curl -s -w '\n%{http_code}' -X PUT -H "X-API-Key: $key" -H 'Content-Type: application/json' "$base/api/station/$station/portail/plan" \
+    -d "{\"version\":1,\"revision\":$3,\"from\":\"2099-01-01T00:00:00Z\",\"to\":\"2099-01-02T00:00:00Z\",\"items\":[$4]}")
+  [ "${out##*$'\n'}" = "$1" ] && [[ "$out" == *"$2"* ]] || { echo "attendu $1 $2, reçu : $out"; exit 1; }
+}
+item() { echo "{\"id\":\"0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10\",\"kind\":\"ad_break\",\"dueAt\":\"2099-01-01T06:20:00Z\",\"windowEnd\":\"2099-01-01T06:35:00Z\",\"mode\":\"$1\",\"priority\":80,\"media\":[\"$2\"]}"; }
+media=$(curl -fsS -H "X-API-Key: $key" "$base/api/station/$station/files" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["unique_id"])')
+put 422 unsupported_mode "$revision" "$(item strict "$media")"
+put 422 unknown_media "$revision" "$(item soft inconnu)"
+put 204 "" "$revision" "$(item soft "$media")"
+put 204 "" "$revision" "$(item soft "$media")"
+put 409 stale_revision "$revision" ""
+put 204 "" "$((revision + 1))" ""
+echo "plan OK, révision $((revision + 1))"

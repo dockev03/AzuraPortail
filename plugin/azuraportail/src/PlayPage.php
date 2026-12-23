@@ -41,11 +41,11 @@ final class PlayPage
             $cursor = $id;
             $plays[] = [
                 'historyId' => $id,
-                'planItemId' => null,
-                'mediaPosition' => null,
+                'planItemId' => $row['plan_item_id'] ?? null,
+                'mediaPosition' => isset($row['media_position']) ? (int)$row['media_position'] : null,
                 'mediaId' => $row['media_unique_id'] ?? null,
                 'startedAt' => self::instant((string)$row['timestamp_start']),
-                'endedAt' => self::instant((string)$row['timestamp_end']),
+                'endedAt' => self::instant(self::end($row)),
                 'listeners' => self::listeners($row),
                 'live' => $row['streamer_id'] !== null,
             ];
@@ -69,6 +69,21 @@ final class PlayPage
             return self::MAX_LIMIT;
         }
         return min((int)$value, self::MAX_LIMIT);
+    }
+
+    /**
+     * AzuraCast ne referme un titre coupé par un direct qu'au retour de l'AutoDJ. La fin est ramenée à la
+     * connexion de l'animateur, un peu avant la vraie bascule : jamais plus que ce qui a été diffusé.
+     */
+    private static function end(array $row): string
+    {
+        $end = (string)$row['timestamp_end'];
+        $liveStart = $row['live_start'] ?? null;
+        $isLiveTrack = $row['streamer_id'] !== null && ($row['media_unique_id'] ?? null) === null;
+        if ($liveStart === null || $isLiveTrack) {
+            return $end;
+        }
+        return max((string)$row['timestamp_start'], min($end, (string)$liveStart));
     }
 
     /** Les dates d'AzuraCast sont en UTC, avec des microsecondes ; le contrat n'a que les secondes. */

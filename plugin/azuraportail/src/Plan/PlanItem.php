@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Plugin\AzuraPortail\Plan;
+
+/** Élément du plan, instants en UTC au format de la base (`Y-m-d H:i:s`). */
+final class PlanItem
+{
+    /** @param non-empty-list<string> $media identifiants uniques AzuraCast, dans l'ordre */
+    public function __construct(
+        public readonly string $id,
+        public readonly string $kind,
+        public readonly string $dueAt,
+        public readonly string $windowEnd,
+        public readonly string $mode,
+        public readonly int $priority,
+        public readonly array $media,
+    ) {
+    }
+
+    /** @param array<string, mixed> $row ligne de `portail_plan_item` */
+    public static function fromRow(array $row): self
+    {
+        return new self(
+            (string)$row['id'],
+            (string)$row['kind'],
+            (string)$row['due_at'],
+            (string)$row['window_end'],
+            (string)$row['mode'],
+            (int)$row['priority'],
+            json_decode((string)$row['media'], true, 8, JSON_THROW_ON_ERROR),
+        );
+    }
+
+    /** @return array<string, mixed> */
+    public function toRow(): array
+    {
+        return [
+            'id' => $this->id,
+            'kind' => $this->kind,
+            'due_at' => $this->dueAt,
+            'window_end' => $this->windowEnd,
+            'mode' => $this->mode,
+            'priority' => $this->priority,
+            'media' => json_encode($this->media, JSON_THROW_ON_ERROR),
+        ];
+    }
+}

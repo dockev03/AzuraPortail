@@ -75,6 +75,31 @@ final class PlayPageTest extends TestCase
         self::assertSame(1, $page['plays'][0]['listeners']);
     }
 
+    public function testRattachementAuPlan(): void
+    {
+        $page = PlayPage::build([self::row(1, '2026-12-23 17:49:04', ['plan_item_id' => 'x', 'media_position' => '0'])], 0, 1);
+
+        self::assertSame('x', $page['plays'][0]['planItemId']);
+        self::assertSame(0, $page['plays'][0]['mediaPosition']);
+    }
+
+    public function testPassageCoupeParUnDirectFinitALaConnexion(): void
+    {
+        // Constat réel : AzuraCast ne referme la ligne qu'au retour de l'AutoDJ.
+        $page = PlayPage::build([
+            self::row(1, '2026-12-23 17:59:04.0', ['live_start' => '2026-12-23 17:48:50.5']),
+            // Commencé entre la connexion et la bascule : AzuraCast l'attribue déjà à l'animateur.
+            self::row(2, '2026-12-23 17:59:04.0', ['streamer_id' => 1, 'live_start' => '2026-12-23 17:48:45.0']),
+            // Vrai titre du direct : sa fin est la sienne.
+            self::row(3, '2026-12-23 17:59:04.0', ['streamer_id' => 1, 'media_unique_id' => null, 'live_start' => '2026-12-23 17:48:45.0']),
+        ], 0, 3);
+
+        self::assertSame(
+            ['2026-12-23T17:48:50Z', '2026-12-23T17:48:47Z', '2026-12-23T17:59:04Z'],
+            array_column($page['plays'], 'endedAt')
+        );
+    }
+
     public function testCurseurEtLimite(): void
     {
         self::assertSame(0, PlayPage::parseCursor(null));
