@@ -41,7 +41,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 ## Lot 4 : chroniques
 | | Étape | Contenu | IDs |
 |---|---|---|---|
-| [ ] | 04a | Dépôt par morceaux, stockage, forme d'onde, pré-écoute | CHR-01 |
+| [x] | 04a | Fiche chronique, dépôt par morceaux, stockage, forme d'onde, pré-écoute | CHR-01 |
 | [ ] | 04b 🧠 | Analyse et correction audio | CHR-06 |
 | [ ] | 04c | Placement et validation | CHR-02 CHR-03 |
 | [ ] | 04d | Expiration, créneau vide, secours, tableau de bord | CHR-04 CHR-05 SOC-02 |

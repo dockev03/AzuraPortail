@@ -29,6 +29,9 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-25 : Sons du plan sans fondu** · acceptée · Annotés par le plugin, joués en entier. · Le fondu par défaut fait se chevaucher les spots de trois secondes.
 - **ADR-26 : Heure stricte par une tâche du plugin** · acceptée · Le plugin envoie lui-même les sons stricts à Liquidsoap, sans playlist technique. · Rien à créer à l'installation, et personne ne peut couper l'heure stricte en désactivant une playlist. Dépend de classes internes d'AzuraCast, à revérifier à chaque montée de version.
 - **ADR-27 : Jugement d'un passage** · acceptée · « Diffusé » si chaque son est prouvé en entier, à 2 s près ; « manqué » ou « partiel » seulement 15 min après la fenêtre et la durée de l'élément, si le journal a été relu au-delà. Un son coupé par une heure stricte puis repris est diffusé, avec une marque `interrupted`. Une preuve tardive corrige le jugement. · Le contrat arrondit à la seconde, et une panne de collecte ne doit pas créer de faux manqué.
+- **ADR-28 : Une chronique est une émission courte** · acceptée · Même table `show` avec `kind`, image et état actif ; animateurs et chroniqueurs sont les rôles de la fiche. La couleur quitte la fiche : elle désignera le type de contenu dans la grille. · Demande du responsable produit ; les droits par émission s'appliquent sans doublon.
+- **ADR-29 : Pas de quota de dépôt** · acceptée · 500 Mo et 3 h par fichier, sans plafond par personne ; l'espace libre du disque est surveillé. · Demande du responsable produit.
+- **ADR-30 : Envoi par morceaux écrit dans le projet** · acceptée · Pas de protocole tus ni de paquet. FFmpeg, installé dans l'image depuis la distribution (GPL), est lancé comme programme séparé. · Cinq routes suffisent, et aucune dépendance NuGet ou npm de plus.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |

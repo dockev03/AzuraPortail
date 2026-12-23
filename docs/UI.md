@@ -124,3 +124,6 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 - Reprise d'un envoi interrompu. Brouillons conservés.
 - Niveau visé : WCAG 2.2 AA. `prefers-reduced-motion` respecté.
 - Français en V1, textes prêts pour d'autres langues.
+
+## Couleurs de la grille (à partir de 05a)
+La couleur désigne le **type** de ce qui passe (jingle, musique, publicité, direct...), jamais une émission ou une chronique précise (ADR-28).

@@ -38,6 +38,9 @@ Nom, logo et couleurs de la station se règlent dans l'interface.
 | [radio-encoder-recoder](https://github.com/dockev03/radio-encoder-recoder) | Encodage du direct | Studio |
 | [OnAir-Desk](https://github.com/dockev03/OnAir-Desk) | Écran studio, prompteur, régie | Studio |
 
+## Développement
+En plus de .NET 10, Node 24 et Docker, **FFmpeg** (`ffmpeg`, `ffprobe`) doit être installé : le worker et les tests s'en servent pour les sons.
+
 ## Documentation
 | Doc | Contenu |
 |---|---|
