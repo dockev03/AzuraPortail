@@ -1,0 +1,113 @@
+using AzuraPortail.Infrastructure.Jobs;
+using AzuraPortail.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace AzuraPortail.Infrastructure.Tests;
+
+/// <summary>Services du portail sur une base jetable, avec une heure réglée à la main.</summary>
+internal sealed class JobTestHost : IAsyncDisposable
+{
+    public const string TestType = "test.job";
+
+    private readonly ServiceProvider _services;
+
+    private JobTestHost(ServiceProvider services, ManualTime time, TestHandler handler)
+    {
+        _services = services;
+        Time = time;
+        Handler = handler;
+    }
+
+    public ManualTime Time { get; }
+
+    public TestHandler Handler { get; }
+
+    public JobRunner Runner => _services.GetRequiredService<JobRunner>();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public static async Task<JobTestHost> StartAsync(JobOptions? options = null)
+    {
+        // PostgreSQL de compose.dev.yml, ou celui désigné par TEST_POSTGRES.
+        var server = Environment.GetEnvironmentVariable("TEST_POSTGRES")
+            ?? "Host=127.0.0.1;Port=5432;Username=azuraportail";
+        var time = new ManualTime();
+        var handler = new TestHandler();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Portal"] = $"{server};Database=test_{Guid.NewGuid():N}",
+            })
+            .Build());
+        services.AddLogging();
+        services.AddSingleton<TimeProvider>(time);
+        services.AddSingleton(options ?? new JobOptions());
+        services.AddPortalInfrastructure();
+        services.AddKeyedSingleton<IJobHandler>(TestType, handler);
+
+        var host = new JobTestHost(services.BuildServiceProvider(), time, handler);
+        await host.WithDbAsync(db => db.Database.MigrateAsync(Token));
+        return host;
+    }
+
+    public async Task<T> WithQueueAsync<T>(Func<JobQueue, Task<T>> action)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<JobQueue>());
+    }
+
+    public async Task WithDbAsync(Func<PortalDbContext, Task> action)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        await action(scope.ServiceProvider.GetRequiredService<PortalDbContext>());
+    }
+
+    public async Task ScheduleAsync()
+    {
+        await using var scope = _services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<PeriodicJobScheduler>().EnqueueDueAsync(Token);
+    }
+
+    public Task<bool> EnqueueAsync(string? dedupKey = null, int maxAttempts = 5, DateTimeOffset? runAt = null) =>
+        WithQueueAsync(queue => queue.EnqueueAsync(
+            TestType,
+            new { Value = 1 },
+            runAt: runAt,
+            dedupKey: dedupKey,
+            maxAttempts: maxAttempts,
+            cancellationToken: Token));
+
+    public Task<Job?> ClaimAsync() => WithQueueAsync(queue => queue.ClaimAsync(Token));
+
+    public async Task<List<Job>> JobsAsync()
+    {
+        List<Job> jobs = [];
+        await WithDbAsync(async db => jobs = await db.Jobs.AsNoTracking().OrderBy(j => j.RunAt).ToListAsync(Token));
+        return jobs;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await WithDbAsync(db => db.Database.EnsureDeletedAsync(CancellationToken.None));
+        await _services.DisposeAsync();
+    }
+}
+
+/// <summary>Heure fixe, avancée par le test. Les minuteries restent réelles.</summary>
+internal sealed class ManualTime : TimeProvider
+{
+    public DateTimeOffset Now { get; set; } = new(2026, 6, 10, 12, 0, 0, TimeSpan.Zero);
+
+    public override DateTimeOffset GetUtcNow() => Now;
+}
+
+internal sealed class TestHandler : IJobHandler
+{
+    public Func<Job, CancellationToken, Task> Action { get; set; } = (_, _) => Task.CompletedTask;
+
+    public Task HandleAsync(Job job, CancellationToken cancellationToken) => Action(job, cancellationToken);
+}

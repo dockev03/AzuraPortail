@@ -1,4 +1,5 @@
 using AzuraPortail.Core;
+using AzuraPortail.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Infrastructure.Persistence;
@@ -7,6 +8,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     : DbContext(options)
 {
     public DbSet<Station> Stations => Set<Station>();
+
+    public DbSet<Job> Jobs => Set<Job>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -32,6 +35,19 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             station.Property(s => s.TimeZone).HasMaxLength(64);
             station.Property(s => s.Language).HasMaxLength(16);
             station.HasQueryFilter(s => s.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<Job>(job =>
+        {
+            job.ToTable("job", table => table.HasCheckConstraint(
+                "ck_job_status", "status IN ('pending', 'running', 'done', 'failed')"));
+            job.Property(j => j.Type).HasMaxLength(100);
+            job.Property(j => j.Payload).HasColumnType("jsonb");
+            job.Property(j => j.Status).HasMaxLength(16);
+            job.Property(j => j.DedupKey).HasMaxLength(200);
+            job.HasOne<Station>().WithMany().HasForeignKey(j => j.StationId).OnDelete(DeleteBehavior.Restrict);
+            job.HasIndex(j => j.DedupKey).IsUnique();
+            job.HasIndex(j => j.RunAt).HasFilter("status IN ('pending', 'running')");
         });
     }
 

@@ -8,5 +8,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/AzuraPortail.Api.Tests/AzuraPortail.Api.Tests.csproj" />
     <Project Path="tests/AzuraPortail.Core.Tests/AzuraPortail.Core.Tests.csproj" />
+    <Project Path="tests/AzuraPortail.Infrastructure.Tests/AzuraPortail.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>
