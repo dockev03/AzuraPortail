@@ -16,6 +16,7 @@ Une **chronique** (flash info, météo, info littéraire ou diététique...) est
   - ✅ Un son déposé après l'alerte et avant l'heure remplace le secours, si la copie est confirmée côté diffusion.
 - **CHR-06** (N° 12, Cx 4) **Contrôle et correction audio** : volume, crête, blancs au début et à la fin, saturation, canal muet, durée attendue. Correction du volume et des blancs proposée d'office.
   - ✅ Avant / après écoutable. Original toujours récupérable.
+  - Correction retenue d'office (ADR-31). Durée attendue facultative sur la fiche : un écart de plus de 10 % est signalé, jamais refusé.
 - **CHR-07** (N° 13, Cx 3) **Enregistrement dans le navigateur** : choix du micro, vumètre, pause, reprise après un appel. Copie locale jusqu'à l'envoi confirmé.
   - ✅ Onglet fermé par erreur : la prise est proposée à la réouverture.
   - ⚠️ Formats différents selon Safari, Chrome et Firefox : conversion côté serveur.

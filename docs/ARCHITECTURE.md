@@ -117,8 +117,11 @@ Chaque tâche est idempotente et reprend après un redémarrage.
 
 ## Traitement audio
 - **Dépôt (CHR-01)** : morceaux de 5 Mo avec empreinte SHA-256. `POST /api/uploads` ouvre ou retrouve un envoi (même personne, même fiche, même taille, même premier morceau), `PUT /api/uploads/{id}?offset=` ajoute, `POST .../complete` crée le son. Le fichier garde son UUID du début à la fin.
-- **Vérification** (`audio.analyze`, worker, 2 en parallèle) : `ffprobe`, puis décodage complet pour la durée réelle et la forme d'onde, puis une copie MP3 128 kbit/s de pré-écoute. Ce n'est pas la version de diffusion (04b). Un fichier refusé est effacé.
-- Volume : `originals/` et `previews/`, chemin réglé par `Audio:Path` (`/data/audio` par défaut), le même pour l'API et le worker.
-- L'original est conservé, jamais modifié. FFmpeg produit la version de diffusion.
-- Cible de volume réglable par station, -16 LUFS par défaut, crête -1 dBTP ⚠️ (à aligner avec AntennaLive et AzuraCast pour ne pas corriger deux fois).
+- **Vérification** (`audio.analyze`, worker, 2 en parallèle) : `ffprobe`, puis décodage complet pour la durée réelle et la forme d'onde, puis une copie MP3 128 kbit/s de pré-écoute. Ce n'est pas la version de diffusion. Un fichier refusé est effacé.
+- Volume : `originals/`, `corrected/` et `previews/`, chemin réglé par `Audio:Path` (`/data/audio` par défaut), le même pour l'API et le worker.
+- **Mesures (CHR-06)**, pendant l'analyse : volume intégré et crête vraie (`ebur128`), blancs sous -50 dB, saturation (au moins 10 plateaux de 3 échantillons à pleine échelle), canal muet (20 dB sous l'autre).
+- **Correction (CHR-06)** (`audio.correct`, worker), s'il y a de quoi corriger : blancs ramenés à 0,2 s, bon canal copié sur le muet, gain constant (20 dB au plus), limiteur seulement si une crête dépasse (6 dB au plus). Résultat remesuré, avec un second rendu au besoin. La saturation est signalée, jamais réparée.
+- La correction est une nouvelle version (FLAC 44,1 kHz, 16 bits), **retenue d'office**. `PUT /api/sounds/{id}/version` revient à l'original ou à la correction. Le son reste `processing` jusque-là ; si la correction échoue, l'original est retenu.
+- L'original est conservé, jamais modifié.
+- Cible de volume réglable par station, -16 LUFS et crête -1 dBTP par défaut, à aligner avec AzuraCast : voir « Volume » dans `INTEGRATIONS.md`. Un changement vaut pour les prochains sons.
 - Processus FFmpeg bridés : durée, mémoire, aucun protocole réseau, arguments en liste, jamais par un shell.
