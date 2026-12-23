@@ -1,4 +1,7 @@
+using System.Text.Json;
 using AzuraPortail.Core;
+using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Accounts;
 using AzuraPortail.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +13,16 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<Station> Stations => Set<Station>();
 
     public DbSet<Job> Jobs => Set<Job>();
+
+    public DbSet<Show> Shows => Set<Show>();
+
+    public DbSet<AppUser> Users => Set<AppUser>();
+
+    public DbSet<RoleGrant> RoleGrants => Set<RoleGrant>();
+
+    public DbSet<UserSession> Sessions => Set<UserSession>();
+
+    public DbSet<UserInvitation> Invitations => Set<UserInvitation>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -48,6 +61,70 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             job.HasOne<Station>().WithMany().HasForeignKey(j => j.StationId).OnDelete(DeleteBehavior.Restrict);
             job.HasIndex(j => j.DedupKey).IsUnique();
             job.HasIndex(j => j.RunAt).HasFilter("status IN ('pending', 'running')");
+        });
+
+        modelBuilder.Entity<Show>(show =>
+        {
+            show.ToTable("show");
+            show.Property(s => s.Name).HasMaxLength(200);
+            show.Property(s => s.Color).HasMaxLength(7);
+            show.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            show.HasQueryFilter(s => s.DeletedAt == null);
+        });
+
+        ConfigureAccounts(modelBuilder);
+    }
+
+    private static void ConfigureAccounts(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<AppUser>(user =>
+        {
+            user.ToTable("app_user");
+            user.Property(u => u.Email).HasMaxLength(254);
+            user.Property(u => u.Name).HasMaxLength(200);
+            user.Property(u => u.PasswordHash).HasMaxLength(200);
+            user.HasOne<Station>().WithMany().HasForeignKey(u => u.StationId).OnDelete(DeleteBehavior.Restrict);
+            user.HasMany(u => u.Grants).WithOne().HasForeignKey(g => g.UserId).OnDelete(DeleteBehavior.Cascade);
+            user.HasIndex(u => u.Email).IsUnique().HasFilter("deleted_at IS NULL");
+            user.HasQueryFilter(u => u.DeletedAt == null);
+        });
+
+        var roles = Enum.GetValues<Role>().ToDictionary(
+            role => role,
+            role => JsonNamingPolicy.SnakeCaseLower.ConvertName(role.ToString()));
+        var rolesByName = roles.ToDictionary(pair => pair.Value, pair => pair.Key);
+        modelBuilder.Entity<RoleGrant>(grant =>
+        {
+            grant.ToTable("role_grant", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_role_grant_role",
+                    $"role IN ({string.Join(", ", roles.Values.Select(name => $"'{name}'"))})");
+                table.HasCheckConstraint("ck_role_grant_admin_scope", "role <> 'admin' OR show_id IS NULL");
+            });
+            grant.Property(g => g.Role).HasMaxLength(32)
+                .HasConversion(role => roles[role], name => rolesByName[name]);
+            grant.HasOne<Station>().WithMany().HasForeignKey(g => g.StationId).OnDelete(DeleteBehavior.Restrict);
+            grant.HasOne<Show>().WithMany().HasForeignKey(g => g.ShowId).OnDelete(DeleteBehavior.Restrict);
+            grant.HasIndex(g => new { g.UserId, g.Role, g.ShowId }).IsUnique().AreNullsDistinct(false);
+        });
+
+        modelBuilder.Entity<UserSession>(session =>
+        {
+            session.ToTable("user_session");
+            session.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            session.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            session.HasIndex(s => s.TokenHash).IsUnique();
+            session.HasIndex(s => s.ExpiresAt);
+        });
+
+        modelBuilder.Entity<UserInvitation>(invitation =>
+        {
+            invitation.ToTable("user_invitation");
+            invitation.HasOne<Station>().WithMany().HasForeignKey(i => i.StationId).OnDelete(DeleteBehavior.Restrict);
+            invitation.HasOne<AppUser>().WithMany().HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Cascade);
+            invitation.HasIndex(i => i.UserId).IsUnique();
+            invitation.HasIndex(i => i.TokenHash).IsUnique();
         });
     }
 
