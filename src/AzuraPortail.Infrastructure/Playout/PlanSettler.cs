@@ -1,0 +1,131 @@
+using AzuraPortail.Core.Playout;
+using AzuraPortail.Core.Plays;
+using AzuraPortail.Infrastructure.Jobs;
+using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Plays;
+using Microsoft.EntityFrameworkCore;
+
+namespace AzuraPortail.Infrastructure.Playout;
+
+/// <summary>
+/// Juge les éléments d'après le journal (ADR-27) : diffusé dès que tout est prouvé ; partiel ou manqué une fois
+/// la fenêtre passée et le journal relu au-delà. Une preuve tardive corrige le jugement.
+/// </summary>
+public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider timeProvider) : IJobHandler
+{
+    public const string Type = "plan.settle";
+
+    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+
+    /// <summary>Un son remis à Liquidsoap dans sa fenêtre peut encore attendre quelques titres.</summary>
+    public static readonly TimeSpan Grace = TimeSpan.FromMinutes(15);
+
+    /// <summary>Un passage daté juste avant le jugement a pu être enregistré juste après.</summary>
+    private static readonly TimeSpan _overlap = TimeSpan.FromMinutes(1);
+
+    /// <summary>Journal lu autour d'un passage pour retrouver ses autres morceaux.</summary>
+    private static readonly TimeSpan _around = TimeSpan.FromHours(2);
+
+    public async Task HandleAsync(Job job, CancellationToken cancellationToken)
+    {
+        if (await db.FirstStationIdAsync(cancellationToken) is not { } stationId)
+        {
+            return;
+        }
+
+        await using var scope = await PlayoutLock.TakeAsync(db, stationId, cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var journalUntil = await db.PlayCursors
+            .Where(c => c.StationId == stationId && c.Source == PlayCollector.Source)
+            .Select(c => c.LastSuccessAt)
+            .SingleOrDefaultAsync(cancellationToken);
+        var items = await db.PlayoutItems.Include(i => i.Media)
+            .Where(i => i.StationId == stationId)
+            .Where(i => ((i.Status == PlayoutStatus.Planned || i.Status == PlayoutStatus.Synced)
+                    && (i.DueAt <= now || db.Plays.Any(p => p.PlanItemId == i.Id)))
+                || ((i.Status == PlayoutStatus.Partial || i.Status == PlayoutStatus.Missed
+                        || i.Status == PlayoutStatus.Cancelled)
+                    && db.Plays.Any(p => p.PlanItemId == i.Id && p.CreatedAt > i.SettledAt - _overlap)))
+            .OrderBy(i => i.DueAt)
+            .ToListAsync(cancellationToken);
+
+        var hasChanges = false;
+        foreach (var item in items)
+        {
+            hasChanges |= await SettleAsync(item, now, journalUntil, cancellationToken);
+        }
+
+        if (hasChanges)
+        {
+            await scope.CommitChangedAsync(queue, cancellationToken);
+        }
+        else
+        {
+            await scope.CommitAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>Renvoie true si le studio vient de prendre l'élément : le H24 doit le retirer.</summary>
+    private async Task<bool> SettleAsync(
+        PlayoutItem item,
+        DateTimeOffset now,
+        DateTimeOffset? journalUntil,
+        CancellationToken cancellationToken)
+    {
+        var journal = await JournalAsync(item, cancellationToken);
+        var studioStart = journal
+            .Where(p => p.PlanItemId == item.Id && p.Origin == PlayOrigin.Studio)
+            .Select(p => (DateTimeOffset?)p.StartedAt)
+            .Min();
+        var isTaken = item.StudioStartedAt is null && studioStart is not null;
+        item.StudioStartedAt ??= studioStart;
+
+        var ids = journal.Select(p => p.PlanItemId).OfType<Guid>().Distinct().ToList();
+        var strict = ids.Count == 0 ? [] : await db.PlayoutItems
+            .Where(i => ids.Contains(i.Id) && i.Mode == PlayoutMode.Strict)
+            .Select(i => i.Id)
+            .ToHashSetAsync(cancellationToken);
+        var proof = PlayoutProof.Judge(item, journal, strict);
+
+        var isOpen = item.Status is PlayoutStatus.Planned or PlayoutStatus.Synced;
+        var isClosed = journalUntil >= item.WindowEnd + item.Duration + Grace;
+        if (isOpen && proof.Status != PlayoutStatus.Aired && !isClosed)
+        {
+            return isTaken;
+        }
+
+        item.SettledAt = now;
+        if (item.Status == PlayoutStatus.Cancelled && proof.Status == PlayoutStatus.Missed)
+        {
+            return isTaken;
+        }
+
+        item.Status = proof.Status;
+        item.Interrupted = proof.Interrupted;
+        foreach (var (media, sound) in item.Media.OrderBy(m => m.Position).Zip(proof.Sounds))
+        {
+            media.Status = sound.Status;
+            media.PlayedMs = (int)sound.Played.TotalMilliseconds;
+        }
+
+        return isTaken;
+    }
+
+    private async Task<List<Play>> JournalAsync(PlayoutItem item, CancellationToken cancellationToken)
+    {
+        var own = await db.Plays.AsNoTracking()
+            .Where(p => p.StationId == item.StationId && p.PlanItemId == item.Id)
+            .ToListAsync(cancellationToken);
+        if (own.Count == 0)
+        {
+            return own;
+        }
+
+        var from = own.Min(p => p.StartedAt) - _around;
+        var to = own.Max(p => p.EndedAt) + _around;
+        return await db.Plays.AsNoTracking()
+            .Where(p => p.StationId == item.StationId
+                && (p.PlanItemId == item.Id || (p.StartedAt >= from && p.StartedAt <= to)))
+            .ToListAsync(cancellationToken);
+    }
+}

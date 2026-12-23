@@ -15,6 +15,8 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string PlaysLost = "supervision.plays_lost";
 
+    public const string PlayoutUnknownMedia = "playout.unknown_media";
+
     public static NotificationType FromTexts(string code, bool alwaysImmediate = false) => new(
         code,
         ServerTexts.Get($"notification.{code}.title"),

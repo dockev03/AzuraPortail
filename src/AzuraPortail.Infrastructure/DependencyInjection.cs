@@ -7,6 +7,7 @@ using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Mail;
 using AzuraPortail.Infrastructure.Notifications;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
 using AzuraPortail.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
@@ -56,7 +57,21 @@ public static class DependencyInjection
         services.AddScoped<InvitationMail>();
         services.AddMail();
         services.AddAzuraCast();
+        services.AddPlayout();
         return services;
+    }
+
+    private static void AddPlayout(this IServiceCollection services)
+    {
+        services.AddScoped<PlayoutPlan>();
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.PlayoutUnknownMedia));
+        services.AddJobHandler<PlanPusher>(PlanPusher.Type);
+        services.AddSingleton(PeriodicJob.Every(PlanPusher.Type, PlanPusher.Interval));
+        services.AddJobHandler<PlanSettler>(PlanSettler.Type);
+        services.AddSingleton(PeriodicJob.Every(PlanSettler.Type, PlanSettler.Interval));
+        services.AddScoped<LiveMonitor>();
+        services.AddJobHandler<LiveMonitor>(LiveMonitor.Type);
+        services.AddSingleton(PeriodicJob.Every(LiveMonitor.Type, LiveMonitor.Interval));
     }
 
     private static void AddMail(this IServiceCollection services)
