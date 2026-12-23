@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { bars, duration } from './audio';
+import { bars, decimal, duration } from './audio';
 
 describe('sons', () => {
   it('écrit une durée', () => {
     expect(duration(187_400)).toBe('3:07');
     expect(duration(3_723_000)).toBe('1:02:03');
+  });
+
+  it('écrit un volume', () => {
+    expect(decimal(-16.24)).toBe('-16,2');
+    expect(decimal(null)).toBe('-');
   });
 
   it('garde la crête de chaque tranche', () => {

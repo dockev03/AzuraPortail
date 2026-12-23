@@ -9,6 +9,12 @@ export function duration(ms: number): string {
     : `${minutes}:${seconds}`;
 }
 
+/** Une décimale : « -16,2 », ou un tiret pour un son muet. */
+export const decimal = (value: number | null) =>
+  value === null
+    ? '-'
+    : value.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 /** Crêtes reçues en base64, ramenées à `count` barres de 0 à 1. */
 export function bars(peaks: string, count: number): number[] {
   const bytes = Array.from(atob(peaks), (char) => char.charCodeAt(0));

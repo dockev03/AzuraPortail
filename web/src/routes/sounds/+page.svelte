@@ -2,13 +2,13 @@
   import Upload from '@lucide/svelte/icons/upload';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
-  import { ApiError, deleteSound, type Sound } from '#lib/api.ts';
+  import { ApiError, chooseVersion, deleteSound, type Sound } from '#lib/api.ts';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
   import Empty from '#lib/components/Empty.svelte';
   import Messages from '#lib/components/Messages.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
-  import SoundPlayer from '#lib/components/SoundPlayer.svelte';
+  import SoundVersions from '#lib/components/SoundVersions.svelte';
   import { errorMessage, t } from '#lib/i18n/index.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
   import { pageTitle } from '#lib/title.ts';
@@ -72,6 +72,12 @@
   const remove = (sound: Sound) =>
     actions.run(async () => {
       await deleteSound(sound.id);
+      await invalidateAll();
+    });
+
+  const choose = (sound: Sound, versionId: string) =>
+    actions.run(async () => {
+      await chooseVersion(sound.id, versionId);
       await invalidateAll();
     });
 
@@ -186,7 +192,7 @@
           {#if sound.status === 'processing'}
             <span class="badge wait" role="status">{t('sounds.processing')}</span>
           {/if}
-          {#if sound.canDelete}
+          {#if sound.canEdit}
             <span class="end">
               <ConfirmButton
                 label={t('sounds.delete')}
@@ -197,7 +203,11 @@
             </span>
           {/if}
           {#if sound.status === 'ready'}
-            <SoundPlayer {sound} />
+            <SoundVersions
+              {sound}
+              disabled={actions.busy}
+              onchoose={(versionId) => choose(sound, versionId)}
+            />
           {:else if sound.status === 'rejected'}
             <Notice kind="error">{t(`sounds.rejected_${sound.rejection ?? 'not_audio'}`)}</Notice>
           {/if}

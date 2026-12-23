@@ -33,6 +33,7 @@
     name: string;
     kind: ShowKind;
     isActive: boolean;
+    expectedSeconds: number | null;
     image: string | null;
     file?: File;
     removeImage: boolean;
@@ -51,6 +52,7 @@
       name: show?.name ?? '',
       kind: show?.kind ?? filter ?? 'segment',
       isActive: show?.isActive ?? true,
+      expectedSeconds: show?.expectedSeconds ?? null,
       image: show?.image ?? null,
       removeImage: false,
       members: [...(show?.members ?? [])],
@@ -71,7 +73,12 @@
   const save = () =>
     actions.run(async () => {
       const current = form!;
-      const sheet = { name: current.name, kind: current.kind, isActive: current.isActive };
+      const sheet = {
+        name: current.name,
+        kind: current.kind,
+        isActive: current.isActive,
+        expectedSeconds: current.expectedSeconds ?? null
+      };
       if (current.id) await updateShow(current.id, sheet);
       else current.id = (await createShow(sheet)).id;
       if (current.file) await setShowImage(current.id, current.file);
@@ -137,6 +144,12 @@
           {t('shows.active')}
         </label>
       </div>
+
+      <label>
+        {t('shows.expected')}
+        <input type="number" min="1" max="10800" bind:value={form.expectedSeconds} />
+        <small class="muted">{t('shows.expected_hint')}</small>
+      </label>
 
       <label>
         {t('shows.image')}

@@ -211,11 +211,13 @@ export interface Show {
   image: string | null;
   members: Member[];
   canDeposit: boolean;
+  /** Durée attendue d'un son, en secondes. */
+  expectedSeconds: number | null;
 }
 
 export const shows = () => request<Show[]>('GET', '/api/shows');
 
-export type ShowSheet = Pick<Show, 'name' | 'kind' | 'isActive'>;
+export type ShowSheet = Pick<Show, 'name' | 'kind' | 'isActive' | 'expectedSeconds'>;
 
 export const createShow = (sheet: ShowSheet) => request<Show>('POST', '/api/shows', sheet);
 
@@ -232,6 +234,21 @@ export const setShowImage = (id: string, file: Blob) =>
 
 export const removeShowImage = (id: string) => request<void>('DELETE', `/api/shows/${id}/image`);
 
+export interface SoundVersion {
+  id: string;
+  /** `correction` : fabriquée par le portail. */
+  origin: 'upload' | 'recording' | 'edit' | 'montage' | 'correction';
+  durationMs: number | null;
+  lufs: number | null;
+  peakDb: number | null;
+  leadingSilenceMs: number | null;
+  trailingSilenceMs: number | null;
+  /** Crêtes de 0 à 255, en base64. */
+  peaks: string | null;
+}
+
+export type SoundWarning = 'silent' | 'clipped' | 'silent_channel' | 'off_target' | 'duration';
+
 export interface Sound {
   id: string;
   showId: string | null;
@@ -241,12 +258,17 @@ export interface Sound {
   rejection: 'not_audio' | 'too_long' | 'analysis_failed' | null;
   durationMs: number | null;
   createdAt: string;
-  /** Crêtes de 0 à 255, en base64. */
-  peaks: string | null;
-  canDelete: boolean;
+  /** Version retenue pour l'antenne. */
+  versionId: string | null;
+  versions: SoundVersion[];
+  warnings: SoundWarning[];
+  canEdit: boolean;
 }
 
 export const sounds = () => request<Sound[]>('GET', '/api/sounds');
+
+export const chooseVersion = (id: string, versionId: string) =>
+  request<void>('PUT', `/api/sounds/${id}/version`, { versionId });
 
 export const deleteSound = (id: string) => request<void>('DELETE', `/api/sounds/${id}`);
 
