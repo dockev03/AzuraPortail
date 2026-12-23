@@ -7,6 +7,7 @@ using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Mail;
 using AzuraPortail.Infrastructure.Notifications;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Plays;
 using AzuraPortail.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -96,6 +97,9 @@ public static class DependencyInjection
 
         services.AddSingleton(NotificationType.FromTexts(NotificationType.NewDevice, alwaysImmediate: true));
         services.AddSingleton(NotificationType.FromTexts(NotificationType.OtpReset, alwaysImmediate: true));
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.PlaysLost));
+        services.AddJobHandler<PlayCollector>(PlayCollector.Type);
+        services.AddSingleton(PeriodicJob.Every(PlayCollector.Type, PlayCollector.Interval));
         services.AddScoped<NotificationService>();
         services.AddScoped<DeviceService>();
         services.AddJobHandler<SendDigests>(SendDigests.Type);

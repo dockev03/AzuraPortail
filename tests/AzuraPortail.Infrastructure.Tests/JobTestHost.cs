@@ -1,8 +1,10 @@
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Plays;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace AzuraPortail.Infrastructure.Tests;
@@ -29,7 +31,9 @@ internal sealed class JobTestHost : IAsyncDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public static async Task<JobTestHost> StartAsync(JobOptions? options = null)
+    public static async Task<JobTestHost> StartAsync(
+        JobOptions? options = null,
+        Action<IServiceCollection>? configure = null)
     {
         // PostgreSQL de compose.dev.yml, ou celui désigné par TEST_POSTGRES.
         var server = Environment.GetEnvironmentVariable("TEST_POSTGRES")
@@ -41,13 +45,25 @@ internal sealed class JobTestHost : IAsyncDisposable
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Portal"] = $"{server};Database=test_{Guid.NewGuid():N}",
+                ["Portal:PublicUrl"] = "https://portail.test",
+                ["Portal:SecretKey"] = Convert.ToBase64String([.. Enumerable.Repeat((byte)7, 32)]),
             })
             .Build());
         services.AddLogging();
         services.AddSingleton<TimeProvider>(time);
         services.AddSingleton(options ?? new JobOptions());
         services.AddPortalInfrastructure();
+        var registered = services.Where(d => d.ImplementationInstance is PeriodicJob)
+            .Select(d => (PeriodicJob)d.ImplementationInstance!).ToList();
+
+        // Les essais de tâches périodiques comptent leurs propres travaux : la collecte a ses tests.
+        services.RemoveAll<PeriodicJob>();
+        foreach (var job in registered.Where(job => job.Type != PlayCollector.Type))
+        {
+            services.AddSingleton(job);
+        }
         services.AddKeyedSingleton<IJobHandler>(TestType, handler);
+        configure?.Invoke(services);
 
         var host = new JobTestHost(services.BuildServiceProvider(), time, handler);
         await host.WithDbAsync(db => db.Database.MigrateAsync(Token));
@@ -58,6 +74,12 @@ internal sealed class JobTestHost : IAsyncDisposable
     {
         await using var scope = _services.CreateAsyncScope();
         return await action(scope.ServiceProvider.GetRequiredService<JobQueue>());
+    }
+
+    public async Task<T> WithScopeAsync<T>(Func<IServiceProvider, Task<T>> action)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await action(scope.ServiceProvider);
     }
 
     public async Task WithDbAsync(Func<PortalDbContext, Task> action)

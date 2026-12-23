@@ -5,6 +5,7 @@ using AzuraPortail.Core.Accounts;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Notifications;
+using AzuraPortail.Core.Plays;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Notifications;
@@ -44,6 +45,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
 
     public DbSet<Device> Devices => Set<Device>();
+
+    public DbSet<Play> Plays => Set<Play>();
+
+    public DbSet<PlayCursor> PlayCursors => Set<PlayCursor>();
+
+    public DbSet<PlayGap> PlayGaps => Set<PlayGap>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -100,6 +107,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         ConfigureOtp(modelBuilder);
         ConfigureNotifications(modelBuilder);
         ConfigureDevices(modelBuilder);
+        ConfigurePlays(modelBuilder);
 
         modelBuilder.Entity<AuditEntry>(entry =>
         {
@@ -234,6 +242,46 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             device.HasOne<Station>().WithMany().HasForeignKey(d => d.StationId).OnDelete(DeleteBehavior.Restrict);
             device.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
             device.HasIndex(d => new { d.UserId, d.TokenHash }).IsUnique();
+        });
+    }
+
+    private static void ConfigurePlays(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Play>(play =>
+        {
+            play.ToTable("play", table =>
+            {
+                table.HasCheckConstraint("ck_play_origin", "origin IN ('h24', 'studio')");
+                table.HasCheckConstraint("ck_play_order", "ended_at >= started_at");
+            });
+            play.Property(p => p.EventId).HasMaxLength(64);
+            play.Property(p => p.Origin).HasMaxLength(16);
+            play.Property(p => p.MediaRef).HasMaxLength(64);
+            play.Property(p => p.Title).HasMaxLength(300);
+            play.Property(p => p.Artist).HasMaxLength(300);
+            play.HasOne<Station>().WithMany().HasForeignKey(p => p.StationId).OnDelete(DeleteBehavior.Restrict);
+            play.HasIndex(p => new { p.StationId, p.EventId }).IsUnique();
+            play.HasIndex(p => new { p.StationId, p.StartedAt });
+        });
+
+        modelBuilder.Entity<PlayCursor>(cursor =>
+        {
+            cursor.ToTable("play_cursor");
+            cursor.Property(c => c.Source).HasMaxLength(32);
+            cursor.Property(c => c.Cursor).HasMaxLength(200);
+            cursor.HasOne<Station>().WithMany().HasForeignKey(c => c.StationId).OnDelete(DeleteBehavior.Restrict);
+            cursor.HasIndex(c => new { c.StationId, c.Source }).IsUnique();
+        });
+
+        modelBuilder.Entity<PlayGap>(gap =>
+        {
+            gap.ToTable("play_gap", table => table.HasCheckConstraint(
+                "ck_play_gap_status", "status IN ('open', 'filled', 'lost')"));
+            gap.Property(g => g.Status).HasMaxLength(16);
+            gap.HasOne<Station>().WithMany().HasForeignKey(g => g.StationId).OnDelete(DeleteBehavior.Restrict);
+
+            // Un seul trou ouvert à la fois par station.
+            gap.HasIndex(g => g.StationId).IsUnique().HasFilter("status = 'open'");
         });
     }
 
