@@ -684,6 +684,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("slogan");
 
+                    b.Property<string>("Theme")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("theme");
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -698,6 +702,65 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasName("pk_station");
 
                     b.ToTable("station", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.StationAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_station_asset");
+
+                    b.HasIndex("StationId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_station_asset_station_id_kind");
+
+                    b.ToTable("station_asset", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_station_asset_kind", "kind IN ('logo_light', 'logo_dark', 'icon', 'icon_auto')");
+                        });
                 });
 
             modelBuilder.Entity("AzuraPortail.Infrastructure.Jobs.Job", b =>
@@ -963,6 +1026,16 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_show_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.StationAsset", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_station_asset_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Infrastructure.Jobs.Job", b =>

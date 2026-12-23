@@ -63,7 +63,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Type vérifié par décodage, pas par extension. 500 Mo et 3 h au plus par défaut.
 - Nom d'origine conservé en base seulement ; fichiers nommés par UUID, hors de la racine web.
 - Lecture par route contrôlée, jamais par adresse publique.
-- SVG refusé pour le logo : PNG ou WebP, réencodé côté serveur.
+- SVG refusé pour le logo : PNG ou WebP, réencodé côté serveur, 2 Mo et 4096 pixels de côté au plus.
+- Le nom, le slogan, le logo et la feuille du thème sont publics : la page de connexion les affiche.
 - Quota par personne et alerte d'espace disque à 80 %.
 
 ## Exposition

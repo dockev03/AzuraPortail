@@ -1,0 +1,73 @@
+import { request } from '#lib/api.ts';
+
+export interface Branding {
+  name: string;
+  slogan: string | null;
+  language: string;
+  logoLight: string | null;
+  logoDark: string | null;
+  icon: string | null;
+}
+
+export interface Identity {
+  name: string;
+  slogan: string | null;
+  timeZone: string;
+  language: string;
+}
+
+export interface Theme {
+  primary: string;
+  secondary: string;
+  appearance: 'auto' | 'light' | 'dark';
+  radius: 'small' | 'medium' | 'large';
+  density: 'compact' | 'comfortable' | 'spacious';
+}
+
+export interface ThemeView {
+  settings: Theme;
+  warnings: ('primary_adjusted' | 'secondary_darkened' | 'primary_looks_like_alert')[];
+  light: Record<string, string>;
+  dark: Record<string, string>;
+}
+
+export interface StationSettings {
+  identity: Identity;
+  theme: ThemeView;
+  logoLight: string | null;
+  logoDark: string | null;
+  icon: string | null;
+  customIcon: boolean;
+}
+
+export type ImageKind = 'logo-light' | 'logo-dark' | 'icon';
+
+const fallback: Branding = {
+  name: 'AzuraPortail',
+  slogan: null,
+  language: 'fr',
+  logoLight: null,
+  logoDark: null,
+  icon: null
+};
+
+/** Portail injoignable : la page s'affiche quand même, sans la charte. */
+export const branding = () => request<Branding>('GET', '/api/branding').catch(() => fallback);
+
+export const stationSettings = () => request<StationSettings>('GET', '/api/settings/station');
+
+export const saveIdentity = (identity: Identity) =>
+  request<void>('PUT', '/api/settings/station', identity);
+
+export const previewTheme = (theme: Theme) =>
+  request<ThemeView>('POST', '/api/settings/theme/preview', theme);
+
+export const saveTheme = (theme: Theme) => request<void>('PUT', '/api/settings/theme', theme);
+
+export const resetTheme = () => request<void>('DELETE', '/api/settings/theme');
+
+export const uploadImage = (kind: ImageKind, file: Blob) =>
+  request<void>('PUT', `/api/settings/images/${kind}`, file);
+
+export const removeImage = (kind: ImageKind) =>
+  request<void>('DELETE', `/api/settings/images/${kind}`);

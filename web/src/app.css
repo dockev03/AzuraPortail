@@ -1,0 +1,145 @@
+/* Mise en forme de base. Les valeurs viennent de /api/theme.css ; les composants arrivent en 01c. */
+body {
+  margin: 0;
+  padding: var(--space);
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.brand img {
+  max-height: 48px;
+  max-width: 160px;
+}
+
+.brand span {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand small,
+.muted {
+  color: var(--text-muted);
+}
+
+img.logo-light {
+  display: var(--logo-light-display);
+}
+
+img.logo-dark {
+  display: var(--logo-dark-display);
+}
+
+main,
+section {
+  margin-block: var(--space);
+}
+
+main {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+.card {
+  padding: var(--space);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--space);
+}
+
+a {
+  color: var(--color-accent-text);
+}
+
+input,
+select,
+button {
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  padding-inline: 0.75em;
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  color: var(--text);
+  font: inherit;
+}
+
+input[type='checkbox'] {
+  min-height: auto;
+  accent-color: var(--color-primary-strong);
+}
+
+input[type='color'] {
+  width: 4em;
+  padding: 2px;
+}
+
+input[type='file'] {
+  width: 100%;
+  border-radius: var(--radius-block);
+}
+
+/* Le contour détache un bouton sombre sur un fond sombre. */
+button {
+  border-color: var(--text-muted);
+  background: var(--color-secondary);
+  color: var(--on-secondary);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+
+[role='alert'] {
+  color: var(--state-alert);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface-1);
+}
+
+th,
+td {
+  padding: 0.5em;
+  border-bottom: 1px solid var(--surface-2);
+  text-align: start;
+  vertical-align: top;
+}
+
+pre {
+  padding: var(--space);
+  overflow: auto;
+  border-radius: var(--radius-block);
+  background: var(--surface-2);
+}
