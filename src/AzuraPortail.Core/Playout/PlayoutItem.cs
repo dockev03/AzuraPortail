@@ -1,0 +1,107 @@
+namespace AzuraPortail.Core.Playout;
+
+public static class PlayoutSource
+{
+    public const string AdBreak = "ad_break";
+    public const string Segment = "segment";
+    public const string Fallback = "fallback";
+    public const string Clock = "clock";
+}
+
+public static class PlayoutMode
+{
+    public const string Soft = "soft";
+    public const string Strict = "strict";
+}
+
+public static class PlayoutStatus
+{
+    /// <summary>Connu du portail, pas encore reçu par le plugin.</summary>
+    public const string Planned = "planned";
+
+    /// <summary>Reçu par le plugin.</summary>
+    public const string Synced = "synced";
+
+    /// <summary>Tous les sons sont prouvés, en entier.</summary>
+    public const string Aired = "aired";
+
+    public const string Partial = "partial";
+    public const string Missed = "missed";
+    public const string Cancelled = "cancelled";
+}
+
+/// <summary>Élément du plan de diffusion (ADR-6) : une suite de sons, une heure, un mode, une fenêtre.</summary>
+public sealed class PlayoutItem : StationEntity
+{
+    public required string Source { get; set; }
+
+    public required string Label { get; set; }
+
+    public required DateTimeOffset DueAt { get; set; }
+
+    /// <summary>Dernier instant où l'élément peut commencer.</summary>
+    public required DateTimeOffset WindowEnd { get; set; }
+
+    public required string Mode { get; set; }
+
+    /// <summary>Déduite de la source et du mode par <see cref="PlayoutRules.PriorityOf"/>.</summary>
+    public required int Priority { get; set; }
+
+    public string Status { get; set; } = PlayoutStatus.Planned;
+
+    /// <summary>Révision du plan qui a porté l'élément au plugin la première fois.</summary>
+    public long? Revision { get; set; }
+
+    /// <summary>Code du refus par AzuraCast, par exemple un son inconnu. L'élément est écarté du plan envoyé.</summary>
+    public string? Issue { get; set; }
+
+    /// <summary>Un son a été coupé par une heure stricte, puis repris.</summary>
+    public bool Interrupted { get; set; }
+
+    /// <summary>Commencé au studio : le H24 ne doit plus le jouer.</summary>
+    public DateTimeOffset? StudioStartedAt { get; set; }
+
+    /// <summary>Date du dernier jugement, ou de l'annulation.</summary>
+    public DateTimeOffset? SettledAt { get; set; }
+
+    public List<PlayoutItemMedia> Media { get; } = [];
+
+    public TimeSpan Duration => TimeSpan.FromMilliseconds(Media.Sum(m => (long)m.DurationMs));
+}
+
+/// <summary>Un son d'un élément.</summary>
+public sealed class PlayoutItemMedia : Entity
+{
+    public Guid ItemId { get; init; }
+
+    /// <summary>Ordre dans l'élément, à partir de 0.</summary>
+    public required int Position { get; init; }
+
+    /// <summary>Identifiant unique AzuraCast.</summary>
+    public required string MediaRef { get; init; }
+
+    public required string Title { get; init; }
+
+    public string? Artist { get; init; }
+
+    public required int DurationMs { get; init; }
+
+    /// <summary>Nul tant que rien n'est jugé, puis <c>aired</c>, <c>partial</c> ou <c>missed</c>.</summary>
+    public string? Status { get; set; }
+
+    /// <summary>Durée prouvée par le journal.</summary>
+    public int? PlayedMs { get; set; }
+}
+
+/// <summary>État de l'envoi du plan. Une ligne par station, qui sert aussi de verrou.</summary>
+public sealed class PlayoutState : StationEntity
+{
+    /// <summary>Dernière révision utilisée, même si l'envoi a échoué.</summary>
+    public long Revision { get; set; }
+
+    /// <summary>Changement pas encore reçu par le plugin.</summary>
+    public bool HasChanges { get; set; }
+
+    /// <summary>Dernier plan accepté par le plugin.</summary>
+    public DateTimeOffset? SentAt { get; set; }
+}
