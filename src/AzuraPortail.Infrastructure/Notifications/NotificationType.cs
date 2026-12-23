@@ -19,6 +19,16 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string DiskAlmostFull = "storage.disk_almost_full";
 
+    public const string SegmentSubmitted = "segment.submitted";
+
+    public const string SegmentApproved = "segment.approved";
+
+    public const string SegmentRejected = "segment.rejected";
+
+    public const string SegmentWithdrawn = "segment.withdrawn";
+
+    public const string SegmentInvalidated = "segment.invalidated";
+
     public static NotificationType FromTexts(string code, bool alwaysImmediate = false) => new(
         code,
         ServerTexts.Get($"notification.{code}.title"),

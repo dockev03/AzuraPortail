@@ -42,6 +42,8 @@ public sealed class RouteAccessTests
             { "PUT", $"/api/shows/{id}/members" },
             { "PUT", $"/api/shows/{id}/image" },
             { "DELETE", $"/api/shows/{id}/image" },
+            { "GET", $"/api/shows/{id}/policies" },
+            { "PUT", $"/api/shows/{id}/policies" },
             { "GET", "/api/audit" },
             { "GET", "/api/audit/actions" },
             { "GET", "/api/audit/export" },

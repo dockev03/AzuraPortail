@@ -49,6 +49,17 @@ public sealed class SimLibrary
         return added;
     }
 
+    public bool SetTags(int id, string title, string artist)
+    {
+        var index = _media.FindIndex(media => media.Id == id);
+        if (index >= 0)
+        {
+            _media[index] = _media[index] with { Title = title, Artist = artist };
+        }
+
+        return index >= 0;
+    }
+
     public void CreateDirectory(string path) => _directories.Add(path.Trim('/'));
 
     /// <summary>Contenu direct d'un dossier : sous-dossiers puis sons.</summary>

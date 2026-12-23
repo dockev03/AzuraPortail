@@ -24,6 +24,17 @@ public sealed class AzuraCastClient(HttpClient http, IOptions<AzuraCastOptions> 
         GetAsync<AzuraCastMedia>(
             string.Create(CultureInfo.InvariantCulture, $"api/station/{Station}/file/{id}"), cancellationToken);
 
+    public async Task SetTagsAsync(int id, string title, string artist, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Put, string.Create(CultureInfo.InvariantCulture, $"api/station/{Station}/file/{id}"))
+        {
+            Content = JsonContent.Create(new { title, artist }),
+        };
+        using var response = await AzuraCastHttp.SendAsync(http, request, cancellationToken);
+        await EnsureAcceptedAsync(response, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<AzuraCastEntry>> ListDirectoryAsync(
         string directory,
         CancellationToken cancellationToken) =>

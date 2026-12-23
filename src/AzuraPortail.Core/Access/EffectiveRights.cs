@@ -21,6 +21,8 @@ public sealed class EffectiveRights
 
     public bool OtpSetupRequired { get; }
 
+    public bool IsAdmin => _grants.Any(grant => grant.Role == Role.Admin);
+
     /// <summary>
     /// <paramref name="showId"/> nul : action sur toute la station. <paramref name="verified"/> :
     /// condition que l'appelant a contrôlée lui-même (tâche confiée, délégation...).

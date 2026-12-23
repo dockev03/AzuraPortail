@@ -3,6 +3,7 @@ using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
+using AzuraPortail.Core.Segments;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Branding;
@@ -17,7 +18,13 @@ public static class ShowEndpoints
 {
     private const int MaxMembers = 100;
 
-    public sealed record ShowRequest(string Name, string Kind = ShowKind.Program, bool IsActive = true, int? ExpectedSeconds = null);
+    public sealed record ShowRequest(
+        string Name,
+        string Kind = ShowKind.Program,
+        bool IsActive = true,
+        int? ExpectedSeconds = null,
+        string? Description = null,
+        string ReviewMode = Core.Segments.ReviewMode.Review);
 
     public sealed record MemberView(Guid UserId, Role Role, string? Name = null);
 
@@ -32,7 +39,10 @@ public static class ShowEndpoints
         string? Image,
         IReadOnlyList<MemberView> Members,
         bool CanDeposit,
-        int? ExpectedSeconds);
+        int? ExpectedSeconds,
+        string? Description,
+        string ReviewMode,
+        bool CanPlaceStrict);
 
     public static void MapShows(this IEndpointRouteBuilder routes)
     {
@@ -96,6 +106,8 @@ public static class ShowEndpoints
                 Kind = request.Kind,
                 IsActive = request.IsActive,
                 ExpectedSeconds = request.ExpectedSeconds,
+                Description = Clean(request.Description),
+                ReviewMode = request.ReviewMode,
             };
             db.Shows.Add(show);
             audit.Add(
@@ -103,7 +115,9 @@ public static class ShowEndpoints
             await db.SaveChangesAsync(cancellationToken);
             return Results.Created(
                 $"/api/shows/{show.Id}",
-                new ShowView(show.Id, show.Name, show.Kind, show.IsActive, null, [], false, show.ExpectedSeconds));
+                new ShowView(
+                    show.Id, show.Name, show.Kind, show.IsActive, null, [], false, show.ExpectedSeconds,
+                    show.Description, show.ReviewMode, true));
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
 
         shows.MapPut("/{id:guid}", async (
@@ -128,6 +142,8 @@ public static class ShowEndpoints
             show.Kind = request.Kind;
             show.IsActive = request.IsActive;
             show.ExpectedSeconds = request.ExpectedSeconds;
+            show.Description = Clean(request.Description);
+            show.ReviewMode = request.ReviewMode;
             var after = Snapshot(show);
             if (before != after)
             {
@@ -218,16 +234,25 @@ public static class ShowEndpoints
             images.TryGetValue(s.Id, out var hash) ? $"/api/shows/{s.Id}/image?v={hash[..12]}" : null,
             [.. members[s.Id]],
             s.IsActive && rights.Allows(PortalAction.SubmitSegments, AccessLevel.Write, s.Id),
-            s.ExpectedSeconds))];
+            s.ExpectedSeconds,
+            s.Description,
+            s.ReviewMode,
+            rights.Allows(PortalAction.ApproveSegments, AccessLevel.Write, s.Id)))];
     }
 
-    private static ShowSnapshot Snapshot(Show show) => new(show.Name, show.Kind, show.IsActive, show.ExpectedSeconds);
+    private static ShowSnapshot Snapshot(Show show) =>
+        new(show.Name, show.Kind, show.IsActive, show.ExpectedSeconds, show.Description, show.ReviewMode);
 
-    private sealed record ShowSnapshot(string Name, string Kind, bool IsActive, int? ExpectedSeconds);
+    private sealed record ShowSnapshot(
+        string Name, string Kind, bool IsActive, int? ExpectedSeconds, string? Description, string ReviewMode);
+
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     private static bool IsValid(ShowRequest request) =>
         request.Name.Trim().Length is > 0 and <= 200
         && request.Kind is ShowKind.Program or ShowKind.Segment
+        && Core.Segments.ReviewMode.IsKnown(request.ReviewMode)
+        && !(request.Description?.Length > 2000)
         && (request.ExpectedSeconds is not { } seconds || (seconds > 0 && seconds <= AudioRules.MaxDuration.TotalSeconds));
 
     private static IResult Invalid() =>

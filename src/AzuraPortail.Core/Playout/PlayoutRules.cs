@@ -1,7 +1,8 @@
 namespace AzuraPortail.Core.Playout;
 
 /// <summary>Son demandé par un module. <paramref name="MediaRef"/> : identifiant unique AzuraCast.</summary>
-public sealed record PlayoutSound(string MediaRef, string Title, string? Artist, TimeSpan Duration);
+public sealed record PlayoutSound(
+    string MediaRef, string Title, string? Artist, TimeSpan Duration, Guid? AudioVersionId = null);
 
 /// <summary>Ce qu'un module (chroniques, publicité, musique) publie dans le plan.</summary>
 public sealed record PlayoutRequest(

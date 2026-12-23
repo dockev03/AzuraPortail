@@ -59,6 +59,15 @@ public static class AuditActions
     public const string AudioUploaded = "audio.uploaded";
     public const string AudioDeleted = "audio.deleted";
     public const string AudioVersionChosen = "audio.version_chosen";
+    public const string ShowPolicyChanged = "show.policy_changed";
+    public const string SlotCreated = "slot.created";
+    public const string SlotRemoved = "slot.removed";
+    public const string SegmentSubmitted = "segment.submitted";
+    public const string SegmentUpdated = "segment.updated";
+    public const string SegmentApproved = "segment.approved";
+    public const string SegmentRejected = "segment.rejected";
+    public const string SegmentWithdrawn = "segment.withdrawn";
+    public const string SegmentInvalidated = "segment.invalidated";
     public const string DeviceCreated = "device.created";
     public const string DevicePaired = "device.paired";
     public const string DeviceRevoked = "device.revoked";
@@ -70,6 +79,7 @@ public static class AuditActions
         RecoveryCodesRenewed, RecoveryCodeUsed, FirstAdminLink, StationCreated, ShowCreated, ShowUpdated,
         StationUpdated, StationThemeChanged, StationLogoChanged, StationLogoRemoved,
         DeviceCreated, DevicePaired, DeviceRevoked, AudioUploaded, AudioDeleted,
-        AudioVersionChosen, StationLoudnessChanged,
+        AudioVersionChosen, StationLoudnessChanged, ShowPolicyChanged, SlotCreated, SlotRemoved, SegmentSubmitted,
+        SegmentUpdated, SegmentApproved, SegmentRejected, SegmentWithdrawn, SegmentInvalidated,
     ];
 }

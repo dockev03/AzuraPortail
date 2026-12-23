@@ -2,10 +2,12 @@ using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
+using AzuraPortail.Core.Playout;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Segments;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 
@@ -231,6 +233,7 @@ public static class AudioEndpoints
             HttpContext context,
             PortalDbContext db,
             AuditLog audit,
+            SegmentService segments,
             CancellationToken cancellationToken) =>
         {
             if (await VisibleAsync(id, context, db, cancellationToken) is not { Status: AudioStatus.Ready } asset)
@@ -252,11 +255,22 @@ public static class AudioEndpoints
             if (chosen.Id != asset.CurrentVersionId)
             {
                 var before = versions.Find(v => v.Id == asset.CurrentVersionId);
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
                 asset.Retain(chosen);
                 audit.Add(
                     asset.StationId, AuditActions.AudioVersionChosen, "audio", asset.Id, asset.Title,
                     before is null ? null : new { before.Number, before.Origin }, new { chosen.Number, chosen.Origin });
                 await db.SaveChangesAsync(cancellationToken);
+                try
+                {
+                    await segments.SoundChangedAsync(Actor(context), asset, cancellationToken);
+                }
+                catch (PlayoutException exception)
+                {
+                    return SegmentEndpoints.ToProblem(exception.Code);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
             }
 
             return Results.NoContent();
@@ -267,6 +281,7 @@ public static class AudioEndpoints
             HttpContext context,
             PortalDbContext db,
             AudioUploads service,
+            SegmentService segments,
             CancellationToken cancellationToken) =>
         {
             if (await VisibleAsync(id, context, db, cancellationToken) is not { } asset)
@@ -279,10 +294,23 @@ public static class AudioEndpoints
                 return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
             }
 
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                await segments.SoundRemovedAsync(Actor(context), asset.Id, cancellationToken);
+            }
+            catch (PlayoutException exception)
+            {
+                return SegmentEndpoints.ToProblem(exception.Code);
+            }
+
             await service.DeleteAsync(asset, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return Results.NoContent();
         }).RequireActiveAccount();
     }
+
+    private static SegmentActor Actor(HttpContext context) => SegmentEndpoints.Actor(context);
 
     private static bool CanDeposit(SignedInUser user, Guid showId) =>
         user.Rights.Allows(PortalAction.SubmitSegments, AccessLevel.Write, showId);
