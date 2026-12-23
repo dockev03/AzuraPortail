@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -62,8 +63,9 @@ if (args is [CreateAdminCommand.Name, .. var arguments])
     return await CreateAdminCommand.RunAsync(app.Services, arguments, Console.Out, Console.Error);
 }
 
-// Clé absente : refus de démarrer, plutôt qu'une erreur à la première invitation.
+// Réglage absent : refus de démarrer, plutôt qu'une erreur à la première invitation ou connexion.
 app.Services.GetRequiredService<SecretProtector>();
+_ = app.Services.GetRequiredService<IOptions<PortalOptions>>().Value.Link("/");
 
 app.UseForwardedHeaders();
 app.UseExceptionHandler();

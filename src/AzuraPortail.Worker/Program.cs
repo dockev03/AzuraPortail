@@ -1,6 +1,7 @@
 using AzuraPortail.Infrastructure;
 using AzuraPortail.Infrastructure.Security;
 using AzuraPortail.Worker;
+using Microsoft.Extensions.Options;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -9,7 +10,8 @@ builder.Services.AddHostedService<JobWorker>();
 
 var host = builder.Build();
 
-// Clé absente : refus de démarrer, plutôt que des e-mails en échec.
+// Réglage absent : refus de démarrer, plutôt que des e-mails en échec.
 host.Services.GetRequiredService<SecretProtector>();
+_ = host.Services.GetRequiredService<IOptions<PortalOptions>>().Value.Link("/");
 
 await host.RunAsync();

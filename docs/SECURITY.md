@@ -38,7 +38,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 
 ## Journal et e-mails
 - Journal des actions : lecture et export réservés à l'admin, aucune route d'écriture, protection aussi dans la base. Les valeurs avant / après sont choisies champ par champ : ni mot de passe, ni jeton, ni empreinte. Export CSV neutralisé contre les formules de tableur.
-- Un e-mail en attente peut porter un lien secret : son contenu est chiffré (AES-256-GCM) avec `Portal:SecretKey`, 32 octets aléatoires hors de la base. L'API et le worker refusent de démarrer sans elle.
+- Un e-mail en attente peut porter un lien secret : son contenu est chiffré (AES-256-GCM) avec `Portal:SecretKey`, 32 octets aléatoires hors de la base. L'API et le worker refusent de démarrer sans elle ou sans `Portal:PublicUrl`.
 - SMTP : STARTTLS ou TLS exigé. Le mode sans chiffrement refuse tout identifiant et ne sert qu'aux tests locaux.
 
 ## Double authentification (SOC-05)
