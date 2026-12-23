@@ -2,7 +2,7 @@ using System.Net;
 
 namespace AzuraPortail.Infrastructure.AzuraCast;
 
-/// <summary>Codes d'erreur stables. Les trois derniers viennent du plugin.</summary>
+/// <summary>Codes d'erreur stables. Les quatre derniers viennent du plugin.</summary>
 public static class AzuraCastErrors
 {
     public const string NotConfigured = "azuracast_not_configured";
@@ -15,6 +15,7 @@ public static class AzuraCastErrors
     public const string StaleRevision = "stale_revision";
     public const string UnknownMedia = "unknown_media";
     public const string ItemStarted = "item_started";
+    public const string UnsupportedMode = "unsupported_mode";
 }
 
 public sealed class AzuraCastException(

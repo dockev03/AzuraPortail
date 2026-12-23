@@ -1,5 +1,7 @@
+using System.Text;
 using System.Text.Json;
 using AzuraPortail.Infrastructure.AzuraCast;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace AzuraPortail.Infrastructure.Tests.AzuraCast;
@@ -87,6 +89,61 @@ public sealed class PluginClientTests
 
         var play = Assert.Single(await PlanPlaysAsync(host));
         Assert.Equal(At(12, 10), play.StartedAt);
+    }
+
+    [Theory]
+    [InlineData(300, 1)] // fenêtre encore ouverte : le reste de l'élément passe après le direct
+    [InlineData(1200, 0)] // fenêtre passée : il est retiré
+    public async Task Item_cut_by_a_live_show_ends_when_the_streamer_connects(int liveSeconds, int playedAfter)
+    {
+        await using var host = new SimulatorHost();
+        host.Start(); // fin du premier titre : 12:03:35
+        var item = Item(At(12, 1), media: [host.AddSound("spot-1"), host.AddSound("spot-2")]);
+        await host.Plugin.PutPlanAsync(Plan(1, item), Token);
+        host.Advance(225);
+        host.Station.Write(station => station.SetLive(true, "Studio"));
+
+        host.Advance(liveSeconds);
+        host.Station.Write(station => station.SetLive(false, ""));
+        host.Advance(60);
+
+        var plays = await PlanPlaysAsync(host);
+        Assert.Equal(At(12, 3, 45), plays[0].EndedAt);
+        Assert.Equal(playedAfter, plays.Count - 1);
+    }
+
+    [Fact]
+    public async Task Same_title_twice_in_a_row_is_proved_only_once()
+    {
+        await using var host = new SimulatorHost();
+        host.Start();
+        var first = host.AddSound("a/spot");
+        await host.Plugin.PutPlanAsync(Plan(1, Item(At(12, 1), media: [first, host.AddSound("b/spot")])), Token);
+
+        host.Advance(300);
+
+        Assert.Equal(first, Assert.Single(await PlanPlaysAsync(host)).MediaId);
+    }
+
+    [Fact]
+    public async Task Live_track_without_media_or_listeners_is_readable()
+    {
+        using var http = new HttpClient(new FixedAnswer(
+            """{"cursor":"2","plays":[{"historyId":2,"planItemId":null,"mediaPosition":null,"mediaId":null,"startedAt":"2026-06-10T12:00:00Z","endedAt":"2026-06-10T12:03:00Z","listeners":null,"live":true}]}"""))
+        {
+            BaseAddress = new Uri("http://azuracast.test"),
+        };
+        var client = new AzuraCastPluginClient(http, Options.Create(new AzuraCastOptions
+        {
+            BaseUrl = "http://azuracast.test",
+            StationId = 1,
+            ApiKey = "cle",
+        }));
+
+        var play = Assert.Single((await client.GetPlaysAsync(null, 500, Token)).Plays);
+
+        Assert.Null(play.MediaId);
+        Assert.Null(play.Listeners);
     }
 
     [Fact]
@@ -192,5 +249,13 @@ public sealed class PluginClientTests
         Assert.Equal(
             """{"id":"0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10","kind":"ad_break","dueAt":"2026-06-10T06:20:00+00:00","windowEnd":"2026-06-10T06:35:00+00:00","mode":"soft","priority":80,"media":["a1"]}""",
             json.Replace("\\u002B", "+", StringComparison.Ordinal));
+    }
+
+    private sealed class FixedAnswer(string json) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage { Content = new StringContent(json, Encoding.UTF8, "application/json") });
     }
 }

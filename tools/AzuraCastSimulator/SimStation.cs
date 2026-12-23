@@ -6,7 +6,7 @@ namespace AzuraCastSimulator;
 
 /// <summary>
 /// Antenne et plugin simulés. Chaque accès rattrape d'abord le temps écoulé.
-/// Les comportements marqués ⚠️ sont des hypothèses, à vérifier aux étapes 02a à 03b.
+/// L'heure stricte reste une hypothèse, à vérifier à l'étape 03b.
 /// </summary>
 public sealed class SimStation
 {
@@ -76,15 +76,17 @@ public sealed class SimStation
     {
         if (live && !IsLive)
         {
-            // ⚠️ Un élément entamé puis coupé par le direct est perdu.
+            // Le titre coupé finit à la connexion ; le reste de l'élément attend la fin du direct.
             Finish(Clock.Now);
-            _queue.Clear();
             LiveSince = Clock.Now;
         }
         else if (!live && IsLive)
         {
             _idleSince = Clock.Now;
             LiveSince = null;
+            var kept = _queue.Where(track => track.WindowEnd >= Clock.Now).ToList();
+            _queue.Clear();
+            kept.ForEach(_queue.Enqueue);
         }
 
         IsLive = live;
@@ -275,6 +277,7 @@ public sealed class SimStation
                 ItemId = entry.Item.Id,
                 Position = position,
                 Strict = entry.Item.Mode == PlanItemMode.Strict,
+                WindowEnd = entry.Item.WindowEnd,
             });
         }
     }
@@ -284,8 +287,10 @@ public sealed class SimStation
 
     private void Finish(DateTimeOffset at)
     {
-        // AzuraCast ignore dans l'historique un titre identique au précédent.
-        if (_current is { } track && (_plays.Count == 0 || _plays[^1].MediaId != track.Media.UniqueId))
+        // AzuraCast ignore dans l'historique un titre identique au précédent (titre et artiste, pas le fichier).
+        var previous = _plays.Count == 0 ? null : Library.Find(_plays[^1].MediaId!);
+        if (_current is { } track
+            && (previous is null || (previous.Title, previous.Artist) != (track.Media.Title, track.Media.Artist)))
         {
             _plays.Add(new PluginPlay(
                 ++_historyId, track.ItemId, track.Position, track.Media.UniqueId,
@@ -324,6 +329,8 @@ public sealed class SimStation
         public int? Position { get; init; }
 
         public bool Strict { get; init; }
+
+        public DateTimeOffset WindowEnd { get; init; }
 
         public DateTimeOffset StartedAt { get; init; }
 
