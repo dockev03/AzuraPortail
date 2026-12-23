@@ -19,7 +19,7 @@ final class Plugin
     /** Versions d'AzuraCast sur lesquelles le plugin est testé. */
     public const TESTED_AZURACAST = ['0.24.3'];
     /** Capacités annoncées par `health` (le contrat en prévoit `plan` et `plays`). */
-    public const CAPABILITIES = [];
+    public const CAPABILITIES = ['plays'];
 
     public static function buildPermissions(Event\BuildPermissions $event): void
     {
@@ -35,6 +35,8 @@ final class Plugin
             function (RouteCollectorProxy $group): void {
                 $group->get('/health', Controller\HealthAction::class)
                     ->setName('api:portail:health');
+                $group->get('/plays', Controller\PlaysAction::class)
+                    ->setName('api:portail:plays');
             }
         )->add(new Middleware\Permissions(self::PERMISSION, true))
             ->add(Middleware\RequireStation::class)
