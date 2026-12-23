@@ -58,7 +58,15 @@ Chroniques, écrans pub, sons de secours et horloges musicales passent par le m�
 7. Sans preuve après la fenêtre : élément `missed`, le module concerné réagit (replanification, alerte).
 
 ### Priorités, de la plus haute à la plus basse
-Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. À priorité égale, le conflit est signalé à la planification, pas résolu à l'antenne.
+Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. À priorité égale, le conflit est signalé à la planification, pas résolu à l'antenne. Un son de secours a le rang de la chronique qu'il remplace.
+
+### Moteur dans le portail
+`src/AzuraPortail.Core/Playout` (règles pures) et `src/AzuraPortail.Infrastructure/Playout`.
+- Un module passe par `PlayoutPlan` : `PublishAsync`, `ReplaceAsync`, `CancelAsync`. La publication renvoie les éléments de même rang qui se chevauchent. Refus : `PlayoutException` avec un `code` stable.
+- Deux sons consécutifs de mêmes titre et artiste sont refusés : AzuraCast n'inscrirait pas le second.
+- Modifier ou annuler interroge le plugin, seul à savoir si l'élément a commencé. Plugin injoignable : refus (`playout_unreachable`), sauf au-delà de 48 h.
+- Son inconnu d'AzuraCast : l'élément est écarté, le reste du plan part, les admins et les responsables sont prévenus.
+- Révision du plugin en avance (base du portail restaurée) : le portail repart au-dessus.
 
 ### Heure souple ou stricte en H24
 | Mode | Comportement |
@@ -67,9 +75,11 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Strict | Le titre est interrompu, puis reprend où il en était. Le plugin contrôle les éléments dus **une fois par minute** : précision à la minute, pas à la seconde. Attend la fin d'un direct |
 
 ### Bascule entre H24 et direct
-- Deux signaux : l'état `live` envoyé par AntennaLive et la connexion du DJ vue par AzuraCast. AntennaLive prime s'il a moins de 45 s.
+- Deux signaux : l'état `live` envoyé par AntennaLive et la connexion du DJ vue par AzuraCast. AntennaLive prime s'il a moins de 45 s. Aucun signal récent : la session en cours ne change pas.
 - Pendant un direct, seul AntennaLive prouve les passages du studio.
 - Au rendu d'antenne, un élément non joué est rattrapé par le H24 tant que sa fenêtre est ouverte. Le verrou est l'identifiant de l'élément : une seule preuve validée par occurrence.
+- Un élément commencé au studio, même en partie, est retiré du plan H24. Limite : des sons déjà remis à Liquidsoap ne peuvent plus l'être.
+- À faire en 06b : `PUT /state` appelle `LiveMonitor.UpdateAsync`, `PUT /plays` remplit `media_position`, et un élément prévu pendant un direct attend le journal du studio avant d'être déclaré manqué.
 
 ## Pannes
 | Panne | Effet | Reprise |
@@ -83,7 +93,9 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Tâche | Rythme |
 |---|---|
 | Analyse d'un son | À la demande, 2 en parallèle |
-| Envoi du plan | À chaque changement, au moins toutes les 5 min |
+| Envoi du plan (`plan.push`) | À chaque changement, au moins toutes les 5 min ; nouvel essai toutes les 30 s après un échec |
+| Jugement des éléments (`plan.settle`) | 30 s |
+| État du direct (`live.watch`) | 15 s |
 | Collecte des passages | 30 s, curseur persistant, trou ouvert après 5 min sans réponse |
 | Créneaux vides | 1 min |
 | Placement publicitaire | Chaque nuit et à chaque modification |

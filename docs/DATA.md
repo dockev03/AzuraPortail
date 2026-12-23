@@ -48,15 +48,17 @@ Statuts d'une chronique : `draft` → `processing` → `submitted` → `approved
 ## Plan et preuves
 | Table | Champs clés |
 |---|---|
-| `playout_item` | source (`segment`, `ad_break`, `clock`, `fallback`), `due_at` UTC, `mode` (`soft`, `strict`), `window_end`, priorité, révision, statut |
-| `playout_item_media` | ordre, asset, durée |
-| `play` | **journal unique** : `event_id` unique par station (`h24:{historyId}` pour AzuraCast, UUID pour le studio), `started_at`, `ended_at`, origine (`h24`, `studio`), `media_ref` (`unique_id` AzuraCast), `plan_item_id` et `media_position` (nuls pour un titre de l'AutoDJ), titre, artiste, auditeurs, direct. « Complet ou coupé » viendra avec `playout_item` (03c) |
+| `playout_item` | source (`segment`, `ad_break`, `clock`, `fallback`), libellé, `due_at` UTC, `mode` (`soft`, `strict`), `window_end`, priorité (déduite), révision du premier envoi, statut, `issue` (refus d'AzuraCast), `interrupted`, `studio_started_at` (pris par le studio), `settled_at` |
+| `playout_item_media` | ordre, `media_ref` (`unique_id` AzuraCast), titre, artiste, durée ; après jugement : statut (`aired`, `partial`, `missed`) et durée prouvée. Le lien vers `audio_asset` viendra en 04a |
+| `playout_state` | envoi du plan : dernière révision utilisée, changement en attente, dernier envoi réussi. Une ligne par station, qui sert de verrou au plan |
+| `play` | **journal unique** : `event_id` unique par station (`h24:{historyId}` pour AzuraCast, UUID pour le studio), `started_at`, `ended_at`, origine (`h24`, `studio`), `media_ref` (`unique_id` AzuraCast), `plan_item_id` et `media_position` (nuls pour un titre de l'AutoDJ), titre, artiste, auditeurs, direct. « Complet ou coupé » est jugé sur `playout_item_media` |
 | `play_cursor` | position de lecture d'une source (`azuracast`) : curseur, dernier contact réussi. Une ligne par station et par source |
 | `play_gap` | trou de collecte : début, fin, statut `open` (un seul à la fois), `filled` (comblé), `lost` (irrattrapable, admins et responsables prévenus) |
-| `live_session` | prise et rendu d'antenne, émission |
+| `live_session` | prise et rendu d'antenne, signal d'origine (`studio`, `azuracast`). Une seule ouverte. L'émission viendra avec la grille (05a) |
+| `live_signal` | dernier état du direct reçu de chaque source |
 | `air_event` | marqueur, incident, micro ouvert / fermé |
 
-Statuts du plan : `planned` → `synced` → `aired`. Sorties : `partial`, `missed`, `cancelled`.
+Statuts du plan : `planned` → `synced` → `aired`. Sorties : `partial`, `missed`, `cancelled`. `planned` : pas encore reçu par le plugin. Une preuve tardive fait passer `missed`, `partial` ou `cancelled` à ce que dit le journal (ADR-27).
 
 ## Publicité
 | Table | Champs clés |

@@ -28,6 +28,7 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-24 : Fin d'un passage coupé par un direct** · acceptée · Ramenée à la connexion de l'animateur, pour les sons du plan comme pour la musique. · AzuraCast compte sinon tout le direct ; sous-compter de quelques secondes vaut mieux qu'une fausse preuve.
 - **ADR-25 : Sons du plan sans fondu** · acceptée · Annotés par le plugin, joués en entier. · Le fondu par défaut fait se chevaucher les spots de trois secondes.
 - **ADR-26 : Heure stricte par une tâche du plugin** · acceptée · Le plugin envoie lui-même les sons stricts à Liquidsoap, sans playlist technique. · Rien à créer à l'installation, et personne ne peut couper l'heure stricte en désactivant une playlist. Dépend de classes internes d'AzuraCast, à revérifier à chaque montée de version.
+- **ADR-27 : Jugement d'un passage** · acceptée · « Diffusé » si chaque son est prouvé en entier, à 2 s près ; « manqué » ou « partiel » seulement 15 min après la fenêtre et la durée de l'élément, si le journal a été relu au-delà. Un son coupé par une heure stricte puis repris est diffusé, avec une marque `interrupted`. Une preuve tardive corrige le jugement. · Le contrat arrondit à la seconde, et une panne de collecte ne doit pas créer de faux manqué.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |
