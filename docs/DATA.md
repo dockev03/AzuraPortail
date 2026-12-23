@@ -6,7 +6,7 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 | Table | Champs clés |
 |---|---|
 | `station` | nom, slogan, fuseau, langue, `theme` (jsonb), logos. Une seule ligne en V1, clé étrangère présente partout (ADR-9) |
-| `app_user` | e-mail unique hors corbeille, en minuscules, nom, mot de passe haché (nul avant l'invitation acceptée), actif, dernière connexion |
+| `app_user` | e-mail unique hors corbeille, en minuscules, nom, mot de passe haché (nul avant l'invitation acceptée), actif, dernière connexion, résumé quotidien des e-mails |
 | `user_session` | session de 12 h : empreinte du jeton, expiration, révocation. Effacée la nuit après expiration |
 | `user_invitation` | lien à usage unique de 48 h : empreinte du jeton, expiration. Un seul par personne, effacé dès qu'il sert |
 | `user_otp`, `recovery_code` | secret TOTP chiffré, date d'activation, dernier pas utilisé ; codes de secours hachés |
@@ -14,8 +14,9 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 | `role_grant` | utilisateur, rôle, `show_id` facultatif (nul = toute la station, toujours nul pour un admin). Effacé pour de bon au retrait, l'historique va dans `audit_log` |
 | `show` | émission : nom, couleur. À venir en 04c : description, `review_mode` (`direct`, `review`) |
 | `show_member_policy` | exception de validation par personne et par émission |
-| `audit_log` | qui, quand, action, objet, avant / après. Ajout seulement |
-| `notification` | notifications |
+| `audit_log` | quand, qui (identifiant et nom du moment, vides pour le serveur), action, objet, avant / après en `jsonb`. Ajout seulement : ni corbeille ni `updated_at`, un déclencheur refuse la modification, et l'effacement avant 12 mois |
+| `notification` | destinataire, type, valeurs du texte (`jsonb`), lue le, e-mail mis en file le (vide : attend le résumé) |
+| `known_device` | navigateur déjà vu pour une personne : empreinte du jeton, dernière connexion. Oublié après 400 jours |
 | `job` | file de travaux : type, `payload` (jsonb), statut, `run_at`, tentatives, clé anti-doublon, bail, dernière erreur. `station_id` facultatif (ADR-16) |
 | `device` | AntennaLive ou encodeur associé : nom, type, empreinte du jeton, dernière vue, révoqué |
 

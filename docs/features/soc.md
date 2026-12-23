@@ -10,6 +10,7 @@
   - ✅ Aucune route ne permet de modifier ou d'effacer une entrée. Aucun secret enregistré.
 - **SOC-04** (N° 4, Cx 2) **Notifications par e-mail** : son à valider, refusé avec motif, créneau vide, spot manqué, tâche confiée. Réglable par personne, regroupement possible une fois par jour. Double affichage dans le portail.
   - ✅ SMTP en panne : nouvelle tentative progressive, aucune action bloquée.
+  - État après 01d : mécanisme, réglage et résumé en place, avec les seules alertes de sécurité. Chaque étape qui crée un événement (son à valider, refus, créneau vide, spot manqué, tâche) déclare son type de notification.
 - **SOC-05** (N° 5, Cx 3) **Double authentification (OTP)** : obligatoire pour les admins et les responsables d'antenne, facultative pour les autres. Codes de secours, réinitialisation encadrée. Règles dans `SECURITY.md`.
   - ✅ Un nouvel admin sans OTP n'accède à aucune route d'administration, même en appelant l'API directement.
   - ✅ Un code réutilisé dans la même minute est refusé.

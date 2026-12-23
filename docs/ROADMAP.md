@@ -15,7 +15,7 @@ La V1 est large. Chaque lot est utilisable seul : une mise en service partielle 
 | | Étape | Contenu | IDs |
 |---|---|---|---|
 | [x] | 01a 🧠 | Comptes, sessions, rôles, droits par émission | SOC-01 |
-| [ ] | 01d | Journal des actions, notifications | SOC-03 SOC-04 |
+| [x] | 01d | Journal des actions, notifications | SOC-03 SOC-04 |
 | [ ] | 01e 🧠 | Double authentification, codes de secours, réinitialisation, OTP exigé pour compter comme « dernier admin » | SOC-05 |
 | [ ] | 01b | Identité, logo, couleurs | THE-01 THE-02 THE-03 |
 | [ ] | 01c | Composants d'interface selon `UI.md`, rail, mobile, clair et sombre, import / export du thème, écran de gestion des comptes et des émissions | THE-04 SOC-01 |

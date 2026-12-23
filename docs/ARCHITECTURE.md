@@ -88,7 +88,9 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Créneaux vides | 1 min |
 | Placement publicitaire | Chaque nuit et à chaque modification |
 | Archive | Continu, un fichier par heure |
-| Purges, sauvegardes | Nuit (travaux terminés : 3h40, après 7 jours) |
+| Purges, sauvegardes | Nuit (travaux terminés : 3h40, après 7 jours ; accès expirés : 3h45 ; journal : 3h50, après 12 mois) |
+| E-mails | À la demande, 28 tentatives (environ un jour) |
+| Résumé des notifications | Chaque jour à 7h, heure de la station |
 | État des composants | 15 s |
 
 Chaque tâche est idempotente et reprend après un redémarrage.

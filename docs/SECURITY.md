@@ -34,7 +34,12 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Limitation sur 15 min : 10 tentatives par compte, 50 par adresse (par réseau /64 en IPv6). Réponse identique que le compte existe ou non. Compteurs en mémoire : remis à zéro au redémarrage.
 - Adresse du visiteur lue dans `X-Forwarded-For` seulement si l'appel vient d'un réseau de `Portal:TrustedProxies`.
 - Le dernier admin en service ne peut être ni supprimé, ni désactivé, ni privé de son rôle. Un admin qui n'a pas encore choisi son mot de passe ne compte pas.
-- Alerte par e-mail à toute connexion d'un admin ou d'un responsable depuis un nouvel appareil.
+- Alerte par e-mail à toute connexion d'un admin ou d'un responsable depuis un nouvel appareil. L'appareil est le navigateur, reconnu par un cookie `__Host-` de 400 jours dont seule l'empreinte est en base. Aucune adresse IP n'est conservée.
+
+## Journal et e-mails
+- Journal des actions : lecture et export réservés à l'admin, aucune route d'écriture, protection aussi dans la base. Les valeurs avant / après sont choisies champ par champ : ni mot de passe, ni jeton, ni empreinte. Export CSV neutralisé contre les formules de tableur.
+- Un e-mail en attente peut porter un lien secret : son contenu est chiffré (AES-256-GCM) avec `Portal:SecretKey`, 32 octets aléatoires hors de la base. L'API et le worker refusent de démarrer sans elle.
+- SMTP : STARTTLS ou TLS exigé. Le mode sans chiffrement refuse tout identifiant et ne sert qu'aux tests locaux.
 
 ## Double authentification (SOC-05)
 - **Obligatoire** pour les admins et les responsables d'antenne. Facultative pour les autres.
