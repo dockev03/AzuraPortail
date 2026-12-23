@@ -15,7 +15,7 @@ dotnet run --project src/AzuraPortail.Api     # API : http://localhost:5080
 dotnet run --project src/AzuraPortail.Worker  # traitements de fond
 npm --prefix web run dev                      # site : http://localhost:5173
 ```
-Boîte e-mail de test : http://localhost:8025. Les tests .NET utilisent le PostgreSQL de `compose.dev.yml`, ou celui désigné par `TEST_POSTGRES`.
+Boîte e-mail de test : http://localhost:8025. Simulateur AzuraCast : http://localhost:8081 ([commandes](docs/INTEGRATIONS.md#simulateur-azuracast)). Les tests .NET utilisent le PostgreSQL de `compose.dev.yml`, ou celui désigné par `TEST_POSTGRES`.
 
 ## Ce que fait le portail
 - **Chroniques et infos** : dépôt, enregistrement au navigateur, contrôle audio, montage simple, validation, placement à l'heure voulue.
