@@ -7,7 +7,7 @@ La V1 est large. Chaque lot est utilisable seul : une mise en service partielle 
 ## Lot 0 : fondations
 | | Étape | Contenu | IDs |
 |---|---|---|---|
-| [ ] | 00a | Solution, site, base, conventions, CI | INS-01 INS-02 |
+| [x] | 00a | Solution, site, base, conventions, CI | INS-01 INS-02 |
 | [ ] | 00b 🧠 | Horloge de la station, récurrences, changements d'heure, file de travaux | |
 | [ ] | 00c | Simulateur AzuraCast et client d'API | |
 

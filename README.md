@@ -2,7 +2,19 @@
 
 Portail web de gestion d'antenne, installé à côté d'AzuraCast. Chacun y fait son métier sans accéder à l'administration de la diffusion : chroniqueurs, journalistes, monteurs, animateurs, programmateurs, responsables d'antenne, commerciaux.
 
-> Statut : cadrage terminé, développement à démarrer à l'étape 00a de la [ROADMAP](docs/ROADMAP.md).
+> Statut : socle technique en place (étape 00a de la [ROADMAP](docs/ROADMAP.md)), aucune fonctionnalité métier pour l'instant.
+
+## Développement
+Prérequis : SDK .NET 10, Node 22.12 ou plus, Docker.
+
+```bash
+docker compose -f compose.dev.yml up -d
+npm --prefix web ci
+dotnet run --project src/AzuraPortail.Api -- migrate
+dotnet run --project src/AzuraPortail.Api     # API : http://localhost:5080
+npm --prefix web run dev                      # site : http://localhost:5173
+```
+Boîte e-mail de test : http://localhost:8025. Les tests .NET utilisent le PostgreSQL de `compose.dev.yml`, ou celui désigné par `TEST_POSTGRES`.
 
 ## Ce que fait le portail
 - **Chroniques et infos** : dépôt, enregistrement au navigateur, contrôle audio, montage simple, validation, placement à l'heure voulue.

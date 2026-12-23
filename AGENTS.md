@@ -64,5 +64,6 @@ docker compose -f compose.dev.yml up -d   # PostgreSQL, Mailpit, simulateurs
 dotnet build && dotnet test
 dotnet format --verify-no-changes
 npm --prefix web run lint && npm --prefix web run check && npm --prefix web test
+dotnet run --project src/AzuraPortail.Api -- migrate
 dotnet run --project src/AzuraPortail.Api
 ```
