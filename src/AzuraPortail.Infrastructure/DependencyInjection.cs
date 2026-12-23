@@ -1,3 +1,4 @@
+using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,7 @@ public static class DependencyInjection
         services.AddSingleton<JobRunner>();
         services.AddJobHandler<PurgeFinishedJobs>(PurgeFinishedJobs.Type);
         services.AddSingleton(PeriodicJob.Daily(PurgeFinishedJobs.Type, PurgeFinishedJobs.Time));
+        services.AddAzuraCast();
         return services;
     }
 }
