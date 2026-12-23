@@ -68,7 +68,10 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - SVG refusé pour le logo : PNG ou WebP, réencodé côté serveur, 2 Mo et 4096 pixels de côté au plus.
 - Le nom, le slogan, le fuseau, le logo et la feuille du thème sont publics : la page de connexion les affiche.
 - Fichier de thème importé : 4 Ko au plus, champs connus seulement, couleurs `#RRGGBB`, rien n'est enregistré avant validation.
-- Quota par personne et alerte d'espace disque à 80 %.
+- Aucun quota par personne (ADR-29). Un envoi qui laisserait moins de 1 Go libre est refusé, et les admins sont prévenus chaque nuit au-delà de 80 % d'occupation.
+- FFmpeg : formats et codecs d'une liste fermée, protocoles `file` et `pipe` seulement, mémoire bridée (`-max_alloc`), 10 min au plus, arguments en liste. Ses messages ne sont pas journalisés.
+- Image d'une fiche : PNG, JPEG ou WebP, 2 Mo et 4096 px au plus, réencodée en WebP sans métadonnées, visible des seules personnes qui voient la fiche.
+- Ajouter une personne à une fiche lui donne un rôle : admin et code récent exigés, comme pour les comptes.
 
 ## Exposition
 - Seuls Caddy (80, 443), les ports de flux AzuraCast et SFTP si activé sont publics. PostgreSQL ne l'est jamais.

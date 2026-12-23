@@ -1,5 +1,7 @@
 # CHR : chroniques et infos
 
+Une **chronique** (flash info, météo, info littéraire ou diététique...) est une émission courte : une fiche avec image, animateurs et chroniqueurs, active ou non (ADR-28). Une fiche inactive ne reçoit plus de sons.
+
 - **CHR-01** (N° 7, Cx 3) **Dépôt avec pré-écoute** : MP3, WAV, FLAC, AAC, OGG. Glisser-déposer, envoi par morceaux avec reprise, forme d'onde, utilisable au téléphone.
   - ✅ Connexion coupée à 60 % : l'envoi reprend sans repartir de zéro.
   - ✅ Un fichier renommé en `.mp3` qui n'est pas de l'audio est refusé avec un message clair.

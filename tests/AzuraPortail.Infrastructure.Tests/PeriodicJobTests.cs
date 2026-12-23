@@ -1,6 +1,7 @@
 using AzuraPortail.Core;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Notifications;
@@ -75,6 +76,7 @@ public sealed class PeriodicJobTests
                 $"{PurgeFinishedJobs.Type}@20260618T014000Z",
                 $"{PurgeAuditLog.Type}@20260618T015000Z",
                 $"{PurgeExpiredAccess.Type}@20260618T014500Z",
+                $"{AudioMaintenance.Type}@20260618T015500Z",
                 $"{SendDigests.Type}@20260618T050000Z",
             ],
             jobs.Select(j => j.DedupKey!).OrderBy(key => key.Length));

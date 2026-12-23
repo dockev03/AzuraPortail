@@ -31,6 +31,7 @@ internal sealed class PortalHost : IAsyncDisposable
         var connectionString = $"{PortalFactory.ServerConnectionString};Database=test_{Guid.NewGuid():N}";
         _factory = new PortalFactory(connectionString).WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("Audio:Path", AudioPath);
             builder.UseSetting("Portal:PublicUrl", "https://portail.example");
             builder.UseSetting("Portal:TrustedProxies:0", "10.0.0.0/8");
             builder.ConfigureTestServices(services =>
@@ -44,6 +45,9 @@ internal sealed class PortalHost : IAsyncDisposable
 
     /// <summary>Genre factice : aucun vrai événement n'est encore regroupable.</summary>
     public const string TestEvent = "test.event";
+
+    /// <summary>Dossier des sons, propre à cet hôte.</summary>
+    public string AudioPath { get; } = Path.Combine(Path.GetTempPath(), $"azuraportail-{Guid.NewGuid():N}");
 
     public TestMail Mail { get; } = new();
 
@@ -168,6 +172,10 @@ internal sealed class PortalHost : IAsyncDisposable
     {
         await WithDbAsync(db => db.Database.EnsureDeletedAsync(CancellationToken.None));
         await _factory.DisposeAsync();
+        if (Directory.Exists(AudioPath))
+        {
+            Directory.Delete(AudioPath, recursive: true);
+        }
     }
 }
 
@@ -270,6 +278,10 @@ internal sealed class PortalClient(HttpClient http)
 
     public Task<HttpResponseMessage> PutAsync(string path, object body) => SendAsync(HttpMethod.Put, path, body);
 
+    /// <summary>Envoie des octets bruts, comme le navigateur pour un morceau ou une image.</summary>
+    public Task<HttpResponseMessage> PutBytesAsync(string path, byte[] data, string? chunkHash = null) =>
+        SendAsync(HttpMethod.Put, path, new ByteArrayContent(data), chunkHash);
+
     public Task<HttpResponseMessage> DeleteAsync(string path) => SendAsync(HttpMethod.Delete, path);
 
     public async Task<JsonElement> JsonAsync(string path)
@@ -279,12 +291,18 @@ internal sealed class PortalClient(HttpClient http)
         return await response.Content.ReadFromJsonAsync<JsonElement>(Token);
     }
 
-    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null)
+    public async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method, string path, object? body = null, string? chunkHash = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (body is not null)
         {
-            request.Content = JsonContent.Create(body);
+            request.Content = body as HttpContent ?? JsonContent.Create(body);
+        }
+
+        if (chunkHash is not null)
+        {
+            request.Headers.Add(AudioEndpoints.ChunkHashHeader, chunkHash);
         }
 
         var sent = string.Join("; ", new[] { Cookie, Device, Trusted }.OfType<string>());

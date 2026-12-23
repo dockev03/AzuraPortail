@@ -93,6 +93,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Tâche | Rythme |
 |---|---|
 | Analyse d'un son | À la demande, 2 en parallèle |
+| Sons (`audio.maintenance`) : envois abandonnés, alerte disque | Nuit, 3h55 |
 | Envoi du plan (`plan.push`) | À chaque changement, au moins toutes les 5 min ; nouvel essai toutes les 30 s après un échec |
 | Jugement des éléments (`plan.settle`) | 30 s |
 | État du direct (`live.watch`) | 15 s |
@@ -115,6 +116,9 @@ Chaque tâche est idempotente et reprend après un redémarrage.
 - Le contenu d'un travail n'est jamais journalisé ; ne pas l'inclure dans un message d'exception.
 
 ## Traitement audio
+- **Dépôt (CHR-01)** : morceaux de 5 Mo avec empreinte SHA-256. `POST /api/uploads` ouvre ou retrouve un envoi (même personne, même fiche, même taille, même premier morceau), `PUT /api/uploads/{id}?offset=` ajoute, `POST .../complete` crée le son. Le fichier garde son UUID du début à la fin.
+- **Vérification** (`audio.analyze`, worker, 2 en parallèle) : `ffprobe`, puis décodage complet pour la durée réelle et la forme d'onde, puis une copie MP3 128 kbit/s de pré-écoute. Ce n'est pas la version de diffusion (04b). Un fichier refusé est effacé.
+- Volume : `originals/` et `previews/`, chemin réglé par `Audio:Path` (`/data/audio` par défaut), le même pour l'API et le worker.
 - L'original est conservé, jamais modifié. FFmpeg produit la version de diffusion.
 - Cible de volume réglable par station, -16 LUFS par défaut, crête -1 dBTP ⚠️ (à aligner avec AntennaLive et AzuraCast pour ne pas corriger deux fois).
 - Processus FFmpeg bridés : durée, mémoire, aucun protocole réseau, arguments en liste, jamais par un shell.

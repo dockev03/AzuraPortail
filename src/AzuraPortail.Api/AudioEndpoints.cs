@@ -1,0 +1,275 @@
+using AzuraPortail.Api.Accounts;
+using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Audio;
+using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Audio;
+using AzuraPortail.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
+
+namespace AzuraPortail.Api;
+
+public static class AudioEndpoints
+{
+    public const string ChunkHashHeader = "X-Chunk-SHA256";
+
+    private const int MaxListed = 200;
+
+    public sealed record StartRequest(Guid ShowId, string FileName, long Size, string Fingerprint);
+
+    public sealed record UploadView(Guid Id, long Size, long Received, int ChunkSize);
+
+    public sealed record SoundView(
+        Guid Id,
+        Guid? ShowId,
+        string Title,
+        string Owner,
+        string Status,
+        string? Rejection,
+        int? DurationMs,
+        DateTimeOffset CreatedAt,
+        byte[]? Peaks,
+        bool CanDelete);
+
+    public static void MapAudio(this IEndpointRouteBuilder routes)
+    {
+        MapUploads(routes.MapGroup("/api/uploads"));
+        MapSounds(routes.MapGroup("/api/sounds"));
+    }
+
+    private static void MapUploads(RouteGroupBuilder uploads)
+    {
+        uploads.MapPost("", async (
+            StartRequest request,
+            HttpContext context,
+            PortalDbContext db,
+            AudioUploads service,
+            CancellationToken cancellationToken) =>
+        {
+            var user = context.Features.GetRequiredFeature<SignedInUser>();
+            if (!user.Rights.CanSeeShow(request.ShowId)
+                || await db.Shows.AsNoTracking().SingleOrDefaultAsync(s => s.Id == request.ShowId, cancellationToken)
+                    is not { } show)
+            {
+                return NotFound();
+            }
+
+            if (!CanDeposit(user, show.Id))
+            {
+                return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
+            }
+
+            if (!show.IsActive)
+            {
+                return ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.ShowInactive);
+            }
+
+            var (error, upload) = await service.StartAsync(
+                show.StationId, user.UserId, show.Id, request.FileName, request.Size, request.Fingerprint,
+                cancellationToken);
+            return error is null ? Results.Ok(View(upload!)) : ToProblem(error.Value);
+        }).RequireActiveAccount();
+
+        uploads.MapGet("/{id:guid}", async (
+            Guid id, HttpContext context, PortalDbContext db, CancellationToken cancellationToken) =>
+            await OwnUploadAsync(id, context, db, cancellationToken) is { } upload
+                ? Results.Ok(View(upload))
+                : NotFound()).RequireActiveAccount();
+
+        // Le morceau est le corps de la requête, son empreinte dans un en-tête.
+        uploads.MapPut("/{id:guid}", async (
+            Guid id,
+            long offset,
+            HttpContext context,
+            PortalDbContext db,
+            AudioUploads service,
+            CancellationToken cancellationToken) =>
+        {
+            if (await OwnUploadAsync(id, context, db, cancellationToken) is not { } upload)
+            {
+                return NotFound();
+            }
+
+            if (await RequestBody.ReadAsync(context.Request, AudioRules.ChunkBytes, cancellationToken)
+                is not { } chunk)
+            {
+                return ToProblem(UploadError.TooLarge);
+            }
+
+            var (error, _) = await service.WriteAsync(
+                upload, offset, chunk, context.Request.Headers[ChunkHashHeader].ToString(), cancellationToken);
+            return error is null ? Results.Ok(View(upload)) : ToProblem(error.Value);
+        }).RequireActiveAccount();
+
+        uploads.MapPost("/{id:guid}/complete", async (
+            Guid id,
+            HttpContext context,
+            PortalDbContext db,
+            AudioUploads service,
+            CancellationToken cancellationToken) =>
+        {
+            if (await OwnUploadAsync(id, context, db, cancellationToken) is not { } upload)
+            {
+                return NotFound();
+            }
+
+            var (error, asset) = await service.CompleteAsync(upload, cancellationToken);
+            return error is null
+                ? Results.Json(new { id = asset!.Id }, statusCode: StatusCodes.Status201Created)
+                : ToProblem(error.Value);
+        }).RequireActiveAccount();
+
+        uploads.MapDelete("/{id:guid}", async (
+            Guid id,
+            HttpContext context,
+            PortalDbContext db,
+            AudioUploads service,
+            CancellationToken cancellationToken) =>
+        {
+            if (await OwnUploadAsync(id, context, db, cancellationToken) is not { } upload)
+            {
+                return NotFound();
+            }
+
+            await service.AbortAsync(upload, cancellationToken);
+            return Results.NoContent();
+        }).RequireActiveAccount();
+    }
+
+    private static void MapSounds(RouteGroupBuilder sounds)
+    {
+        sounds.MapGet("", async (HttpContext context, PortalDbContext db, CancellationToken cancellationToken) =>
+        {
+            var user = context.Features.GetRequiredFeature<SignedInUser>();
+            var shows = await db.Shows.IgnoreQueryFilters().Select(s => s.Id).ToListAsync(cancellationToken);
+            var others = shows.Where(id => CanSeeOthers(user, id)).ToList();
+            var own = shows.Where(id => CanDeposit(user, id)).ToList();
+            var assets = await db.AudioAssets.AsNoTracking()
+                .Where(a => a.ShowId != null
+                    && (others.Contains(a.ShowId.Value)
+                        || (a.OwnerId == user.UserId && own.Contains(a.ShowId.Value))))
+                .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                .Take(MaxListed)
+                .Select(a => new
+                {
+                    Asset = a,
+                    Peaks = a.Versions.OrderByDescending(v => v.Number).Select(v => v.Peaks).First(),
+                })
+                .ToListAsync(cancellationToken);
+
+            // Requête à part : ignorer les filtres vaut pour toute la requête, sons supprimés compris.
+            var ownerIds = assets.Select(x => x.Asset.OwnerId).Distinct().ToList();
+            var owners = await db.Users.IgnoreQueryFilters()
+                .Where(u => ownerIds.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken);
+            return assets.Select(x => new SoundView(
+                x.Asset.Id,
+                x.Asset.ShowId,
+                x.Asset.Title,
+                owners[x.Asset.OwnerId],
+                x.Asset.Status,
+                x.Asset.Rejection,
+                x.Asset.DurationMs,
+                x.Asset.CreatedAt,
+                x.Peaks,
+                CanDelete(user, x.Asset)));
+        }).RequireActiveAccount();
+
+        // Jamais d'adresse publique : chaque écoute passe par le contrôle des droits.
+        sounds.MapGet("/{id:guid}/preview", async (
+            Guid id,
+            HttpContext context,
+            PortalDbContext db,
+            AudioStorage storage,
+            CancellationToken cancellationToken) =>
+        {
+            if (await VisibleAsync(id, context, db, cancellationToken) is not { Status: AudioStatus.Ready } asset)
+            {
+                return NotFound();
+            }
+
+            var fileId = await db.AudioVersions.Where(v => v.AssetId == asset.Id)
+                .OrderByDescending(v => v.Number).Select(v => v.FileId).FirstAsync(cancellationToken);
+            var path = storage.PreviewPath(fileId);
+            if (!File.Exists(path))
+            {
+                return NotFound();
+            }
+
+            context.Response.Headers.CacheControl = "private, no-cache";
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(path, "audio/mpeg", enableRangeProcessing: true);
+        }).RequireActiveAccount();
+
+        sounds.MapDelete("/{id:guid}", async (
+            Guid id,
+            HttpContext context,
+            PortalDbContext db,
+            AudioUploads service,
+            CancellationToken cancellationToken) =>
+        {
+            if (await VisibleAsync(id, context, db, cancellationToken) is not { } asset)
+            {
+                return NotFound();
+            }
+
+            if (!CanDelete(context.Features.GetRequiredFeature<SignedInUser>(), asset))
+            {
+                return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
+            }
+
+            await service.DeleteAsync(asset, cancellationToken);
+            return Results.NoContent();
+        }).RequireActiveAccount();
+    }
+
+    private static bool CanDeposit(SignedInUser user, Guid showId) =>
+        user.Rights.Allows(PortalAction.SubmitSegments, AccessLevel.Write, showId);
+
+    private static bool CanSeeOthers(SignedInUser user, Guid showId) =>
+        user.Rights.Allows(PortalAction.ViewOthersSegments, AccessLevel.Write, showId);
+
+    private static bool CanDelete(SignedInUser user, AudioAsset asset) =>
+        asset.ShowId is { } showId
+        && ((asset.OwnerId == user.UserId && CanDeposit(user, showId))
+            || user.Rights.Allows(PortalAction.ApproveSegments, AccessLevel.Write, showId));
+
+    private static async Task<AudioAsset?> VisibleAsync(
+        Guid id, HttpContext context, PortalDbContext db, CancellationToken cancellationToken)
+    {
+        var user = context.Features.GetRequiredFeature<SignedInUser>();
+        var asset = await db.AudioAssets.SingleOrDefaultAsync(a => a.Id == id, cancellationToken);
+        return asset?.ShowId is { } showId
+            && (CanSeeOthers(user, showId) || (asset.OwnerId == user.UserId && CanDeposit(user, showId)))
+                ? asset
+                : null;
+    }
+
+    /// <summary>L'envoi d'un autre, ou d'une émission perdue depuis : comme s'il n'existait pas.</summary>
+    private static async Task<AudioUpload?> OwnUploadAsync(
+        Guid id, HttpContext context, PortalDbContext db, CancellationToken cancellationToken)
+    {
+        var user = context.Features.GetRequiredFeature<SignedInUser>();
+        var upload = await db.AudioUploads.SingleOrDefaultAsync(
+            u => u.Id == id && u.OwnerId == user.UserId, cancellationToken);
+        return upload is not null && CanDeposit(user, upload.ShowId)
+            && await db.Shows.AnyAsync(s => s.Id == upload.ShowId && s.IsActive, cancellationToken)
+                ? upload
+                : null;
+    }
+
+    private static UploadView View(AudioUpload upload) =>
+        new(upload.Id, upload.SizeBytes, upload.ReceivedBytes, AudioRules.ChunkBytes);
+
+    private static IResult ToProblem(UploadError error) => error switch
+    {
+        UploadError.TooLarge => ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.AudioTooLarge),
+        UploadError.StorageFull => ApiErrors.Problem(StatusCodes.Status507InsufficientStorage, ApiErrors.StorageFull),
+        UploadError.OffsetMismatch => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.UploadOffset),
+        UploadError.ChunkCorrupted => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.UploadCorrupted),
+        UploadError.Incomplete => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.UploadIncomplete),
+        _ => ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest),
+    };
+
+    private static IResult NotFound() => ApiErrors.Problem(StatusCodes.Status404NotFound, ApiErrors.NotFound);
+}

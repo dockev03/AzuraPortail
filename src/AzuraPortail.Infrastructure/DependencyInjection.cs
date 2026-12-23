@@ -1,4 +1,5 @@
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Branding;
@@ -10,6 +11,7 @@ using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
 using AzuraPortail.Infrastructure.Security;
+using AzuraPortail.Infrastructure.Shows;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,7 +60,28 @@ public static class DependencyInjection
         services.AddMail();
         services.AddAzuraCast();
         services.AddPlayout();
+        services.AddAudio();
+        services.AddScoped<ShowSheets>();
         return services;
+    }
+
+    private static void AddAudio(this IServiceCollection services)
+    {
+        services.AddOptions<AudioOptions>().Configure<IConfiguration>((options, configuration) =>
+        {
+            var section = configuration.GetSection(AudioOptions.Section);
+            options.Path = section[nameof(AudioOptions.Path)] ?? options.Path;
+            options.FFmpeg = section[nameof(AudioOptions.FFmpeg)] ?? options.FFmpeg;
+            options.FFprobe = section[nameof(AudioOptions.FFprobe)] ?? options.FFprobe;
+        });
+        services.TryAddSingleton<AudioStorage>();
+        services.AddSingleton<AudioProbe>();
+        services.AddSingleton<AudioSlots>();
+        services.AddScoped<AudioUploads>();
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.DiskAlmostFull));
+        services.AddJobHandler<AnalyzeAudio>(AnalyzeAudio.Type);
+        services.AddJobHandler<AudioMaintenance>(AudioMaintenance.Type);
+        services.AddSingleton(PeriodicJob.Daily(AudioMaintenance.Type, AudioMaintenance.Time));
     }
 
     private static void AddPlayout(this IServiceCollection services)

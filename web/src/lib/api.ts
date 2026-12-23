@@ -27,8 +27,13 @@ export class ApiError extends Error {
 let csrfToken: string | undefined;
 
 /** Un `Blob` part tel quel, tout le reste en JSON. */
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = {};
+export async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  extra: Record<string, string> = {}
+): Promise<T> {
+  const headers: Record<string, string> = { ...extra };
   const file = body instanceof Blob;
   if (body !== undefined) {
     headers['Content-Type'] = file ? body.type || 'application/octet-stream' : 'application/json';
@@ -187,16 +192,63 @@ export const closeSessions = (id: string) => request<void>('DELETE', `/api/users
 
 export const resetOtp = (id: string) => request<void>('DELETE', `/api/users/${id}/otp`);
 
+/** `segment` : chronique. */
+export type ShowKind = 'program' | 'segment';
+
+export type MemberRole = 'host' | 'contributor';
+
+export interface Member {
+  userId: string;
+  role: MemberRole;
+  name?: string;
+}
+
 export interface Show {
   id: string;
   name: string;
-  color: string | null;
+  kind: ShowKind;
+  isActive: boolean;
+  image: string | null;
+  members: Member[];
+  canDeposit: boolean;
 }
 
 export const shows = () => request<Show[]>('GET', '/api/shows');
 
-export const saveShow = (id: string | null, name: string, color: string | null) =>
-  request<Show>(id ? 'PUT' : 'POST', id ? `/api/shows/${id}` : '/api/shows', { name, color });
+export type ShowSheet = Pick<Show, 'name' | 'kind' | 'isActive'>;
+
+export const createShow = (sheet: ShowSheet) => request<Show>('POST', '/api/shows', sheet);
+
+export const updateShow = (id: string, sheet: ShowSheet) =>
+  request<void>('PUT', `/api/shows/${id}`, sheet);
+
+export const setMembers = (id: string, members: Member[]) =>
+  request<void>('PUT', `/api/shows/${id}/members`, {
+    members: members.map(({ userId, role }) => ({ userId, role }))
+  });
+
+export const setShowImage = (id: string, file: Blob) =>
+  request<void>('PUT', `/api/shows/${id}/image`, file);
+
+export const removeShowImage = (id: string) => request<void>('DELETE', `/api/shows/${id}/image`);
+
+export interface Sound {
+  id: string;
+  showId: string | null;
+  title: string;
+  owner: string;
+  status: 'processing' | 'ready' | 'rejected';
+  rejection: 'not_audio' | 'too_long' | 'analysis_failed' | null;
+  durationMs: number | null;
+  createdAt: string;
+  /** Crêtes de 0 à 255, en base64. */
+  peaks: string | null;
+  canDelete: boolean;
+}
+
+export const sounds = () => request<Sound[]>('GET', '/api/sounds');
+
+export const deleteSound = (id: string) => request<void>('DELETE', `/api/sounds/${id}`);
 
 export interface Notification {
   id: string;

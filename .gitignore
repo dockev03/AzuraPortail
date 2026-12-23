@@ -486,6 +486,9 @@ node_modules/
 web/build/
 web/.svelte-kit/
 
+# sons de développement
+.data/
+
 # secrets
 .env
 *.env

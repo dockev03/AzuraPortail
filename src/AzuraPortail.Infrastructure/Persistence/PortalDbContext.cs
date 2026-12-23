@@ -2,6 +2,7 @@ using System.Text.Json;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
+using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Notifications;
@@ -24,6 +25,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<Job> Jobs => Set<Job>();
 
     public DbSet<Show> Shows => Set<Show>();
+
+    public DbSet<ShowImage> ShowImages => Set<ShowImage>();
+
+    public DbSet<AudioAsset> AudioAssets => Set<AudioAsset>();
+
+    public DbSet<AudioVersion> AudioVersions => Set<AudioVersion>();
+
+    public DbSet<AudioUpload> AudioUploads => Set<AudioUpload>();
 
     public DbSet<AppUser> Users => Set<AppUser>();
 
@@ -111,13 +120,15 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
         modelBuilder.Entity<Show>(show =>
         {
-            show.ToTable("show");
+            show.ToTable("show", table => table.HasCheckConstraint("ck_show_kind", "kind IN ('program', 'segment')"));
             show.Property(s => s.Name).HasMaxLength(200);
-            show.Property(s => s.Color).HasMaxLength(7);
+            show.Property(s => s.Kind).HasMaxLength(16).HasDefaultValue(ShowKind.Program);
+            show.Property(s => s.IsActive).HasDefaultValue(true).HasSentinel(true);
             show.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
             show.HasQueryFilter(s => s.DeletedAt == null);
         });
 
+        ConfigureAudio(modelBuilder);
         ConfigureAccounts(modelBuilder);
         ConfigureOtp(modelBuilder);
         ConfigureNotifications(modelBuilder);
@@ -304,6 +315,63 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         });
     }
 
+    private static void ConfigureAudio(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ShowImage>(image =>
+        {
+            image.ToTable("show_image");
+            image.Property(i => i.ContentType).HasMaxLength(32);
+            image.Property(i => i.Hash).HasMaxLength(64);
+            image.HasOne<Station>().WithMany().HasForeignKey(i => i.StationId).OnDelete(DeleteBehavior.Restrict);
+            image.HasOne<Show>().WithOne().HasForeignKey<ShowImage>(i => i.ShowId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AudioAsset>(asset =>
+        {
+            asset.ToTable("audio_asset", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_audio_asset_kind", "kind IN ('segment', 'spot', 'jingle', 'music', 'fallback')");
+                table.HasCheckConstraint("ck_audio_asset_status", "status IN ('processing', 'ready', 'rejected')");
+            });
+            asset.Property(a => a.Kind).HasMaxLength(16);
+            asset.Property(a => a.Title).HasMaxLength(AudioRules.MaxTitleLength);
+            asset.Property(a => a.Status).HasMaxLength(16);
+            asset.Property(a => a.Rejection).HasMaxLength(32);
+            asset.Property(a => a.Sha256).HasMaxLength(64);
+            asset.Property(a => a.AzuracastMediaId).HasMaxLength(64);
+            asset.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId).OnDelete(DeleteBehavior.Restrict);
+            asset.HasOne<AppUser>().WithMany().HasForeignKey(a => a.OwnerId).OnDelete(DeleteBehavior.Restrict);
+            asset.HasOne<Show>().WithMany().HasForeignKey(a => a.ShowId).OnDelete(DeleteBehavior.Restrict);
+            asset.HasMany(a => a.Versions).WithOne().HasForeignKey(v => v.AssetId).OnDelete(DeleteBehavior.Cascade);
+            asset.HasIndex(a => new { a.StationId, a.CreatedAt });
+            asset.HasQueryFilter(a => a.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<AudioVersion>(version =>
+        {
+            version.ToTable("audio_version", table => table.HasCheckConstraint(
+                "ck_audio_version_origin", "origin IN ('upload', 'recording', 'edit', 'montage')"));
+            version.Property(v => v.Origin).HasMaxLength(16);
+            version.Property(v => v.OriginalName).HasMaxLength(AudioRules.MaxFileNameLength);
+            version.Property(v => v.Format).HasMaxLength(16);
+            version.Property(v => v.Sha256).HasMaxLength(64);
+            version.Property(v => v.Edits).HasColumnType("jsonb");
+            version.HasIndex(v => new { v.AssetId, v.Number }).IsUnique();
+        });
+
+        modelBuilder.Entity<AudioUpload>(upload =>
+        {
+            upload.ToTable("audio_upload");
+            upload.Property(u => u.FileName).HasMaxLength(AudioRules.MaxFileNameLength);
+            upload.Property(u => u.Fingerprint).HasMaxLength(64);
+            upload.HasOne<Station>().WithMany().HasForeignKey(u => u.StationId).OnDelete(DeleteBehavior.Restrict);
+            upload.HasOne<AppUser>().WithMany().HasForeignKey(u => u.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            upload.HasOne<Show>().WithMany().HasForeignKey(u => u.ShowId).OnDelete(DeleteBehavior.Cascade);
+            upload.HasIndex(u => new { u.OwnerId, u.ShowId, u.Fingerprint });
+        });
+    }
+
     private static void ConfigurePlayout(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<PlayoutItem>(item =>
@@ -343,6 +411,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             media.Property(m => m.Artist).HasMaxLength(PlayoutRules.MaxTitleLength);
             media.Property(m => m.Status).HasMaxLength(16);
             media.HasIndex(m => new { m.ItemId, m.Position }).IsUnique();
+            media.HasOne<AudioVersion>().WithMany().HasForeignKey(m => m.AudioVersionId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PlayoutState>(state =>

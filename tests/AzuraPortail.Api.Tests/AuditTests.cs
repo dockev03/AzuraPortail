@@ -31,7 +31,7 @@ public sealed class AuditTests
         await admin.DeleteAsync($"/api/users/{userId}/sessions");
         await admin.DeleteAsync($"/api/users/{userId}");
         await admin.PostAsync("/api/shows", new { name = "Nocturne" });
-        await admin.PutAsync($"/api/shows/{show}", new { name = "Le 7-9", color = "#FF8F00" });
+        await admin.PutAsync($"/api/shows/{show}", new { name = "Le 7-9", kind = "segment" });
 
         var entries = await EntriesAsync(admin);
         var mine = entries.Where(e => e.GetProperty("actorId").ValueKind != JsonValueKind.Null

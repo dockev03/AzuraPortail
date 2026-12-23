@@ -55,6 +55,8 @@ public static class AuditActions
     public const string StationLogoRemoved = "station.logo_removed";
     public const string ShowCreated = "show.created";
     public const string ShowUpdated = "show.updated";
+    public const string AudioUploaded = "audio.uploaded";
+    public const string AudioDeleted = "audio.deleted";
     public const string DeviceCreated = "device.created";
     public const string DevicePaired = "device.paired";
     public const string DeviceRevoked = "device.revoked";
@@ -65,6 +67,6 @@ public static class AuditActions
         AccountSessionsRevoked, AccountPasswordSet, OtpEnabled, OtpDisabled, OtpReset,
         RecoveryCodesRenewed, RecoveryCodeUsed, FirstAdminLink, StationCreated, ShowCreated, ShowUpdated,
         StationUpdated, StationThemeChanged, StationLogoChanged, StationLogoRemoved,
-        DeviceCreated, DevicePaired, DeviceRevoked,
+        DeviceCreated, DevicePaired, DeviceRevoked, AudioUploaded, AudioDeleted,
     ];
 }

@@ -6,6 +6,7 @@
 | AutoDJ | Moteur d'AzuraCast qui choisit les titres en H24 |
 | Backtiming | Calcul à rebours pour finir à l'heure |
 | Bed | Fond musical sous la voix |
+| Chronique | Rendez-vous court et récurrent (flash info, météo...), une émission en plus bref |
 | Conducteur | Déroulé ordonné d'une émission |
 | Écran publicitaire | Suite de spots entre deux jingles |
 | H24 | Diffusion automatique hors direct |

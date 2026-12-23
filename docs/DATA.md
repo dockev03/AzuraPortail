@@ -13,7 +13,8 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 | `user_otp`, `recovery_code` | secret TOTP chiffré, secret proposé pas encore confirmé, date d'activation, dernier pas utilisé, échecs et fin de blocage ; codes de secours hachés, effacés dès qu'ils servent |
 | `trusted_device` | appareil de confiance : empreinte, nom du navigateur, expiration. Effacé à la révocation |
 | `role_grant` | utilisateur, rôle, `show_id` facultatif (nul = toute la station, toujours nul pour un admin). Effacé pour de bon au retrait, l'historique va dans `audit_log` |
-| `show` | émission : nom, couleur. À venir en 04c : description, `review_mode` (`direct`, `review`) |
+| `show` | émission ou chronique (`kind` : `program`, `segment`), nom, active ou non. Pas de couleur (ADR-28). Ses animateurs et chroniqueurs sont les rôles `host` et `contributor` limités à elle. À venir en 04c : description, `review_mode` (`direct`, `review`) |
+| `show_image` | image d'une fiche : octets réencodés en WebP (512 px au plus), type, empreinte. Remplacée ou effacée pour de bon |
 | `show_member_policy` | exception de validation par personne et par émission |
 | `audit_log` | quand, qui (identifiant et nom du moment, vides pour le serveur), action, objet, avant / après en `jsonb`. Ajout seulement : ni corbeille ni `updated_at`, un déclencheur refuse la modification, et l'effacement avant 12 mois |
 | `notification` | destinataire, type, valeurs du texte (`jsonb`), lue le, e-mail mis en file le (vide : attend le résumé) |
@@ -26,9 +27,10 @@ Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à 
 ## Sons et chroniques
 | Table | Champs clés |
 |---|---|
-| `audio_asset` | propriétaire, type (`segment`, `spot`, `jingle`, `music`, `fallback`), état, durée, LUFS, crête, `sha256`, `azuracast_media_id` |
-| `audio_version` | asset, n°, fichier, origine (`upload`, `recording`, `edit`, `montage`), points de coupe et fondus |
-| `segment` | chronique : émission, auteur, titre, texte de lancement, version retenue, statut, `valid_from` / `valid_to` |
+| `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), durée, `sha256`, LUFS et crête (04b), `azuracast_media_id` |
+| `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`), points de coupe et fondus |
+| `audio_upload` | envoi en cours : propriétaire, émission, nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
+| `segment` | un passage de chronique, à partir de 04c : émission, auteur, titre, texte de lancement, version retenue, statut, `valid_from` / `valid_to` |
 | `segment_comment` | commentaire horodaté dans le son |
 | `montage_task` | brut, consignes, monteur, échéance, rendu |
 
@@ -49,7 +51,7 @@ Statuts d'une chronique : `draft` → `processing` → `submitted` → `approved
 | Table | Champs clés |
 |---|---|
 | `playout_item` | source (`segment`, `ad_break`, `clock`, `fallback`), libellé, `due_at` UTC, `mode` (`soft`, `strict`), `window_end`, priorité (déduite), révision du premier envoi, statut, `issue` (refus d'AzuraCast), `interrupted`, `studio_started_at` (pris par le studio), `settled_at` |
-| `playout_item_media` | ordre, `media_ref` (`unique_id` AzuraCast), titre, artiste, durée ; après jugement : statut (`aired`, `partial`, `missed`) et durée prouvée. Le lien vers `audio_asset` viendra en 04a |
+| `playout_item_media` | ordre, `media_ref` (`unique_id` AzuraCast), titre, artiste, durée, `audio_version_id` facultatif (le fichier exact du portail, rempli à partir de 04c) ; après jugement : statut (`aired`, `partial`, `missed`) et durée prouvée |
 | `playout_state` | envoi du plan : dernière révision utilisée, changement en attente, dernier envoi réussi. Une ligne par station, qui sert de verrou au plan |
 | `play` | **journal unique** : `event_id` unique par station (`h24:{historyId}` pour AzuraCast, UUID pour le studio), `started_at`, `ended_at`, origine (`h24`, `studio`), `media_ref` (`unique_id` AzuraCast), `plan_item_id` et `media_position` (nuls pour un titre de l'AutoDJ), titre, artiste, auditeurs, direct. « Complet ou coupé » est jugé sur `playout_item_media` |
 | `play_cursor` | position de lecture d'une source (`azuracast`) : curseur, dernier contact réussi. Une ligne par station et par source |

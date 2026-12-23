@@ -39,6 +39,9 @@ public sealed class RouteAccessTests
             { "DELETE", $"/api/users/{id}/otp" },
             { "POST", "/api/shows" },
             { "PUT", $"/api/shows/{id}" },
+            { "PUT", $"/api/shows/{id}/members" },
+            { "PUT", $"/api/shows/{id}/image" },
+            { "DELETE", $"/api/shows/{id}/image" },
             { "GET", "/api/audit" },
             { "GET", "/api/audit/actions" },
             { "GET", "/api/audit/export" },
@@ -157,12 +160,19 @@ public sealed class RouteAccessTests
         var (admin, _) = await host.AdminAsync();
 
         Assert.Equal(HttpStatusCode.Created,
-            (await admin.PostAsync("/api/shows", new { name = "Matinale", color = "#FF8F00" })).StatusCode);
+            (await admin.PostAsync("/api/shows", new { name = "Météo", kind = "segment" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PostAsync("/api/shows", new { name = "Matinale", color = "red" })).StatusCode);
-        var show = Assert.Single((await admin.JsonAsync("/api/shows")).EnumerateArray()).GetProperty("id").GetGuid();
-        Assert.Equal(HttpStatusCode.OK,
-            (await admin.PutAsync($"/api/shows/{show}", new { name = "Le 7-9", color = (string?)null })).StatusCode);
-        Assert.Equal("Le 7-9", (await admin.JsonAsync($"/api/shows/{show}")).GetProperty("name").GetString());
+            (await admin.PostAsync("/api/shows", new { name = "Météo", kind = "jingle" })).StatusCode);
+        var show = Assert.Single((await admin.JsonAsync("/api/shows")).EnumerateArray());
+        Assert.Equal("segment", show.GetProperty("kind").GetString());
+        Assert.True(show.GetProperty("isActive").GetBoolean());
+        var id = show.GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await admin.PutAsync($"/api/shows/{id}", new { name = "Flash info", kind = "segment", isActive = false }))
+                .StatusCode);
+        var updated = await admin.JsonAsync($"/api/shows/{id}");
+        Assert.Equal("Flash info", updated.GetProperty("name").GetString());
+        Assert.False(updated.GetProperty("isActive").GetBoolean());
     }
 }

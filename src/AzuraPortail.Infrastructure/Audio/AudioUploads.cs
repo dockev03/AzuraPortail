@@ -1,0 +1,199 @@
+using System.Security.Cryptography;
+using AzuraPortail.Core.Audio;
+using AzuraPortail.Core.Audit;
+using AzuraPortail.Infrastructure.Audit;
+using AzuraPortail.Infrastructure.Jobs;
+using AzuraPortail.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace AzuraPortail.Infrastructure.Audio;
+
+public enum UploadError
+{
+    Invalid,
+    TooLarge,
+    StorageFull,
+
+    /// <summary>Le morceau ne commence pas là où l'envoi s'est arrêté.</summary>
+    OffsetMismatch,
+
+    /// <summary>Morceau abîmé en route : à renvoyer.</summary>
+    ChunkCorrupted,
+
+    Incomplete,
+}
+
+/// <summary>Envoi par morceaux avec reprise. Les droits de l'appelant sont contrôlés par la route.</summary>
+public sealed class AudioUploads(
+    PortalDbContext db,
+    AudioStorage storage,
+    AuditLog audit,
+    JobQueue queue,
+    TimeProvider timeProvider)
+{
+    /// <summary>Reprend l'envoi du même fichier s'il existe, sinon en ouvre un.</summary>
+    public async Task<(UploadError? Error, AudioUpload? Upload)> StartAsync(
+        Guid stationId,
+        Guid ownerId,
+        Guid showId,
+        string fileName,
+        long size,
+        string fingerprint,
+        CancellationToken cancellationToken)
+    {
+        if (fileName.Trim().Length is 0 or > AudioRules.MaxFileNameLength || fileName.Any(char.IsControl)
+            || size <= 0 || !IsSha256(fingerprint))
+        {
+            return (UploadError.Invalid, null);
+        }
+
+        if (size > AudioRules.MaxSizeBytes)
+        {
+            return (UploadError.TooLarge, null);
+        }
+
+        fingerprint = fingerprint.ToLowerInvariant();
+        var existing = await db.AudioUploads.FirstOrDefaultAsync(
+            u => u.OwnerId == ownerId && u.ShowId == showId && u.Fingerprint == fingerprint && u.SizeBytes == size,
+            cancellationToken);
+        if (existing is not null)
+        {
+            existing.FileName = fileName;
+            await db.SaveChangesAsync(cancellationToken);
+            return (null, existing);
+        }
+
+        // Sans quota par personne, c'est la place libre qui protège le serveur.
+        if (storage.Space().Free - size < AudioRules.ReservedDiskBytes)
+        {
+            return (UploadError.StorageFull, null);
+        }
+
+        var upload = new AudioUpload
+        {
+            StationId = stationId,
+            OwnerId = ownerId,
+            ShowId = showId,
+            FileName = fileName,
+            SizeBytes = size,
+            Fingerprint = fingerprint,
+        };
+        db.AudioUploads.Add(upload);
+        await db.SaveChangesAsync(cancellationToken);
+        return (null, upload);
+    }
+
+    public async Task<(UploadError? Error, long Received)> WriteAsync(
+        AudioUpload upload,
+        long offset,
+        ReadOnlyMemory<byte> chunk,
+        string hash,
+        CancellationToken cancellationToken)
+    {
+        if (offset != upload.ReceivedBytes)
+        {
+            return (UploadError.OffsetMismatch, upload.ReceivedBytes);
+        }
+
+        if (chunk.Length == 0 || offset + chunk.Length > upload.SizeBytes)
+        {
+            return (UploadError.Invalid, upload.ReceivedBytes);
+        }
+
+        if (!Convert.ToHexStringLower(SHA256.HashData(chunk.Span))
+            .Equals(hash, StringComparison.OrdinalIgnoreCase))
+        {
+            return (UploadError.ChunkCorrupted, upload.ReceivedBytes);
+        }
+
+        try
+        {
+            // Accès exclusif : deux envois du même morceau ne s'entremêlent pas.
+            await using var file = new FileStream(
+                storage.OriginalPath(upload.Id), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+            if (file.Length < offset)
+            {
+                // Fichier perdu : l'envoi repart de ce qui est vraiment là.
+                upload.ReceivedBytes = file.Length;
+                await db.SaveChangesAsync(cancellationToken);
+                return (UploadError.OffsetMismatch, upload.ReceivedBytes);
+            }
+
+            file.SetLength(offset);
+            file.Position = offset;
+            await file.WriteAsync(chunk, cancellationToken);
+            await file.FlushAsync(cancellationToken);
+            upload.ReceivedBytes = offset + chunk.Length;
+            await db.SaveChangesAsync(cancellationToken);
+            return (null, upload.ReceivedBytes);
+        }
+        catch (IOException)
+        {
+            return (UploadError.OffsetMismatch, upload.ReceivedBytes);
+        }
+    }
+
+    /// <summary>Crée le son et sa première version, puis demande l'analyse.</summary>
+    public async Task<(UploadError? Error, AudioAsset? Asset)> CompleteAsync(
+        AudioUpload upload, CancellationToken cancellationToken)
+    {
+        if (upload.ReceivedBytes != upload.SizeBytes)
+        {
+            return (UploadError.Incomplete, null);
+        }
+
+        var asset = new AudioAsset
+        {
+            StationId = upload.StationId,
+            OwnerId = upload.OwnerId,
+            ShowId = upload.ShowId,
+            Kind = AudioKind.Segment,
+            Title = AudioRules.TitleFrom(upload.FileName),
+        };
+
+        // Le fichier garde son nom : aucun déplacement qui pourrait échouer à moitié.
+        var version = new AudioVersion
+        {
+            AssetId = asset.Id,
+            Number = 1,
+            Origin = AudioOrigin.Upload,
+            FileId = upload.Id,
+            OriginalName = upload.FileName,
+            SizeBytes = upload.SizeBytes,
+        };
+        asset.Versions.Add(version);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        db.AudioAssets.Add(asset);
+        db.AudioUploads.Remove(upload);
+        audit.Add(asset.StationId, AuditActions.AudioUploaded, "audio", asset.Id, asset.Title,
+            after: new { asset.ShowId, version.OriginalName, version.SizeBytes });
+        await db.SaveChangesAsync(cancellationToken);
+        await queue.EnqueueAsync(
+            AnalyzeAudio.Type,
+            new AnalyzeAudioPayload(version.Id),
+            asset.StationId,
+            dedupKey: $"{AnalyzeAudio.Type}:{version.Id}",
+            cancellationToken: cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return (null, asset);
+    }
+
+    public async Task AbortAsync(AudioUpload upload, CancellationToken cancellationToken)
+    {
+        db.AudioUploads.Remove(upload);
+        await db.SaveChangesAsync(cancellationToken);
+        storage.Delete(upload.Id);
+    }
+
+    /// <summary>Corbeille : les fichiers restent, un passage passé peut y renvoyer.</summary>
+    public async Task DeleteAsync(AudioAsset asset, CancellationToken cancellationToken)
+    {
+        asset.DeletedAt = timeProvider.GetUtcNow();
+        audit.Add(asset.StationId, AuditActions.AudioDeleted, "audio", asset.Id, asset.Title,
+            before: new { asset.ShowId, asset.Status });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static bool IsSha256(string value) => value.Length == 64 && value.All(char.IsAsciiHexDigit);
+}

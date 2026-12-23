@@ -133,6 +133,60 @@ public sealed class AccountService(
             cancellationToken);
     }
 
+    /// <summary>
+    /// Animateurs et chroniqueurs d'une émission : ce sont leurs rôles limités à elle. Les autres rôles et
+    /// les rôles donnés pour toute la station ne bougent pas.
+    /// </summary>
+    public async Task<AccountError?> SetShowMembersAsync(
+        Guid showId,
+        IReadOnlyCollection<(Guid UserId, Role Role)> members,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await LockAsync(cancellationToken);
+        if (!await db.Shows.AnyAsync(s => s.Id == showId, cancellationToken))
+        {
+            return AccountError.NotFound;
+        }
+
+        if (members.Any(m => m.Role is not (Role.Host or Role.Contributor)))
+        {
+            return AccountError.InvalidRoles;
+        }
+
+        var wanted = members.Select(m => m.UserId).Distinct().ToList();
+        var users = await db.Users.Include(u => u.Grants)
+            .Where(u => wanted.Contains(u.Id)
+                || u.Grants.Any(g => g.ShowId == showId && (g.Role == Role.Host || g.Role == Role.Contributor)))
+            .ToListAsync(cancellationToken);
+        if (wanted.Except(users.Select(u => u.Id)).Any())
+        {
+            return AccountError.NotFound;
+        }
+
+        foreach (var user in users)
+        {
+            var before = await SnapshotAsync(user, cancellationToken);
+            var roles = members.Where(m => m.UserId == user.Id).Select(m => m.Role).ToHashSet();
+            user.Grants.RemoveAll(g => g.ShowId == showId && g.Role is Role.Host or Role.Contributor
+                && !roles.Contains(g.Role));
+            var missing = roles
+                .Where(role => !user.Grants.Any(g => g.ShowId == showId && g.Role == role))
+                .Select(role => ToEntity(user, new Grant(role, showId)))
+                .ToList();
+            user.Grants.AddRange(missing);
+            db.RoleGrants.AddRange(missing);
+            var after = await SnapshotAsync(user, cancellationToken);
+            if (!before.Matches(after))
+            {
+                Log(AuditActions.AccountRolesChanged, user, before, after);
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return null;
+    }
+
     public Task<AccountError?> DeleteAsync(Guid userId, CancellationToken cancellationToken) =>
         ChangeAsync(
             userId,
