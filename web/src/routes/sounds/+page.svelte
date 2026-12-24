@@ -60,7 +60,7 @@
     while ((item = queue.find((candidate) => !candidate.error))) {
       const current = item;
       try {
-        await uploadSound(current.showId, current.file, {
+        await uploadSound({ showId: current.showId }, current.file, {
           progress: (ratio) => (current.percent = Math.floor(ratio * 100))
         });
         queue.splice(queue.indexOf(current), 1);

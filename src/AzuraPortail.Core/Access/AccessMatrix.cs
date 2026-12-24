@@ -13,6 +13,7 @@ public enum PortalAction
     ListenArchive,
     ModerateMessages,
     ManageSettings,
+    ApproveCampaigns,
 }
 
 public enum AccessLevel
@@ -73,6 +74,8 @@ public static class AccessMatrix
 
         (PortalAction.Campaigns, Role.StationManager) => _read,
         (PortalAction.Campaigns, Role.Sales) => _yes,
+
+        (PortalAction.ApproveCampaigns, Role.StationManager) => _yes,
 
         (PortalAction.ListenArchive, Role.Contributor) => new(AccessLevel.Write, AccessCondition.OwnAiring),
         (PortalAction.ListenArchive, Role.Host) => _ownShows,

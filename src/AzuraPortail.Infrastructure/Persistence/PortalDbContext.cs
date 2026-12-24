@@ -2,6 +2,7 @@ using System.Text.Json;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
+using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Devices;
@@ -93,6 +94,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<AirEvent> AirEvents => Set<AirEvent>();
 
+    public DbSet<Advertiser> Advertisers => Set<Advertiser>();
+
+    public DbSet<Campaign> Campaigns => Set<Campaign>();
+
+    public DbSet<CampaignWindow> CampaignWindows => Set<CampaignWindow>();
+
+    public DbSet<Spot> Spots => Set<Spot>();
+
     /// <summary>La station de l'installation (ADR-9), ou null avant sa création.</summary>
     public Task<Guid?> FirstStationIdAsync(CancellationToken cancellationToken) =>
         Stations.OrderBy(s => s.CreatedAt).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(cancellationToken);
@@ -132,6 +141,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         });
 
         ConfigureStationAssets(modelBuilder);
+        ConfigureAds(modelBuilder);
 
         modelBuilder.Entity<Job>(job =>
         {
@@ -406,7 +416,57 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             upload.HasOne<Station>().WithMany().HasForeignKey(u => u.StationId).OnDelete(DeleteBehavior.Restrict);
             upload.HasOne<AppUser>().WithMany().HasForeignKey(u => u.OwnerId).OnDelete(DeleteBehavior.Cascade);
             upload.HasOne<Show>().WithMany().HasForeignKey(u => u.ShowId).OnDelete(DeleteBehavior.Cascade);
+            upload.HasOne<Campaign>().WithMany().HasForeignKey(u => u.CampaignId).OnDelete(DeleteBehavior.Cascade);
             upload.HasIndex(u => new { u.OwnerId, u.ShowId, u.Fingerprint });
+            upload.ToTable(table => table.HasCheckConstraint(
+                "ck_audio_upload_target", "(show_id IS NULL) <> (campaign_id IS NULL)"));
+        });
+    }
+
+    private static void ConfigureAds(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Advertiser>(advertiser =>
+        {
+            advertiser.ToTable("advertiser");
+            advertiser.Property(a => a.Name).HasMaxLength(CampaignRules.MaxNameLength);
+            advertiser.Property(a => a.Sector).HasMaxLength(16);
+            advertiser.Property(a => a.Contact).HasMaxLength(CampaignRules.MaxContactLength);
+            advertiser.Property(a => a.ExternalRef).HasMaxLength(CampaignRules.MaxExternalRefLength);
+            advertiser.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId).OnDelete(DeleteBehavior.Restrict);
+            advertiser.HasIndex(a => new { a.StationId, a.Name });
+            advertiser.HasQueryFilter(a => a.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<Campaign>(campaign =>
+        {
+            campaign.ToTable("campaign", table => table.HasCheckConstraint(
+                "ck_campaign_status", "status IN ('draft', 'approved', 'paused', 'cancelled')"));
+            campaign.Property(c => c.Name).HasMaxLength(CampaignRules.MaxNameLength);
+            campaign.Property(c => c.ExternalRef).HasMaxLength(CampaignRules.MaxExternalRefLength);
+            campaign.Property(c => c.Status).HasMaxLength(16);
+            campaign.Property(c => c.Revision).IsConcurrencyToken();
+            campaign.HasOne<Station>().WithMany().HasForeignKey(c => c.StationId).OnDelete(DeleteBehavior.Restrict);
+            campaign.HasOne<Advertiser>().WithMany().HasForeignKey(c => c.AdvertiserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            campaign.HasMany(c => c.Windows).WithOne().HasForeignKey(w => w.CampaignId)
+                .OnDelete(DeleteBehavior.Cascade);
+            campaign.HasIndex(c => new { c.StationId, c.EndDate });
+            campaign.HasQueryFilter(c => c.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<CampaignWindow>(window => window.ToTable("campaign_window"));
+
+        modelBuilder.Entity<Spot>(spot =>
+        {
+            spot.ToTable("spot", table => table.HasCheckConstraint(
+                "ck_spot_status", "status IN ('pending', 'approved', 'rejected')"));
+            spot.Property(s => s.Status).HasMaxLength(16);
+            spot.Property(s => s.RejectionReason).HasMaxLength(CampaignRules.MaxReasonLength);
+            spot.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            spot.HasOne<Campaign>().WithMany().HasForeignKey(s => s.CampaignId).OnDelete(DeleteBehavior.Cascade);
+            spot.HasOne<AudioAsset>().WithMany().HasForeignKey(s => s.AudioAssetId).OnDelete(DeleteBehavior.Restrict);
+            spot.HasIndex(s => s.CampaignId);
+            spot.HasQueryFilter(s => s.DeletedAt == null);
         });
     }
 

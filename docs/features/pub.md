@@ -2,11 +2,11 @@
 
 La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
 
-- **PUB-01** (Cx 3) **Annonceurs et campagnes** : période, nombre de passages, jours, tranches, priorité, `external_ref`. Avancement prévu / diffusé / manqué.
-  - ✅ Avertissement dès la saisie si le nombre de passages ne tient pas dans les écrans disponibles.
+- **PUB-01** (Cx 3) **Annonceurs et campagnes** : période, nombre de passages, jours, tranches, priorité, `external_ref`. Avancement prévu / diffusé / manqué (diffusé et manqué à partir de 07d).
 - **PUB-02** (Cx 2) **Spots** : plusieurs versions par campagne, rotation pondérée, validité, validation avant antenne, contrôle audio de CHR-06.
 - **PUB-03** (Cx 3) **Écrans types** : heures dans la grille, durée maximale, tolérance, jingle d'ouverture et de fermeture **obligatoires**.
   - ✅ Un écran sans spot n'est pas diffusé, jingles compris.
+  - ✅ Avertissement dès la saisie d'une campagne si le nombre de passages ne tient pas dans les écrans disponibles (critère de PUB-01, qui demande les écrans).
 - **PUB-04** (Cx 5) **Placement automatique** : voir l'algorithme plus bas.
 - **PUB-05** (Cx 3) **Règles par secteur** : secteur obligatoire, plages interdites, mentions à confirmer. Règle « alcool » livrée d'office : 0h à 17h, et 0h à 7h le mercredi, à faire confirmer par la station.
   - ✅ Un écran souple proche de 17h est refusé si sa tolérance dépasse la limite. Vérification répétée juste avant l'antenne.

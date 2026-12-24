@@ -1,5 +1,6 @@
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Playout;
@@ -19,7 +20,9 @@ public static class AudioEndpoints
 
     private const int MaxListed = 200;
 
-    public sealed record StartRequest(Guid ShowId, string FileName, long Size, string Fingerprint);
+    /// <summary>Un son d'émission (<paramref name="ShowId"/>) ou un spot (<paramref name="CampaignId"/>).</summary>
+    public sealed record StartRequest(
+        string FileName, long Size, string Fingerprint, Guid? ShowId = null, Guid? CampaignId = null);
 
     public sealed record UploadView(Guid Id, long Size, long Received, int ChunkSize);
 
@@ -71,25 +74,55 @@ public static class AudioEndpoints
             CancellationToken cancellationToken) =>
         {
             var user = context.Features.GetRequiredFeature<SignedInUser>();
-            if (!user.Rights.CanSeeShow(request.ShowId)
-                || await db.Shows.AsNoTracking().SingleOrDefaultAsync(s => s.Id == request.ShowId, cancellationToken)
-                    is not { } show)
+            Guid stationId;
+            if (request is { ShowId: { } showId, CampaignId: null })
             {
-                return NotFound();
-            }
+                if (!user.Rights.CanSeeShow(showId)
+                    || await db.Shows.AsNoTracking().SingleOrDefaultAsync(s => s.Id == showId, cancellationToken)
+                        is not { } show)
+                {
+                    return NotFound();
+                }
 
-            if (!CanDeposit(user, show.Id))
-            {
-                return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
-            }
+                if (!CanDeposit(user, show.Id))
+                {
+                    return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
+                }
 
-            if (!show.IsActive)
+                if (!show.IsActive)
+                {
+                    return ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.ShowInactive);
+                }
+
+                stationId = show.StationId;
+            }
+            else if (request is { ShowId: null, CampaignId: { } campaignId })
             {
-                return ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.ShowInactive);
+                if (!user.Rights.Allows(PortalAction.Campaigns, AccessLevel.Write))
+                {
+                    return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
+                }
+
+                if (await db.Campaigns.AsNoTracking()
+                        .SingleOrDefaultAsync(c => c.Id == campaignId, cancellationToken) is not { } campaign)
+                {
+                    return NotFound();
+                }
+
+                if (campaign.Status == CampaignStatus.Cancelled)
+                {
+                    return ApiErrors.Problem(StatusCodes.Status409Conflict, AdErrors.CampaignState);
+                }
+
+                stationId = campaign.StationId;
+            }
+            else
+            {
+                return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
             }
 
             var (error, upload) = await service.StartAsync(
-                show.StationId, user.UserId, show.Id, request.FileName, request.Size, request.Fingerprint,
+                stationId, user.UserId, new(request.ShowId, request.CampaignId), request.FileName, request.Size, request.Fingerprint,
                 cancellationToken);
             return error is null ? Results.Ok(View(upload!)) : ToProblem(error.Value);
         }).RequireActiveAccount();
@@ -408,13 +441,27 @@ public static class AudioEndpoints
         var user = context.Features.GetRequiredFeature<SignedInUser>();
         var upload = await db.AudioUploads.SingleOrDefaultAsync(
             u => u.Id == id && u.OwnerId == user.UserId, cancellationToken);
-        return upload is not null && CanDeposit(user, upload.ShowId)
-            && await db.Shows.AnyAsync(s => s.Id == upload.ShowId && s.IsActive, cancellationToken)
+        if (upload is null)
+        {
+            return null;
+        }
+
+        if (upload.ShowId is { } showId)
+        {
+            return CanDeposit(user, showId)
+                && await db.Shows.AnyAsync(s => s.Id == showId && s.IsActive, cancellationToken)
+                    ? upload
+                    : null;
+        }
+
+        return user.Rights.Allows(PortalAction.Campaigns, AccessLevel.Write)
+            && await db.Campaigns.AnyAsync(
+                c => c.Id == upload.CampaignId && c.Status != CampaignStatus.Cancelled, cancellationToken)
                 ? upload
                 : null;
     }
 
-    private static VersionView View(AudioVersion version) =>
+    internal static VersionView View(AudioVersion version) =>
         new(version.Id, version.Origin, version.DurationMs, version.Lufs, version.PeakDb,
             version.LeadingSilenceMs, version.TrailingSilenceMs, version.Peaks);
 

@@ -735,3 +735,126 @@ export const moveRundownLine = (id: string, afterId: string | null) =>
 export const lockRundownLine = (id: string) => request<void>('POST', `${linePath(id)}/lock`);
 
 export const unlockRundownLine = (id: string) => request<void>('DELETE', `${linePath(id)}/lock`);
+
+export type AdSector = 'alcohol' | 'credit' | 'gambling' | 'automotive' | 'health' | 'other';
+
+export interface AdvertiserSheet {
+  name: string;
+  sector: AdSector;
+  contact: string | null;
+  externalRef: string | null;
+}
+
+export interface Advertiser extends AdvertiserSheet {
+  id: string;
+  campaigns: number;
+}
+
+export interface CampaignWindow {
+  days: Weekday[];
+  start: string;
+  end: string;
+  weight: number;
+}
+
+export interface CampaignSheet {
+  advertiserId: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  plannedAirings: number;
+  priority: number;
+  externalRef: string | null;
+  windows: CampaignWindow[];
+}
+
+export type CampaignStatus = 'draft' | 'approved' | 'paused' | 'cancelled';
+export type CampaignPhase = CampaignStatus | 'running' | 'ended';
+
+export interface CampaignSummary {
+  id: string;
+  advertiserId: string;
+  advertiser: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  plannedAirings: number;
+  priority: number;
+  status: CampaignStatus;
+  phase: CampaignPhase;
+  pendingSpots: number;
+  approvedSpots: number;
+}
+
+export interface Spot {
+  id: string;
+  soundId: string;
+  title: string;
+  soundStatus: Sound['status'];
+  rejection: Sound['rejection'];
+  durationMs: number | null;
+  weight: number;
+  validFrom: string | null;
+  validUntil: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  rejectionReason: string | null;
+  versionId: string | null;
+  versions: SoundVersion[];
+  warnings: SoundWarning[];
+  canApprove: boolean;
+}
+
+export interface Campaign {
+  summary: CampaignSummary;
+  externalRef: string | null;
+  revision: number;
+  windows: CampaignWindow[];
+  spots: Spot[];
+  canEdit: boolean;
+  canApprove: boolean;
+}
+
+export const advertisers = () => request<Advertiser[]>('GET', '/api/advertisers');
+
+export const saveAdvertiser = (id: string | null, sheet: AdvertiserSheet) =>
+  id
+    ? request<void>('PUT', `/api/advertisers/${id}`, sheet)
+    : request<void>('POST', '/api/advertisers', sheet);
+
+export const deleteAdvertiser = (id: string) => request<void>('DELETE', `/api/advertisers/${id}`);
+
+export const campaigns = () => request<CampaignSummary[]>('GET', '/api/campaigns');
+
+export const campaign = (id: string) => request<Campaign>('GET', `/api/campaigns/${id}`);
+
+export const createCampaign = (sheet: CampaignSheet) =>
+  request<{ id: string }>('POST', '/api/campaigns', sheet);
+
+export const updateCampaign = (id: string, sheet: CampaignSheet) =>
+  request<void>('PUT', `/api/campaigns/${id}`, sheet);
+
+export const approveCampaign = (id: string, revision: number) =>
+  request<void>('POST', `/api/campaigns/${id}/approve`, { revision });
+
+export const moveCampaign = (id: string, verb: 'pause' | 'resume' | 'cancel') =>
+  request<void>('POST', `/api/campaigns/${id}/${verb}`);
+
+export const deleteCampaign = (id: string) => request<void>('DELETE', `/api/campaigns/${id}`);
+
+export const updateSpot = (
+  campaignId: string,
+  id: string,
+  change: Pick<Spot, 'weight' | 'validFrom' | 'validUntil'>
+) => request<void>('PUT', `/api/campaigns/${campaignId}/spots/${id}`, change);
+
+export const chooseSpotVersion = (campaignId: string, id: string, versionId: string) =>
+  request<void>('PUT', `/api/campaigns/${campaignId}/spots/${id}/version`, { versionId });
+
+export const approveSpot = (campaignId: string, id: string, versionId: string) =>
+  request<void>('POST', `/api/campaigns/${campaignId}/spots/${id}/approve`, { versionId });
+
+export const rejectSpot = (campaignId: string, id: string, reason: string) =>
+  request<void>('POST', `/api/campaigns/${campaignId}/spots/${id}/reject`, { reason });
+
+export const deleteSpot = (campaignId: string, id: string) =>
+  request<void>('DELETE', `/api/campaigns/${campaignId}/spots/${id}`);

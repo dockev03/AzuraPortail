@@ -6,12 +6,13 @@
   import { t } from '#lib/i18n/index.ts';
 
   interface Props {
-    sound: Sound;
+    sound: Pick<Sound, 'id' | 'title' | 'versionId' | 'versions' | 'warnings' | 'canEdit'>;
+    source?: string;
     disabled: boolean;
     onchoose: (versionId: string) => void;
   }
 
-  let { sound, disabled, onchoose }: Props = $props();
+  let { sound, source, disabled, onchoose }: Props = $props();
 
   // Rien de choisi : on écoute la version retenue.
   let heard = $state<string>();
@@ -54,7 +55,7 @@
 
   <!-- Une version, un lecteur : changer de version arrête l'écoute en cours. -->
   {#key version.id}
-    <SoundPlayer {sound} {version} />
+    <SoundPlayer {sound} {version} {source} />
   {/key}
   <small class="muted">{measures}</small>
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Megaphone from '@lucide/svelte/icons/megaphone';
+  import Store from '@lucide/svelte/icons/store';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Bell from '@lucide/svelte/icons/bell';
   import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -46,6 +48,8 @@
     '/schedule': CalendarDays,
     '/rundowns': ListOrdered,
     '/on-air': Radio,
+    '/campaigns': Megaphone,
+    '/advertisers': Store,
     '/notifications': Bell,
     '/security': ShieldCheck,
     '/accounts': Users,
@@ -122,7 +126,7 @@
 {/snippet}
 
 <div class={['shell', { wide }]} {@attach reveal}>
-  <nav class="rail" aria-label={t('nav.label')}>
+  <nav class="rail" style:--count={items.length + 3} aria-label={t('nav.label')}>
     <a class="home" href={resolve('/')}><Brand {branding} compact /></a>
     <div class="entries">
       {#if active >= 0}
@@ -250,6 +254,8 @@
   }
 
   .rail {
+    /* Les entrées se serrent quand l'écran est bas, pour que toutes restent dans le rail. */
+    --item: clamp(30px, calc((100vh - 160px) / var(--count) - var(--gap)), 44px);
     position: sticky;
     top: var(--space);
     z-index: 2;

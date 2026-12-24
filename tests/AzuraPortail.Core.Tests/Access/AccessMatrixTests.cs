@@ -25,6 +25,7 @@ public sealed class AccessMatrixTests
             ["ses passages", "non", "ses émissions", "non", "oui", "extraits de campagne", "oui"]),
         (PortalAction.ModerateMessages, ["non", "non", "ses émissions", "non", "oui", "non", "oui"]),
         (PortalAction.ManageSettings, ["non", "non", "non", "non", "non", "non", "oui"]),
+        (PortalAction.ApproveCampaigns, ["non", "non", "non", "non", "oui", "non", "oui"]),
     ];
 
     public static TheoryData<PortalAction, Role, string> Cells()

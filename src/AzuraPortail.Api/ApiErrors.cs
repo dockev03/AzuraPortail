@@ -42,6 +42,12 @@ public static class ApiErrors
     public const string UploadOffset = "upload_offset";
     public const string UploadCorrupted = "upload_corrupted";
     public const string UploadIncomplete = "upload_incomplete";
+    public const string AdvertiserInUse = "advertiser_in_use";
+    public const string CampaignChanged = "campaign_changed";
+    public const string CampaignState = "campaign_state";
+    public const string CampaignEnded = "campaign_ended";
+    public const string AdSelfApproval = "ad_self_approval";
+    public const string SpotSoundNotReady = "spot_sound_not_ready";
 
     public static string DefaultCode(int? status) => status switch
     {

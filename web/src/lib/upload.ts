@@ -34,13 +34,13 @@ export interface UploadOptions {
  * fichier repart de là. Renvoie l'identifiant du son.
  */
 export async function uploadSound(
-  showId: string,
+  target: { showId: string } | { campaignId: string },
   file: File,
   { progress, signal, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }: UploadOptions
 ): Promise<string> {
   const fingerprint = await hex(file.slice(0, chunkSize));
   let upload = await request<Upload>('POST', '/api/uploads', {
-    showId,
+    ...target,
     fileName: file.name,
     size: file.size,
     fingerprint

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '#lib/api.ts';
-import { canPublishSchedule, mobileNav, navItems } from './nav.ts';
+import { adRights, canPublishSchedule, mobileNav, navItems } from './nav.ts';
 
 const session = (roles: Session['roles'], otpSetupRequired = false): Session => ({
   userId: 'u',
@@ -42,6 +42,14 @@ describe('menu selon le rôle', () => {
     expect(paths(session([{ role: 'sales', showId: null }]))).not.toContain('/sounds');
   });
 
+  it('la publicité est réservée au commercial, au responsable d’antenne et à l’admin', () => {
+    for (const role of ['sales', 'station_manager', 'admin'] as const) {
+      expect(paths(session([{ role, showId: null }]))).toContain('/campaigns');
+    }
+    expect(paths(session([{ role: 'host', showId: null }]))).not.toContain('/campaigns');
+    expect(adRights(session([{ role: 'station_manager', showId: null }])).write).toBe(false);
+  });
+
   it('le conducteur n’est pas proposé au monteur ni au commercial', () => {
     expect(paths(session([{ role: 'editor', showId: null }]))).not.toContain('/rundowns');
     expect(paths(session([{ role: 'sales', showId: null }]))).not.toContain('/rundowns');
@@ -56,6 +64,6 @@ describe('menu selon le rôle', () => {
   it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
     const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
     expect(bar).toHaveLength(3);
-    expect(more).toHaveLength(10);
+    expect(more).toHaveLength(12);
   });
 });

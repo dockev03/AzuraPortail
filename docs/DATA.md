@@ -29,7 +29,7 @@ Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à 
 |---|---|
 | `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), version retenue (`current_version_id`) dont il reprend durée, `sha256`, LUFS et crête, `expires_at` (fin de validité, nul : jamais) |
 | `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`, `correction`), mesures (LUFS, crête, blancs, saturation, canal muet, cible du moment), points de coupe et fondus, `azuracast_media_id` (rempli à l'envoi de la version validée) |
-| `audio_upload` | envoi en cours : propriétaire, émission, nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
+| `audio_upload` | envoi en cours : propriétaire, émission ou campagne (l'une des deux), nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
 | `segment` | un passage de chronique : émission, auteur et personne qui l'a soumis, son, titre, texte de lancement, `due_at` UTC, `window_end`, `mode`, rendez-vous d'origine, statut, version validée, qui a décidé et quand, motif de refus, élément du plan |
 | `segment_comment` | commentaire horodaté dans le son |
 | `montage_task` | brut, consignes, monteur, échéance, rendu |
@@ -81,15 +81,19 @@ Statuts du plan : `planned` → `synced` → `aired`. Sorties : `partial`, `miss
 ## Publicité
 | Table | Champs clés |
 |---|---|
-| `advertiser` | nom, secteur, contact, `external_ref` |
-| `campaign` | annonceur, période, passages prévus, priorité, statut, `external_ref`, `closed_at` |
-| `campaign_window` | jours, tranche horaire, poids |
-| `spot` | campagne, asset, poids de rotation, validité, statut de validation |
+| `advertiser` | nom, secteur (`alcohol`, `credit`, `gambling`, `automotive`, `health`, `other`), contact, `external_ref` |
+| `campaign` | annonceur, nom, période en jours de la station (bornes comprises), passages prévus, priorité (1 à 5), statut, révision, auteur de la saisie, qui a validé et quand, `external_ref` (`closed_at` arrive en 08c) |
+| `campaign_window` | jours (un bit par jour), tranche en heure locale (fin exclue, 00:00 : minuit), poids |
+| `spot` | campagne, son, poids de rotation, validité en jours de la station, statut (`pending`, `approved`, `rejected`), auteur de la saisie, version validée, qui a décidé, motif |
 | `ad_break_template`, `ad_break` | écrans types et occurrences : heure, durée maximale, jingles |
 | `ad_placement` | écran, position, spot, statut (`planned`, `aired`, `missed`, `made_good`, `cancelled`) |
 | `campaign_closure`, `campaign_adjustment` | bilan figé ; corrections postérieures |
 
-Statuts de campagne : `draft` → `approved` → `running` → `ended` → `closed`. `paused` et `cancelled` possibles avant `ended`.
+Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `cancelled` ; `closed` arrivera en 08c. « En cours » et « terminée » ne sont pas enregistrés : ils se lisent sur la date à la station (ADR-41).
+
+- Changer l'annonceur, la période, les passages, la priorité, les tranches ou le secteur de l'annonceur remet la campagne en brouillon et augmente sa révision. La validation porte sur la révision lue.
+- Un spot est envoyé comme un son de chronique (`audio_upload.campaign_id` à la place de `show_id`) : type `spot`, sans émission ni péremption. Choisir une autre version annule sa validation.
+- Seul un brouillon jamais validé s'efface. Un annonceur qui a des campagnes ne s'efface pas.
 
 ## Musique, auditeurs, archive
 | Table | Champs clés |

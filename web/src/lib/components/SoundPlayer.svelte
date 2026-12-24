@@ -7,10 +7,13 @@
 
   let {
     sound,
-    version
+    version,
+    source = `/api/sounds/${sound.id}/preview`
   }: {
     sound: Pick<Sound, 'id' | 'title'>;
     version: Pick<SoundVersion, 'id' | 'peaks' | 'durationMs'>;
+    /** Route d'écoute : un spot a la sienne, réservée à qui voit les campagnes. */
+    source?: string;
   } = $props();
 
   let time = $state(0);
@@ -66,7 +69,7 @@
   <audio
     bind:this={audio}
     preload="none"
-    src="/api/sounds/{sound.id}/preview?version={version.id}"
+    src="{source}?version={version.id}"
     onplay={() => (paused = false)}
     onpause={() => (paused = true)}
     ontimeupdate={() => (time = audio?.currentTime ?? 0)}

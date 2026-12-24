@@ -9,6 +9,8 @@ export interface NavItem {
     | '/schedule'
     | '/rundowns'
     | '/on-air'
+    | '/campaigns'
+    | '/advertisers'
     | '/notifications'
     | '/security'
     | '/accounts'
@@ -29,6 +31,10 @@ const segments: NavItem = { path: '/segments', label: 'segments.heading' };
 const schedule: NavItem = { path: '/schedule', label: 'schedule.heading' };
 const rundowns: NavItem = { path: '/rundowns', label: 'rundown.heading' };
 const onAir: NavItem = { path: '/on-air', label: 'on_air.heading' };
+const ads: NavItem[] = [
+  { path: '/campaigns', label: 'campaigns.heading' },
+  { path: '/advertisers', label: 'advertisers.heading' }
+];
 const admin: NavItem[] = [
   { path: '/accounts', label: 'accounts.heading' },
   { path: '/shows', label: 'shows.heading' },
@@ -59,6 +65,17 @@ const hasRundowns = (session: Session) =>
     ['contributor', 'host', 'music_programmer', 'station_manager', 'admin'].includes(grant.role)
   );
 
+/** Droits publicité : toujours pour toute la station. */
+export const adRights = (session: Session) => {
+  const has = (roles: string[]) =>
+    !session.otpSetupRequired &&
+    session.roles.some((grant) => grant.showId === null && roles.includes(grant.role));
+  return {
+    read: has(['sales', 'station_manager', 'admin']),
+    write: has(['sales', 'admin'])
+  };
+};
+
 /** Le menu masque ce que l'API refuserait : elle reste seule juge. */
 export function navItems(session: Session): NavItem[] {
   if (session.otpSetupRequired) return [home, security];
@@ -68,6 +85,7 @@ export function navItems(session: Session): NavItem[] {
     schedule,
     ...(hasRundowns(session) ? [rundowns] : []),
     onAir,
+    ...(adRights(session).read ? ads : []),
     inbox,
     security,
     ...(isAdmin(session) ? admin : [])
