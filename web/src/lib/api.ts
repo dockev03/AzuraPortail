@@ -816,6 +816,61 @@ export interface Campaign {
   mention: string | null;
   /** Écrans encore utilisables. Nul : campagne terminée ou annulée. */
   capacity: number | null;
+  /** Nul : jamais validée, donc rien de placé. */
+  placement: AdPlacement | null;
+}
+
+export type PlacementReason =
+  | 'jingle'
+  | 'overlap'
+  | 'frozen'
+  | 'window'
+  | 'sector'
+  | 'no_spot'
+  | 'too_long'
+  | 'used'
+  | 'advertiser'
+  | 'competitor'
+  | 'full';
+
+export interface AdPlacement {
+  /** Prévus dans un écran dont l’heure est passée : pas une preuve de diffusion. */
+  past: number;
+  upcoming: number;
+  missing: number;
+  /** Écrans refusés, par motif. */
+  reasons: Partial<Record<PlacementReason, number>>;
+  /** Dernier jour placé. */
+  until: string;
+  isPending: boolean;
+}
+
+export interface PlannedBreak {
+  id: string;
+  name: string;
+  /** Heure de la station. */
+  dueAt: string;
+  mode: 'soft' | 'strict';
+  maxSeconds: number;
+  /** Jingles compris. 0 : écran vide, pas diffusé. */
+  filledMs: number;
+  issue: 'jingle' | 'overlap' | null;
+  isFrozen: boolean;
+  spots: {
+    campaignId: string;
+    campaign: string;
+    advertiser: string;
+    spot: string;
+    durationMs: number;
+    withdrawn: boolean;
+  }[];
+}
+
+export interface AdPlan {
+  date: string;
+  until: string;
+  isPending: boolean;
+  breaks: PlannedBreak[];
 }
 
 export const advertisers = () => request<Advertiser[]>('GET', '/api/advertisers');
@@ -922,6 +977,10 @@ export interface SectorRule {
 }
 
 export const adBreaks = () => request<AdBreak[]>('GET', '/api/ad-breaks');
+
+/** Sans date : aujourd’hui à la station. */
+export const adPlan = (date: string | null) =>
+  request<AdPlan>('GET', `/api/ad-breaks/plan${date ? `?date=${encodeURIComponent(date)}` : ''}`);
 
 export const saveAdBreak = (id: string | null, sheet: AdBreakSheet) =>
   id

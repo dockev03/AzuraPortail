@@ -13,6 +13,7 @@
     type AdBreak,
     type AdBreakSheet
   } from '#lib/api.ts';
+  import AdDayPlan from '#lib/components/AdDayPlan.svelte';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
   import Empty from '#lib/components/Empty.svelte';
   import Messages from '#lib/components/Messages.svelte';
@@ -70,9 +71,10 @@
     percent = undefined;
   }
 
-  // La vérification se fait en arrière-plan : on relit tant qu'un son l'attend.
+  // La vérification et le placement se font en arrière-plan : on relit tant que ce n’est pas fini.
   $effect(() => {
-    if (!data.jingles.some((jingle) => jingle.status === 'processing')) return;
+    const waiting = data.jingles.some((jingle) => jingle.status === 'processing');
+    if (!waiting && !data.plan.isPending) return;
     const timer = setTimeout(() => void invalidateAll(), 3000);
     return () => clearTimeout(timer);
   });
@@ -207,6 +209,8 @@
       {/each}
     </ul>
   {/if}
+
+  <AdDayPlan plan={data.plan} />
 
   <h2>{t('jingles.heading')}</h2>
   {#if data.canEdit}

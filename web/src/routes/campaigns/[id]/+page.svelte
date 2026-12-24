@@ -22,6 +22,7 @@
   import Messages from '#lib/components/Messages.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
+  import PlacementCard from '#lib/components/PlacementCard.svelte';
   import SpotCard from '#lib/components/SpotCard.svelte';
   import { errorMessage, t } from '#lib/i18n/index.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
@@ -70,9 +71,10 @@
     percent = undefined;
   }
 
-  // La vérification se fait en arrière-plan : on relit tant qu'un son l'attend.
+  // La vérification et le placement se font en arrière-plan : on relit tant que ce n’est pas fini.
   $effect(() => {
-    if (!data.campaign.spots.some((spot) => spot.soundStatus === 'processing')) return;
+    const waiting = data.campaign.spots.some((spot) => spot.soundStatus === 'processing');
+    if (!waiting && !data.campaign.placement?.isPending) return;
     const timer = setTimeout(() => void invalidateAll(), 3000);
     return () => clearTimeout(timer);
   });
@@ -172,6 +174,10 @@
         {t('campaigns.capacity_short').replace('{available}', () => String(data.campaign.capacity))}
       </Notice>
     {/if}
+  {/if}
+
+  {#if data.campaign.placement}
+    <PlacementCard placement={data.campaign.placement} />
   {/if}
 
   <h2>{t('spots.heading')}</h2>
