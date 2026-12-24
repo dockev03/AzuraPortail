@@ -116,7 +116,7 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
             : await db.RundownItems.AsNoTracking().Where(i => i.RundownId == rundown.Id)
                 .OrderBy(i => i.Position).ThenBy(i => i.Id).ToListAsync(cancellationToken);
         var screens = await ScreensAsync(slot, items, cancellationToken);
-        Arrange(clock, slot, items, screens, rundown?.StationId ?? Guid.Empty);
+        Arrange(clock, slot, items, screens, rundown?.StationId ?? Guid.Empty, default);
 
         var names = items.Select(i => i.LockedById).OfType<Guid>().Distinct().ToList();
         var holders = await db.Users.Where(u => names.Contains(u.Id))
@@ -288,7 +288,12 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
             return error;
         }
 
-        var items = await ItemsAsync(rundown!.Id, cancellationToken);
+        // On part de l'ordre affiché : les écrans libres y sont à leur heure.
+        var clock = await ClockAsync(cancellationToken);
+        var (slot, _) = await ResolveAsync(rundown!.Date, rundown.BlockKey, clock, cancellationToken);
+        var items = await ItemsAsync(rundown.Id, cancellationToken);
+        var screens = await ScreensAsync(slot!, items, cancellationToken);
+        db.RundownItems.AddRange(Arrange(clock, slot!, items, screens, rundown.StationId, rundown.Id));
         var moved = items.Single(i => i.Id == item!.Id);
         var before = items.ToList();
         items.Remove(moved);
@@ -299,12 +304,12 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
         }
 
         items.Insert(index, moved);
-        if (moved.Type == RundownLineType.AdBreak
-            && await LeavesToleranceAsync(rundown, moved, before, items, cancellationToken))
+        if (moved.Type == RundownLineType.AdBreak && LeavesTolerance(clock, slot!, screens, moved, before, items))
         {
             return RundownErrors.ScreenTolerance;
         }
 
+        Pin(moved, before, items);
         Number(items);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -422,7 +427,9 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
         return (null, (slot, rundown));
     }
 
-    /// <summary>Insère les écrans absents, chacun à son heure. Renvoie les lignes ajoutées.</summary>
+    /// <summary>
+    /// Met à leur heure les écrans que personne n'a déplacés et ajoute les absents. Renvoie les lignes ajoutées.
+    /// </summary>
     private static List<RundownItem> Arrange(
         StationClock clock,
         RundownSlot slot,
@@ -431,47 +438,63 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
         Guid stationId,
         Guid rundownId = default)
     {
-        var added = new List<RundownItem>();
         var present = items.Select(i => i.PlayoutItemId).OfType<Guid>().ToHashSet();
         items.RemoveAll(i => i.PlayoutItemId is { } id && !screens.ContainsKey(id));
-        foreach (var screen in screens.Values.Where(s => !present.Contains(s.Id)).OrderBy(s => s.DueAt))
+        var added = screens.Values.Where(s => !present.Contains(s.Id)).Select(screen => new RundownItem
         {
-            var item = new RundownItem
-            {
-                // Sans conducteur enregistré, l'écran du plan sert d'identifiant.
-                Id = rundownId == default ? screen.Id : Guid.CreateVersion7(),
-                StationId = stationId,
-                RundownId = rundownId,
-                Position = 0,
-                Type = RundownLineType.AdBreak,
-                Label = screen.Label,
-                DurationSeconds = Seconds(screen.Media.Sum(m => m.DurationMs)),
-                PlayoutItemId = screen.Id,
-            };
+            // Sans conducteur enregistré, l'écran du plan sert d'identifiant.
+            Id = rundownId == default ? screen.Id : Guid.CreateVersion7(),
+            StationId = stationId,
+            RundownId = rundownId,
+            Position = 0,
+            Type = RundownLineType.AdBreak,
+            Label = screen.Label,
+            DurationSeconds = Seconds(screen.Media.Sum(m => m.DurationMs)),
+            PlayoutItemId = screen.Id,
+        }).ToList();
+        var floating = items.Where(i => i.PlayoutItemId is not null && !i.Pinned).Concat(added)
+            .OrderBy(i => screens[i.PlayoutItemId!.Value].DueAt).ThenBy(i => i.PlayoutItemId).ToList();
+        items.RemoveAll(floating.Contains);
+        foreach (var item in floating)
+        {
+            var screen = screens[item.PlayoutItemId!.Value];
             var timed = items.Select(i => Timed(clock, slot, i, screens)).ToList();
-            items.Insert(RundownRules.InsertionIndex(slot.Start, timed, screen.DueAt), item);
-            added.Add(item);
+            items.Insert(RundownRules.InsertionIndex(slot.Start, timed, screen.DueAt, screen.WindowEnd), item);
         }
 
         return added;
     }
 
+    /// <summary>
+    /// Déplacer un écran, ou une ligne de l'autre côté d'un écran, fige sa place : sinon il reviendrait à son
+    /// heure et le déplacement serait perdu.
+    /// </summary>
+    private static void Pin(RundownItem moved, List<RundownItem> before, List<RundownItem> after)
+    {
+        foreach (var screen in after.Where(i => i.PlayoutItemId is not null))
+        {
+            if (screen == moved
+                || (before.IndexOf(moved) < before.IndexOf(screen)) != (after.IndexOf(moved) < after.IndexOf(screen)))
+            {
+                screen.Pinned = true;
+            }
+        }
+    }
+
     /// <summary>Un déplacement ne doit pas pousser l'écran après sa tolérance.</summary>
-    private async Task<bool> LeavesToleranceAsync(
-        Rundown rundown,
+    private static bool LeavesTolerance(
+        StationClock clock,
+        RundownSlot slot,
+        Dictionary<Guid, PlayoutItem> screens,
         RundownItem moved,
         List<RundownItem> before,
-        List<RundownItem> after,
-        CancellationToken cancellationToken)
+        List<RundownItem> after)
     {
-        var clock = await ClockAsync(cancellationToken);
-        var (slot, _) = await ResolveAsync(rundown.Date, rundown.BlockKey, clock, cancellationToken);
-        var screens = await ScreensAsync(slot!, after, cancellationToken);
         var (old, now) = (At(before), At(after));
         return now.TooLate && now.Start > old.Start;
 
         LineTiming At(List<RundownItem> items) => RundownRules.Compute(
-            slot!.Start, slot.End, items.Select(i => Timed(clock, slot, i, screens)).ToList())
+            slot.Start, slot.End, items.Select(i => Timed(clock, slot, i, screens)).ToList())
             .Lines[items.IndexOf(moved)];
     }
 

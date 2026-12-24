@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AzuraPortail.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PortalDbContext))]
-    [Migration("20261224095338_AddRundowns")]
+    [Migration("20261224100854_AddRundowns")]
     partial class AddRundowns
     {
         /// <inheritdoc />
@@ -1610,6 +1610,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
+
+                    b.Property<bool>("Pinned")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pinned");
 
                     b.Property<Guid?>("PlayoutItemId")
                         .HasColumnType("uuid")

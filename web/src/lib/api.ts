@@ -625,3 +625,95 @@ export const scheduleVersions = () => request<ScheduleVersion[]>('GET', '/api/sc
 
 export const restoreSchedule = (id: string, state: ScheduleToken) =>
   request<void>('POST', `/api/schedule/versions/${id}/restore`, token(state));
+
+export type RundownLineType = 'sound' | 'mic' | 'title' | 'ad_break' | 'note';
+
+export interface RundownSlot {
+  date: string;
+  blockKey: string;
+  showId: string;
+  kind: ScheduleKind;
+  start: string;
+  end: string;
+  prepared: boolean;
+  /** Le créneau n'est plus dans la grille publiée. */
+  orphan: boolean;
+}
+
+export interface RundownListed {
+  slot: RundownSlot;
+  show: string;
+  canWrite: boolean;
+}
+
+export interface RundownLine {
+  id: string;
+  type: RundownLineType;
+  label: string;
+  artist: string | null;
+  durationSeconds: number;
+  fixedTime: string | null;
+  toCut: boolean;
+  audioAssetId: string | null;
+  version: number;
+  lockedById: string | null;
+  lockedBy: string | null;
+  start: string;
+  end: string;
+  /** Positif : en retard sur l'heure imposée. */
+  driftSeconds: number | null;
+  tooLate: boolean;
+  /** Écran : dernier instant où il peut commencer. */
+  latestStart: string | null;
+}
+
+export interface RundownSheet {
+  sheet: {
+    slot: RundownSlot;
+    lines: RundownLine[];
+    computedEnd: string;
+    driftSeconds: number;
+  };
+  show: string;
+  canWrite: boolean;
+  sounds: { id: string; title: string; durationSeconds: number; kind: string }[];
+}
+
+/** Ce qu'on saisit sur une ligne. */
+export interface RundownContent {
+  type: RundownLineType;
+  label: string;
+  artist: string | null;
+  durationSeconds: number;
+  fixedTime: string | null;
+  toCut: boolean;
+  audioAssetId: string | null;
+}
+
+export const rundownSlots = () => request<RundownListed[]>('GET', '/api/rundowns');
+
+const rundownPath = (date: string, blockKey: string) => `/api/rundowns/${date}/${blockKey}`;
+const linePath = (id: string) => `/api/rundowns/lines/${id}`;
+
+export const rundownSheet = (date: string, blockKey: string) =>
+  request<RundownSheet>('GET', rundownPath(date, blockKey));
+
+export const openRundown = (date: string, blockKey: string) =>
+  request<void>('POST', rundownPath(date, blockKey));
+
+export const addRundownLine = (date: string, blockKey: string, line: RundownContent) =>
+  request<{ id: string }>('POST', `${rundownPath(date, blockKey)}/lines`, { line });
+
+export const updateRundownLine = (id: string, version: number, line: RundownContent) =>
+  request<void>('PUT', linePath(id), { version, line });
+
+export const removeRundownLine = (id: string) => request<void>('DELETE', linePath(id));
+
+export const restoreRundownLine = (id: string) => request<void>('POST', `${linePath(id)}/restore`);
+
+export const moveRundownLine = (id: string, afterId: string | null) =>
+  request<void>('POST', `${linePath(id)}/move`, { afterId });
+
+export const lockRundownLine = (id: string) => request<void>('POST', `${linePath(id)}/lock`);
+
+export const unlockRundownLine = (id: string) => request<void>('DELETE', `${linePath(id)}/lock`);

@@ -7,6 +7,7 @@ export interface NavItem {
     | '/sounds'
     | '/segments'
     | '/schedule'
+    | '/rundowns'
     | '/on-air'
     | '/notifications'
     | '/security'
@@ -26,6 +27,7 @@ const security: NavItem = { path: '/security', label: 'home.security', short: 'n
 const sounds: NavItem = { path: '/sounds', label: 'sounds.heading' };
 const segments: NavItem = { path: '/segments', label: 'segments.heading' };
 const schedule: NavItem = { path: '/schedule', label: 'schedule.heading' };
+const rundowns: NavItem = { path: '/rundowns', label: 'rundown.heading' };
 const onAir: NavItem = { path: '/on-air', label: 'on_air.heading' };
 const admin: NavItem[] = [
   { path: '/accounts', label: 'accounts.heading' },
@@ -51,6 +53,12 @@ const hasSounds = (session: Session) =>
     ['contributor', 'host', 'station_manager', 'admin'].includes(grant.role)
   );
 
+/** Rôles qui lisent ou préparent un conducteur (SECURITY.md). */
+const hasRundowns = (session: Session) =>
+  session.roles.some((grant) =>
+    ['contributor', 'host', 'music_programmer', 'station_manager', 'admin'].includes(grant.role)
+  );
+
 /** Le menu masque ce que l'API refuserait : elle reste seule juge. */
 export function navItems(session: Session): NavItem[] {
   if (session.otpSetupRequired) return [home, security];
@@ -58,6 +66,7 @@ export function navItems(session: Session): NavItem[] {
     home,
     ...(hasSounds(session) ? [sounds, segments] : []),
     schedule,
+    ...(hasRundowns(session) ? [rundowns] : []),
     onAir,
     inbox,
     security,

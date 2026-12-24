@@ -19,6 +19,7 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 | Réglages, comptes, appareils | non | non | non | non | non | non | oui |
 
 La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des cases :
+- Conducteur : sans droit de lecture sur l'émission, il répond « introuvable ».
 - « À l'antenne » est ouverte à tout compte actif. Sa supervision est réservée à qui publie la grille. Les éléments pas encore à l'antenne y sont sans titre.
 - La portée du rôle s'applique toujours : « oui » pour un rôle limité à une émission vaut pour cette émission seulement.
 - « Ses émissions » : l'action vise une émission précise. Un rôle donné pour toute la station couvre toutes les émissions.

@@ -46,15 +46,20 @@ public sealed class RundownRulesTests
     }
 
     [Fact]
-    public void New_screen_goes_before_the_first_line_that_starts_at_its_time_or_later()
+    public void Screen_takes_the_first_joint_from_its_time_unless_that_is_too_late()
     {
-        TimedLine[] lines = [new(240), new(300), new(120)];
+        TimedLine[] lines = [new(240), new(300), new(1200)];
+        int At(int due, int latest) =>
+            RundownRules.InsertionIndex(_start, lines, _start.AddMinutes(due), _start.AddMinutes(latest));
 
-        Assert.Equal(0, RundownRules.InsertionIndex(_start, lines, _start));
-        Assert.Equal(1, RundownRules.InsertionIndex(_start, lines, _start.AddMinutes(4)));
-        Assert.Equal(2, RundownRules.InsertionIndex(_start, lines, _start.AddMinutes(5)));
-        Assert.Equal(3, RundownRules.InsertionIndex(_start, lines, _start.AddHours(1)));
-        Assert.Equal(0, RundownRules.InsertionIndex(_start, [], _start.AddHours(1)));
+        Assert.Equal(0, At(0, 10));
+        Assert.Equal(1, At(2, 10));
+        Assert.Equal(2, At(5, 10));
+
+        // La jointure suivante est à 29 min : l'écran passe avant la longue ligne et attend son heure.
+        Assert.Equal(2, At(15, 20));
+        Assert.Equal(3, At(60, 70));
+        Assert.Equal(0, RundownRules.InsertionIndex(_start, [], _start.AddHours(1), _start.AddHours(2)));
     }
 
     [Theory]

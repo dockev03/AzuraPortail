@@ -59,6 +59,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     to_cut = table.Column<bool>(type: "boolean", nullable: false),
                     audio_asset_id = table.Column<Guid>(type: "uuid", nullable: true),
                     playout_item_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    pinned = table.Column<bool>(type: "boolean", nullable: false),
                     version = table.Column<int>(type: "integer", nullable: false),
                     locked_by_id = table.Column<Guid>(type: "uuid", nullable: true),
                     locked_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),

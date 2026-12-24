@@ -349,3 +349,28 @@ main > :nth-child(3) {
     transition: none !important;
   }
 }
+
+/* Impression : papier blanc, sans les commandes. */
+@media print {
+  /* Couleurs du système, donc claires à l’impression. */
+  :root {
+    color-scheme: light;
+    --bg: Canvas;
+    --surface-1: Canvas;
+    --text: CanvasText;
+    --text-muted: CanvasText;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .card {
+    padding: 0;
+    box-shadow: none;
+  }
+
+  main > * {
+    animation: none;
+  }
+}

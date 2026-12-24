@@ -56,6 +56,9 @@ public sealed class RundownItem : StationEntity
     /// <summary>Écran publicitaire du plan de diffusion.</summary>
     public Guid? PlayoutItemId { get; init; }
 
+    /// <summary>Écran placé par une personne. Sinon il se replace seul à son heure.</summary>
+    public bool Pinned { get; set; }
+
     /// <summary>Augmente à chaque modification : on n'écrase pas une version qu'on n'a pas vue.</summary>
     public int Version { get; set; } = 1;
 

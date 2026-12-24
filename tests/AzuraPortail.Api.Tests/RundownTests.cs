@@ -165,6 +165,28 @@ public sealed class RundownTests
     }
 
     [Fact]
+    public async Task Untouched_screen_finds_its_time_as_lines_are_added()
+    {
+        await using var world = await World.StartAsync();
+        var host = await world.UserAsync("anim@example.test", new Grant(Role.Host, world.Show));
+        await world.AddScreenAsync("Écran 7h20", new(2026, 6, 10, 5, 20, 0, TimeSpan.Zero), 10);
+        Assert.Equal(HttpStatusCode.NoContent, (await host.PostAsync(world.Path)).StatusCode);
+        var screen = Id(Assert.Single(await world.LinesAsync(host)));
+        var first = await world.AddAsync(host, Mic("Ouverture", 600));
+        var second = await world.AddAsync(host, Mic("Invité", 900));
+        var third = await world.AddAsync(host, Mic("Fin", 600));
+
+        var lines = await world.LinesAsync(host);
+        Assert.Equal([first, second, screen, third], lines.Select(Id));
+        Assert.Equal("2026-06-10T07:25:00+02:00", lines[2].GetProperty("start").GetString());
+
+        // Une ligne passée de l'autre côté de l'écran fige sa place.
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await host.PostAsync($"/api/rundowns/lines/{third}/move", new { afterId = second })).StatusCode);
+        Assert.Equal([first, second, third, screen], (await world.LinesAsync(host)).Select(Id));
+    }
+
+    [Fact]
     public async Task Sound_line_takes_its_duration_and_title_from_an_allowed_sound()
     {
         await using var world = await World.StartAsync();

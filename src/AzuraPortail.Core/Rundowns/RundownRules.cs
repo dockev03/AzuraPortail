@@ -72,17 +72,23 @@ public static class RundownRules
         return new(timings, cursor, Seconds(cursor - end));
     }
 
-    /// <summary>Place d'un nouvel écran : avant la première ligne qui commencerait à son heure ou après.</summary>
-    public static int InsertionIndex(DateTimeOffset start, IReadOnlyList<TimedLine> lines, DateTimeOffset dueAt)
+    /// <summary>
+    /// Place d'un écran : la première jointure à partir de son heure. Si elle tombe après sa tolérance, la
+    /// précédente : l'écran attend alors son heure.
+    /// </summary>
+    public static int InsertionIndex(
+        DateTimeOffset start, IReadOnlyList<TimedLine> lines, DateTimeOffset dueAt, DateTimeOffset latest)
     {
         var timing = Compute(start, start, lines);
+        var cursor = start;
         var index = 0;
-        while (index < lines.Count && timing.Lines[index].Start < dueAt)
+        while (index < lines.Count && cursor < dueAt)
         {
+            cursor = timing.Lines[index].End;
             index++;
         }
 
-        return index;
+        return cursor > latest && index > 0 ? index - 1 : index;
     }
 
     private static DateTimeOffset Later(DateTimeOffset first, DateTimeOffset second) => first > second ? first : second;

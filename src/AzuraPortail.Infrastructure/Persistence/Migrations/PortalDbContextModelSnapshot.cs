@@ -1608,6 +1608,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
 
+                    b.Property<bool>("Pinned")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pinned");
+
                     b.Property<Guid?>("PlayoutItemId")
                         .HasColumnType("uuid")
                         .HasColumnName("playout_item_id");
