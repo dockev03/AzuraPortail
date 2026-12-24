@@ -73,7 +73,8 @@ Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : 
 | `play_gap` | trou de collecte : début, fin, statut `open` (un seul à la fois), `filled` (comblé), `lost` (irrattrapable, admins et responsables prévenus) |
 | `live_session` | prise et rendu d'antenne, signal d'origine (`studio`, `azuracast`). Une seule ouverte. L'émission viendra avec la grille (05a) |
 | `live_signal` | dernier état du direct reçu de chaque source |
-| `air_event` | marqueur, incident, micro ouvert / fermé |
+| `air_event` | marqueur du studio : identifiant choisi par l'appareil, instant, libellé, nom de l'appareil. Incident et micro : plus tard |
+| `studio_alert` | changement de dernière minute d'un élément : nature, chronique d'origine, révision, fichiers retirés, « Vu » le, appliqué au H24 le, appliqué au studio le |
 
 Statuts du plan : `planned` → `synced` → `aired`. Sorties : `partial`, `missed`, `cancelled`. `planned` : pas encore reçu par le plugin. Une preuve tardive fait passer `missed`, `partial` ou `cancelled` à ce que dit le journal (ADR-27).
 

@@ -114,9 +114,19 @@ public sealed class StudioJournal(
 
     /// <summary>État du direct. Zéro passage en attente : le journal du studio est complet à cet instant.</summary>
     public async Task ReportAsync(
-        Guid stationId, bool isLive, int pendingPlays, CancellationToken cancellationToken)
+        Guid stationId, bool isLive, int pendingPlays, long planRevision, int missingMedia,
+        CancellationToken cancellationToken)
     {
         await live.UpdateAsync(stationId, LiveSource.Studio, isLive, cancellationToken);
+
+        // Révision appliquée et toutes les copies faites : le studio jouera le nouveau contenu (STU-05).
+        if (missingMedia == 0)
+        {
+            var appliedAt = timeProvider.GetUtcNow();
+            await db.StudioAlerts
+                .Where(a => a.StationId == stationId && a.AppliedStudioAt == null && a.Revision <= planRevision)
+                .ExecuteUpdateAsync(set => set.SetProperty(a => a.AppliedStudioAt, appliedAt), cancellationToken);
+        }
         if (pendingPlays > 0)
         {
             return;
@@ -130,6 +140,57 @@ public sealed class StudioJournal(
             ON CONFLICT (station_id, source) DO UPDATE SET last_success_at = {now}, updated_at = {now}
             """,
             cancellationToken);
+    }
+
+    /// <summary>Marqueur du studio (STU-06). Mêmes règles de renvoi que pour un passage.</summary>
+    public async Task<StudioPlayResult> StoreEventAsync(
+        Guid stationId, string deviceName, Guid eventId, string type, DateTimeOffset at, string? label,
+        CancellationToken cancellationToken)
+    {
+        // À la milliseconde : PostgreSQL ne garde pas plus fin, un renvoi doit se comparer à l'identique.
+        at = DateTimeOffset.FromUnixTimeMilliseconds(at.ToUnixTimeMilliseconds());
+        async Task<StudioPlayResult?> KnownAsync() =>
+            await db.AirEvents.AsNoTracking()
+                .SingleOrDefaultAsync(e => e.StationId == stationId && e.EventId == eventId, cancellationToken)
+                is not { } known
+                ? null
+                : known.Type == type && known.At == at && known.Label == label
+                    ? StudioPlayResult.Stored
+                    : StudioPlayResult.Conflict;
+
+        if (await KnownAsync() is { } result)
+        {
+            return result;
+        }
+
+        if (at > timeProvider.GetUtcNow() + MaxClockSkew)
+        {
+            await AlertClockAsync(stationId, deviceName, cancellationToken);
+            return StudioPlayResult.ClockSkew;
+        }
+
+        db.AirEvents.Add(new AirEvent
+        {
+            StationId = stationId,
+            EventId = eventId,
+            Type = type,
+            At = at,
+            Label = label,
+            DeviceName = deviceName,
+        });
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return StudioPlayResult.Stored;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+        })
+        {
+            db.ChangeTracker.Clear();
+            return (await KnownAsync())!.Value;
+        }
     }
 
     private async Task<StudioPlayResult?> CompareAsync(

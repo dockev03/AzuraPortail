@@ -3,9 +3,11 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Devices;
+using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Playout;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -31,7 +33,7 @@ public static class StudioEndpoints
 
     public sealed record NowPlaying(string Title, string Artist, DateTimeOffset StartedAt);
 
-    /// <summary>Seuls le direct et les passages en attente servent ici ; le reste attend 06d et 11c.</summary>
+    /// <summary>Le micro et le titre en cours attendent 11c.</summary>
     public sealed record StateRequest(
         bool Live, bool MicOpen, long PlanRevision, int MissingMedia, int PendingPlays, NowPlaying? NowPlaying = null);
 
@@ -45,6 +47,22 @@ public static class StudioEndpoints
         string? Title = null,
         string? Artist = null,
         string? Isrc = null);
+
+    public sealed record InboxMessage(
+        Guid Id,
+        string Type,
+        string Change,
+        Guid PlanItemId,
+        string Label,
+        DateTimeOffset DueAt,
+        DateTimeOffset WindowEnd,
+        DateTimeOffset CreatedAt,
+        long Revision,
+        DateTimeOffset? SeenAt);
+
+    public sealed record InboxView(int Version, IReadOnlyList<InboxMessage> Messages);
+
+    public sealed record EventRequest(string Type, DateTimeOffset At, string? Label = null);
 
     private static readonly string _version =
         typeof(StudioEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
@@ -142,7 +160,8 @@ public static class StudioEndpoints
             }
 
             await journal.ReportAsync(
-                Device(context).StationId, request.Live, request.PendingPlays, cancellationToken);
+                Device(context).StationId, request.Live, request.PendingPlays, request.PlanRevision,
+                request.MissingMedia, cancellationToken);
             return Results.NoContent();
         }).RequireDevice(DeviceKind.AntennaLive);
 
@@ -162,16 +181,64 @@ public static class StudioEndpoints
             var play = new StudioPlay(
                 request.StartedAt, request.EndedAt, request.PlanItemId, request.MediaId, request.MediaPosition,
                 Text(request.Title), Text(request.Artist), Text(request.Isrc), request.Source);
-            return await journal.StoreAsync(device.StationId, device.Name, eventId, play, cancellationToken) switch
+            return Outcome(
+                await journal.StoreAsync(device.StationId, device.Name, eventId, play, cancellationToken));
+        }).RequireDevice(DeviceKind.AntennaLive);
+
+        MapInbox(studio);
+    }
+
+    private static void MapInbox(RouteGroupBuilder studio)
+    {
+        studio.MapGet("/inbox", async (
+            HttpContext context,
+            StudioAlerts alerts,
+            IOptions<JsonOptions> json,
+            CancellationToken cancellationToken) =>
+        {
+            var open = await alerts.OpenAsync(Device(context).StationId, cancellationToken);
+            return Tagged(
+                context,
+                new InboxView(StudioPlan.ContractVersion, [.. open.Select(a => new InboxMessage(
+                    a.Id, "plan_change", a.Change, a.PlayoutItemId, a.Label, a.DueAt, a.WindowEnd, a.CreatedAt,
+                    a.Revision, a.SeenAt))]),
+                json.Value);
+        }).RequireDevice(DeviceKind.AntennaLive);
+
+        studio.MapPost("/inbox/{id:guid}/seen", async (
+            Guid id, HttpContext context, StudioAlerts alerts, CancellationToken cancellationToken) =>
+            await alerts.MarkSeenAsync(Device(context).StationId, id, cancellationToken)
+                ? Results.NoContent()
+                : ApiErrors.Problem(StatusCodes.Status404NotFound, ApiErrors.NotFound))
+            .RequireDevice(DeviceKind.AntennaLive);
+
+        studio.MapPut("/events/{eventId:guid}", async (
+            Guid eventId,
+            EventRequest request,
+            HttpContext context,
+            StudioJournal journal,
+            CancellationToken cancellationToken) =>
+        {
+            if (request.Type != AirEventType.Marker || request.At == default)
             {
-                StudioPlayResult.Conflict =>
-                    ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.EventConflict),
-                StudioPlayResult.ClockSkew =>
-                    ApiErrors.Problem(StatusCodes.Status422UnprocessableEntity, ApiErrors.ClockSkew),
-                _ => Results.NoContent(),
-            };
+                return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
+            }
+
+            var device = Device(context);
+            var result = await journal.StoreEventAsync(
+                device.StationId, device.Name, eventId, request.Type, request.At,
+                Text(request.Label, AirEvent.MaxLabelLength), cancellationToken);
+            return Outcome(result);
         }).RequireDevice(DeviceKind.AntennaLive);
     }
+
+    private static IResult Outcome(StudioPlayResult result) => result switch
+    {
+        StudioPlayResult.Conflict => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.EventConflict),
+        StudioPlayResult.ClockSkew =>
+            ApiErrors.Problem(StatusCodes.Status422UnprocessableEntity, ApiErrors.ClockSkew),
+        _ => Results.NoContent(),
+    };
 
     /// <summary>Un élément du plan avec son et place, ou un titre musical. L'un ou l'autre, jamais un mélange.</summary>
     private static bool IsValid(PlayRequest play) =>
@@ -186,7 +253,7 @@ public static class StudioEndpoints
     /// Trop long : coupé plutôt que refusé, un passage réel ne doit pas être perdu pour un titre. PostgreSQL
     /// n'accepte pas le caractère nul.
     /// </summary>
-    private static string? Text(string? value)
+    private static string? Text(string? value, int maxLength = Play.MaxTextLength)
     {
         var text = value?.Replace("\0", "", StringComparison.Ordinal).Trim();
         if (string.IsNullOrEmpty(text))
@@ -195,7 +262,7 @@ public static class StudioEndpoints
         }
 
         // Un émoji occupe deux caractères : ne pas en garder la moitié.
-        var length = Math.Min(text.Length, Play.MaxTextLength);
+        var length = Math.Min(text.Length, maxLength);
         return text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)];
     }
 

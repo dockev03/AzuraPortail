@@ -41,6 +41,7 @@ public sealed class PlayoutPlan(
         };
         Fill(item, request);
         db.PlayoutItems.Add(item);
+        await AlertAsync(scope, item, StudioAlertChange.Added, item.DueAt, item.WindowEnd, [], cancellationToken);
         return await SaveAsync(scope, item, cancellationToken);
     }
 
@@ -54,6 +55,8 @@ public sealed class PlayoutPlan(
         Check(request);
         await using var scope = await PlayoutLock.TakeAsync(db, stationId, cancellationToken);
         var item = await WithdrawAsync(stationId, id, cancellationToken);
+        List<PlayoutItemMedia> removed = [.. item.Media];
+        var (dueAt, windowEnd) = (item.DueAt, item.WindowEnd);
         db.PlayoutItemMedia.RemoveRange(item.Media);
         item.Media.Clear();
         await db.SaveChangesAsync(cancellationToken); // Les positions sont uniques : l'ancien contenu part d'abord.
@@ -62,6 +65,12 @@ public sealed class PlayoutPlan(
         item.Status = PlayoutStatus.Planned;
         item.Revision = null;
         item.Issue = null;
+
+        // Avancé ou reculé : l'ancienne heure compte autant que la nouvelle.
+        var urgent = StudioAlert.IsLastMinute(dueAt, windowEnd, timeProvider.GetUtcNow());
+        await AlertAsync(
+            scope, item, StudioAlertChange.Replaced, urgent ? dueAt : item.DueAt, urgent ? windowEnd : item.WindowEnd,
+            removed, cancellationToken);
         return await SaveAsync(scope, item, cancellationToken);
     }
 
@@ -72,7 +81,51 @@ public sealed class PlayoutPlan(
         var item = await WithdrawAsync(stationId, id, cancellationToken);
         item.Status = PlayoutStatus.Cancelled;
         item.SettledAt = timeProvider.GetUtcNow();
+        await AlertAsync(
+            scope, item, StudioAlertChange.Withdrawn, item.DueAt, item.WindowEnd, [.. item.Media], cancellationToken);
         await scope.CommitChangedAsync(queue, cancellationToken);
+    }
+
+    /// <summary>
+    /// Signale au studio un changement de dernière minute (STU-05). Les fichiers retirés s'ajoutent à ceux des
+    /// alertes précédentes du même élément.
+    /// </summary>
+    private async Task AlertAsync(
+        PlayoutLock scope,
+        PlayoutItem item,
+        string change,
+        DateTimeOffset dueAt,
+        DateTimeOffset windowEnd,
+        List<PlayoutItemMedia> removed,
+        CancellationToken cancellationToken)
+    {
+        if (!StudioAlert.IsLastMinute(dueAt, windowEnd, timeProvider.GetUtcNow()))
+        {
+            return;
+        }
+
+        var previous = await db.StudioAlerts.AsNoTracking()
+            .Where(a => a.PlayoutItemId == item.Id)
+            .OrderByDescending(a => a.Revision)
+            .FirstOrDefaultAsync(cancellationToken);
+        var kept = change == StudioAlertChange.Withdrawn ? [] : item.Media;
+        db.StudioAlerts.Add(new StudioAlert
+        {
+            StationId = item.StationId,
+            PlayoutItemId = item.Id,
+            SegmentId = previous?.SegmentId,
+            Change = change,
+            Label = item.Label,
+            DueAt = dueAt,
+            WindowEnd = windowEnd,
+            Revision = scope.State.Revision + 1, // Celle que l'enregistrement va prendre.
+            RemovedVersionIds = [.. removed.Where(m => m.AudioVersionId is not null).Select(m => m.AudioVersionId!.Value)
+                .Concat(previous?.RemovedVersionIds ?? [])
+                .Except(kept.Where(m => m.AudioVersionId is not null).Select(m => m.AudioVersionId!.Value))],
+            RemovedMediaRefs = [.. removed.Select(m => m.MediaRef)
+                .Concat(previous?.RemovedMediaRefs ?? [])
+                .Except(kept.Select(m => m.MediaRef))],
+        });
     }
 
     private void Check(PlayoutRequest request)

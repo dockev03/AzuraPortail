@@ -8,6 +8,7 @@ using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Segments;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -60,7 +61,20 @@ public static class SegmentEndpoints
         string? Outcome,
         string? RejectionReason,
         bool CanApprove,
-        bool CanEdit);
+        bool CanEdit,
+        AlertView? Alert);
+
+    /// <summary>
+    /// Où en est un changement de dernière minute (STU-05). <paramref name="TooLate"/> : l'ancien son est passé.
+    /// </summary>
+    public sealed record AlertView(
+        Guid Id, string Change, string Label, TimeOnly At, bool AppliedH24, bool AppliedStudio, bool Seen,
+        bool TooLate);
+
+    public static AlertView ToView(StudioAlertState state, StationClock clock) => new(
+        state.Alert.Id, state.Alert.Change, state.Alert.Label, Local(clock, state.Alert.DueAt).Time,
+        state.Alert.AppliedH24At is not null, state.Alert.AppliedStudioAt is not null, state.Alert.SeenAt is not null,
+        state.TooLate);
 
     public sealed record ApproveRequest(Guid VersionId);
 
@@ -121,9 +135,10 @@ public static class SegmentEndpoints
             HttpContext context,
             PortalDbContext db,
             SegmentService service,
+            StudioAlerts alerts,
             TimeProvider time,
             CancellationToken cancellationToken) =>
-            await ListAsync(Actor(context), db, service, time, cancellationToken)).RequireActiveAccount();
+            await ListAsync(Actor(context), db, service, alerts, time, cancellationToken)).RequireActiveAccount();
 
         segments.MapPost("/check", async (
             SegmentRequest request,
@@ -390,6 +405,7 @@ public static class SegmentEndpoints
         SegmentActor actor,
         PortalDbContext db,
         SegmentService service,
+        StudioAlerts studioAlerts,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -437,6 +453,17 @@ public static class SegmentEndpoints
             .ToDictionaryAsync(i => i.Id, i => i.Status, cancellationToken);
         var clock = await ClockAsync(db, time, cancellationToken);
 
+        // La dernière alerte de chaque chronique ; « trop tard » reste vrai pour toutes les précédentes.
+        var segmentIds = segments.Select(s => (Guid?)s.Id).ToList();
+        var alerts = (await studioAlerts.JudgeAsync(
+                await db.StudioAlerts.AsNoTracking().Where(a => segmentIds.Contains(a.SegmentId))
+                    .ToListAsync(cancellationToken),
+                cancellationToken))
+            .GroupBy(s => s.Alert.SegmentId!.Value)
+            .ToDictionary(
+                group => group.Key,
+                group => group.MaxBy(s => s.Alert.Revision)! with { TooLate = group.Any(s => s.TooLate) });
+
         List<SegmentView> views = [];
         foreach (var segment in segments)
         {
@@ -472,7 +499,8 @@ public static class SegmentEndpoints
                 segment.RejectionReason,
                 approves.Contains(segment.ShowId),
                 outcome is null && segment.Status != SegmentStatus.Withdrawn
-                    && await service.CanEditAsync(actor, segment, cancellationToken)));
+                    && await service.CanEditAsync(actor, segment, cancellationToken),
+                alerts.TryGetValue(segment.Id, out var alert) ? ToView(alert, clock) : null));
         }
 
         return views;

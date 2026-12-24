@@ -65,6 +65,11 @@ internal static class Program
             }
         }
 
+        foreach (var message in (await studio.InboxAsync(CancellationToken.None)).Messages)
+        {
+            Console.WriteLine($"Alerte {message.Change} : {message.Label}, prévu {message.DueAt:u}");
+        }
+
         await studio.PutStateAsync(live: false, CancellationToken.None);
     }
 }

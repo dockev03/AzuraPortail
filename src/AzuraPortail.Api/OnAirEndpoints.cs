@@ -7,6 +7,7 @@ using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.OnAir;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
 using AzuraPortail.Infrastructure.Schedules;
 using Microsoft.AspNetCore.Http.Features;
@@ -22,6 +23,8 @@ public static class OnAirEndpoints
 {
     /// <summary>Au-delà, les éléments du plan ne sont pas listés.</summary>
     private static readonly TimeSpan _horizon = TimeSpan.FromHours(24);
+
+    private const int MaxMarkers = 50;
 
     public sealed record TrackView(string? Title, string? Artist, int Listeners, int AgeSeconds);
 
@@ -46,6 +49,12 @@ public static class OnAirEndpoints
         bool PlanPending,
         IReadOnlyList<DeviceView> Devices);
 
+    public sealed record MarkerView(DateTimeOffset At, string? Label, string Device);
+
+    /// <summary>Changements de dernière minute et marqueurs des dernières 24 h (STU-05, STU-06).</summary>
+    public sealed record StudioView(
+        IReadOnlyList<SegmentEndpoints.AlertView> Alerts, IReadOnlyList<MarkerView> Markers);
+
     /// <param name="Track">Nul tant qu'AzuraCast n'a jamais répondu, ou hors antenne.</param>
     /// <param name="IsLive">Nul : aucune information de moins de 60 s.</param>
     /// <param name="QueueAgeSeconds">Nul : la file n'a jamais été lue.</param>
@@ -55,7 +64,8 @@ public static class OnAirEndpoints
         ProgrammeView? Programme,
         IReadOnlyList<UpcomingView> Upcoming,
         int? QueueAgeSeconds,
-        SupervisionView? Supervision);
+        SupervisionView? Supervision,
+        StudioView? Studio);
 
     public static void MapOnAir(this IEndpointRouteBuilder routes) =>
         routes.MapGet("/api/on-air", BuildAsync).RequireActiveAccount();
@@ -67,6 +77,7 @@ public static class OnAirEndpoints
         OnAirCache cache,
         IAzuraCastClient azuraCast,
         IAzuraCastPluginClient plugin,
+        StudioAlerts alerts,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -130,7 +141,33 @@ public static class OnAirEndpoints
             Age(queue.ReadAt),
             healthRead is null
                 ? null
-                : await SupervisionAsync(db, playing, await healthRead, Age, cancellationToken));
+                : await SupervisionAsync(db, playing, await healthRead, Age, cancellationToken),
+            supervises ? await StudioAsync(db, alerts, clock, now, cancellationToken) : null);
+    }
+
+    /// <summary>Réservé à qui supervise : les libellés nomment des sons pas encore à l'antenne.</summary>
+    private static async Task<StudioView> StudioAsync(
+        PortalDbContext db,
+        StudioAlerts alerts,
+        StationClock clock,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var since = now - _horizon;
+        var recent = await db.StudioAlerts.AsNoTracking().Where(a => a.WindowEnd > since)
+            .ToListAsync(cancellationToken);
+        var judged = await alerts.JudgeAsync(recent, cancellationToken);
+        var markers = await db.AirEvents.AsNoTracking()
+            .Where(e => e.Type == AirEventType.Marker && e.At > since)
+            .OrderByDescending(e => e.At)
+            .Take(MaxMarkers)
+            .ToListAsync(cancellationToken);
+        return new(
+            [.. judged.GroupBy(s => s.Alert.PlayoutItemId)
+                .Select(group => group.MaxBy(s => s.Alert.Revision)! with { TooLate = group.Any(s => s.TooLate) })
+                .OrderBy(s => s.Alert.DueAt)
+                .Select(s => SegmentEndpoints.ToView(s, clock))],
+            [.. markers.Select(e => new MarkerView(clock.ToLocal(e.At), e.Label, e.DeviceName))]);
     }
 
     /// <summary>

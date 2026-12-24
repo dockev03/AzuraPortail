@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onAirView, type OnAirView } from '#lib/api.ts';
+  import AlertStatus from '#lib/components/AlertStatus.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { t } from '#lib/i18n/index.ts';
   import { ageNow, ageText, COLLECTION_STALE_AFTER, isStale, stationTime } from '#lib/on-air.ts';
@@ -107,6 +108,37 @@
       {/each}
     </ol>
   </section>
+
+  {#if view.studio}
+    <section class="card">
+      <h2>{t('alert.heading')}</h2>
+      <ul class="list-plain">
+        {#each view.studio.alerts as alert (alert.id)}
+          <li class="row">
+            <strong>{alert.at.slice(0, 5)}</strong>
+            <span>{alert.label}</span>
+            <AlertStatus {alert} />
+          </li>
+        {:else}
+          <li class="muted">{t('alert.empty')}</li>
+        {/each}
+      </ul>
+    </section>
+    <section class="card">
+      <h2>{t('on_air.markers')}</h2>
+      <ul class="list-plain">
+        {#each view.studio.markers as marker, index (index)}
+          <li class="row">
+            <strong>{stationTime(marker.at)}</strong>
+            <span>{marker.label ?? t('on_air.marker_unnamed')}</span>
+            <span class="muted">{marker.device}</span>
+          </li>
+        {:else}
+          <li class="muted">{t('on_air.markers_empty')}</li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   {#if view.supervision}
     {const supervision = $derived(view.supervision)}

@@ -364,6 +364,19 @@ export interface Segment {
   rejectionReason: string | null;
   canApprove: boolean;
   canEdit: boolean;
+  alert: StudioAlert | null;
+}
+
+/** Changement de dernière minute signalé au studio (STU-05). */
+export interface StudioAlert {
+  id: string;
+  change: 'added' | 'replaced' | 'withdrawn';
+  label: string;
+  at: string;
+  appliedH24: boolean;
+  appliedStudio: boolean;
+  seen: boolean;
+  tooLate: boolean;
 }
 
 export interface Placement {
@@ -482,6 +495,11 @@ export interface OnAirView {
     planSentAgeSeconds: number | null;
     planPending: boolean;
     devices: { name: string; kind: 'antenna_live' | 'encoder'; ageSeconds: number | null }[];
+  } | null;
+  /** Réservé à qui supervise : changements et marqueurs des dernières 24 h. */
+  studio: {
+    alerts: StudioAlert[];
+    markers: { at: string; label: string | null; device: string }[];
   } | null;
 }
 

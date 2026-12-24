@@ -47,6 +47,9 @@ public sealed class StudioContractTests
     [InlineData("State", typeof(StudioEndpoints.StateRequest))]
     [InlineData("State/nowPlaying", typeof(StudioEndpoints.NowPlaying))]
     [InlineData("Play", typeof(StudioEndpoints.PlayRequest))]
+    [InlineData("Inbox", typeof(StudioEndpoints.InboxView))]
+    [InlineData("Inbox/messages", typeof(StudioEndpoints.InboxMessage))]
+    [InlineData("Event", typeof(StudioEndpoints.EventRequest))]
     public void Fields_match_the_schema(string schema, Type type)
     {
         var path = schema.Split('/');

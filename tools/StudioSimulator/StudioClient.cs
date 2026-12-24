@@ -6,6 +6,12 @@ using System.Text.Json;
 
 namespace AzuraPortail.StudioSimulator;
 
+public sealed record Inbox(int Version, IReadOnlyList<InboxMessage> Messages);
+
+public sealed record InboxMessage(
+    Guid Id, string Type, string Change, Guid PlanItemId, string Label, DateTimeOffset DueAt, long Revision,
+    DateTimeOffset? SeenAt);
+
 public sealed record Pairing(string Token, Guid DeviceId, string Name, string Kind);
 
 public sealed record Hello(string Version, DateTimeOffset ServerTime, string StationName);
@@ -199,6 +205,28 @@ public sealed class StudioClient(HttpClient http)
         };
         using var response = await SendAsync(
             HttpMethod.Put, "state", cancellationToken, r => r.Content = JsonContent.Create(state));
+        await CheckAsync(response, cancellationToken);
+    }
+
+    /// <summary>Changements de dernière minute à signaler à l'animateur.</summary>
+    public async Task<Inbox> InboxAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Get, "inbox", cancellationToken);
+        return await ReadAsync<Inbox>(response, cancellationToken);
+    }
+
+    public async Task SeenAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Post, $"inbox/{id}/seen", cancellationToken);
+        await CheckAsync(response, cancellationToken);
+    }
+
+    public async Task PutMarkerAsync(
+        Guid eventId, DateTimeOffset at, string? label, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(
+            HttpMethod.Put, $"events/{eventId}", cancellationToken,
+            r => r.Content = JsonContent.Create(new { type = "marker", at, label }));
         await CheckAsync(response, cancellationToken);
     }
 

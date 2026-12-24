@@ -50,6 +50,7 @@ public sealed record SegmentResult<T>(string? Error, T? Value)
 public sealed class SegmentService(
     PortalDbContext db,
     PlayoutPlan plan,
+    StudioAlerts alerts,
     AuditLog audit,
     NotificationService notifications,
     TimeProvider timeProvider)
@@ -657,6 +658,7 @@ public sealed class SegmentService(
         if (segment.PlayoutItemId is { } itemId)
         {
             await plan.CancelAsync(segment.StationId, itemId, cancellationToken);
+            await alerts.LinkSegmentAsync(itemId, segment.Id, cancellationToken);
             segment.PlayoutItemId = null;
         }
     }
