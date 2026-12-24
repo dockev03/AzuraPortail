@@ -103,6 +103,16 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [ ] | 11d | Rapport d'émission | PIL-05 |
 | [ ] | 11e ⚠️ | Statistiques d'audience sur plusieurs années : collecte des rapports d'écoute d'AzuraCast, agrégats sans IP, géographie, appareils, comparaison annuelle, export CSV | PIL-06 |
 
+## Lot 13 : voice track (avant le lot 12)
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 13a 🧠 ⚠️ | Interventions en H24 : dépôt, programmation, silence pendant les directs | VT-01 VT-02 |
+| [ ] | 13b 🧠 ⚠️ | Essai de superposition dans Liquidsoap (QO-12), puis enchaînement choisi | VT-03 |
+| [ ] | 13c | Repères des titres et écoute de l'enchaînement | VT-04 |
+| [ ] | 13d 🧠 ⚠️ | Diffusion superposée, si l'essai de 13b est concluant | VT-05 |
+
+13a ne dépend que des lots 4 et 5 et peut être avancée. 13b demande la bibliothèque (10a).
+
 ## Lot 12 : mise en production
 | | Étape | Contenu | IDs |
 |---|---|---|---|
@@ -119,6 +129,7 @@ Tag `v0.N.0` à la fin de chaque lot. Tag `v1.0.0` quand 12e est validée sur un
 0 → 1 → 2 → 3 → 4 → 5 ─┬─► 6 ─► 7 ─► 8 ─► 12
                        ├─► 9
                        ├─► 10 (après 3)
-                       └─► 11 (11b et 11c après 6, 11d après 6, 11e après 11a)
+                       ├─► 11 (11b et 11c après 6, 11d après 6, 11e après 11a)
+                       └─► 13 (13a après 5 ; 13b après 10a) ─► 12
 ```
 Les lots 9, 10 et 11 peuvent changer d'ordre. 07e dépend de 06b, 08b dépend de 08a.
