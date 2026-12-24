@@ -20,7 +20,7 @@ describe('envoi par morceaux', () => {
     vi.stubGlobal('fetch', fetch);
     const progress: number[] = [];
 
-    const id = await uploadSound('s', new File(['0123456789'], 'a.mp3'), {
+    const id = await uploadSound({ showId: 's' }, new File(['0123456789'], 'a.mp3'), {
       progress: (ratio) => progress.push(ratio),
       wait: async () => {}
     });
@@ -42,7 +42,7 @@ describe('envoi par morceaux', () => {
     vi.stubGlobal('fetch', fetch);
 
     await expect(
-      uploadSound('s', new File(['x'], 'a.mp3'), { progress: () => {} })
+      uploadSound({ showId: 's' }, new File(['x'], 'a.mp3'), { progress: () => {} })
     ).rejects.toMatchObject({ code: 'show_inactive' });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
