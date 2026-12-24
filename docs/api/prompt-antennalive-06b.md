@@ -19,11 +19,13 @@ Tu travailles sur AntennaLive. Lis `AGENTS.md` et applique sa méthode : plan co
    - Son du plan : `planItemId`, `mediaId` et `mediaPosition` (le champ `position` du plan). Un même son peut être deux fois dans un écran : la position les distingue.
    - Titre musical : `title` et `artist`, sans ces trois champs. Artiste inconnu : chaîne vide. `isrc` si AntennaLive le connaît, 15 caractères au plus.
    - `startedAt` et `endedAt` : ce qui a vraiment été entendu. Un son coupé donne une fin plus tôt, jamais la durée prévue.
-   - Réponses : `204`, accusé. `409 event_conflict` ou `400` : ne plus renvoyer, garder et signaler dans le journal. `422 clock_skew` : garder, prévenir que l'heure du PC avance, réessayer plus tard. `401`, `5xx` ou réseau coupé : garder et réessayer avec une attente croissante.
+   - Réponses : `204`, accusé. `409 event_conflict` ou `400` : définitif, ne plus renvoyer, garder 30 jours et signaler clairement. `422 clock_skew` : garder, prévenir que l'heure du PC avance, réessayer plus tard. `401`, `429`, `5xx` ou réseau coupé : garder et réessayer avec une attente croissante.
+   - Application tuée pendant un son : `eventId`, `startedAt` et le son sont écrits au départ, puis la position toutes les 5 s au plus, hors du thread audio. Au redémarrage, `endedAt` = dernière position écrite, jamais la durée prévue. Aucune position écrite : ne rien envoyer.
+   - Nouvelle association après un `401` : renvoyer les passages en attente avec les mêmes `eventId` et les mêmes corps. Si l'adresse du portail a changé, demander confirmation d'abord.
    - Conservation : jusqu'à l'accusé, 30 jours au moins.
 6. État : `PUT /state` au changement et toutes les 15 s, **même hors direct**.
    - `live` : vrai seulement si le studio est réellement à l'antenne.
-   - `pendingPlays` : passages terminés, pas encore accusés. **Ne jamais envoyer 0 s'il en reste** : le portail en déduit que son journal est complet et déclare manqué ce qui n'est pas prouvé.
+   - `pendingPlays` : passages terminés qui seront encore renvoyés, sans ceux refusés par `400` ou `409`. Au redémarrage, reprendre les passages interrompus avant le premier état. **Ne jamais envoyer 0 s'il en reste** : le portail en déduit que son journal est complet et déclare manqué ce qui n'est pas prouvé.
    - `planRevision` : `revision` du plan appliqué. `missingMedia` : sons du plan sans copie valide.
    - En rendant l'antenne ou en fermant l'application, envoyer d'abord les passages, puis un dernier état avec `live: false`. Quelques secondes au plus, sans bloquer la fermeture.
 
@@ -43,7 +45,8 @@ Tu travailles sur AntennaLive. Lis `AGENTS.md` et applique sa méthode : plan co
 - Son dont l'empreinte est fausse : jamais jouable, signalé, compté dans `missingMedia`.
 - Élément retiré du plan pendant sa lecture : la lecture va à son terme.
 - Écran avec le même jingle au début et à la fin : deux passages, positions différentes.
-- Horloge du PC décalée (`hello.serverTime` ou `422 clock_skew`) : avertissement clair.
+- Application tuée pendant un son : le passage part au redémarrage avec la dernière position écrite.
+- Horloge du PC décalée, en avance comme en retard : avertissement à partir de 30 s, alerte forte à partir de 5 min ou sur `422 clock_skew`. Comparer `hello.serverTime` au milieu de l'aller-retour, au démarrage, toutes les heures et après un `422`. Ne jamais corriger les heures des passages.
 - Il n'existe pas de simulateur du portail à installer : écris dans tes tests un faux portail d'après l'OpenAPI (304, `Range`, 401, 409, 422, coupure).
 
 **À la fin**, donne-moi : ce qui est fait, ce qui reste, et toute question sur le contrat à reporter côté portail.
