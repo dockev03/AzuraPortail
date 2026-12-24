@@ -11,7 +11,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `GET /plays?after={cursor}&limit=500` | Passages réels, y compris non visibles |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "0.3.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items"] }`.
+- `GET /health` : `{ "pluginVersion": "0.3.1", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items"] }`.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.

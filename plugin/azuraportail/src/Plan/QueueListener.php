@@ -37,7 +37,10 @@ final class QueueListener
         }
     }
 
-    /** Les sons du plan sont joués en entier, sans fondu : un spot n'est jamais rogné par le suivant. */
+    /**
+     * Les sons du plan sont joués en entier, sans fondu : un spot n'est jamais rogné par le suivant.
+     * Annotés ainsi, AutoCue ne les mesure pas : le gain vers sa cible est posé ici.
+     */
     public function onAnnotate(AnnotateNextSong $event): void
     {
         try {
@@ -54,6 +57,14 @@ final class QueueListener
                 'autocue_fade_out' => 0.0,
                 'autocue_start_next' => $media->length,
             ]);
+            $gain = PlanGain::annotation(
+                $event->getStation()->backend_config->enable_auto_cue,
+                $media->path,
+                $media->extra_metadata->toArray()['amplify'] ?? null
+            );
+            if ($gain !== null) {
+                $event->addAnnotations(['liq_amplify' => $gain]);
+            }
         } catch (Throwable $e) {
             $this->logger->error('Portail : annotation impossible, fondu par défaut.', ['exception' => $e]);
         }
