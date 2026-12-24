@@ -15,6 +15,8 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string PlaysLost = "supervision.plays_lost";
 
+    public const string StudioClockSkew = "supervision.studio_clock_skew";
+
     public const string PlayoutUnknownMedia = "playout.unknown_media";
 
     public const string DiskAlmostFull = "storage.disk_almost_full";

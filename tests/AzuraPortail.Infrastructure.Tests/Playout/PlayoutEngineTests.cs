@@ -32,7 +32,7 @@ public sealed class PlayoutEngineTests
 
         await test.RunQueueAsync();
         item = await test.ItemAsync(item.Id);
-        Assert.Equal((PlayoutStatus.Synced, 1L), (item.Status, item.Revision));
+        Assert.Equal((PlayoutStatus.Synced, 2L), (item.Status, item.Revision));
 
         await test.AdvanceAsync(240);
         Assert.Equal(PlayoutStatus.Synced, (await test.ItemAsync(item.Id)).Status);
@@ -50,19 +50,20 @@ public sealed class PlayoutEngineTests
         await test.PublishAsync(At(13, 0), "a");
         await test.PublishAsync(At(14, 0), "b");
         await test.RunQueueAsync();
-        Assert.Equal(1, await test.PluginRevisionAsync());
+        Assert.Single(await test.JobsAsync(PlanPusher.Type));
+        Assert.Equal(3, await test.PluginRevisionAsync()); // Une révision par changement, une pour l'envoi.
 
         test.MoveTo(At(12, 4, 59));
         await test.HandleAsync(PlanPusher.Type);
-        Assert.Equal(1, await test.PluginRevisionAsync());
+        Assert.Equal(3, await test.PluginRevisionAsync());
 
         test.MoveTo(At(12, 5));
         await test.HandleAsync(PlanPusher.Type);
-        Assert.Equal(2, await test.PluginRevisionAsync());
+        Assert.Equal(4, await test.PluginRevisionAsync());
 
         await test.PublishAsync(At(15, 0), "c");
         await test.RunQueueAsync();
-        Assert.Equal(3, await test.PluginRevisionAsync());
+        Assert.Equal(6, await test.PluginRevisionAsync());
     }
 
     [Fact]
@@ -111,7 +112,7 @@ public sealed class PlayoutEngineTests
         test.Simulator.Failure.Status = null;
         await test.HandleAsync(PlanPusher.Type);
         Assert.Equal(PlayoutStatus.Synced, (await test.ItemAsync(item.Id)).Status);
-        Assert.Equal(2, await test.PluginRevisionAsync());
+        Assert.Equal(3, await test.PluginRevisionAsync());
     }
 
     [Fact]
@@ -284,7 +285,7 @@ public sealed class PlayoutEngineTests
         await test.HandleAsync(LiveMonitor.Type);
         Assert.Equal(At(12, 5), (await test.SessionAsync()).EndedAt);
         await test.RunQueueAsync();
-        Assert.Equal(before + 1, await test.PluginRevisionAsync());
+        Assert.Equal(before + 2, await test.PluginRevisionAsync());
 
         await test.AdvanceAsync(3600);
         Assert.Equal(PlayoutStatus.Partial, (await test.ItemAsync(studio.Id)).Status);
@@ -445,7 +446,7 @@ public sealed class PlayoutEngineTests
             return 0;
         });
 
-        /// <summary>Passage que le studio enverra par <c>PUT /plays</c> à partir de l'étape 06b.</summary>
+        /// <summary>Passage tel que l'écrit <c>PUT /plays</c>.</summary>
         public Task AddStudioPlayAsync(PlayoutItem item, int position, DateTimeOffset startedAt, int seconds) =>
             WithDbAsync(db =>
             {

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace AzuraPortail.StudioSimulator;
@@ -8,6 +9,33 @@ namespace AzuraPortail.StudioSimulator;
 public sealed record Pairing(string Token, Guid DeviceId, string Name, string Kind);
 
 public sealed record Hello(string Version, DateTimeOffset ServerTime, string StationName);
+
+public sealed record Plan(int Version, long Revision, IReadOnlyList<PlanItem> Items);
+
+public sealed record PlanItem(
+    Guid Id,
+    string Kind,
+    string Label,
+    DateTimeOffset DueAt,
+    DateTimeOffset WindowEnd,
+    string Mode,
+    bool Locked,
+    string? Intro,
+    IReadOnlyList<PlanMedia> Media);
+
+public sealed record PlanMedia(
+    Guid Id, int Position, string Role, string Title, string? Artist, int DurationMs, string Sha256);
+
+public sealed record PlayBody(
+    DateTimeOffset StartedAt,
+    DateTimeOffset EndedAt,
+    string Source,
+    Guid? PlanItemId = null,
+    Guid? MediaId = null,
+    int? MediaPosition = null,
+    string? Title = null,
+    string? Artist = null,
+    string? Isrc = null);
 
 /// <summary>Erreur du portail : statut HTTP et <c>code</c> stable du ProblemDetails.</summary>
 public sealed class StudioApiException(HttpStatusCode status, string code)
@@ -27,7 +55,19 @@ public sealed class StudioClient(HttpClient http)
 {
     private const string Prefix = "api/studio/v1/";
 
+    private readonly Dictionary<string, byte[]> _sounds = [];
+
+    private readonly Dictionary<Guid, PlayBody> _pending = [];
+
     private string? _token;
+
+    private EntityTagHeaderValue? _planTag;
+
+    /// <summary>Dernier plan reçu, gardé pendant une coupure.</summary>
+    public Plan? Plan { get; private set; }
+
+    /// <summary>Passages terminés, pas encore accusés par le portail.</summary>
+    public int PendingPlays => _pending.Count;
 
     public async Task<Pairing> PairAsync(string code, string version, CancellationToken cancellationToken)
     {
@@ -39,20 +79,114 @@ public sealed class StudioClient(HttpClient http)
 
     public async Task<Hello> HelloAsync(CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, Prefix + "hello");
-        request.Headers.Authorization = _token is null ? null : new AuthenticationHeaderValue("Bearer", _token);
-        using var response = await http.SendAsync(request, cancellationToken);
+        using var response = await SendAsync(HttpMethod.Get, "hello", cancellationToken);
         return await ReadAsync<Hello>(response, cancellationToken);
     }
 
+    /// <summary>Relit le plan. Faux s'il n'a pas changé.</summary>
+    public async Task<bool> SyncPlanAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(
+            HttpMethod.Get, "plan", cancellationToken, request =>
+            {
+                if (_planTag is not null)
+                {
+                    request.Headers.IfNoneMatch.Add(_planTag);
+                }
+            });
+        if (response.StatusCode == HttpStatusCode.NotModified)
+        {
+            return false;
+        }
+
+        Plan = await ReadAsync<Plan>(response, cancellationToken);
+        _planTag = response.Headers.ETag;
+        return true;
+    }
+
+    /// <summary>Copie un son. Faux si l'empreinte ne correspond pas : il n'est alors jamais jouable.</summary>
+    public async Task<bool> CopyAsync(PlanMedia sound, CancellationToken cancellationToken)
+    {
+        if (IsPlayable(sound))
+        {
+            return true;
+        }
+
+        using var response = await SendAsync(HttpMethod.Get, $"media/{sound.Id}", cancellationToken);
+        await CheckAsync(response, cancellationToken);
+        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != sound.Sha256)
+        {
+            return false;
+        }
+
+        _sounds[sound.Sha256] = bytes;
+        return true;
+    }
+
+    public bool IsPlayable(PlanMedia sound) => _sounds.ContainsKey(sound.Sha256);
+
+    /// <summary>Note un passage terminé. Il part au prochain <see cref="SendPlaysAsync"/>.</summary>
+    public void Finish(Guid eventId, PlayBody play) => _pending.Add(eventId, play);
+
+    public void Finish(PlanItem item, PlanMedia sound, DateTimeOffset startedAt) => Finish(
+        Guid.CreateVersion7(),
+        new PlayBody(startedAt, startedAt.AddMilliseconds(sound.DurationMs), "deck_a", item.Id, sound.Id, sound.Position));
+
+    /// <summary>Envoie les passages en attente. Chacun reste gardé jusqu'à son accusé.</summary>
+    public async Task SendPlaysAsync(CancellationToken cancellationToken)
+    {
+        foreach (var (eventId, play) in _pending.ToList())
+        {
+            await PutPlayAsync(eventId, play, cancellationToken);
+            _pending.Remove(eventId);
+        }
+    }
+
+    public async Task PutPlayAsync(Guid eventId, PlayBody play, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(
+            HttpMethod.Put, $"plays/{eventId}", cancellationToken, r => r.Content = JsonContent.Create(play));
+        await CheckAsync(response, cancellationToken);
+    }
+
+    public async Task PutStateAsync(bool live, CancellationToken cancellationToken)
+    {
+        var state = new
+        {
+            live,
+            micOpen = false,
+            planRevision = Plan?.Revision ?? 0,
+            missingMedia = Plan?.Items.SelectMany(i => i.Media).DistinctBy(m => m.Id).Count(m => !IsPlayable(m)) ?? 0,
+            pendingPlays = PendingPlays,
+        };
+        using var response = await SendAsync(
+            HttpMethod.Put, "state", cancellationToken, r => r.Content = JsonContent.Create(state));
+        await CheckAsync(response, cancellationToken);
+    }
+
+    /// <summary>Requête avec le jeton, sans contrôle de la réponse.</summary>
+    public async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method, string path, CancellationToken cancellationToken, Action<HttpRequestMessage>? configure = null)
+    {
+        using var request = new HttpRequestMessage(method, Prefix + path);
+        request.Headers.Authorization = _token is null ? null : new AuthenticationHeaderValue("Bearer", _token);
+        configure?.Invoke(request);
+        return await http.SendAsync(request, cancellationToken);
+    }
+
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        await CheckAsync(response, cancellationToken);
+        return (await response.Content.ReadFromJsonAsync<T>(cancellationToken))!;
+    }
+
+    private static async Task CheckAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (!response.IsSuccessStatusCode)
         {
             var problem = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
             throw new StudioApiException(response.StatusCode, problem.GetProperty("code").GetString()!);
         }
-
-        return (await response.Content.ReadFromJsonAsync<T>(cancellationToken))!;
     }
 }

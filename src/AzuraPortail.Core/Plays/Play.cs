@@ -11,6 +11,11 @@ public static class PlayOrigin
 /// </summary>
 public sealed class Play : StationEntity
 {
+    public const int MaxTextLength = 300;
+
+    /// <summary>Un ISRC a 12 caractères, 15 avec ses tirets.</summary>
+    public const int MaxIsrcLength = 15;
+
     /// <summary>Identifiant du passage, unique par station : un renvoi ne crée pas de seconde ligne.</summary>
     public required string EventId { get; init; }
 
@@ -36,6 +41,14 @@ public sealed class Play : StationEntity
     public int? Listeners { get; init; }
 
     public bool Live { get; init; }
+
+    /// <summary>Fichier du portail joué par le studio.</summary>
+    public Guid? AudioVersionId { get; init; }
+
+    public string? Isrc { get; init; }
+
+    /// <summary>Empreinte du contenu envoyé par le studio : distingue un renvoi d'un conflit.</summary>
+    public string? Fingerprint { get; init; }
 }
 
 /// <summary>Position de lecture d'une source de passages. Une ligne par station et par source.</summary>

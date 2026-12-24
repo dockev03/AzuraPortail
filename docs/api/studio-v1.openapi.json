@@ -70,8 +70,6 @@
     },
     "/plan": {
       "get": {
-        "x-status": "planned",
-        "x-step": "06b",
         "summary": "Plan de diffusion, avec ETag",
         "parameters": [
           {
@@ -80,7 +78,9 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "default": 48
+              "default": 48,
+              "minimum": 1,
+              "maximum": 48
             }
           }
         ],
@@ -95,16 +95,18 @@
               }
             }
           },
+          "304": {
+            "description": "Plan inchangé"
+          },
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "description": "Éléments qui peuvent encore commencer. Un élément absent n'est plus à jouer ; une lecture en cours va à son terme. Renvoyer l'ETag reçu dans If-None-Match."
       }
     },
     "/media/{id}": {
       "get": {
-        "x-status": "planned",
-        "x-step": "06b",
         "summary": "Son, reprise par Range",
         "parameters": [
           {
@@ -119,12 +121,35 @@
         ],
         "responses": {
           "200": {
-            "description": "Fichier"
+            "description": "Fichier",
+            "content": {
+              "audio/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Morceau demandé par Range",
+            "content": {
+              "audio/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "Range hors du fichier"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "description": "id est celui d'un son du plan. Hors du plan : 404 not_found. Formats : mp3, wav, flac, aac, ogg, annoncés par Content-Type. ETag : le sha256. N'utiliser le fichier qu'après contrôle du sha256."
       }
     },
     "/rundowns/{date}": {
@@ -206,8 +231,6 @@
     },
     "/state": {
       "put": {
-        "x-status": "planned",
-        "x-step": "06b",
         "summary": "Direct, micro, titre, révision du plan appliquée",
         "requestBody": {
           "required": true,
@@ -226,15 +249,14 @@
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "description": "Au changement, et toutes les 15 s au plus. live fait foi pendant 45 s."
       }
     },
     "/plays/{eventId}": {
       "put": {
-        "x-status": "planned",
-        "x-step": "02b",
         "summary": "Passage réel",
-        "description": "Même corps : 204. Corps différent : 409 event_conflict. startedAt à plus de 5 min dans le futur : 422 clock_skew.",
+        "description": "Même corps : 204. Corps différent : 409 event_conflict. startedAt à plus de 5 min dans le futur : 422 clock_skew, à renvoyer plus tard. Corps invalide : 400 invalid_request. Soit planItemId, mediaId et mediaPosition ensemble, soit title et artist (artist peut être vide) sans les trois premiers.",
         "parameters": [
           {
             "name": "eventId",
@@ -425,7 +447,12 @@
                   "format": "uuid"
                 },
                 "kind": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "ad_break",
+                    "segment",
+                    "fallback"
+                  ]
                 },
                 "label": {
                   "type": "string"
@@ -463,23 +490,44 @@
                         "type": "string",
                         "format": "uuid"
                       },
+                      "position": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Place dans l'élément. Un même son peut y figurer deux fois."
+                      },
                       "role": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                          "segment",
+                          "spot",
+                          "jingle",
+                          "music",
+                          "fallback"
+                        ]
                       },
                       "title": {
                         "type": "string"
+                      },
+                      "artist": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "durationMs": {
                         "type": "integer"
                       },
                       "sha256": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Hexadécimal, en minuscules"
                       }
                     },
                     "required": [
                       "id",
+                      "position",
                       "role",
                       "title",
+                      "artist",
                       "durationMs",
                       "sha256"
                     ]
@@ -516,10 +564,17 @@
             "type": "boolean"
           },
           "planRevision": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
           },
           "missingMedia": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 0
+          },
+          "pendingPlays": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Passages terminés, pas encore accusés par le portail. À 0, le journal du studio est complet."
           },
           "nowPlaying": {
             "type": [
@@ -549,7 +604,8 @@
           "live",
           "micOpen",
           "planRevision",
-          "missingMedia"
+          "missingMedia",
+          "pendingPlays"
         ]
       },
       "Play": {
@@ -577,26 +633,39 @@
             ],
             "format": "uuid"
           },
+          "mediaPosition": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "position du son dans le plan, obligatoire avec planItemId"
+          },
           "title": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Coupé à 300 caractères"
           },
           "artist": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Coupé à 300 caractères"
           },
           "isrc": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "maxLength": 15
           },
           "source": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
           }
         },
         "required": [

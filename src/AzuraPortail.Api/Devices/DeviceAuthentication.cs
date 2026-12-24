@@ -34,7 +34,7 @@ public sealed class DeviceAuthentication(
             return AuthenticateResult.Fail("Jeton d'appareil inconnu ou révoqué.");
         }
 
-        Context.Features.Set(new DeviceFeature(device.Id, device.Name, device.Kind));
+        Context.Features.Set(new DeviceFeature(device.Id, device.StationId, device.Name, device.Kind));
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, device.Id.ToString())], SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
@@ -47,7 +47,7 @@ public sealed class DeviceAuthentication(
         ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden).ExecuteAsync(Context);
 }
 
-public sealed record DeviceFeature(Guid Id, string Name, DeviceKind Kind);
+public sealed record DeviceFeature(Guid Id, Guid StationId, string Name, DeviceKind Kind);
 
 /// <summary>Règle d'accès d'une route du studio. Sans type indiqué, tout appareil associé passe.</summary>
 public sealed class DeviceRequirement(params DeviceKind[] kinds) : IAuthorizationRequirement

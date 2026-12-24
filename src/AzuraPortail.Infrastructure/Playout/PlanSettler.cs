@@ -1,5 +1,7 @@
+using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
+using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Plays;
@@ -19,6 +21,11 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
 
     /// <summary>Un son remis à Liquidsoap dans sa fenêtre peut encore attendre quelques titres.</summary>
     public static readonly TimeSpan Grace = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// Au-delà, un studio resté muet n'empêche plus de juger. Ses passages, gardés 30 jours, corrigeront.
+    /// </summary>
+    public static readonly TimeSpan StudioPatience = TimeSpan.FromHours(24);
 
     /// <summary>Un passage daté juste avant le jugement a pu être enregistré juste après.</summary>
     private static readonly TimeSpan _overlap = TimeSpan.FromMinutes(1);
@@ -88,8 +95,9 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
         var proof = PlayoutProof.Judge(item, journal, strict);
 
         var isOpen = item.Status is PlayoutStatus.Planned or PlayoutStatus.Synced;
-        var isClosed = journalUntil >= item.WindowEnd + item.Duration + Grace;
-        if (isOpen && proof.Status != PlayoutStatus.Aired && !isClosed)
+        var closesAt = item.WindowEnd + item.Duration + Grace;
+        if (isOpen && proof.Status != PlayoutStatus.Aired
+            && (!(journalUntil >= closesAt) || await AwaitsStudioAsync(item, closesAt, now, cancellationToken)))
         {
             return isTaken;
         }
@@ -109,6 +117,39 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
         }
 
         return isTaken;
+    }
+
+    /// <summary>
+    /// Élément prévu pendant un direct : le studio l'a peut-être joué sans avoir encore pu le dire. Son journal
+    /// est complet quand il annonce n'avoir plus rien à envoyer, après le direct ou après la fenêtre.
+    /// </summary>
+    private async Task<bool> AwaitsStudioAsync(
+        PlayoutItem item, DateTimeOffset closesAt, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (now >= closesAt + StudioPatience || !await db.Devices.AnyAsync(
+            d => d.StationId == item.StationId && d.Kind == DeviceKind.AntennaLive
+                && d.PairedAt != null && d.RevokedAt == null,
+            cancellationToken))
+        {
+            return false;
+        }
+
+        var ends = await db.LiveSessions
+            .Where(s => s.StationId == item.StationId && s.StartedAt <= item.WindowEnd
+                && (s.EndedAt == null || s.EndedAt >= item.DueAt))
+            .Select(s => s.EndedAt)
+            .ToListAsync(cancellationToken);
+        if (ends.Count == 0)
+        {
+            return false;
+        }
+
+        var studioUntil = await db.PlayCursors
+            .Where(c => c.StationId == item.StationId && c.Source == StudioJournal.Source)
+            .Select(c => c.LastSuccessAt)
+            .SingleOrDefaultAsync(cancellationToken);
+        var needed = ends.Max(end => end is { } at && at < closesAt ? at : closesAt);
+        return !(studioUntil >= needed);
     }
 
     private async Task<List<Play>> JournalAsync(PlayoutItem item, CancellationToken cancellationToken)

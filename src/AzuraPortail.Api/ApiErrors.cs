@@ -28,6 +28,8 @@ public static class ApiErrors
     public const string LastAdmin = "last_admin";
     public const string AccountDisabled = "account_disabled";
     public const string PairingInvalid = "pairing_invalid";
+    public const string EventConflict = "event_conflict";
+    public const string ClockSkew = "clock_skew";
 
     public const string InvalidImage = "invalid_image";
     public const string ImageTooLarge = "image_too_large";

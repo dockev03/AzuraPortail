@@ -67,17 +67,25 @@ internal sealed class PlayoutLock : IAsyncDisposable
         }
     }
 
-    /// <summary>Enregistre et demande un envoi. Les changements faits avant l'envoi suivant n'en demandent qu'un.</summary>
+    /// <summary>
+    /// Enregistre et demande un envoi. Les changements faits avant l'envoi suivant n'en demandent qu'un. Chaque
+    /// changement a sa révision : le studio qui l'annonce a forcément reçu ce contenu.
+    /// </summary>
     public async Task CommitChangedAsync(JobQueue queue, CancellationToken cancellationToken)
     {
-        State.HasChanges = true;
-        await queue.EnqueueAsync(
-            PlanPusher.Type,
-            new { },
-            State.StationId,
-            dedupKey: FormattableString.Invariant($"{PlanPusher.Type}:{State.StationId}:{State.Revision}"),
-            maxAttempts: 1,
-            cancellationToken: cancellationToken);
+        State.Revision++;
+        if (!State.HasChanges)
+        {
+            State.HasChanges = true;
+            await queue.EnqueueAsync(
+                PlanPusher.Type,
+                new { },
+                State.StationId,
+                dedupKey: FormattableString.Invariant($"{PlanPusher.Type}:{State.StationId}:{State.Revision}"),
+                maxAttempts: 1,
+                cancellationToken: cancellationToken);
+        }
+
         await CommitAsync(cancellationToken);
     }
 
