@@ -1,4 +1,5 @@
 using AzuraPortail.Core.Audio;
+using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,8 @@ namespace AzuraPortail.Infrastructure.Audio;
 public sealed record CorrectAudioPayload(Guid VersionId, Guid FileId);
 
 /// <summary>Fabrique la version corrigée et la retient d'office (CHR-06). En échec, l'original reste retenu.</summary>
-public sealed class CorrectAudio(PortalDbContext db, AudioStorage storage, AudioProbe probe, AudioSlots slots)
+public sealed class CorrectAudio(
+    PortalDbContext db, AudioStorage storage, AudioProbe probe, AudioSlots slots, AdNotifications ads)
     : IJobHandler
 {
     public const string Type = "audio.correct";
@@ -43,6 +45,8 @@ public sealed class CorrectAudio(PortalDbContext db, AudioStorage storage, Audio
             await db.AudioAssets.Where(a => a.Id == asset.Id)
                 .ExecuteUpdateAsync(set => set.SetProperty(a => a.Status, AudioStatus.Ready), cancellationToken);
             storage.DeleteCorrected(payload.FileId);
+            asset.Status = AudioStatus.Ready;
+            await ads.SoundReadyAsync(asset, cancellationToken);
             throw;
         }
     }
@@ -98,11 +102,15 @@ public sealed class CorrectAudio(PortalDbContext db, AudioStorage storage, Audio
             asset.Retain(version);
             asset.Status = AudioStatus.Ready;
             await db.SaveChangesAsync(cancellationToken);
+            await ads.SoundReadyAsync(asset, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return;
         }
 
+        await using var done = await db.Database.BeginTransactionAsync(cancellationToken);
         asset.Status = AudioStatus.Ready;
         await db.SaveChangesAsync(cancellationToken);
+        await ads.SoundReadyAsync(asset, cancellationToken);
+        await done.CommitAsync(cancellationToken);
     }
 }

@@ -102,6 +102,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<Spot> Spots => Set<Spot>();
 
+    public DbSet<AdBreakTemplate> AdBreakTemplates => Set<AdBreakTemplate>();
+
+    public DbSet<AdSectorRule> AdSectorRules => Set<AdSectorRule>();
+
+    public DbSet<AdForbiddenWindow> AdForbiddenWindows => Set<AdForbiddenWindow>();
+
     /// <summary>La station de l'installation (ADR-9), ou null avant sa création.</summary>
     public Task<Guid?> FirstStationIdAsync(CancellationToken cancellationToken) =>
         Stations.OrderBy(s => s.CreatedAt).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(cancellationToken);
@@ -419,7 +425,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             upload.HasOne<Campaign>().WithMany().HasForeignKey(u => u.CampaignId).OnDelete(DeleteBehavior.Cascade);
             upload.HasIndex(u => new { u.OwnerId, u.ShowId, u.Fingerprint });
             upload.ToTable(table => table.HasCheckConstraint(
-                "ck_audio_upload_target", "(show_id IS NULL) <> (campaign_id IS NULL)"));
+                "ck_audio_upload_target", "num_nonnulls(show_id, campaign_id, NULLIF(is_jingle, false)) = 1"));
         });
     }
 
@@ -468,6 +474,32 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             spot.HasIndex(s => s.CampaignId);
             spot.HasQueryFilter(s => s.DeletedAt == null);
         });
+
+        modelBuilder.Entity<AdBreakTemplate>(screen =>
+        {
+            screen.ToTable("ad_break_template", table => table.HasCheckConstraint(
+                "ck_ad_break_template_mode", "mode IN ('soft', 'strict')"));
+            screen.Property(s => s.Name).HasMaxLength(AdBreakRules.MaxNameLength);
+            screen.Property(s => s.Mode).HasMaxLength(8);
+            screen.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            screen.HasOne<AudioAsset>().WithMany().HasForeignKey(s => s.OpeningJingleId)
+                .OnDelete(DeleteBehavior.Restrict);
+            screen.HasOne<AudioAsset>().WithMany().HasForeignKey(s => s.ClosingJingleId)
+                .OnDelete(DeleteBehavior.Restrict);
+            screen.HasQueryFilter(s => s.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<AdSectorRule>(rule =>
+        {
+            rule.ToTable("ad_sector_rule");
+            rule.Property(r => r.Sector).HasMaxLength(16);
+            rule.Property(r => r.Mention).HasMaxLength(AdBreakRules.MaxMentionLength);
+            rule.HasOne<Station>().WithMany().HasForeignKey(r => r.StationId).OnDelete(DeleteBehavior.Restrict);
+            rule.HasMany(r => r.Windows).WithOne().HasForeignKey(w => w.RuleId).OnDelete(DeleteBehavior.Cascade);
+            rule.HasIndex(r => new { r.StationId, r.Sector }).IsUnique();
+        });
+
+        modelBuilder.Entity<AdForbiddenWindow>(window => window.ToTable("ad_forbidden_window"));
     }
 
     private static void ConfigureSegments(ModelBuilder modelBuilder)

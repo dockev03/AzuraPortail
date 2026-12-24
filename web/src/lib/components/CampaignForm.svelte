@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { Advertiser, CampaignSheet } from '#lib/api.ts';
+  import { campaignCapacity, type Advertiser, type CampaignSheet } from '#lib/api.ts';
   import { isValidSheet, newWindow } from '#lib/campaigns.ts';
+  import Notice from '#lib/components/Notice.svelte';
   import { t } from '#lib/i18n/index.ts';
   import { WEEK } from '#lib/schedule.ts';
 
@@ -9,14 +10,37 @@
     initial: CampaignSheet;
     advertisers: Pick<Advertiser, 'id' | 'name'>[];
     disabled: boolean;
+    /** Campagne existante : la capacité tient compte de la durée de ses spots. */
+    campaignId?: string;
     onsave: (sheet: CampaignSheet) => void;
     oncancel?: () => void;
   }
 
-  let { initial, advertisers, disabled, onsave, oncancel }: Props = $props();
+  let { initial, advertisers, disabled, campaignId, onsave, oncancel }: Props = $props();
 
   let sheet = $state(untrack(() => structuredClone($state.snapshot(initial))));
   const valid = $derived(isValidSheet(sheet));
+  let capacity = $state<number>();
+
+  // Recalculée dès la saisie, après une courte pause. Le nom n'y change rien.
+  $effect(() => {
+    const draft = { ...$state.snapshot(sheet), name: '-' };
+    capacity = undefined;
+    if (!isValidSheet(draft)) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      campaignCapacity(draft, campaignId).then(
+        ({ available }) => {
+          if (!stale) capacity = available;
+        },
+        () => {} // Simple avertissement : un échec ne bloque pas la saisie.
+      );
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  });
 </script>
 
 <form
@@ -95,6 +119,12 @@
   <button type="button" class="ghost" onclick={() => sheet.windows.push(newWindow())}>
     {t('campaigns.add_window')}
   </button>
+
+  {#if capacity !== undefined && capacity < sheet.plannedAirings}
+    <Notice kind="warning">
+      {t('campaigns.capacity_short').replace('{available}', () => String(capacity))}
+    </Notice>
+  {/if}
 
   <div class="row">
     <button disabled={disabled || !valid}>{t('common.save')}</button>

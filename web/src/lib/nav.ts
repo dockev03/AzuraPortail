@@ -11,6 +11,8 @@ export interface NavItem {
     | '/on-air'
     | '/campaigns'
     | '/advertisers'
+    | '/ad-breaks'
+    | '/ad-rules'
     | '/notifications'
     | '/security'
     | '/accounts'
@@ -33,7 +35,9 @@ const rundowns: NavItem = { path: '/rundowns', label: 'rundown.heading' };
 const onAir: NavItem = { path: '/on-air', label: 'on_air.heading' };
 const ads: NavItem[] = [
   { path: '/campaigns', label: 'campaigns.heading' },
-  { path: '/advertisers', label: 'advertisers.heading' }
+  { path: '/advertisers', label: 'advertisers.heading' },
+  { path: '/ad-breaks', label: 'ad_breaks.heading' },
+  { path: '/ad-rules', label: 'ad_rules.heading' }
 ];
 const admin: NavItem[] = [
   { path: '/accounts', label: 'accounts.heading' },

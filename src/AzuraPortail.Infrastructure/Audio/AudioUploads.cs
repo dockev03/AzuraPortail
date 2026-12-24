@@ -25,7 +25,7 @@ public enum UploadError
 }
 
 /// <summary>Où va le son envoyé : une émission ou une campagne, jamais les deux.</summary>
-public readonly record struct UploadTarget(Guid? ShowId, Guid? CampaignId);
+public readonly record struct UploadTarget(Guid? ShowId, Guid? CampaignId, bool IsJingle = false);
 
 /// <summary>Envoi par morceaux avec reprise. Les droits de l'appelant sont contrôlés par la route.</summary>
 public sealed class AudioUploads(
@@ -59,6 +59,7 @@ public sealed class AudioUploads(
         fingerprint = fingerprint.ToLowerInvariant();
         var existing = await db.AudioUploads.FirstOrDefaultAsync(
             u => u.OwnerId == ownerId && u.ShowId == target.ShowId && u.CampaignId == target.CampaignId
+                && u.IsJingle == target.IsJingle
                 && u.Fingerprint == fingerprint && u.SizeBytes == size,
             cancellationToken);
         if (existing is not null)
@@ -80,6 +81,7 @@ public sealed class AudioUploads(
             OwnerId = ownerId,
             ShowId = target.ShowId,
             CampaignId = target.CampaignId,
+            IsJingle = target.IsJingle,
             FileName = fileName,
             SizeBytes = size,
             Fingerprint = fingerprint,
@@ -158,7 +160,8 @@ public sealed class AudioUploads(
             StationId = upload.StationId,
             OwnerId = upload.OwnerId,
             ShowId = upload.ShowId,
-            Kind = upload.CampaignId is null ? AudioKind.Segment : AudioKind.Spot,
+            Kind = upload.IsJingle ? AudioKind.Jingle
+                : upload.CampaignId is null ? AudioKind.Segment : AudioKind.Spot,
             Title = AudioRules.TitleFrom(upload.FileName),
             ExpiresAt = validity is { } hours ? timeProvider.GetUtcNow().AddHours(hours) : null,
         };

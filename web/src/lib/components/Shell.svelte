@@ -5,6 +5,8 @@
   import Bell from '@lucide/svelte/icons/bell';
   import CalendarClock from '@lucide/svelte/icons/calendar-clock';
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
+  import Clapperboard from '@lucide/svelte/icons/clapperboard';
+  import Scale from '@lucide/svelte/icons/scale';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import History from '@lucide/svelte/icons/history';
   import House from '@lucide/svelte/icons/house';
@@ -50,6 +52,8 @@
     '/on-air': Radio,
     '/campaigns': Megaphone,
     '/advertisers': Store,
+    '/ad-breaks': Clapperboard,
+    '/ad-rules': Scale,
     '/notifications': Bell,
     '/security': ShieldCheck,
     '/accounts': Users,

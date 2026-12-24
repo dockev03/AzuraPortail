@@ -4,6 +4,7 @@ using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Persistence;
@@ -13,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AzuraPortail.Api;
 
 /// <summary>Annonceurs, campagnes et spots (PUB-01, PUB-02).</summary>
-public static class AdEndpoints
+public static partial class AdEndpoints
 {
     private const int MaxListed = 500;
 
@@ -57,7 +58,9 @@ public static class AdEndpoints
         IReadOnlyList<WindowView> Windows,
         IReadOnlyList<SpotView> Spots,
         bool CanEdit,
-        bool CanApprove);
+        bool CanApprove,
+        string? Mention,
+        int? Capacity);
 
     public sealed record SpotView(
         Guid Id,
@@ -82,6 +85,8 @@ public static class AdEndpoints
 
     public sealed record SpotVersionRequest(Guid VersionId);
 
+    public sealed record ApproveSpotRequest(Guid VersionId, bool MentionConfirmed = false);
+
     public sealed record RejectSpotRequest(string Reason);
 
     public static void MapAds(this IEndpointRouteBuilder routes)
@@ -90,6 +95,9 @@ public static class AdEndpoints
         var campaigns = routes.MapGroup("/api/campaigns");
         MapCampaigns(campaigns);
         MapSpots(campaigns.MapGroup("/{id:guid}/spots"));
+        MapAdBreaks(routes.MapGroup("/api/ad-breaks"));
+        MapJingles(routes.MapGroup("/api/jingles"));
+        MapRules(routes.MapGroup("/api/ad-rules"));
     }
 
     private static void MapAdvertisers(RouteGroupBuilder advertisers)
@@ -134,6 +142,8 @@ public static class AdEndpoints
             HttpContext context,
             PortalDbContext db,
             AuditLog audit,
+            AdRuleBook rules,
+            AdNotifications notifications,
             CancellationToken cancellationToken) =>
         {
             if (!IsValid(request))
@@ -158,20 +168,46 @@ public static class AdEndpoints
             }
 
             // Le secteur décide des règles de diffusion : les campagnes repassent en validation.
+            var resubmitted = new List<Campaign>();
+            var reset = new List<Spot>();
             if (sectorChanged)
             {
                 var userId = context.Features.GetRequiredFeature<SignedInUser>().UserId;
-                foreach (var campaign in await db.Campaigns
+                var campaigns = await db.Campaigns
                     .Where(c => c.AdvertiserId == id && c.Status != CampaignStatus.Cancelled)
-                    .ToListAsync(cancellationToken))
+                    .ToListAsync(cancellationToken);
+                foreach (var campaign in campaigns)
                 {
+                    if (campaign.Status != CampaignStatus.Draft)
+                    {
+                        resubmitted.Add(campaign);
+                    }
+
                     Invalidate(campaign, userId);
+                }
+
+                // Le nouveau secteur impose une mention : les spots sont à revérifier.
+                if ((await rules.OfAsync(request.Sector, cancellationToken)).Mention is not null)
+                {
+                    var ids = campaigns.Select(c => c.Id).ToList();
+                    reset = await db.Spots
+                        .Where(s => ids.Contains(s.CampaignId) && s.Status == SpotStatus.Approved)
+                        .ToListAsync(cancellationToken);
+                    reset.ForEach(spot => Resubmit(spot, userId));
                 }
             }
 
             audit.Add(advertiser.StationId, AuditActions.AdvertiserUpdated, "advertiser", advertiser.Id,
                 advertiser.Name, before, Snapshot(advertiser));
-            return await SaveAsync(db, cancellationToken);
+            return await SaveAsync(db, async () =>
+            {
+                foreach (var campaign in resubmitted)
+                {
+                    await notifications.CampaignSubmittedAsync(campaign, cancellationToken);
+                }
+
+                await NotifyResetAsync(db, notifications, reset, cancellationToken);
+            }, cancellationToken);
         }).RequireAccess(PortalAction.Campaigns, AccessLevel.Write);
 
         advertisers.MapDelete("/{id:guid}", async (
@@ -215,6 +251,8 @@ public static class AdEndpoints
             HttpContext context,
             PortalDbContext db,
             TimeProvider time,
+            AdRuleBook rules,
+            AdCapacity capacity,
             CancellationToken cancellationToken) =>
         {
             if (await db.Campaigns.AsNoTracking().Include(c => c.Windows)
@@ -231,6 +269,12 @@ public static class AdEndpoints
             var assets = await db.AudioAssets.AsNoTracking().Where(a => assetIds.Contains(a.Id))
                 .Include(a => a.Versions.OrderBy(v => v.Number))
                 .ToDictionaryAsync(a => a.Id, cancellationToken);
+            var sector = await db.Advertisers.Where(a => a.Id == campaign.AdvertiserId).Select(a => a.Sector)
+                .SingleAsync(cancellationToken);
+            int? available = summary.Phase is CampaignStatus.Ended or CampaignStatus.Cancelled
+                ? null
+                : await capacity.CountAsync(
+                    sector, campaign.StartDate, campaign.EndDate, DayWindows(campaign.Windows), id, cancellationToken);
             return Results.Ok(new CampaignView(
                 summary,
                 campaign.ExternalRef,
@@ -241,7 +285,31 @@ public static class AdEndpoints
                 user.Rights.Allows(PortalAction.Campaigns, AccessLevel.Write)
                     && campaign.Status != CampaignStatus.Cancelled,
                 CanApprove(user, campaign.SubmittedById) && campaign.Status == CampaignStatus.Draft
-                    && summary.Phase != CampaignStatus.Ended));
+                    && summary.Phase != CampaignStatus.Ended,
+                (await rules.OfAsync(sector, cancellationToken)).Mention,
+                available));
+        }).RequireAccess(PortalAction.Campaigns, AccessLevel.Read);
+
+        // Dès la saisie : rien n'est enregistré.
+        campaigns.MapPost("/capacity", async (
+            CampaignRequest request,
+            Guid? campaignId,
+            PortalDbContext db,
+            AdCapacity capacity,
+            CancellationToken cancellationToken) =>
+        {
+            // Le nom n'est pas encore forcément saisi.
+            if (!IsValid(request with { Name = "-" })
+                || await db.Advertisers.SingleOrDefaultAsync(a => a.Id == request.AdvertiserId, cancellationToken)
+                    is not { } advertiser)
+            {
+                return Invalid();
+            }
+
+            var available = await capacity.CountAsync(
+                advertiser.Sector, request.StartDate, request.EndDate,
+                DayWindows(Windows(Guid.Empty, request.Windows)), campaignId, cancellationToken);
+            return Results.Ok(new { available });
         }).RequireAccess(PortalAction.Campaigns, AccessLevel.Read);
 
         campaigns.MapPost("", async (
@@ -249,6 +317,7 @@ public static class AdEndpoints
             HttpContext context,
             PortalDbContext db,
             AuditLog audit,
+            AdNotifications notifications,
             CancellationToken cancellationToken) =>
         {
             if (!IsValid(request)
@@ -274,7 +343,10 @@ public static class AdEndpoints
             db.Campaigns.Add(campaign);
             audit.Add(campaign.StationId, AuditActions.CampaignCreated, "campaign", campaign.Id, campaign.Name,
                 after: Snapshot(campaign));
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
+            await notifications.CampaignSubmittedAsync(campaign, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return Results.Json(new { id = campaign.Id }, statusCode: StatusCodes.Status201Created);
         }).RequireAccess(PortalAction.Campaigns, AccessLevel.Write);
 
@@ -284,6 +356,8 @@ public static class AdEndpoints
             HttpContext context,
             PortalDbContext db,
             AuditLog audit,
+            AdRuleBook rules,
+            AdNotifications notifications,
             CancellationToken cancellationToken) =>
         {
             if (!IsValid(request)
@@ -304,7 +378,10 @@ public static class AdEndpoints
             }
 
             var before = Snapshot(campaign);
+            var wasDraft = campaign.Status == CampaignStatus.Draft;
+            var sector = await SectorAsync(db, campaign.AdvertiserId, cancellationToken);
             var windows = Windows(campaign.Id, request.Windows);
+            var reset = new List<Spot>();
             var changed = campaign.AdvertiserId != request.AdvertiserId
                 || campaign.StartDate != request.StartDate || campaign.EndDate != request.EndDate
                 || campaign.PlannedAirings != request.PlannedAirings || campaign.Priority != request.Priority
@@ -321,7 +398,16 @@ public static class AdEndpoints
             {
                 db.CampaignWindows.RemoveRange(campaign.Windows);
                 db.CampaignWindows.AddRange(windows);
-                Invalidate(campaign, context.Features.GetRequiredFeature<SignedInUser>().UserId);
+                var userId = context.Features.GetRequiredFeature<SignedInUser>().UserId;
+                Invalidate(campaign, userId);
+                var newSector = await SectorAsync(db, request.AdvertiserId, cancellationToken);
+                if (newSector != sector && (await rules.OfAsync(newSector, cancellationToken)).Mention is not null)
+                {
+                    reset = await db.Spots
+                        .Where(s => s.CampaignId == id && s.Status == SpotStatus.Approved)
+                        .ToListAsync(cancellationToken);
+                    reset.ForEach(spot => Resubmit(spot, userId));
+                }
             }
             else if (!db.ChangeTracker.HasChanges())
             {
@@ -330,7 +416,16 @@ public static class AdEndpoints
 
             audit.Add(campaign.StationId, AuditActions.CampaignUpdated, "campaign", campaign.Id, campaign.Name,
                 before, Snapshot(campaign));
-            return await SaveAsync(db, cancellationToken);
+            return await SaveAsync(db, async () =>
+            {
+                // Prévenir au retour en brouillon seulement, pas à chaque retouche.
+                if (changed && !wasDraft)
+                {
+                    await notifications.CampaignSubmittedAsync(campaign, cancellationToken);
+                }
+
+                await NotifyResetAsync(db, notifications, reset, cancellationToken);
+            }, cancellationToken);
         }).RequireAccess(PortalAction.Campaigns, AccessLevel.Write);
 
         campaigns.MapPost("/{id:guid}/approve", async (
@@ -521,6 +616,7 @@ public static class AdEndpoints
             HttpContext context,
             PortalDbContext db,
             AuditLog audit,
+            AdNotifications notifications,
             CancellationToken cancellationToken) =>
         {
             if (await FindAsync(db, id, spotId, cancellationToken) is not var (spot, asset)
@@ -534,15 +630,13 @@ public static class AdEndpoints
             if (chosen.Id != asset.CurrentVersionId)
             {
                 asset.Retain(chosen);
-                spot.Status = SpotStatus.Pending;
-                spot.ApprovedVersionId = null;
-                spot.DecidedById = null;
-                spot.DecidedAt = null;
-                spot.RejectionReason = null;
-                spot.SubmittedById = context.Features.GetRequiredFeature<SignedInUser>().UserId;
+                Resubmit(spot, context.Features.GetRequiredFeature<SignedInUser>().UserId);
                 audit.Add(spot.StationId, AuditActions.SpotUpdated, "spot", spot.Id, asset.Title,
                     after: new { Version = chosen.Number, chosen.Origin });
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
+                await notifications.SpotSubmittedAsync(spot, asset, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
 
             return Results.NoContent();
@@ -551,10 +645,11 @@ public static class AdEndpoints
         spots.MapPost("/{spotId:guid}/approve", async (
             Guid id,
             Guid spotId,
-            SpotVersionRequest request,
+            ApproveSpotRequest request,
             HttpContext context,
             PortalDbContext db,
             AuditLog audit,
+            AdRuleBook rules,
             TimeProvider time,
             CancellationToken cancellationToken) =>
         {
@@ -578,6 +673,14 @@ public static class AdEndpoints
             if (!CanApprove(user, spot.SubmittedById, asset.OwnerId))
             {
                 return ApiErrors.Problem(StatusCodes.Status403Forbidden, AdErrors.SelfApproval);
+            }
+
+            var advertiserId = await db.Campaigns.Where(c => c.Id == id).Select(c => c.AdvertiserId)
+                .SingleAsync(cancellationToken);
+            var sector = await SectorAsync(db, advertiserId, cancellationToken);
+            if (!request.MentionConfirmed && (await rules.OfAsync(sector, cancellationToken)).Mention is not null)
+            {
+                return Conflict(AdErrors.MentionRequired);
             }
 
             spot.Status = SpotStatus.Approved;
@@ -717,6 +820,52 @@ public static class AdEndpoints
         campaign.Status = CampaignStatus.Draft;
         campaign.SubmittedById = userId;
         campaign.ApprovedById = null;
+    }
+
+    private static Task<string> SectorAsync(PortalDbContext db, Guid advertiserId, CancellationToken cancellationToken) =>
+        db.Advertisers.Where(a => a.Id == advertiserId).Select(a => a.Sector).SingleAsync(cancellationToken);
+
+    private static IReadOnlyList<DayWindow> DayWindows(IEnumerable<CampaignWindow> windows) =>
+        [.. windows.Select(w => new DayWindow(w.Days, w.Start, w.End))];
+
+    private static async Task NotifyResetAsync(
+        PortalDbContext db, AdNotifications notifications, IReadOnlyList<Spot> spots,
+        CancellationToken cancellationToken)
+    {
+        foreach (var spot in spots)
+        {
+            var asset = await db.AudioAssets.SingleAsync(a => a.Id == spot.AudioAssetId, cancellationToken);
+            await notifications.SpotSubmittedAsync(spot, asset, cancellationToken);
+        }
+    }
+
+    internal static void Resubmit(Spot spot, Guid userId)
+    {
+        spot.Status = SpotStatus.Pending;
+        spot.ApprovedVersionId = null;
+        spot.DecidedById = null;
+        spot.DecidedAt = null;
+        spot.RejectionReason = null;
+        spot.SubmittedById = userId;
+    }
+
+    /// <summary>Enregistre et prévient ensemble : tout ou rien.</summary>
+    private static async Task<IResult> SaveAsync(
+        PortalDbContext db, Func<Task> then, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(AdErrors.CampaignChanged);
+        }
+
+        await then();
+        await transaction.CommitAsync(cancellationToken);
+        return Results.NoContent();
     }
 
     /// <summary>Deux écritures en même temps sur une campagne : la seconde relit.</summary>

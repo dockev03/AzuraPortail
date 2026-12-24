@@ -20,9 +20,12 @@ public static class AudioEndpoints
 
     private const int MaxListed = 200;
 
-    /// <summary>Un son d'émission (<paramref name="ShowId"/>) ou un spot (<paramref name="CampaignId"/>).</summary>
+    /// <summary>
+    /// Un son d'émission (<paramref name="ShowId"/>), un spot (<paramref name="CampaignId"/>) ou un jingle de station.
+    /// </summary>
     public sealed record StartRequest(
-        string FileName, long Size, string Fingerprint, Guid? ShowId = null, Guid? CampaignId = null);
+        string FileName, long Size, string Fingerprint, Guid? ShowId = null, Guid? CampaignId = null,
+        bool Jingle = false);
 
     public sealed record UploadView(Guid Id, long Size, long Received, int ChunkSize);
 
@@ -75,7 +78,21 @@ public static class AudioEndpoints
         {
             var user = context.Features.GetRequiredFeature<SignedInUser>();
             Guid stationId;
-            if (request is { ShowId: { } showId, CampaignId: null })
+            if (request is { Jingle: true, ShowId: null, CampaignId: null })
+            {
+                if (!user.Rights.Allows(PortalAction.AdBreaks, AccessLevel.Write))
+                {
+                    return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
+                }
+
+                if (await db.FirstStationIdAsync(cancellationToken) is not { } first)
+                {
+                    return NotFound();
+                }
+
+                stationId = first;
+            }
+            else if (request is { Jingle: false, ShowId: { } showId, CampaignId: null })
             {
                 if (!user.Rights.CanSeeShow(showId)
                     || await db.Shows.AsNoTracking().SingleOrDefaultAsync(s => s.Id == showId, cancellationToken)
@@ -96,7 +113,7 @@ public static class AudioEndpoints
 
                 stationId = show.StationId;
             }
-            else if (request is { ShowId: null, CampaignId: { } campaignId })
+            else if (request is { Jingle: false, ShowId: null, CampaignId: { } campaignId })
             {
                 if (!user.Rights.Allows(PortalAction.Campaigns, AccessLevel.Write))
                 {
@@ -122,7 +139,7 @@ public static class AudioEndpoints
             }
 
             var (error, upload) = await service.StartAsync(
-                stationId, user.UserId, new(request.ShowId, request.CampaignId), request.FileName, request.Size, request.Fingerprint,
+                stationId, user.UserId, new(request.ShowId, request.CampaignId, request.Jingle), request.FileName, request.Size, request.Fingerprint,
                 cancellationToken);
             return error is null ? Results.Ok(View(upload!)) : ToProblem(error.Value);
         }).RequireActiveAccount();
@@ -452,6 +469,11 @@ public static class AudioEndpoints
                 && await db.Shows.AnyAsync(s => s.Id == showId && s.IsActive, cancellationToken)
                     ? upload
                     : null;
+        }
+
+        if (upload.IsJingle)
+        {
+            return user.Rights.Allows(PortalAction.AdBreaks, AccessLevel.Write) ? upload : null;
         }
 
         return user.Rights.Allows(PortalAction.Campaigns, AccessLevel.Write)
