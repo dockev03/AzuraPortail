@@ -127,3 +127,14 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 
 ## Couleurs de la grille (à partir de 05a)
 La couleur désigne le **type** de ce qui passe (jingle, musique, publicité, direct...), jamais une émission ou une chronique précise (ADR-28).
+
+| Type | Fond | Filet |
+|---|---|---|
+| Direct | `--color-primary-soft` | `--color-primary-strong` |
+| Enregistré | `--text-muted` à 28 % | `--color-secondary` |
+| Musique | `--state-live` à 16 % | `--state-live` |
+| Trou | hachures `--text-muted` à 22 % | aucun |
+
+- Un conflit ajoute un contour `--state-alert` et une icône. Le nom et l'horaire sont toujours écrits : la couleur n'est jamais seule.
+- Glisser par pas de 15 min ; formulaire et Maj + flèches par pas de 5 min. Au doigt, un appui ouvre le formulaire, le geste fait défiler.
+- Petit écran : un jour à la fois.

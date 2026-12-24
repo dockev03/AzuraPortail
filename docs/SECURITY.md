@@ -77,6 +77,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 
 ## Exposition
 - Seuls Caddy (80, 443), les ports de flux AzuraCast et SFTP si activé sont publics. PostgreSQL ne l'est jamais.
+- Grille publiée : `GET /api/public/schedule` est ouvert à tous et lisible depuis un autre site (`Access-Control-Allow-Origin: *`). Il donne le nom de la station et des émissions et les horaires, jamais un nom de personne ni le brouillon.
 - **Docker contourne `ufw`** pour les ports publiés : filtrer dans la chaîne `DOCKER-USER`.
 - En-têtes : CSP stricte, HSTS, `X-Content-Type-Options`, `Referrer-Policy`.
 - Conteneurs : utilisateur non root, système de fichiers en lecture seule, `cap_drop: ALL`, `no-new-privileges`.
