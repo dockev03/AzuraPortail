@@ -112,7 +112,8 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 | Conducteur | Lignes colorées par type, durée totale, avance / retard |
 | Bibliothèque | Table rapide, filtres, édition en masse |
 | Horloge | Roue ou liste d'une heure type, simulation d'une journée |
-| Campagne | Avancement prévu / diffusé / manqué, spots, écrans |
+| Campagne | Avancement prévu / diffusé / manqué, passages sans place et pourquoi, spots |
+| Écrans publicitaires | Écrans types, journée placée (contenu, remplissage, écran vide « non diffusé »), jingles |
 | À l'antenne | En cours, 10 à venir, auditeurs, supervision |
 | Archive | Frise de 24 h, repères, extraction |
 
