@@ -78,6 +78,21 @@ public static class AuditActions
     public const string DeviceCreated = "device.created";
     public const string DevicePaired = "device.paired";
     public const string DeviceRevoked = "device.revoked";
+    public const string AdvertiserCreated = "advertiser.created";
+    public const string AdvertiserUpdated = "advertiser.updated";
+    public const string AdvertiserDeleted = "advertiser.deleted";
+    public const string CampaignCreated = "campaign.created";
+    public const string CampaignUpdated = "campaign.updated";
+    public const string CampaignApproved = "campaign.approved";
+    public const string CampaignPaused = "campaign.paused";
+    public const string CampaignResumed = "campaign.resumed";
+    public const string CampaignCancelled = "campaign.cancelled";
+    public const string CampaignDeleted = "campaign.deleted";
+    public const string SpotAdded = "spot.added";
+    public const string SpotUpdated = "spot.updated";
+    public const string SpotApproved = "spot.approved";
+    public const string SpotRejected = "spot.rejected";
+    public const string SpotRemoved = "spot.removed";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -90,5 +105,8 @@ public static class AuditActions
         SegmentUpdated, SegmentApproved, SegmentRejected, SegmentWithdrawn, SegmentInvalidated,
         SegmentExpired, AudioExpiryChanged, SlotFallbackChanged, StationSlotAlertChanged,
         SchedulePublished, ScheduleRestored, ScheduleDraftDiscarded,
+        AdvertiserCreated, AdvertiserUpdated, AdvertiserDeleted, CampaignCreated, CampaignUpdated, CampaignApproved,
+        CampaignPaused, CampaignResumed, CampaignCancelled, CampaignDeleted, SpotAdded, SpotUpdated, SpotApproved,
+        SpotRejected, SpotRemoved,
     ];
 }

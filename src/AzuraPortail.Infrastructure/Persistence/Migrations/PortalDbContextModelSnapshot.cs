@@ -432,6 +432,288 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("user_session", (string)null);
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Ads.Advertiser", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Contact")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("contact");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("ExternalRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("external_ref");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Sector")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("sector");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_advertiser");
+
+                    b.HasIndex("StationId", "Name")
+                        .HasDatabaseName("ix_advertiser_station_id_name");
+
+                    b.ToTable("advertiser", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.Campaign", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AdvertiserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("advertiser_id");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ApprovedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_by_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("ExternalRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("external_ref");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("PlannedAirings")
+                        .HasColumnType("integer")
+                        .HasColumnName("planned_airings");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer")
+                        .HasColumnName("priority");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SubmittedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_campaign");
+
+                    b.HasIndex("AdvertiserId")
+                        .HasDatabaseName("ix_campaign_advertiser_id");
+
+                    b.HasIndex("StationId", "EndDate")
+                        .HasDatabaseName("ix_campaign_station_id_end_date");
+
+                    b.ToTable("campaign", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_campaign_status", "status IN ('draft', 'approved', 'paused', 'cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.CampaignWindow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("integer")
+                        .HasColumnName("days");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer")
+                        .HasColumnName("weight");
+
+                    b.HasKey("Id")
+                        .HasName("pk_campaign_window");
+
+                    b.HasIndex("CampaignId")
+                        .HasDatabaseName("ix_campaign_window_campaign_id");
+
+                    b.ToTable("campaign_window", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.Spot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApprovedVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("approved_version_id");
+
+                    b.Property<Guid>("AudioAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_asset_id");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("SubmittedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer")
+                        .HasColumnName("weight");
+
+                    b.HasKey("Id")
+                        .HasName("pk_spot");
+
+                    b.HasIndex("AudioAssetId")
+                        .HasDatabaseName("ix_spot_audio_asset_id");
+
+                    b.HasIndex("CampaignId")
+                        .HasDatabaseName("ix_spot_campaign_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_spot_station_id");
+
+                    b.ToTable("spot", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_spot_status", "status IN ('pending', 'approved', 'rejected')");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Audio.AudioAsset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -541,6 +823,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -569,7 +855,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("received_bytes");
 
-                    b.Property<Guid>("ShowId")
+                    b.Property<Guid?>("ShowId")
                         .HasColumnType("uuid")
                         .HasColumnName("show_id");
 
@@ -588,6 +874,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_audio_upload");
 
+                    b.HasIndex("CampaignId")
+                        .HasDatabaseName("ix_audio_upload_campaign_id");
+
                     b.HasIndex("ShowId")
                         .HasDatabaseName("ix_audio_upload_show_id");
 
@@ -597,7 +886,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerId", "ShowId", "Fingerprint")
                         .HasDatabaseName("ix_audio_upload_owner_id_show_id_fingerprint");
 
-                    b.ToTable("audio_upload", (string)null);
+                    b.ToTable("audio_upload", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audio_upload_target", "(show_id IS NULL) <> (campaign_id IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Audio.AudioVersion", b =>
@@ -2877,6 +3169,67 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_user_session_app_user_user_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Ads.Advertiser", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_advertiser_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.Campaign", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Ads.Advertiser", null)
+                        .WithMany()
+                        .HasForeignKey("AdvertiserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_advertiser_advertiser_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.CampaignWindow", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Ads.Campaign", null)
+                        .WithMany("Windows")
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_window_campaign_campaign_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.Spot", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Audio.AudioAsset", null)
+                        .WithMany()
+                        .HasForeignKey("AudioAssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_spot_audio_assets_audio_asset_id");
+
+                    b.HasOne("AzuraPortail.Core.Ads.Campaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_spot_campaign_campaign_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_spot_station_station_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Audio.AudioAsset", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Audio.AudioVersion", null)
@@ -2908,6 +3261,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AzuraPortail.Core.Audio.AudioUpload", b =>
                 {
+                    b.HasOne("AzuraPortail.Core.Ads.Campaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_audio_upload_campaign_campaign_id");
+
                     b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
@@ -2919,7 +3278,6 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ShowId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_audio_upload_show_show_id");
 
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -3390,6 +3748,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("AzuraPortail.Core.Accounts.AppUser", b =>
                 {
                     b.Navigation("Grants");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.Campaign", b =>
+                {
+                    b.Navigation("Windows");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Audio.AudioAsset", b =>

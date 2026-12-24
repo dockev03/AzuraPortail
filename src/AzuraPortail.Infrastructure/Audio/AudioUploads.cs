@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Infrastructure.Audit;
@@ -23,6 +24,9 @@ public enum UploadError
     Incomplete,
 }
 
+/// <summary>Où va le son envoyé : une émission ou une campagne, jamais les deux.</summary>
+public readonly record struct UploadTarget(Guid? ShowId, Guid? CampaignId);
+
 /// <summary>Envoi par morceaux avec reprise. Les droits de l'appelant sont contrôlés par la route.</summary>
 public sealed class AudioUploads(
     PortalDbContext db,
@@ -35,7 +39,7 @@ public sealed class AudioUploads(
     public async Task<(UploadError? Error, AudioUpload? Upload)> StartAsync(
         Guid stationId,
         Guid ownerId,
-        Guid showId,
+        UploadTarget target,
         string fileName,
         long size,
         string fingerprint,
@@ -54,7 +58,8 @@ public sealed class AudioUploads(
 
         fingerprint = fingerprint.ToLowerInvariant();
         var existing = await db.AudioUploads.FirstOrDefaultAsync(
-            u => u.OwnerId == ownerId && u.ShowId == showId && u.Fingerprint == fingerprint && u.SizeBytes == size,
+            u => u.OwnerId == ownerId && u.ShowId == target.ShowId && u.CampaignId == target.CampaignId
+                && u.Fingerprint == fingerprint && u.SizeBytes == size,
             cancellationToken);
         if (existing is not null)
         {
@@ -73,7 +78,8 @@ public sealed class AudioUploads(
         {
             StationId = stationId,
             OwnerId = ownerId,
-            ShowId = showId,
+            ShowId = target.ShowId,
+            CampaignId = target.CampaignId,
             FileName = fileName,
             SizeBytes = size,
             Fingerprint = fingerprint,
@@ -142,14 +148,17 @@ public sealed class AudioUploads(
             return (UploadError.Incomplete, null);
         }
 
-        var validity = await db.Shows.IgnoreQueryFilters().Where(s => s.Id == upload.ShowId)
-            .Select(s => s.ValidityHours).SingleAsync(cancellationToken);
+        // Un spot n'a ni émission ni péremption : sa validité est celle de sa campagne.
+        var validity = upload.ShowId is { } showId
+            ? await db.Shows.IgnoreQueryFilters().Where(s => s.Id == showId)
+                .Select(s => s.ValidityHours).SingleAsync(cancellationToken)
+            : null;
         var asset = new AudioAsset
         {
             StationId = upload.StationId,
             OwnerId = upload.OwnerId,
             ShowId = upload.ShowId,
-            Kind = AudioKind.Segment,
+            Kind = upload.CampaignId is null ? AudioKind.Segment : AudioKind.Spot,
             Title = AudioRules.TitleFrom(upload.FileName),
             ExpiresAt = validity is { } hours ? timeProvider.GetUtcNow().AddHours(hours) : null,
         };
@@ -171,6 +180,20 @@ public sealed class AudioUploads(
         db.AudioUploads.Remove(upload);
         audit.Add(asset.StationId, AuditActions.AudioUploaded, "audio", asset.Id, asset.Title,
             after: new { asset.ShowId, version.OriginalName, version.SizeBytes });
+        if (upload.CampaignId is { } campaignId)
+        {
+            var spot = new Spot
+            {
+                StationId = upload.StationId,
+                CampaignId = campaignId,
+                AudioAssetId = asset.Id,
+                SubmittedById = upload.OwnerId,
+            };
+            db.Spots.Add(spot);
+            audit.Add(asset.StationId, AuditActions.SpotAdded, "spot", spot.Id, asset.Title,
+                after: new { CampaignId = campaignId });
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await queue.EnqueueAsync(
             AnalyzeAudio.Type,

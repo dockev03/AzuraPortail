@@ -164,7 +164,11 @@ public sealed class AudioUpload : StationEntity
 {
     public required Guid OwnerId { get; init; }
 
-    public required Guid ShowId { get; init; }
+    /// <summary>Émission d'un son de chronique. Nul pour un spot.</summary>
+    public Guid? ShowId { get; init; }
+
+    /// <summary>Campagne d'un spot. Nul pour un son d'émission.</summary>
+    public Guid? CampaignId { get; init; }
 
     public required string FileName { get; set; }
 
