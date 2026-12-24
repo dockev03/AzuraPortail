@@ -20,3 +20,4 @@
 | Son de secours | Joué si une chronique manque |
 | Spot | Message publicitaire |
 | Tranche | Plage horaire (matinale, midi, drive) |
+| Voice track, intervention | Voix enregistrée qui habille la musique H24 |

@@ -1,0 +1,26 @@
+# VT : voice track
+
+Une **intervention** est une voix enregistrée qui habille la musique H24 quand personne n'est au studio. Les titres sont ceux d'AzuraCast et c'est AzuraCast qui les diffuse. Aucune validation : qui a le droit de déposer a le droit de programmer (ADR-40).
+
+Deux niveaux : **A**, l'intervention jouée entre deux sons (VT-01, VT-02) ; **B**, la voix calée entre deux titres précis (VT-03 à VT-05).
+
+- **VT-01** (Cx 2) **Dépôt et programmation** : envoi d'un fichier déjà enregistré (formats, reprise, contrôle et correction de CHR-01 et CHR-06), date et heure ou rendez-vous récurrent, date de fin de validité, pré-écoute.
+  - ✅ Une intervention déposée et programmée part sans validation, et l'action est au journal.
+  - ✅ Une intervention périmée ne part pas.
+  - L'enregistrement dans le navigateur (CHR-07, étape 09a) sera proposé ici aussi. Il n'est pas requis.
+- **VT-02** (Cx 3) **Uniquement en H24** : pendant un direct, rien ne part, et rien n'est rattrapé après.
+  - ✅ Direct en cours à l'heure prévue : l'intervention n'est pas diffusée, ni pendant, ni après.
+  - ✅ Elle n'est jamais envoyée au plan du studio (AntennaLive).
+  - ✅ Placement dans un créneau « direct » de la grille : signalé avant l'enregistrement, sans blocage.
+  - C'est la connexion réelle d'un animateur dans AzuraCast qui compte, pas la grille.
+  - ⚠️ Un son déjà remis à Liquidsoap passe aujourd'hui après le direct (`INTEGRATIONS.md`) : à traiter et à vérifier sur une vraie instance.
+- **VT-03** (Cx 4) **Enchaînement choisi** : titre précédent, voix, titre suivant, les deux titres pris dans la bibliothèque AzuraCast (MUS-01), à une heure donnée.
+  - ✅ Les trois sons passent dans l'ordre, sans titre intercalé.
+  - ✅ Titre retiré d'AzuraCast avant l'heure : alerte, la voix n'est pas jouée contre un autre titre.
+  - ✅ Les deux titres comptent dans le journal unique comme tout passage musical.
+- **VT-04** (Cx 4) **Repères et écoute** : fin de la partie chantée du titre précédent, fin de l'intro du titre suivant, position de la voix, niveau de la musique sous la voix. Écoute de l'enchaînement avant programmation.
+  - ✅ Les repères d'un titre sont saisis une fois puis réutilisés.
+- **VT-05** (Cx 5) **Diffusion superposée** : la voix passe par-dessus la fin et l'intro, musique baissée.
+  - ⚠️ Faisabilité dans Liquidsoap, sans modifier le cœur d'AzuraCast, à prouver sur une vraie instance avant tout code (QO-12).
+  - ✅ Superposition impossible au moment de jouer : les trois sons passent à la suite, jamais de blanc.
+  - 🚫 Pas de multipiste libre ni d'effets : une voix, deux titres.
