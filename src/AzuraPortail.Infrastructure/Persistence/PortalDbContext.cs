@@ -12,6 +12,7 @@ using AzuraPortail.Core.Plays;
 using AzuraPortail.Core.Rundowns;
 using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Segments;
+using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Notifications;
@@ -104,6 +105,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<AdBreakTemplate> AdBreakTemplates => Set<AdBreakTemplate>();
 
+    public DbSet<AdBreak> AdBreaks => Set<AdBreak>();
+
+    public DbSet<AdPlacement> AdPlacements => Set<AdPlacement>();
+
+    public DbSet<AdShortfall> AdShortfalls => Set<AdShortfall>();
+
     public DbSet<AdSectorRule> AdSectorRules => Set<AdSectorRule>();
 
     public DbSet<AdForbiddenWindow> AdForbiddenWindows => Set<AdForbiddenWindow>();
@@ -114,6 +121,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        RequestPlacement();
         StampEntities();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
@@ -122,6 +130,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)
     {
+        RequestPlacement();
         StampEntities();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
@@ -489,6 +498,47 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             screen.HasQueryFilter(s => s.DeletedAt == null);
         });
 
+        modelBuilder.Entity<AdBreak>(screen =>
+        {
+            screen.ToTable("ad_break", table => table.HasCheckConstraint(
+                "ck_ad_break_mode", "mode IN ('soft', 'strict')"));
+            screen.Property(b => b.Name).HasMaxLength(AdBreakRules.MaxNameLength);
+            screen.Property(b => b.Mode).HasMaxLength(8);
+            screen.Property(b => b.Issue).HasMaxLength(16);
+            screen.HasOne<Station>().WithMany().HasForeignKey(b => b.StationId).OnDelete(DeleteBehavior.Restrict);
+            screen.HasOne<AdBreakTemplate>().WithMany().HasForeignKey(b => b.TemplateId)
+                .OnDelete(DeleteBehavior.Restrict);
+            screen.HasOne<AudioAsset>().WithMany().HasForeignKey(b => b.OpeningJingleId)
+                .OnDelete(DeleteBehavior.Restrict);
+            screen.HasOne<AudioAsset>().WithMany().HasForeignKey(b => b.ClosingJingleId)
+                .OnDelete(DeleteBehavior.Restrict);
+            screen.HasMany(b => b.Placements).WithOne().HasForeignKey(p => p.AdBreakId)
+                .OnDelete(DeleteBehavior.Cascade);
+            screen.HasIndex(b => new { b.TemplateId, b.Date }).IsUnique();
+            screen.HasIndex(b => new { b.StationId, b.DueAt });
+        });
+
+        modelBuilder.Entity<AdPlacement>(placement =>
+        {
+            placement.ToTable("ad_placement", table => table.HasCheckConstraint(
+                "ck_ad_placement_status", "status IN ('planned', 'cancelled')"));
+            placement.Property(p => p.Status).HasMaxLength(16);
+            placement.HasOne<Campaign>().WithMany().HasForeignKey(p => p.CampaignId)
+                .OnDelete(DeleteBehavior.Restrict);
+            placement.HasOne<Spot>().WithMany().HasForeignKey(p => p.SpotId).OnDelete(DeleteBehavior.Restrict);
+            // Une campagne passe une fois par écran au plus.
+            placement.HasIndex(p => new { p.AdBreakId, p.CampaignId }).IsUnique();
+        });
+
+        modelBuilder.Entity<AdShortfall>(shortfall =>
+        {
+            shortfall.ToTable("ad_shortfall");
+            shortfall.Property(s => s.Reasons).HasColumnType("jsonb");
+            shortfall.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            shortfall.HasOne<Campaign>().WithMany().HasForeignKey(s => s.CampaignId).OnDelete(DeleteBehavior.Cascade);
+            shortfall.HasIndex(s => s.CampaignId).IsUnique();
+        });
+
         modelBuilder.Entity<AdSectorRule>(rule =>
         {
             rule.ToTable("ad_sector_rule");
@@ -790,6 +840,18 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             device.HasIndex(d => d.CodeHash).IsUnique();
             device.HasIndex(d => d.TokenHash).IsUnique();
         });
+    }
+
+    /// <summary>
+    /// Un changement qui touche la publicité demande un nouveau placement, dans la même transaction. Fait ici, et
+    /// non dans chaque route : aucune modification ne peut l'oublier.
+    /// </summary>
+    private void RequestPlacement()
+    {
+        if (ChangeTracker.Entries().Any(PlaceAds.IsInput))
+        {
+            Jobs.Add(PlaceAds.Request(timeProvider.GetUtcNow()));
+        }
     }
 
     private void StampEntities()

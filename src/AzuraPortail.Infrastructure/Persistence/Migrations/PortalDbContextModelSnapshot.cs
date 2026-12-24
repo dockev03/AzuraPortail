@@ -432,6 +432,96 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("user_session", (string)null);
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Ads.AdBreak", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClosingJingleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closing_jingle_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<string>("Issue")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("issue");
+
+                    b.Property<int>("MaxSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_seconds");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OpeningJingleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("opening_jingle_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateTimeOffset>("WindowEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("window_end");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ad_break");
+
+                    b.HasIndex("ClosingJingleId")
+                        .HasDatabaseName("ix_ad_break_closing_jingle_id");
+
+                    b.HasIndex("OpeningJingleId")
+                        .HasDatabaseName("ix_ad_break_opening_jingle_id");
+
+                    b.HasIndex("StationId", "DueAt")
+                        .HasDatabaseName("ix_ad_break_station_id_due_at");
+
+                    b.HasIndex("TemplateId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ad_break_template_id_date");
+
+                    b.ToTable("ad_break", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ad_break_mode", "mode IN ('soft', 'strict')");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Ads.AdBreakTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -557,6 +647,70 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("ad_forbidden_window", (string)null);
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Ads.AdPlacement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AdBreakId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ad_break_id");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("SpotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("spot_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ad_placement");
+
+                    b.HasIndex("CampaignId")
+                        .HasDatabaseName("ix_ad_placement_campaign_id");
+
+                    b.HasIndex("SpotId")
+                        .HasDatabaseName("ix_ad_placement_spot_id");
+
+                    b.HasIndex("AdBreakId", "CampaignId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ad_placement_ad_break_id_campaign_id");
+
+                    b.ToTable("ad_placement", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ad_placement_status", "status IN ('planned', 'cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Ads.AdSectorRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -607,6 +761,55 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_ad_sector_rule_station_id_sector");
 
                     b.ToTable("ad_sector_rule", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.AdShortfall", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("Missing")
+                        .HasColumnType("integer")
+                        .HasColumnName("missing");
+
+                    b.Property<string>("Reasons")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("reasons");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ad_shortfall");
+
+                    b.HasIndex("CampaignId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ad_shortfall_campaign_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_ad_shortfall_station_id");
+
+                    b.ToTable("ad_shortfall", (string)null);
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Ads.Advertiser", b =>
@@ -3350,6 +3553,37 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_user_session_app_user_user_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Ads.AdBreak", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Audio.AudioAsset", null)
+                        .WithMany()
+                        .HasForeignKey("ClosingJingleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ad_break_audio_assets_closing_jingle_id");
+
+                    b.HasOne("AzuraPortail.Core.Audio.AudioAsset", null)
+                        .WithMany()
+                        .HasForeignKey("OpeningJingleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ad_break_audio_assets_opening_jingle_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ad_break_station_station_id");
+
+                    b.HasOne("AzuraPortail.Core.Ads.AdBreakTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ad_break_ad_break_template_template_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Ads.AdBreakTemplate", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Audio.AudioAsset", null)
@@ -3384,6 +3618,30 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_ad_forbidden_window_ad_sector_rule_rule_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Ads.AdPlacement", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Ads.AdBreak", null)
+                        .WithMany("Placements")
+                        .HasForeignKey("AdBreakId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ad_placement_ad_break_ad_break_id");
+
+                    b.HasOne("AzuraPortail.Core.Ads.Campaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ad_placement_campaign_campaign_id");
+
+                    b.HasOne("AzuraPortail.Core.Ads.Spot", null)
+                        .WithMany()
+                        .HasForeignKey("SpotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ad_placement_spot_spot_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Ads.AdSectorRule", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -3392,6 +3650,23 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_ad_sector_rule_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.AdShortfall", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Ads.Campaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ad_shortfall_campaign_campaign_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ad_shortfall_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Ads.Advertiser", b =>
@@ -3973,6 +4248,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("AzuraPortail.Core.Accounts.AppUser", b =>
                 {
                     b.Navigation("Grants");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.AdBreak", b =>
+                {
+                    b.Navigation("Placements");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Ads.AdSectorRule", b =>

@@ -20,22 +20,15 @@ public sealed class AdCapacity(PortalDbContext db, AdRuleBook rules, TimeProvide
     {
         var zone = await db.Stations.Select(s => s.TimeZone).SingleAsync(cancellationToken);
         var clock = StationClock.TryCreate(zone, timeProvider)!;
-        var templates = await db.AdBreakTemplates.AsNoTracking().Where(t => t.IsActive)
-            .ToListAsync(cancellationToken);
-        var jingleIds = templates.SelectMany(t => new[] { t.OpeningJingleId, t.ClosingJingleId }).Distinct().ToList();
-        var jingles = await db.AudioAssets.Where(a => jingleIds.Contains(a.Id))
-            .ToDictionaryAsync(a => a.Id, a => a.DurationMs, cancellationToken);
-        var screens = templates
-            // Un jingle retiré ou pas encore vérifié : l'écran ne peut pas passer.
-            .Where(t => jingles.GetValueOrDefault(t.OpeningJingleId) is not null
-                && jingles.GetValueOrDefault(t.ClosingJingleId) is not null)
-            .Select(t => new AdScreen(
-                t.Days,
-                t.Time,
-                TimeSpan.FromMinutes(t.ToleranceMinutes),
-                TimeSpan.FromSeconds(t.MaxSeconds),
-                TimeSpan.FromSeconds(t.MaxSeconds) - TimeSpan.FromMilliseconds(
-                    jingles[t.OpeningJingleId]!.Value + jingles[t.ClosingJingleId]!.Value)))
+        // Un jingle retiré ou pas encore vérifié : l'écran ne peut pas passer.
+        var screens = (await AdScreenList.LoadAsync(db, cancellationToken))
+            .Where(s => s.SpotRoomMs is not null)
+            .Select(s => new AdScreen(
+                s.Template.Days,
+                s.Template.Time,
+                TimeSpan.FromMinutes(s.Template.ToleranceMinutes),
+                TimeSpan.FromSeconds(s.Template.MaxSeconds),
+                TimeSpan.FromMilliseconds(s.SpotRoomMs!.Value)))
             .ToList();
 
         var spot = campaignId is null

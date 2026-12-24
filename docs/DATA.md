@@ -86,9 +86,10 @@ Statuts du plan : `planned` → `synced` → `aired`. Sorties : `partial`, `miss
 | `campaign_window` | jours (un bit par jour), tranche en heure locale (fin exclue, 00:00 : minuit), poids |
 | `spot` | campagne, son, poids de rotation, validité en jours de la station, statut (`pending`, `approved`, `rejected`), auteur de la saisie, version validée, qui a décidé, motif |
 | `ad_break_template` | écran type : nom, jours, heure locale, mode, retard toléré (min), durée maximale (s, jingles compris), jingles d'ouverture et de fermeture, actif |
-| `ad_break` | occurrences d'écran (à partir de 07c ; en 07b elles sont calculées à la demande) |
+| `ad_break` | occurrence d'un écran, unique par écran type et date de la station : copie du nom, de l'heure (`due_at`, `window_end`), du mode, de la durée et des jingles, `issue` (`jingle`, `overlap`) si elle ne peut rien recevoir. Tenue à jour pour les 28 jours à venir, jamais réécrite une fois gelée ou passée |
 | `ad_sector_rule`, `ad_forbidden_window` | règle d'un secteur quand la station la modifie ou la confirme : mention, qui a confirmé et quand, plages interdites. Sans ligne : règle livrée (seul l'alcool en a une) |
-| `ad_placement` | écran, position, spot, statut (`planned`, `aired`, `missed`, `made_good`, `cancelled`) |
+| `ad_placement` | écran, position, campagne (une fois par écran), spot, durée de la version validée, statut (`planned`, `cancelled` : retiré d'un écran gelé ; `aired`, `missed`, `made_good` arrivent avec 07d) |
+| `ad_shortfall` | passages sans place d'une campagne au dernier calcul, et nombre d'écrans par motif. Pas de ligne : tout est placé |
 | `campaign_closure`, `campaign_adjustment` | bilan figé ; corrections postérieures |
 
 Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `cancelled` ; `closed` arrivera en 08c. « En cours » et « terminée » ne sont pas enregistrés : ils se lisent sur la date à la station (ADR-41).

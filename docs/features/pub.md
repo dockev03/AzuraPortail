@@ -11,6 +11,8 @@ La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
   - ✅ Avertissement dès la saisie d'une campagne si le nombre de passages ne tient pas dans les écrans disponibles (critère de PUB-01, qui demande les écrans).
   - Capacité : écrans encore utilisables d'ici la fin, un passage au plus par écran, selon les tranches, la règle du secteur et le spot le plus court (30 s supposées sans spot). Maximum théorique : la concurrence entre campagnes relève de 07c, et les passages déjà diffusés ne seront déduits qu'à partir de 07d.
 - **PUB-04** (Cx 5) **Placement automatique** : voir l'algorithme plus bas.
+  - Livré (07c) : occurrences des 28 jours à venir, spots placés, passages sans place expliqués par motif, journée placée sur la page des écrans, bilan sur la campagne. Tout y est « prévu », jamais « diffusé » : preuves et rattrapage avec 07d.
+  - Reste (07c-2) : placer ou retirer un spot à la main.
 - **PUB-05** (Cx 3) **Règles par secteur** : secteur obligatoire, plages interdites, mentions à confirmer. Règle « alcool » livrée d'office, à faire confirmer par la station : publicité **permise** de 0h à 17h, et de 0h à 7h le mercredi, donc interdite le reste du temps.
   - Un écran est permis si tout son passage possible (heure, retard toléré, durée maximale) évite les plages interdites, à l'heure réelle de la station.
   - L'admin peut modifier une règle avec un code récent ; toute modification est à confirmer de nouveau. Une règle non confirmée s'applique quand même.
@@ -27,14 +29,26 @@ La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
   - ✅ Deux lectures d'une campagne close donnent le même contenu et le même identifiant de clôture.
 
 ## Algorithme de placement
-**Contraintes dures** : campagne et spot validés et en période ; tranche et secteur autorisés ; durée de l'écran ; deux concurrents jamais dans le même écran ; un même annonceur une fois par écran ; jamais deux fois le même son de suite.
+**Contraintes dures** : campagne et spot validés et en période ; tranche et secteur autorisés ; durée de l'écran ; deux concurrents jamais dans le même écran ; un même annonceur une fois par écran, donc jamais deux fois le même son de suite dans un écran.
+
+**Concurrents** : même secteur, sauf `other`, qui ne dit rien du métier (ADR-43). Deux vrais concurrents classés « autre » ne sont pas détectés.
 
 **Préférences, dans l'ordre** : retard sur le rythme prévu ; priorité ; étalement dans la journée ; variété des versions ; position dans l'écran (tête et fin partagées).
 
 **Déroulé** : traiter d'abord les campagnes les plus contraintes, noter chaque placement possible, prendre le meilleur, tenter des échanges pour les passages restants, puis expliquer ceux qui n'ont pas de place.
 
-- Même entrée, même résultat (graine fixe) : testable et explicable.
-- Un écran à moins de 30 min de son heure est gelé, sauf remplacement urgent (STU-05).
+**Précisions (07c)** :
+- **Ordre des campagnes**, un passage à la fois : contrainte (trois niveaux : la demande atteint ou dépasse les écrans possibles, en prend au moins la moitié, ou moins), puis retard en dixièmes de ce qui est faisable, puis priorité. La priorité ne départage donc que des campagnes aussi contraintes et aussi en retard ; elle ne donne pas de passe-droit.
+- **Rythme** : une campagne plus longue que l'horizon y reçoit sa part, au prorata de ses écrans possibles et du poids de ses tranches. Chaque passage vise une heure dans sa part de période, puis prend l'écran libre le plus proche.
+- **Versions** : rotation selon leur poids, aussi alternée que possible. Celle dont c'est le tour ne tient pas ou n'est pas valable : la suivante.
+- **Tête et fin d'écran** : l'ordre tourne d'un écran à l'autre et d'un jour à l'autre.
+- **Échanges** : un seul déplacement par passage, 5 000 essais au plus par calcul.
+- **Motifs** : un par écran de la période. `used` (déjà dans l'écran), `full`, `competitor`, `advertiser`, `too_long`, `no_spot`, `sector`, `window`, `jingle`, `overlap`, `frozen`.
+- **Changement d'heure** : deux écrans poussés au même instant par l'heure sautée ne passent pas tous les deux, le second est écarté (`overlap`).
+
+- Même entrée, même résultat (aucun hasard, départage par identifiant) : testable et explicable. L'instant du calcul fait partie de l'entrée.
+- Un écran à moins de 30 min de son heure est gelé, sauf remplacement urgent (STU-05) : rien n'y est ajouté, déplacé ni remplacé, même si l'écran type change. Seul un spot qui n'a plus le droit de passer en sort (campagne en pause, annulée ou en brouillon, spot refusé, règle du secteur), sans remplaçant.
+- Un écran type passe une fois par date : le déplacer plus tard le jour même, après son passage, ne le fait pas repasser.
 - Un placement fait à la main n'est jamais déplacé par l'automate.
 
 ## Notifications

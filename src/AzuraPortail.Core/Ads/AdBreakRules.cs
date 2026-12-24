@@ -7,12 +7,11 @@ namespace AzuraPortail.Core.Ads;
 public readonly record struct DayWindow(int Days, TimeOnly Start, TimeOnly End)
 {
     /// <summary>Vrai si l'heure locale tombe dans la plage.</summary>
-    public bool Contains(DateTimeOffset local)
-    {
-        var time = TimeOnly.FromTimeSpan(local.TimeOfDay);
-        return (Days & (1 << (int)local.DayOfWeek)) != 0
-            && time >= Start && (End == TimeOnly.MinValue || time < End);
-    }
+    public bool Contains(DateTimeOffset local) =>
+        Covers(local.DayOfWeek, TimeOnly.FromTimeSpan(local.TimeOfDay));
+
+    public bool Covers(DayOfWeek day, TimeOnly time) =>
+        (Days & (1 << (int)day)) != 0 && time >= Start && (End == TimeOnly.MinValue || time < End);
 }
 
 /// <summary>Ce que le calcul de capacité lit d'un écran. <paramref name="SpotRoom"/> : hors jingles.</summary>
@@ -86,6 +85,15 @@ public static class AdBreakRules
         return false;
     }
 
+    /// <summary>Tout le passage possible d'un écran doit être permis : retard toléré puis durée maximale.</summary>
+    public static bool IsForbidden(
+        IReadOnlyList<DayWindow> forbidden,
+        DateTimeOffset due,
+        TimeSpan tolerance,
+        TimeSpan maximum,
+        StationClock clock) =>
+        IsForbidden(forbidden, due, due + tolerance + maximum, clock);
+
     /// <summary>
     /// Nombre d'écrans où la campagne peut encore passer, une fois au plus par écran. Maximum théorique : la
     /// concurrence entre campagnes relève du placement (07c).
@@ -108,15 +116,13 @@ public static class AdBreakRules
             foreach (var screen in screens)
             {
                 if ((screen.Days & day) == 0 || spot > screen.SpotRoom
-                    || !campaign.Any(w => (w.Days & day) != 0 && screen.Time >= w.Start
-                        && (w.End == TimeOnly.MinValue || screen.Time < w.End)))
+                    || !campaign.Any(w => w.Covers(date.DayOfWeek, screen.Time)))
                 {
                     continue;
                 }
 
                 var due = clock.Resolve(date, screen.Time).Utc;
-                // Tout le passage possible doit être permis : retard toléré puis durée maximale.
-                if (due > now && !IsForbidden(forbidden, due, due + screen.Tolerance + screen.Maximum, clock))
+                if (due > now && !IsForbidden(forbidden, due, screen.Tolerance, screen.Maximum, clock))
                 {
                     count++;
                 }

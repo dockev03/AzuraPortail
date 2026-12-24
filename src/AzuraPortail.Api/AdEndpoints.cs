@@ -60,7 +60,8 @@ public static partial class AdEndpoints
         bool CanEdit,
         bool CanApprove,
         string? Mention,
-        int? Capacity);
+        int? Capacity,
+        PlacementView? Placement);
 
     public sealed record SpotView(
         Guid Id,
@@ -287,7 +288,12 @@ public static partial class AdEndpoints
                 CanApprove(user, campaign.SubmittedById) && campaign.Status == CampaignStatus.Draft
                     && summary.Phase != CampaignStatus.Ended,
                 (await rules.OfAsync(sector, cancellationToken)).Mention,
-                available));
+                available,
+                // Jamais validée : rien n'a pu être placé.
+                campaign.ApprovedAt is null
+                    ? null
+                    : await PlacementOfAsync(
+                        db, await SegmentEndpoints.ClockAsync(db, time, cancellationToken), id, cancellationToken)));
         }).RequireAccess(PortalAction.Campaigns, AccessLevel.Read);
 
         // Dès la saisie : rien n'est enregistré.

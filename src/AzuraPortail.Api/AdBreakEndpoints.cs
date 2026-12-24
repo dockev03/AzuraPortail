@@ -1,12 +1,15 @@
+using System.Text.Json;
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
+using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
+using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -62,8 +65,49 @@ public static partial class AdEndpoints
         DateTimeOffset? ConfirmedAt,
         string? ConfirmedBy);
 
+    public sealed record PlacedSpotView(
+        Guid CampaignId, string Campaign, string Advertiser, string Spot, int DurationMs, bool Withdrawn);
+
+    /// <summary>
+    /// <paramref name="DueAt"/> : à l'heure de la station. <paramref name="FilledMs"/> : jingles compris, 0 si l'écran est vide, donc pas diffusé.
+    /// <paramref name="Issue"/> : pourquoi il ne peut rien recevoir.
+    /// </summary>
+    public sealed record PlannedBreakView(
+        Guid Id,
+        string Name,
+        DateTimeOffset DueAt,
+        string Mode,
+        int MaxSeconds,
+        int FilledMs,
+        string? Issue,
+        bool IsFrozen,
+        IReadOnlyList<PlacedSpotView> Spots);
+
+    /// <summary><paramref name="Until"/> : dernier jour placé. <paramref name="IsPending"/> : un calcul est en attente.</summary>
+    public sealed record AdPlanView(
+        DateOnly Date, DateOnly Until, bool IsPending, IReadOnlyList<PlannedBreakView> Breaks);
+
+    /// <summary>
+    /// Bilan du placement. <paramref name="Past"/> : prévus dans un écran dont l'heure est passée, sans preuve de
+    /// diffusion avant 07d. <paramref name="Reasons"/> : écrans refusés, par motif.
+    /// </summary>
+    public sealed record PlacementView(
+        int Past,
+        int Upcoming,
+        int Missing,
+        IReadOnlyDictionary<string, int> Reasons,
+        DateOnly Until,
+        bool IsPending);
+
     private static void MapAdBreaks(RouteGroupBuilder screens)
     {
+        screens.MapGet("/plan", async (
+            DateOnly? date, PortalDbContext db, TimeProvider time, CancellationToken cancellationToken) =>
+        {
+            var clock = await SegmentEndpoints.ClockAsync(db, time, cancellationToken);
+            return await PlanAsync(db, clock, date ?? clock.Today, cancellationToken);
+        }).RequireAccess(PortalAction.AdBreaks, AccessLevel.Read);
+
         screens.MapGet("", async (PortalDbContext db, CancellationToken cancellationToken) =>
             (await db.AdBreakTemplates.AsNoTracking().OrderBy(t => t.Time).ThenBy(t => t.Name).ThenBy(t => t.Id)
                 .ToListAsync(cancellationToken))
@@ -168,6 +212,78 @@ public static partial class AdEndpoints
             return Results.NoContent();
         }).RequireAccess(PortalAction.AdBreaks, AccessLevel.Write);
     }
+
+    private static async Task<AdPlanView> PlanAsync(
+        PortalDbContext db, StationClock clock, DateOnly date, CancellationToken cancellationToken)
+    {
+        var breaks = await db.AdBreaks.AsNoTracking().Include(b => b.Placements)
+            .Where(b => b.Date == date).OrderBy(b => b.DueAt).ThenBy(b => b.Name).ThenBy(b => b.Id)
+            .ToListAsync(cancellationToken);
+        var spotIds = breaks.SelectMany(b => b.Placements).Select(p => p.SpotId).Distinct().ToList();
+        // Le passé garde ses noms, même après une mise à la corbeille.
+        var spots = await db.Spots.IgnoreQueryFilters().Where(s => spotIds.Contains(s.Id))
+            .Join(db.AudioAssets.IgnoreQueryFilters(), s => s.AudioAssetId, a => a.Id,
+                (s, a) => new { s.Id, s.CampaignId, a.Title })
+            .Join(db.Campaigns.IgnoreQueryFilters(), s => s.CampaignId, c => c.Id,
+                (s, c) => new { s.Id, s.Title, Campaign = c.Name, c.AdvertiserId })
+            .Join(db.Advertisers.IgnoreQueryFilters(), s => s.AdvertiserId, a => a.Id,
+                (s, a) => new { s.Id, s.Title, s.Campaign, Advertiser = a.Name })
+            .ToDictionaryAsync(s => s.Id, cancellationToken);
+        var jingleIds = breaks.SelectMany(b => new[] { b.OpeningJingleId, b.ClosingJingleId }).Distinct().ToList();
+        var jingles = await db.AudioAssets.IgnoreQueryFilters().Where(a => jingleIds.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, a => a.DurationMs ?? 0, cancellationToken);
+
+        var now = clock.UtcNow;
+        return new(date, LastPlacedDay(clock), await IsPlacingAsync(db, cancellationToken),
+        [
+            .. breaks.Select(b =>
+            {
+                var planned = b.Placements.Where(p => p.Status == AdPlacementStatus.Planned).ToList();
+                return new PlannedBreakView(
+                    b.Id,
+                    b.Name,
+                    clock.ToLocal(b.DueAt),
+                    b.Mode,
+                    b.MaxSeconds,
+                    planned.Count == 0
+                        ? 0
+                        : planned.Sum(p => p.DurationMs) + jingles[b.OpeningJingleId] + jingles[b.ClosingJingleId],
+                    b.Issue,
+                    b.DueAt < now + PlacementEngine.Freeze,
+                    [
+                        .. b.Placements.OrderBy(p => p.Position).Select(p => new PlacedSpotView(
+                            p.CampaignId, spots[p.SpotId].Campaign, spots[p.SpotId].Advertiser, spots[p.SpotId].Title,
+                            p.DurationMs, p.Status == AdPlacementStatus.Cancelled)),
+                    ]);
+            }),
+        ]);
+    }
+
+    private static async Task<PlacementView> PlacementOfAsync(
+        PortalDbContext db, StationClock clock, Guid campaignId, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        var planned = db.AdPlacements
+            .Where(p => p.CampaignId == campaignId && p.Status == AdPlacementStatus.Planned)
+            .Join(db.AdBreaks, p => p.AdBreakId, b => b.Id, (_, b) => b.DueAt);
+        var shortfall = await db.AdShortfalls.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.CampaignId == campaignId, cancellationToken);
+        return new(
+            await planned.CountAsync(due => due <= now, cancellationToken),
+            await planned.CountAsync(due => due > now, cancellationToken),
+            shortfall?.Missing ?? 0,
+            shortfall is null ? new Dictionary<string, int>()
+                : JsonSerializer.Deserialize<Dictionary<string, int>>(shortfall.Reasons)!,
+            LastPlacedDay(clock),
+            await IsPlacingAsync(db, cancellationToken));
+    }
+
+    private static DateOnly LastPlacedDay(StationClock clock) =>
+        clock.Today.AddDays(PlacementEngine.HorizonDays - 1);
+
+    private static Task<bool> IsPlacingAsync(PortalDbContext db, CancellationToken cancellationToken) =>
+        db.Jobs.AnyAsync(j => j.Type == PlaceAds.Type
+            && (j.Status == JobStatus.Pending || j.Status == JobStatus.Running), cancellationToken);
 
     private static void MapJingles(RouteGroupBuilder jingles)
     {

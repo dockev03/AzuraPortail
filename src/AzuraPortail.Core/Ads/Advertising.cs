@@ -3,8 +3,11 @@ namespace AzuraPortail.Core.Ads;
 /// <summary>Secteur d'un annonceur, liste fermée : les règles par secteur (PUB-05) s'y accrochent.</summary>
 public static class AdSector
 {
+    /// <summary>Tout le reste : deux annonceurs « autre » ne sont pas concurrents pour autant (ADR-43).</summary>
+    public const string Other = "other";
+
     public static readonly IReadOnlyList<string> All =
-        ["alcohol", "credit", "gambling", "automotive", "health", "other"];
+        ["alcohol", "credit", "gambling", "automotive", "health", Other];
 }
 
 /// <summary>
