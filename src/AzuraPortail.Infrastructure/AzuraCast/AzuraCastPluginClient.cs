@@ -19,6 +19,9 @@ public sealed class AzuraCastPluginClient(HttpClient http, IOptions<AzuraCastOpt
     public async Task<PluginHealth> GetHealthAsync(CancellationToken cancellationToken) =>
         await ReadAsync<PluginHealth>("health", cancellationToken);
 
+    public async Task<PluginQueue> GetQueueAsync(CancellationToken cancellationToken) =>
+        await ReadAsync<PluginQueue>("queue", cancellationToken);
+
     public Task PutPlanAsync(BroadcastPlan plan, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Put, "plan", JsonContent.Create(plan, options: Json), cancellationToken);
 

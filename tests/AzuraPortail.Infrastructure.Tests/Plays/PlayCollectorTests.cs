@@ -228,6 +228,9 @@ public sealed class PlayCollectorTests
 
     private sealed class FakePlugin : IAzuraCastPluginClient
     {
+        public Task<PluginQueue> GetQueueAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         private static readonly DateTimeOffset Start = new(2026, 6, 10, 8, 0, 0, TimeSpan.Zero);
 
         public List<PluginPlay> Plays { get; } = [];

@@ -11,6 +11,7 @@
   import MonitorSpeaker from '@lucide/svelte/icons/monitor-speaker';
   import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
   import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
+  import Radio from '@lucide/svelte/icons/radio';
   import Settings from '@lucide/svelte/icons/settings';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
   import SunMoon from '@lucide/svelte/icons/sun-moon';
@@ -42,6 +43,7 @@
     '/sounds': AudioLines,
     '/segments': CalendarClock,
     '/schedule': CalendarDays,
+    '/on-air': Radio,
     '/notifications': Bell,
     '/security': ShieldCheck,
     '/accounts': Users,

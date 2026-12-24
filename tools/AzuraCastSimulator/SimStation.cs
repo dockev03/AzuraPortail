@@ -67,6 +67,37 @@ public sealed class SimStation
     public (SimMedia Media, DateTimeOffset StartedAt)? Current =>
         _current is null ? null : (_current.Media, _current.StartedAt);
 
+    /// <summary>Longueur de la file d'une station AzuraCast par défaut.</summary>
+    private const int QueueLength = 3;
+
+    /// <summary>Les prochains titres, sans les retirer de la file : interruption, plan, puis rotation.</summary>
+    public PluginQueue Upcoming()
+    {
+        List<Track> tracks = [.. _strictQueue];
+        if (_interrupted is { } interrupted)
+        {
+            tracks.Add(interrupted);
+        }
+
+        tracks.AddRange(_queue);
+        var rotation = Library.Rotation;
+        for (var next = 0; !IsLive && tracks.Count < QueueLength; next++)
+        {
+            tracks.Add(new Track(rotation[(_rotation + next) % rotation.Count]));
+        }
+
+        var at = _current?.EndsAt ?? Clock.Now;
+        var items = new List<PluginQueueItem>();
+        foreach (var track in tracks.Take(QueueLength))
+        {
+            var seconds = track.Seconds ?? track.Media.Length;
+            items.Add(new(track.Media.Title, track.Media.Artist, at, (int)seconds, track.ItemId));
+            at = at.AddSeconds(seconds);
+        }
+
+        return new PluginQueue(items);
+    }
+
     public PlayPage Plays(long after, int limit)
     {
         List<PluginPlay> page = [.. _plays.Where(play => play.HistoryId > after).Take(limit)];

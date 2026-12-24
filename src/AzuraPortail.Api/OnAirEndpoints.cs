@@ -1,0 +1,199 @@
+using AzuraPortail.Api.Accounts;
+using AzuraPortail.Core.Access;
+using AzuraPortail.Core.OnAir;
+using AzuraPortail.Core.Playout;
+using AzuraPortail.Core.Time;
+using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.AzuraCast;
+using AzuraPortail.Infrastructure.OnAir;
+using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Plays;
+using AzuraPortail.Infrastructure.Schedules;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
+
+namespace AzuraPortail.Api;
+
+/// <summary>
+/// Vue « à l'antenne » (GRI-03). Chaque donnée lue ailleurs porte son âge en secondes, calculé par le serveur :
+/// l'horloge du navigateur ne décide jamais qu'elle est actuelle.
+/// </summary>
+public static class OnAirEndpoints
+{
+    /// <summary>Au-delà, les éléments du plan ne sont pas listés.</summary>
+    private static readonly TimeSpan _horizon = TimeSpan.FromHours(24);
+
+    public sealed record TrackView(string? Title, string? Artist, int Listeners, int AgeSeconds);
+
+    /// <summary>Ce que prévoit la grille publiée, pas une preuve.</summary>
+    public sealed record ProgrammeView(string? Show, string Kind, DateTimeOffset Start, DateTimeOffset End);
+
+    /// <summary><paramref name="At"/> : heure de la station.</summary>
+    public sealed record UpcomingView(
+        string Source, DateTimeOffset At, string? Title, string? Artist, string? Kind, string? Show);
+
+    public sealed record ServiceView(bool Ok, int? AgeSeconds, string? Version);
+
+    public sealed record DeviceView(string Name, string Kind, int? AgeSeconds);
+
+    /// <summary>Âges en secondes, nuls quand rien n'a jamais été reçu ou envoyé.</summary>
+    public sealed record SupervisionView(
+        ServiceView AzuraCast,
+        ServiceView Plugin,
+        int? CollectionAgeSeconds,
+        int? GapAgeSeconds,
+        int? PlanSentAgeSeconds,
+        bool PlanPending,
+        IReadOnlyList<DeviceView> Devices);
+
+    /// <param name="Track">Nul tant qu'AzuraCast n'a jamais répondu, ou hors antenne.</param>
+    /// <param name="IsLive">Nul : aucune information de moins de 60 s.</param>
+    /// <param name="QueueAgeSeconds">Nul : la file n'a jamais été lue.</param>
+    public sealed record OnAirView(
+        TrackView? Track,
+        bool? IsLive,
+        ProgrammeView? Programme,
+        IReadOnlyList<UpcomingView> Upcoming,
+        int? QueueAgeSeconds,
+        SupervisionView? Supervision);
+
+    public static void MapOnAir(this IEndpointRouteBuilder routes) =>
+        routes.MapGet("/api/on-air", BuildAsync).RequireActiveAccount();
+
+    private static async Task<OnAirView> BuildAsync(
+        HttpContext context,
+        PortalDbContext db,
+        ScheduleService schedules,
+        OnAirCache cache,
+        IAzuraCastClient azuraCast,
+        IAzuraCastPluginClient plugin,
+        TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        // Lectures distantes en parallèle : une source muette ne coûte qu'une fois son délai.
+        var playingRead = cache.NowPlaying.GetAsync(azuraCast.GetNowPlayingAsync, cancellationToken);
+        var queueRead = cache.Queue.GetAsync(plugin.GetQueueAsync, cancellationToken);
+        var rights = context.Features.GetRequiredFeature<SignedInUser>().Rights;
+        var supervises = rights.Allows(PortalAction.PublishSchedule, AccessLevel.Write);
+        var healthRead = supervises
+            ? cache.Plugin.GetAsync(plugin.GetHealthAsync, cancellationToken)
+            : null;
+        var playing = await playingRead;
+        var queue = await queueRead;
+
+        var clock = await SegmentEndpoints.ClockAsync(db, time, cancellationToken);
+        var now = time.GetUtcNow();
+        int? Age(DateTimeOffset? instant) =>
+            instant is { } at ? (int)Math.Max(0, (now - at).TotalSeconds) : null;
+
+        var signal = LiveSignal.Pick(
+            await db.LiveSignals.AsNoTracking().Where(s => s.Source == LiveSource.Studio)
+                .ToListAsync(cancellationToken),
+            now);
+        var azuraCastFresh = playing.ReadAt is { } readAt && !OnAirRules.IsStale(readAt, now);
+        var isLive = signal?.Live ?? (azuraCastFresh ? playing.Value!.Live.IsLive : null);
+
+        TrackView? track = null;
+        if (playing.Value is { IsOnline: true, NowPlayingTrack: { } current })
+        {
+            var asOf = OnAirRules.TrackAsOf(
+                playing.ReadAt!.Value, DateTimeOffset.FromUnixTimeSeconds(current.PlayedAt), current.Duration,
+                playing.Value.Live.IsLive);
+            track = new(
+                current.Song.Title ?? current.Song.Text, current.Song.Artist, playing.Value.Listeners.Current,
+                Age(asOf)!.Value);
+        }
+
+        var names = await db.Shows.IgnoreQueryFilters().AsNoTracking()
+            .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
+        var published = await schedules.PublishedAsync(cancellationToken);
+        var block = published is null ? null : OnAirRules.ProgrammeAt(published.ToContent(), clock, now);
+        var programme = block is null
+            ? null
+            : new ProgrammeView(
+                block.Planned.ShowId is { } show ? names.GetValueOrDefault(show) : null, block.Planned.Kind,
+                clock.ToLocal(block.StartUtc), clock.ToLocal(block.EndUtc));
+
+        // En direct, la file de l'AutoDJ ne passera pas à l'heure annoncée : elle n'est pas montrée.
+        var queued = isLive == true
+            ? []
+            : (queue.Value?.Items ?? []).Select(i => new Upcoming(
+                UpcomingSource.Queue, i.ExpectedAt, i.Title, i.Artist, null, null, i.PlanItemId));
+        var upcoming = OnAirRules.Merge(queued, await PlannedAsync(db, names, now, cancellationToken));
+
+        return new(
+            track,
+            isLive,
+            programme,
+            [.. upcoming.Select(u => new UpcomingView(
+                u.Source, clock.ToLocal(u.At), u.Title, u.Artist, u.Kind, u.Show))],
+            Age(queue.ReadAt),
+            healthRead is null
+                ? null
+                : await SupervisionAsync(db, playing, await healthRead, Age, cancellationToken));
+    }
+
+    /// <summary>
+    /// Éléments du plan dont l'heure n'est pas arrivée. Sans titre : un son pas encore à l'antenne ne se montre
+    /// pas à qui n'a pas le droit de le voir.
+    /// </summary>
+    private static async Task<List<Upcoming>> PlannedAsync(
+        PortalDbContext db,
+        Dictionary<Guid, string> names,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var until = now + _horizon;
+        var items = await db.PlayoutItems.AsNoTracking()
+            .Where(i => (i.Status == PlayoutStatus.Planned || i.Status == PlayoutStatus.Synced)
+                && i.Issue == null && i.StudioStartedAt == null && i.DueAt >= now && i.DueAt < until)
+            .OrderBy(i => i.DueAt).ThenByDescending(i => i.Priority)
+            .Take(OnAirRules.MaxUpcoming * 2)
+            .Select(i => new { i.Id, i.DueAt, i.Source })
+            .ToListAsync(cancellationToken);
+        var ids = items.Select(i => (Guid?)i.Id).ToList();
+        var shows = await db.Segments.AsNoTracking()
+            .Where(s => ids.Contains(s.PlayoutItemId))
+            .Select(s => new { s.PlayoutItemId, s.ShowId })
+            .ToListAsync(cancellationToken);
+        var byItem = shows.ToDictionary(s => s.PlayoutItemId!.Value, s => s.ShowId);
+        return
+        [
+            .. items.Select(i => new Upcoming(
+                UpcomingSource.Planned, i.DueAt, null, null, i.Source,
+                byItem.TryGetValue(i.Id, out var show) ? names.GetValueOrDefault(show) : null, i.Id)),
+        ];
+    }
+
+    private static async Task<SupervisionView> SupervisionAsync(
+        PortalDbContext db,
+        Reading<NowPlaying> playing,
+        Reading<PluginHealth> health,
+        Func<DateTimeOffset?, int?> age,
+        CancellationToken cancellationToken)
+    {
+        var collected = await db.PlayCursors.AsNoTracking()
+            .Where(c => c.Source == PlayCollector.Source)
+            .Select(c => c.LastSuccessAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        var gap = await db.PlayGaps.AsNoTracking()
+            .Where(g => g.Status == Core.Plays.PlayGapStatus.Open)
+            .Select(g => (DateTimeOffset?)g.StartedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        var plan = await db.PlayoutStates.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+        var devices = await db.Devices.AsNoTracking()
+            .Where(d => d.PairedAt != null && d.RevokedAt == null)
+            .OrderBy(d => d.Name)
+            .Select(d => new { d.Name, d.Kind, d.LastSeenAt })
+            .ToListAsync(cancellationToken);
+        return new(
+            new(playing.Error is null && playing.ReadAt is not null, age(playing.ReadAt), null),
+            new(health.Error is null && health.ReadAt is not null, age(health.ReadAt), health.Value?.PluginVersion),
+            age(collected),
+            age(gap),
+            age(plan?.SentAt),
+            plan?.HasChanges ?? false,
+            [.. devices.Select(d => new DeviceView(
+                d.Name, d.Kind == Core.Devices.DeviceKind.Encoder ? "encoder" : "antenna_live", age(d.LastSeenAt)))]);
+    }
+}

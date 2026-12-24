@@ -15,7 +15,9 @@ plays=$(curl -fsS -H "X-API-Key: $key" -H 'Accept: application/json' "$base/api/
 echo "$plays" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d["cursor"],str) and len(d["plays"])<=2; [ (_ for _ in ()).throw(AssertionError(p)) for p in d["plays"] if p["endedAt"] is None or set(p)!={"historyId","planItemId","mediaPosition","mediaId","startedAt","endedAt","listeners","live"} ]'
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "X-API-Key: $key" "$base/api/station/$station/portail/plays?after=abc")
 [ "$code" = 400 ] || { echo "attendu 400 pour un curseur invalide, reçu $code"; exit 1; }
-echo "health et plays OK : $body"
+queue=$(curl -fsS -H "X-API-Key: $key" -H 'Accept: application/json' "$base/api/station/$station/portail/queue")
+echo "$queue" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["items"])<=10; assert all(set(i)=={"title","artist","expectedAt","durationSeconds","planItemId"} for i in d["items"]), d'
+echo "health, plays et file OK : $body"
 [ "${4:-}" = "--plan" ] || exit 0
 
 revision=$(echo "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin)["planRevision"]+1)')

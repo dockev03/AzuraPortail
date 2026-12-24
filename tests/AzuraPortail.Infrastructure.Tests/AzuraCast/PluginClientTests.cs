@@ -26,6 +26,27 @@ public sealed class PluginClientTests
         [.. (await host.Plugin.GetPlaysAsync(null, 500, Token)).Plays.Where(play => play.PlanItemId is not null)];
 
     [Fact]
+    public async Task Queue_announces_three_tracks_and_marks_the_plan_ones()
+    {
+        await using var host = new SimulatorHost();
+        host.Start(); // premier titre : 12:00:00, 215 s
+
+        var music = await host.Plugin.GetQueueAsync(Token);
+
+        Assert.Equal(3, music.Items.Count);
+        Assert.Equal(At(12, 3, 35), music.Items[0].ExpectedAt);
+        Assert.All(music.Items, item => Assert.Null(item.PlanItemId));
+
+        // Une fois à l'antenne, un élément du plan quitte la file.
+        var sound = host.AddSound("spot");
+        var item = Item(At(12, 1), media: [sound]);
+        await host.Plugin.PutPlanAsync(Plan(1, item), Token);
+        host.Advance(220); // le spot passe : la file ne le contient plus
+
+        Assert.DoesNotContain((await host.Plugin.GetQueueAsync(Token)).Items, i => i.PlanItemId == item.Id);
+    }
+
+    [Fact]
     public async Task Soft_item_starts_at_the_end_of_the_current_track_with_all_its_media()
     {
         await using var host = new SimulatorHost();

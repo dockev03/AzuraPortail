@@ -7,6 +7,7 @@ export interface NavItem {
     | '/sounds'
     | '/segments'
     | '/schedule'
+    | '/on-air'
     | '/notifications'
     | '/security'
     | '/accounts'
@@ -25,6 +26,7 @@ const security: NavItem = { path: '/security', label: 'home.security', short: 'n
 const sounds: NavItem = { path: '/sounds', label: 'sounds.heading' };
 const segments: NavItem = { path: '/segments', label: 'segments.heading' };
 const schedule: NavItem = { path: '/schedule', label: 'schedule.heading' };
+const onAir: NavItem = { path: '/on-air', label: 'on_air.heading' };
 const admin: NavItem[] = [
   { path: '/accounts', label: 'accounts.heading' },
   { path: '/shows', label: 'shows.heading' },
@@ -56,6 +58,7 @@ export function navItems(session: Session): NavItem[] {
     home,
     ...(hasSounds(session) ? [sounds, segments] : []),
     schedule,
+    onAir,
     inbox,
     security,
     ...(isAdmin(session) ? admin : [])

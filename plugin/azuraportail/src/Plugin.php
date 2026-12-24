@@ -14,12 +14,12 @@ use Slim\Routing\RouteCollectorProxy;
  */
 final class Plugin
 {
-    public const VERSION = '0.3.1';
+    public const VERSION = '0.4.0';
     public const PERMISSION = 'manage portail playout';
     /** Versions d'AzuraCast sur lesquelles le plugin est testé. */
     public const TESTED_AZURACAST = ['0.24.3'];
     /** Capacités annoncées par `health`. */
-    public const CAPABILITIES = ['plan', 'plays', 'strict', 'items'];
+    public const CAPABILITIES = ['plan', 'plays', 'strict', 'items', 'queue'];
 
     public static function buildPermissions(Event\BuildPermissions $event): void
     {
@@ -40,6 +40,8 @@ final class Plugin
                 $group->put('/plan/items/{id}', Controller\PutPlanItemAction::class)
                     ->setName('api:portail:plan:item');
                 $group->delete('/plan/items/{id}', Controller\DeletePlanItemAction::class);
+                $group->get('/queue', Controller\QueueAction::class)
+                    ->setName('api:portail:queue');
                 $group->get('/plays', Controller\PlaysAction::class)
                     ->setName('api:portail:plays');
             }

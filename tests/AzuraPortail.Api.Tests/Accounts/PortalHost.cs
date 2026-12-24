@@ -26,7 +26,7 @@ internal sealed class PortalHost : IAsyncDisposable
 
     private readonly WebApplicationFactory<Program> _factory;
 
-    private PortalHost()
+    private PortalHost(Action<IServiceCollection>? configure)
     {
         var connectionString = $"{PortalFactory.ServerConnectionString};Database=test_{Guid.NewGuid():N}";
         _factory = new PortalFactory(connectionString).WithWebHostBuilder(builder =>
@@ -39,6 +39,7 @@ internal sealed class PortalHost : IAsyncDisposable
                 services.AddSingleton<TimeProvider>(Time);
                 services.AddSingleton<IMailSender>(Mail);
                 services.AddSingleton(new NotificationType(TestEvent, "Essai {n}", "Détail {n}"));
+                configure?.Invoke(services);
             });
         });
     }
@@ -62,9 +63,10 @@ internal sealed class PortalHost : IAsyncDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public static async Task<PortalHost> StartAsync(bool withStation = true)
+    public static async Task<PortalHost> StartAsync(
+        bool withStation = true, Action<IServiceCollection>? configure = null)
     {
-        var host = new PortalHost();
+        var host = new PortalHost(configure);
         await host.WithDbAsync(async db =>
         {
             await db.Database.MigrateAsync(Token);
