@@ -548,7 +548,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             rundown.HasOne<Station>().WithMany().HasForeignKey(r => r.StationId).OnDelete(DeleteBehavior.Restrict);
             rundown.HasOne<Show>().WithMany().HasForeignKey(r => r.ShowId).OnDelete(DeleteBehavior.Restrict);
             rundown.HasMany(r => r.Items).WithOne().HasForeignKey(i => i.RundownId).OnDelete(DeleteBehavior.Cascade);
-            rundown.HasIndex(r => new { r.StationId, r.Date, r.BlockKey }).IsUnique();
+            rundown.HasIndex(r => new { r.StationId, r.Date, r.BlockKey, r.ShowId }).IsUnique();
             rundown.HasQueryFilter(r => r.DeletedAt == null);
         });
 

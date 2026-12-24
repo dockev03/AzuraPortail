@@ -112,9 +112,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                 column: "show_id");
 
             migrationBuilder.CreateIndex(
-                name: "ix_rundown_station_id_date_block_key",
+                name: "ix_rundown_station_id_date_block_key_show_id",
                 table: "rundown",
-                columns: new[] { "station_id", "date", "block_key" },
+                columns: new[] { "station_id", "date", "block_key", "show_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(

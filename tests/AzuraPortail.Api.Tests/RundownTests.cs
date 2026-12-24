@@ -210,6 +210,30 @@ public sealed class RundownTests
     }
 
     [Fact]
+    public async Task Slot_given_to_another_show_leaves_the_old_rundown_apart()
+    {
+        await using var world = await World.StartAsync();
+        var old = await world.UserAsync("anim@example.test", new Grant(Role.Host, world.Show));
+        var other = await world.Host.AddShowAsync("Nocturne");
+        var newcomer = await world.UserAsync("nuit@example.test", new Grant(Role.Host, other));
+        var line = await world.AddAsync(old, Mic("Ancienne"));
+        await world.PublishAsync(world.Slot(other));
+
+        var mine = Assert.Single(
+            (await newcomer.JsonAsync("/api/rundowns")).EnumerateArray(),
+            s => s.GetProperty("slot").GetProperty("date").GetString() == Date);
+        Assert.False(mine.GetProperty("slot").GetProperty("prepared").GetBoolean());
+        await world.AddAsync(newcomer, Mic("Nouvelle"));
+        Assert.Equal("Nouvelle", Assert.Single(await world.LinesAsync(newcomer)).GetProperty("label").GetString());
+
+        var kept = Assert.Single((await old.JsonAsync("/api/rundowns")).EnumerateArray()).GetProperty("slot");
+        Assert.True(kept.GetProperty("orphan").GetBoolean());
+        var path = $"/api/rundowns/{Date}/{kept.GetProperty("blockKey").GetGuid()}";
+        Assert.Equal(line, Id((await old.JsonAsync(path)).GetProperty("sheet").GetProperty("lines")[0]));
+        Assert.Equal(HttpStatusCode.NotFound, (await newcomer.GetAsync(path)).StatusCode);
+    }
+
+    [Fact]
     public async Task Removed_slot_keeps_the_rundown_and_says_so()
     {
         await using var world = await World.StartAsync();
@@ -217,12 +241,12 @@ public sealed class RundownTests
         await world.AddAsync(host, Mic("Ouverture"));
         await world.PublishAsync();
 
-        var sheet = await host.JsonAsync(world.Path);
+        var listed = Assert.Single((await host.JsonAsync("/api/rundowns")).EnumerateArray()).GetProperty("slot");
+        var sheet = await host.JsonAsync($"/api/rundowns/{Date}/{listed.GetProperty("blockKey").GetGuid()}");
 
         Assert.True(sheet.GetProperty("sheet").GetProperty("slot").GetProperty("orphan").GetBoolean());
         Assert.Single(sheet.GetProperty("sheet").GetProperty("lines").EnumerateArray());
-        var listed = Assert.Single((await host.JsonAsync("/api/rundowns")).EnumerateArray());
-        Assert.True(listed.GetProperty("slot").GetProperty("orphan").GetBoolean());
+        Assert.True(listed.GetProperty("orphan").GetBoolean());
     }
 
     private static Guid Id(JsonElement line) => line.GetProperty("id").GetGuid();
@@ -253,18 +277,21 @@ public sealed class RundownTests
             var world = new World(host, await host.AddShowAsync("Matinale"));
             world._author = await host.AddUserAsync(
                 "resp@example.test", otp: true, new Grant(Role.StationManager, null));
-            await world.PublishAsync(new TemplateSlot
-            {
-                StationId = Guid.Empty,
-                Key = world._key,
-                Day = DayOfWeek.Wednesday,
-                Time = new(7, 0),
-                DurationMinutes = 120,
-                Kind = ScheduleKind.Live,
-                ShowId = world.Show,
-            });
+            await world.PublishAsync(world.Slot(world.Show));
             return world;
         }
+
+        /// <summary>Le créneau du mercredi, donné à cette émission.</summary>
+        public TemplateSlot Slot(Guid show) => new()
+        {
+            StationId = Guid.Empty,
+            Key = _key,
+            Day = DayOfWeek.Wednesday,
+            Time = new(7, 0),
+            DurationMinutes = 120,
+            Kind = ScheduleKind.Live,
+            ShowId = show,
+        };
 
         /// <summary>Publie une nouvelle version de la grille avec ces créneaux.</summary>
         public Task PublishAsync(params TemplateSlot[] slots) => Host.WithDbAsync(async db =>

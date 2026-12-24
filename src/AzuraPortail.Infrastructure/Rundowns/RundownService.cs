@@ -234,9 +234,8 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
             return RundownErrors.Changed;
         }
 
-        var (slot, _) = await ResolveAsync(
-            rundown!.Date, rundown.BlockKey, await ClockAsync(cancellationToken), cancellationToken);
-        if (await FillAsync(item, content with { Type = item.Type }, slot!, cancellationToken) is { } refusal)
+        var slot = await SlotOfAsync(rundown!, await ClockAsync(cancellationToken), cancellationToken);
+        if (await FillAsync(item, content with { Type = item.Type }, slot, cancellationToken) is { } refusal)
         {
             return refusal;
         }
@@ -290,10 +289,10 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
 
         // On part de l'ordre affiché : les écrans libres y sont à leur heure.
         var clock = await ClockAsync(cancellationToken);
-        var (slot, _) = await ResolveAsync(rundown!.Date, rundown.BlockKey, clock, cancellationToken);
-        var items = await ItemsAsync(rundown.Id, cancellationToken);
-        var screens = await ScreensAsync(slot!, items, cancellationToken);
-        db.RundownItems.AddRange(Arrange(clock, slot!, items, screens, rundown.StationId, rundown.Id));
+        var slot = await SlotOfAsync(rundown!, clock, cancellationToken);
+        var items = await ItemsAsync(rundown!.Id, cancellationToken);
+        var screens = await ScreensAsync(slot, items, cancellationToken);
+        db.RundownItems.AddRange(Arrange(clock, slot, items, screens, rundown.StationId, rundown.Id));
         var moved = items.Single(i => i.Id == item!.Id);
         var before = items.ToList();
         items.Remove(moved);
@@ -304,7 +303,7 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
         }
 
         items.Insert(index, moved);
-        if (moved.Type == RundownLineType.AdBreak && LeavesTolerance(clock, slot!, screens, moved, before, items))
+        if (moved.Type == RundownLineType.AdBreak && LeavesTolerance(clock, slot, screens, moved, before, items))
         {
             return RundownErrors.ScreenTolerance;
         }
@@ -393,7 +392,7 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
                 StationId = await db.Stations.Select(s => s.Id).SingleAsync(cancellationToken),
                 ShowId = slot.ShowId,
                 Date = date,
-                BlockKey = slot.BlockKey,
+                BlockKey = await SlotKeyAsync(date, slot.BlockKey, cancellationToken),
                 Time = TimeOnly.FromDateTime(local.DateTime),
                 DurationMinutes = duration,
             };
@@ -401,8 +400,7 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
         }
         else if (!slot.Orphan)
         {
-            // Le créneau a pu être remplacé ou déplacé depuis : le conducteur le suit.
-            rundown.BlockKey = slot.BlockKey;
+            // Le créneau a pu être remplacé ou déplacé depuis : le conducteur suit son horaire.
             rundown.Time = TimeOnly.FromDateTime(local.DateTime);
             rundown.DurationMinutes = duration;
         }
@@ -594,21 +592,40 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
             : (item, rundown, null);
     }
 
+    /// <summary>
+    /// <paramref name="blockKey"/> désigne un bloc de la grille, sinon un conducteur dont le créneau a disparu.
+    /// </summary>
     private async Task<(RundownSlot? Slot, Rundown? Rundown)> ResolveAsync(
         DateOnly date, Guid blockKey, StationClock clock, CancellationToken cancellationToken)
     {
         var content = await ContentAsync(cancellationToken);
         var rundowns = await db.Rundowns.Where(r => r.Date == date).ToListAsync(cancellationToken);
-        var rundown = rundowns.FirstOrDefault(r => r.BlockKey == blockKey);
-        var block = BlockOf(content, date, blockKey, rundown?.ShowId);
-        if (block is not null)
+        if (BlockOf(content, date, blockKey, null) is { } block)
         {
-            rundown ??= rundowns.FirstOrDefault(r =>
+            // Si le créneau a changé d'émission, l'ancien conducteur n'est pas le sien.
+            var own = rundowns.FirstOrDefault(r =>
                 r.ShowId == block.ShowId && BlockOf(content, date, r.BlockKey, r.ShowId)?.Key == block.Key);
-            return (Slot(clock, block, rundown is not null), rundown);
+            return (Slot(clock, block, own is not null), own);
         }
 
-        return (rundown is null ? null : OrphanSlot(clock, rundown), rundown);
+        var orphan = rundowns.FirstOrDefault(r =>
+            r.Id == blockKey && BlockOf(content, date, r.BlockKey, r.ShowId) is null);
+        return (orphan is null ? null : OrphanSlot(clock, orphan), orphan);
+    }
+
+    /// <summary>Pour une exception qui remplace un créneau, la clé de celui-ci.</summary>
+    private async Task<Guid> SlotKeyAsync(DateOnly date, Guid blockKey, CancellationToken cancellationToken) =>
+        (await ContentAsync(cancellationToken)).Exceptions
+            .FirstOrDefault(e => e.Date == date && e.Key == blockKey)?.SlotKey ?? blockKey;
+
+    /// <summary>Le créneau actuel d'un conducteur enregistré.</summary>
+    private async Task<RundownSlot> SlotOfAsync(
+        Rundown rundown, StationClock clock, CancellationToken cancellationToken)
+    {
+        var content = await ContentAsync(cancellationToken);
+        return BlockOf(content, rundown.Date, rundown.BlockKey, rundown.ShowId) is { } block
+            ? Slot(clock, block, true)
+            : OrphanSlot(clock, rundown);
     }
 
     /// <summary>Le bloc désigné, ou celui de l'exception qui le remplace ce jour-là pour la même émission.</summary>
@@ -630,8 +647,9 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
         EndOf(clock, block.Date, block.Time, block.DurationMinutes),
         prepared, false);
 
+    /// <summary>Sans bloc, le conducteur se désigne par son propre identifiant.</summary>
     private static RundownSlot OrphanSlot(StationClock clock, Rundown rundown) => new(
-        rundown.Date, rundown.BlockKey, rundown.ShowId, ScheduleKind.Live,
+        rundown.Date, rundown.Id, rundown.ShowId, ScheduleKind.Live,
         clock.Resolve(rundown.Date, rundown.Time).Utc,
         EndOf(clock, rundown.Date, rundown.Time, rundown.DurationMinutes),
         true, true);

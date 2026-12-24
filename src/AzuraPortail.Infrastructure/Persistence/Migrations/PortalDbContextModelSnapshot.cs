@@ -1552,9 +1552,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("ShowId")
                         .HasDatabaseName("ix_rundown_show_id");
 
-                    b.HasIndex("StationId", "Date", "BlockKey")
+                    b.HasIndex("StationId", "Date", "BlockKey", "ShowId")
                         .IsUnique()
-                        .HasDatabaseName("ix_rundown_station_id_date_block_key");
+                        .HasDatabaseName("ix_rundown_station_id_date_block_key_show_id");
 
                     b.ToTable("rundown", null, t =>
                         {
