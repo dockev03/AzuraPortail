@@ -42,7 +42,9 @@ public sealed record RundownLine(
     DateTimeOffset End,
     int? DriftSeconds,
     bool TooLate,
-    DateTimeOffset? LatestStart);
+    DateTimeOffset? LatestStart,
+    Guid? PlayoutItemId,
+    DateTimeOffset? FixedAt);
 
 public sealed record RundownSheet(
     RundownSlot Slot, IReadOnlyList<RundownLine> Lines, DateTimeOffset ComputedEnd, int DriftSeconds);
@@ -121,18 +123,20 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
         var names = items.Select(i => i.LockedById).OfType<Guid>().Distinct().ToList();
         var holders = await db.Users.Where(u => names.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken);
-        var timing = RundownRules.Compute(
-            slot.Start, slot.End, items.Select(i => Timed(clock, slot, i, screens)).ToList());
+        var timed = items.Select(i => Timed(clock, slot, i, screens)).ToList();
+        var timing = RundownRules.Compute(slot.Start, slot.End, timed);
         var now = time.GetUtcNow();
-        var lines = items.Zip(timing.Lines, (item, at) =>
+        var lines = items.Zip(timing.Lines, timed).Select(line =>
         {
+            var (item, at, wanted) = line;
             var locked = item.LockedUntil > now ? item.LockedById : null;
             var screen = item.PlayoutItemId is { } id ? screens.GetValueOrDefault(id) : null;
             return new RundownLine(
                 item.Id, item.Type, item.Label, item.Artist, item.DurationSeconds, item.FixedTime, item.ToCut,
                 item.AudioAssetId, item.Version, locked, locked is { } holder ? holders.GetValueOrDefault(holder) : null,
                 clock.ToLocal(at.Start), clock.ToLocal(at.End), at.DriftSeconds, at.TooLate,
-                screen is null ? null : clock.ToLocal(screen.WindowEnd));
+                screen is null ? null : clock.ToLocal(screen.WindowEnd), item.PlayoutItemId,
+                wanted.Fixed is { } fixedAt ? clock.ToLocal(fixedAt) : null);
         });
         return new(Local(clock, slot), [.. lines], clock.ToLocal(timing.End), timing.DriftSeconds);
     }

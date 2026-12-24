@@ -99,13 +99,19 @@ public static class StudioEndpoints
                 return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
             }
 
-            var body = JsonSerializer.SerializeToUtf8Bytes(
-                await plan.ReadAsync(Device(context).StationId, hours, cancellationToken),
-                json.Value.SerializerOptions);
-            context.Response.Headers.CacheControl = "private, no-cache";
-            return Results.Bytes(
-                body, "application/json", entityTag: Tag(Convert.ToHexStringLower(SHA256.HashData(body))));
+            return Tagged(
+                context, await plan.ReadAsync(Device(context).StationId, hours, cancellationToken), json.Value);
         }).RequireDevice(DeviceKind.AntennaLive);
+
+        studio.MapGet("/rundowns/{date}", async (
+            DateOnly date,
+            HttpContext context,
+            StudioRundowns rundowns,
+            IOptions<JsonOptions> json,
+            CancellationToken cancellationToken) =>
+            Tagged(
+                context, await rundowns.ReadAsync(Device(context).StationId, date, cancellationToken), json.Value))
+            .RequireDevice(DeviceKind.AntennaLive);
 
         studio.MapGet("/media/{id:guid}", async (
             Guid id,
@@ -191,6 +197,15 @@ public static class StudioEndpoints
         // Un émoji occupe deux caractères : ne pas en garder la moitié.
         var length = Math.Min(text.Length, Play.MaxTextLength);
         return text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)];
+    }
+
+    /// <summary>Réponse relue souvent : l'empreinte du contenu sert d'<c>ETag</c>, 304 si rien n'a changé.</summary>
+    private static IResult Tagged<T>(HttpContext context, T value, JsonOptions json)
+    {
+        var body = JsonSerializer.SerializeToUtf8Bytes(value, json.SerializerOptions);
+        context.Response.Headers.CacheControl = "private, no-cache";
+        return Results.Bytes(
+            body, "application/json", entityTag: Tag(Convert.ToHexStringLower(SHA256.HashData(body))));
     }
 
     private static DeviceFeature Device(HttpContext context) => context.Features.Get<DeviceFeature>()!;

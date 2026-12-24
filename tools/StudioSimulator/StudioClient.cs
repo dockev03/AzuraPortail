@@ -24,7 +24,33 @@ public sealed record PlanItem(
     IReadOnlyList<PlanMedia> Media);
 
 public sealed record PlanMedia(
-    Guid Id, int Position, string Role, string Title, string? Artist, int DurationMs, string Sha256);
+    Guid Id, int Position, string Role, string Title, string? Artist, int DurationMs, string Sha256,
+    DateTimeOffset? ExpiresAt);
+
+public sealed record DayRundowns(int Version, DateOnly Date, IReadOnlyList<DayRundown> Rundowns);
+
+public sealed record DayRundown(
+    Guid BlockKey,
+    string Show,
+    string Kind,
+    DateTimeOffset Start,
+    DateTimeOffset End,
+    bool Orphan,
+    IReadOnlyList<DayLine> Lines);
+
+public sealed record DayLine(
+    Guid Id,
+    string Type,
+    string Label,
+    string? Artist,
+    int DurationSeconds,
+    DateTimeOffset Start,
+    DateTimeOffset? FixedAt,
+    bool ToCut,
+    Guid? PlanItemId,
+    DaySound? Sound);
+
+public sealed record DaySound(Guid Id, string Role, int DurationMs, string Sha256, DateTimeOffset? ExpiresAt);
 
 public sealed record PlayBody(
     DateTimeOffset StartedAt,
@@ -104,23 +130,33 @@ public sealed class StudioClient(HttpClient http)
         return true;
     }
 
-    /// <summary>Copie un son. Faux si l'empreinte ne correspond pas : il n'est alors jamais jouable.</summary>
-    public async Task<bool> CopyAsync(PlanMedia sound, CancellationToken cancellationToken)
+    public async Task<DayRundowns> RundownsAsync(DateOnly date, CancellationToken cancellationToken)
     {
-        if (IsPlayable(sound))
+        using var response = await SendAsync(
+            HttpMethod.Get, $"rundowns/{date:yyyy-MM-dd}", cancellationToken);
+        return await ReadAsync<DayRundowns>(response, cancellationToken);
+    }
+
+    /// <summary>Copie un son. Faux si l'empreinte ne correspond pas : il n'est alors jamais jouable.</summary>
+    public Task<bool> CopyAsync(PlanMedia sound, CancellationToken cancellationToken) =>
+        CopyAsync(sound.Id, sound.Sha256, cancellationToken);
+
+    public async Task<bool> CopyAsync(Guid id, string sha256, CancellationToken cancellationToken)
+    {
+        if (_sounds.ContainsKey(sha256))
         {
             return true;
         }
 
-        using var response = await SendAsync(HttpMethod.Get, $"media/{sound.Id}", cancellationToken);
+        using var response = await SendAsync(HttpMethod.Get, $"media/{id}", cancellationToken);
         await CheckAsync(response, cancellationToken);
         var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-        if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != sound.Sha256)
+        if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != sha256)
         {
             return false;
         }
 
-        _sounds[sound.Sha256] = bytes;
+        _sounds[sha256] = bytes;
         return true;
     }
 

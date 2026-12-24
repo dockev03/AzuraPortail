@@ -377,7 +377,7 @@ public sealed class StudioSyncTests
     }
 
     /// <summary>Plugin qui n'a encore reçu aucun élément : tout peut être retiré.</summary>
-    private sealed class EmptyPlugin : IAzuraCastPluginClient
+    internal sealed class EmptyPlugin : IAzuraCastPluginClient
     {
         public Task DeleteItemAsync(Guid id, CancellationToken cancellationToken) =>
             throw new AzuraCastException("not_found", "Élément inconnu.");
