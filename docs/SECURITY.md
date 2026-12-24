@@ -15,6 +15,7 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 | Bibliothèque, rotations | non | non | lecture | oui | lecture | non | oui |
 | Campagnes, justificatifs | non | non | non | non | lecture | oui | oui |
 | Valider campagnes et spots | non | non | non | non | oui | non | oui |
+| Écrans publicitaires et jingles | non | non | non | non | oui | lecture | oui |
 | Écouter l'archive | ses passages | non | ses émissions | non | oui | extraits de campagne | oui |
 | Modérer les messages | non | non | ses émissions | non | oui | non | oui |
 | Réglages, comptes, appareils | non | non | non | non | non | non | oui |
@@ -22,6 +23,7 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des cases :
 - Conducteur : sans droit de lecture sur l'émission, il répond « introuvable ».
 - Personne ne valide la campagne ou le spot qu'il a saisi, admin excepté. Les spots ne s'écoutent que par les routes des campagnes.
+- Les règles par secteur se lisent avec les écrans ; seul l'admin les modifie ou les confirme, avec un code récent. Valider un spot à mention obligatoire est refusé sans confirmation de la mention.
 - « À l'antenne » est ouverte à tout compte actif. Sa supervision est réservée à qui publie la grille. Les éléments pas encore à l'antenne y sont sans titre.
 - La portée du rôle s'applique toujours : « oui » pour un rôle limité à une émission vaut pour cette émission seulement.
 - « Ses émissions » : l'action vise une émission précise. Un rôle donné pour toute la station couvre toutes les émissions.

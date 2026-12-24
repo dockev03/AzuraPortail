@@ -85,7 +85,9 @@ Statuts du plan : `planned` → `synced` → `aired`. Sorties : `partial`, `miss
 | `campaign` | annonceur, nom, période en jours de la station (bornes comprises), passages prévus, priorité (1 à 5), statut, révision, auteur de la saisie, qui a validé et quand, `external_ref` (`closed_at` arrive en 08c) |
 | `campaign_window` | jours (un bit par jour), tranche en heure locale (fin exclue, 00:00 : minuit), poids |
 | `spot` | campagne, son, poids de rotation, validité en jours de la station, statut (`pending`, `approved`, `rejected`), auteur de la saisie, version validée, qui a décidé, motif |
-| `ad_break_template`, `ad_break` | écrans types et occurrences : heure, durée maximale, jingles |
+| `ad_break_template` | écran type : nom, jours, heure locale, mode, retard toléré (min), durée maximale (s, jingles compris), jingles d'ouverture et de fermeture, actif |
+| `ad_break` | occurrences d'écran (à partir de 07c ; en 07b elles sont calculées à la demande) |
+| `ad_sector_rule`, `ad_forbidden_window` | règle d'un secteur quand la station la modifie ou la confirme : mention, qui a confirmé et quand, plages interdites. Sans ligne : règle livrée (seul l'alcool en a une) |
 | `ad_placement` | écran, position, spot, statut (`planned`, `aired`, `missed`, `made_good`, `cancelled`) |
 | `campaign_closure`, `campaign_adjustment` | bilan figé ; corrections postérieures |
 
@@ -93,6 +95,7 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 
 - Changer l'annonceur, la période, les passages, la priorité, les tranches ou le secteur de l'annonceur remet la campagne en brouillon et augmente sa révision. La validation porte sur la révision lue.
 - Un spot est envoyé comme un son de chronique (`audio_upload.campaign_id` à la place de `show_id`) : type `spot`, sans émission ni péremption. Choisir une autre version annule sa validation.
+- Un jingle de station est envoyé de même (`audio_upload.is_jingle`) : type `jingle`, sans émission ni péremption. La cible d'un envoi est exactement l'une des trois.
 - Seul un brouillon jamais validé s'efface. Un annonceur qui a des campagnes ne s'efface pas.
 
 ## Musique, auditeurs, archive
