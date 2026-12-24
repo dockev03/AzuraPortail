@@ -160,6 +160,14 @@ public sealed class AdBreakTests
         var (admin, _) = await host.AdminAsync();
         await admin.PutAsync("/api/ad-rules/alcohol", new { windows = Array.Empty<object>(), mention = "Nouvelle." });
         Assert.Equal("pending", (await SpotAsync(sales, id)).GetProperty("status").GetString());
+
+        // Validé de nouveau puis annonceur passé à un secteur à mention : remis en attente, et signalé.
+        await manager.PostAsync(path, new { versionId = version, mentionConfirmed = true });
+        await admin.PutAsync("/api/ad-rules/health", new { windows = Array.Empty<object>(), mention = "Santé." });
+        var before = await CountAsync(host, "ad.spot_submitted");
+        await sales.PutAsync($"/api/advertisers/{advertiser}", new { name = "Maison", sector = "health" });
+        Assert.Equal("pending", (await SpotAsync(sales, id)).GetProperty("status").GetString());
+        Assert.True(await CountAsync(host, "ad.spot_submitted") > before);
     }
 
     private static object Screen(Guid jingle, string time) => new

@@ -342,29 +342,20 @@ public static partial class AdEndpoints
                 Snapshot(current.Forbidden, current.Mention), Snapshot(wanted, mention));
 
             // Nouvelle mention : les spots déjà validés du secteur ne l'ont pas forcément.
-            var resubmitted = new List<(Spot Spot, AudioAsset Asset)>();
+            var reset = new List<Spot>();
             if (mentionChanged && mention is not null)
             {
                 var userId = context.Features.GetRequiredFeature<SignedInUser>().UserId;
-                var spots = await db.Spots
+                reset = await db.Spots
                     .Where(s => s.Status == SpotStatus.Approved && db.Campaigns.Any(c => c.Id == s.CampaignId
                         && c.Status != CampaignStatus.Cancelled
                         && db.Advertisers.Any(a => a.Id == c.AdvertiserId && a.Sector == sector)))
                     .ToListAsync(cancellationToken);
-                foreach (var spot in spots)
-                {
-                    Resubmit(spot, userId);
-                    resubmitted.Add((spot, await db.AudioAssets.SingleAsync(
-                        a => a.Id == spot.AudioAssetId, cancellationToken)));
-                }
+                reset.ForEach(spot => Resubmit(spot, userId));
             }
 
             await db.SaveChangesAsync(cancellationToken);
-            foreach (var (spot, asset) in resubmitted)
-            {
-                await notifications.SpotSubmittedAsync(spot, asset, cancellationToken);
-            }
-
+            await NotifyResetAsync(db, notifications, reset, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return Results.NoContent();
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write).RequireRecentCode();

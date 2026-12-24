@@ -205,6 +205,8 @@ public static partial class AdEndpoints
                 {
                     await notifications.CampaignSubmittedAsync(campaign, cancellationToken);
                 }
+
+                await NotifyResetAsync(db, notifications, reset, cancellationToken);
             }, cancellationToken);
         }).RequireAccess(PortalAction.Campaigns, AccessLevel.Write);
 
@@ -379,6 +381,7 @@ public static partial class AdEndpoints
             var wasDraft = campaign.Status == CampaignStatus.Draft;
             var sector = await SectorAsync(db, campaign.AdvertiserId, cancellationToken);
             var windows = Windows(campaign.Id, request.Windows);
+            var reset = new List<Spot>();
             var changed = campaign.AdvertiserId != request.AdvertiserId
                 || campaign.StartDate != request.StartDate || campaign.EndDate != request.EndDate
                 || campaign.PlannedAirings != request.PlannedAirings || campaign.Priority != request.Priority
@@ -400,12 +403,10 @@ public static partial class AdEndpoints
                 var newSector = await SectorAsync(db, request.AdvertiserId, cancellationToken);
                 if (newSector != sector && (await rules.OfAsync(newSector, cancellationToken)).Mention is not null)
                 {
-                    foreach (var spot in await db.Spots
+                    reset = await db.Spots
                         .Where(s => s.CampaignId == id && s.Status == SpotStatus.Approved)
-                        .ToListAsync(cancellationToken))
-                    {
-                        Resubmit(spot, userId);
-                    }
+                        .ToListAsync(cancellationToken);
+                    reset.ForEach(spot => Resubmit(spot, userId));
                 }
             }
             else if (!db.ChangeTracker.HasChanges())
@@ -422,6 +423,8 @@ public static partial class AdEndpoints
                 {
                     await notifications.CampaignSubmittedAsync(campaign, cancellationToken);
                 }
+
+                await NotifyResetAsync(db, notifications, reset, cancellationToken);
             }, cancellationToken);
         }).RequireAccess(PortalAction.Campaigns, AccessLevel.Write);
 
@@ -824,6 +827,17 @@ public static partial class AdEndpoints
 
     private static IReadOnlyList<DayWindow> DayWindows(IEnumerable<CampaignWindow> windows) =>
         [.. windows.Select(w => new DayWindow(w.Days, w.Start, w.End))];
+
+    private static async Task NotifyResetAsync(
+        PortalDbContext db, AdNotifications notifications, IReadOnlyList<Spot> spots,
+        CancellationToken cancellationToken)
+    {
+        foreach (var spot in spots)
+        {
+            var asset = await db.AudioAssets.SingleAsync(a => a.Id == spot.AudioAssetId, cancellationToken);
+            await notifications.SpotSubmittedAsync(spot, asset, cancellationToken);
+        }
+    }
 
     internal static void Resubmit(Spot spot, Guid userId)
     {
