@@ -471,7 +471,8 @@
                   "enum": [
                     "soft",
                     "strict"
-                  ]
+                  ],
+                  "description": "strict : heure fixe Dure. soft : heure fixe Souple. Aucun départ après windowEnd."
                 },
                 "locked": {
                   "type": "boolean"
@@ -532,7 +533,8 @@
                       "durationMs",
                       "sha256"
                     ]
-                  }
+                  },
+                  "description": "Sons joués en entier, dans l'ordre et à vitesse normale."
                 }
               },
               "required": [
@@ -619,7 +621,7 @@
           "endedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Fin réellement entendue. Application arrêtée pendant un son : dernière position écrite, jamais la durée prévue."
+            "description": "startedAt + durée réellement entendue, pauses non comptées. Application arrêtée pendant un son : dernière position écrite, jamais la durée prévue."
           },
           "planItemId": {
             "type": [

@@ -57,6 +57,8 @@ Le portail refuse un passage à plus de 5 min dans le futur, mais ne voit pas un
 - `GET /media/{id}` ne sert que les sons du plan, sinon 404. Format donné par `Content-Type` : MP3, WAV, FLAC, AAC ou Ogg.
 - Un son n'est utilisable qu'après contrôle du `sha256`.
 - Un élément absent de la réponse n'est plus à jouer. Une lecture en cours va à son terme.
+- `mode` au studio : `strict` est une heure fixe Dure, `soft` une heure fixe Souple, avec les règles d'AntennaLive en Manuel, Assisté et Auto. Dans les deux cas, aucun départ après `windowEnd`.
+- Un son du plan est joué en entier et à vitesse normale : ni varispeed, ni master tempo, ni enchaînement calé, ni repères de début ou de fin ajoutés, ni fondu qui écourte la fin. Le gain à la lecture est permis.
 
 ## `PUT /plays/{eventId}`
 ```json
@@ -76,6 +78,7 @@ Le portail refuse un passage à plus de 5 min dans le futur, mais ne voit pas un
 - Son du plan : `planItemId`, `mediaId` et `mediaPosition` ensemble. Élément remplacé entre-temps : le passage est gardé, sans prouver le nouveau son.
 - Titre musical : ces trois champs nuls, `title` et `artist` obligatoires, `artist` pouvant être vide. Au-delà de 300 caractères, le texte est coupé.
 - Corps invalide : 400 `invalid_request`. Rien n'est enregistré : le renvoyer tel quel ne sert à rien. Une fois corrigé, il peut repartir avec le même `eventId`.
+- `endedAt` = `startedAt` + durée réellement entendue : une pause ne compte pas. Le portail juge sur cette durée. Plus de 2 s de moins que `durationMs` : le son est déclaré partiel.
 - Seuls 400 et 409 sont définitifs : le passage est gardé et signalé au studio, mais plus renvoyé. Tout autre échec (401, 422, 429, 5xx, coupure) est réessayé.
 - Application arrêtée pendant un son : `endedAt` est la dernière position écrite sur disque, jamais la durée prévue. Aucune position connue : rien n'est envoyé.
 - Un passage est reconnu par station et `eventId`, pas par appareil : après une nouvelle association, les passages en attente repartent sans changement. Adresse du portail différente : demander confirmation avant de les envoyer.
