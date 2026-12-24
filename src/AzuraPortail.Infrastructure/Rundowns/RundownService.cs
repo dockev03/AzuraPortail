@@ -22,7 +22,8 @@ public sealed record RundownSlot(
     DateTimeOffset Start,
     DateTimeOffset End,
     bool Prepared,
-    bool Orphan);
+    bool Orphan,
+    Guid? RundownId = null);
 
 /// <summary>Une ligne et ses heures, en heure de la station.</summary>
 /// <param name="Id">Identifiant de l'écran du plan tant que la ligne n'est pas enregistrée.</param>
@@ -88,7 +89,7 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
                     matched.Add(rundown.Id);
                 }
 
-                slots.Add(Slot(clock, block, rundown is not null));
+                slots.Add(Slot(clock, block, rundown is not null) with { RundownId = rundown?.Id });
             }
         }
 
@@ -656,7 +657,7 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
         rundown.Date, rundown.Id, rundown.ShowId, ScheduleKind.Live,
         clock.Resolve(rundown.Date, rundown.Time).Utc,
         EndOf(clock, rundown.Date, rundown.Time, rundown.DurationMinutes),
-        true, true);
+        true, true, rundown.Id);
 
     private static DateTimeOffset EndOf(StationClock clock, DateOnly date, TimeOnly start, int minutes)
     {
