@@ -413,6 +413,49 @@ public sealed class StudioSyncTests
     }
 
     [Fact]
+    public async Task Item_kept_by_the_studio_is_too_late_and_never_applied()
+    {
+        await using var test = await Test.StartAsync();
+        var sound = await test.AddSoundAsync("Spot");
+        var added = await test.AddSoundAsync("Ajout");
+        var id = await test.PublishAsync(At(12, 30), sound);
+
+        // Ajout d'un son, aucun retiré : aucun passage ne pourra révéler le retard.
+        await test.WithPlanAsync(
+            p => p.ReplaceAsync(test.StationId, id, Test.Request(At(12, 30), sound, added), Token));
+        await test.Studio.SyncPlanAsync(Token);
+        foreach (var media in test.Studio.Plan!.Items.SelectMany(i => i.Media))
+        {
+            await test.Studio.CopyAsync(media, Token);
+        }
+
+        test.Studio.KeptItems.Add(id);
+        await test.Studio.PutStateAsync(live: true, Token);
+
+        var latest = (await test.Studio.InboxAsync(Token)).Messages.Single();
+        var alert = await test.AlertAsync(latest.Id);
+        Assert.Equal((At(12, 0), null), (alert.KeptByStudioAt, alert.AppliedStudioAt));
+        Assert.True((await test.OnAirAsync()).GetProperty("alerts")[0].GetProperty("tooLate").GetBoolean());
+
+        // L'ajout initial, antérieur, n'est pas concerné.
+        await test.WithDbAsync(async db => Assert.Equal(1, await db.StudioAlerts.CountAsync(
+            a => a.KeptByStudioAt == null && a.AppliedStudioAt == At(12, 0), Token)));
+    }
+
+    [Fact]
+    public async Task Too_many_kept_items_are_refused()
+    {
+        await using var test = await Test.StartAsync();
+        foreach (var id in Enumerable.Range(0, 101).Select(_ => Guid.NewGuid()))
+        {
+            test.Studio.KeptItems.Add(id);
+        }
+
+        var refused = await Assert.ThrowsAsync<StudioApiException>(() => test.Studio.PutStateAsync(live: false, Token));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.Status);
+    }
+
+    [Fact]
     public async Task Withdrawn_segment_keeps_its_alert()
     {
         await using var test = await Test.StartAsync();

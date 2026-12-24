@@ -127,7 +127,7 @@ Le portail refuse un passage à plus de 5 min dans le futur, mais ne voit pas un
   ]
 }
 ```
-- Un message naît quand un élément prévu dans l'heure (ou dont la fenêtre est encore ouverte) est ajouté, remplacé ou retiré : `change` vaut `added`, `replaced` ou `withdrawn`.
+- Un message naît quand un élément prévu dans moins d'une heure (ou dont l'heure est passée), et dont la fenêtre n'est pas finie, est ajouté, remplacé ou retiré : `change` vaut `added`, `replaced` ou `withdrawn`. Un `change` inconnu : alerte générique « modifié ».
 - Un changement d'heure ou une chronique à revalider donne `withdrawn`, puis `added` avec un autre `planItemId` une fois le nouvel élément au plan.
 - La réponse est la liste complète : le dernier message de chaque élément, tant que `windowEnd` n'est pas passé. Reconnaître les messages par `id` ; un `id` nouveau est à signaler à l'animateur.
 - Le message n'est qu'un avertissement : **le plan reste la seule source** de ce qui se joue.
@@ -136,7 +136,9 @@ Le portail refuse un passage à plus de 5 min dans le futur, mais ne voit pas un
 - Ignorer les `type` inconnus.
 
 ### « Appliqué »
-Le portail affiche « Studio : appliqué » quand `PUT /state` annonce `planRevision` au moins égale à `revision` **et** `missingMedia` à 0. N'annoncer une révision qu'une fois le plan réellement en place au conducteur et en médiathèque.
+Le portail affiche « Studio : appliqué » quand `PUT /state` annonce `planRevision` au moins égale à `revision` **et** `missingMedia` à 0. N'annoncer une révision qu'une fois le plan réellement en place au conducteur et en médiathèque. En répétition, ne pas l'avancer.
+
+`keptItems` (facultatif, 100 au plus) : les `planItemId` dont le studio garde l'ancienne version parce qu'ils ont commencé. À envoyer dès le premier état qui annonce la nouvelle `planRevision`, et tant que c'est vrai. Le portail affiche alors « trop tard », jamais « appliqué ».
 
 ## `PUT /events/{eventId}`
 ```json
@@ -147,6 +149,7 @@ Le portail affiche « Studio : appliqué » quand `PUT /state` annonce `planRevi
 - `type` : `marker` seulement. 400 `invalid_request` sinon.
 - Seuls 400 et 409 sont définitifs. Comme un passage, un marqueur attend pendant une coupure ; `at` à plus de 5 min dans le futur : 422 `clock_skew`.
 - Un marqueur n'entre pas dans `pendingPlays`.
+- Comme un passage, il est reconnu par station et `eventId`, pas par appareil : après une nouvelle association, la file repart sans changement.
 
 ## `PUT /plays/{eventId}`
 ```json
@@ -175,12 +178,12 @@ Le portail affiche « Studio : appliqué » quand `PUT /state` annonce `planRevi
 
 ## `PUT /state`
 ```json
-{ "live": true, "micOpen": false, "planRevision": 1842, "missingMedia": 0, "pendingPlays": 0,
+{ "live": true, "micOpen": false, "planRevision": 1842, "missingMedia": 0, "pendingPlays": 0, "keptItems": [],
   "nowPlaying": { "title": "Été Indien", "artist": "Joe Dassin", "startedAt": "2027-01-11T06:18:00Z" } }
 ```
 `live` fait foi pendant 45 s. Au-delà, le portail se fie à AzuraCast.
 
-`missingMedia` : sons du plan sans copie valide. Les sons libres des conducteurs ne comptent pas.
+`missingMedia` : sons du plan sans copie valide, ou dont la copie, intègre, est illisible. Les sons libres des conducteurs ne comptent pas.
 
 `pendingPlays` : passages terminés qui seront encore renvoyés, donc sans ceux refusés par 400 ou 409. Au redémarrage, reprendre les passages interrompus avant le premier état. À 0, le journal du studio est complet à cet instant. Un élément prévu pendant un direct n'est déclaré manqué qu'après ce signal, ou 24 h plus tard. En fin de direct : envoyer les passages, puis l'état avec `live: false`.
 

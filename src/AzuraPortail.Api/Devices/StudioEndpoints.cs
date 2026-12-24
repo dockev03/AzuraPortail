@@ -25,6 +25,9 @@ public static class StudioEndpoints
 
     private const int MaxSourceLength = 32;
 
+    /// <summary>Bien au-delà des éléments que 48 h de plan peuvent garder en cours.</summary>
+    private const int MaxKeptItems = 100;
+
     public sealed record PairRequest(string Code, string? Version = null);
 
     public sealed record PairResponse(string Token, Guid DeviceId, string Name, DeviceKind Kind);
@@ -35,7 +38,8 @@ public static class StudioEndpoints
 
     /// <summary>Le micro et le titre en cours attendent 11c.</summary>
     public sealed record StateRequest(
-        bool Live, bool MicOpen, long PlanRevision, int MissingMedia, int PendingPlays, NowPlaying? NowPlaying = null);
+        bool Live, bool MicOpen, long PlanRevision, int MissingMedia, int PendingPlays, NowPlaying? NowPlaying = null,
+        IReadOnlyList<Guid>? KeptItems = null);
 
     public sealed record PlayRequest(
         DateTimeOffset StartedAt,
@@ -154,14 +158,15 @@ public static class StudioEndpoints
             StudioJournal journal,
             CancellationToken cancellationToken) =>
         {
-            if (request.PendingPlays < 0 || request.MissingMedia < 0 || request.PlanRevision < 0)
+            if (request.PendingPlays < 0 || request.MissingMedia < 0 || request.PlanRevision < 0
+                || request.KeptItems?.Count > MaxKeptItems)
             {
                 return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
             }
 
             await journal.ReportAsync(
                 Device(context).StationId, request.Live, request.PendingPlays, request.PlanRevision,
-                request.MissingMedia, cancellationToken);
+                request.MissingMedia, request.KeptItems ?? [], cancellationToken);
             return Results.NoContent();
         }).RequireDevice(DeviceKind.AntennaLive);
 

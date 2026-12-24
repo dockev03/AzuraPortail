@@ -1405,6 +1405,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("due_at");
 
+                    b.Property<DateTimeOffset?>("KeptByStudioAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kept_by_studio_at");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(200)

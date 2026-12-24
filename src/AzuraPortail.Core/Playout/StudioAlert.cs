@@ -43,6 +43,9 @@ public sealed class StudioAlert : StationEntity
     /// <summary>Révision annoncée par AntennaLive sans son manquant.</summary>
     public DateTimeOffset? AppliedStudioAt { get; set; }
 
+    /// <summary>Le studio garde l'ancienne version, déjà commencée : le changement est arrivé trop tard.</summary>
+    public DateTimeOffset? KeptByStudioAt { get; set; }
+
     public static bool IsLastMinute(DateTimeOffset dueAt, DateTimeOffset windowEnd, DateTimeOffset now) =>
         dueAt <= now + Lead && windowEnd > now;
 }

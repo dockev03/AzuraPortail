@@ -115,16 +115,20 @@ public sealed class StudioJournal(
     /// <summary>État du direct. Zéro passage en attente : le journal du studio est complet à cet instant.</summary>
     public async Task ReportAsync(
         Guid stationId, bool isLive, int pendingPlays, long planRevision, int missingMedia,
-        CancellationToken cancellationToken)
+        IReadOnlyCollection<Guid> keptItems, CancellationToken cancellationToken)
     {
         await live.UpdateAsync(stationId, LiveSource.Studio, isLive, cancellationToken);
+
+        // D'abord les éléments gardés : ils ne doivent jamais passer pour appliqués.
+        await MarkKeptAsync(stationId, planRevision, keptItems, cancellationToken);
 
         // Révision appliquée et toutes les copies faites : le studio jouera le nouveau contenu (STU-05).
         if (missingMedia == 0)
         {
             var appliedAt = timeProvider.GetUtcNow();
             await db.StudioAlerts
-                .Where(a => a.StationId == stationId && a.AppliedStudioAt == null && a.Revision <= planRevision)
+                .Where(a => a.StationId == stationId && a.AppliedStudioAt == null && a.KeptByStudioAt == null
+                    && a.Revision <= planRevision)
                 .ExecuteUpdateAsync(set => set.SetProperty(a => a.AppliedStudioAt, appliedAt), cancellationToken);
         }
         if (pendingPlays > 0)
@@ -140,6 +144,30 @@ public sealed class StudioJournal(
             ON CONFLICT (station_id, source) DO UPDATE SET last_success_at = {now}, updated_at = {now}
             """,
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Seul le dernier changement connu du studio est concerné : les précédents ont pu être appliqués avant que
+    /// l'élément commence.
+    /// </summary>
+    private async Task MarkKeptAsync(
+        Guid stationId, long planRevision, IReadOnlyCollection<Guid> keptItems, CancellationToken cancellationToken)
+    {
+        if (keptItems.Count == 0)
+        {
+            return;
+        }
+
+        var alerts = await db.StudioAlerts
+            .Where(a => a.StationId == stationId && keptItems.Contains(a.PlayoutItemId) && a.Revision <= planRevision)
+            .ToListAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        foreach (var group in alerts.GroupBy(a => a.PlayoutItemId))
+        {
+            group.MaxBy(a => a.Revision)!.KeptByStudioAt ??= now;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Marqueur du studio (STU-06). Mêmes règles de renvoi que pour un passage.</summary>

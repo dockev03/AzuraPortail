@@ -601,7 +601,7 @@
   "alert.change_added": "Ajouté",
   "alert.change_replaced": "Remplacé",
   "alert.change_withdrawn": "Retiré",
-  "alert.too_late": "Trop tard : l’ancien son est passé",
+  "alert.too_late": "Trop tard : l’ancienne version est partie",
   "alert.h24_applied": "H24 : appliqué",
   "alert.h24_pending": "H24 : en attente",
   "alert.studio_applied": "Studio : appliqué",
