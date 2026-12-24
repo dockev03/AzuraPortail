@@ -30,6 +30,7 @@ public sealed record PlanMedia(
 public sealed record DayRundowns(int Version, DateOnly Date, IReadOnlyList<DayRundown> Rundowns);
 
 public sealed record DayRundown(
+    Guid Id,
     Guid BlockKey,
     string Show,
     string Kind,

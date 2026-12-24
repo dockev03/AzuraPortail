@@ -55,6 +55,21 @@ public sealed class StudioRundownTests
     }
 
     [Fact]
+    public async Task Rundown_keeps_its_id_when_its_slot_leaves_the_grid()
+    {
+        await using var test = await Test.StartAsync();
+        await test.AddRundownAsync(_date, Test.Line(RundownLineType.Mic, "Bonjour"));
+        var before = Assert.Single((await test.Studio.RundownsAsync(_date, Token)).Rundowns);
+
+        await test.Host.WithDbAsync(db => db.Set<TemplateSlot>().ExecuteDeleteAsync(Token));
+        var after = Assert.Single((await test.Studio.RundownsAsync(_date, Token)).Rundowns);
+
+        Assert.True(after.Orphan);
+        Assert.NotEqual(before.BlockKey, after.BlockKey);
+        Assert.Equal((before.Id, before.Lines[0].Id), (after.Id, after.Lines[0].Id));
+    }
+
+    [Fact]
     public async Task Unchanged_rundowns_answer_304()
     {
         await using var test = await Test.StartAsync();

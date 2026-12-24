@@ -13,7 +13,7 @@ Tu travailles sur AntennaLive. Lis `AGENTS.md` et applique sa méthode : plan co
 - Élément disparu du plan (retiré, périmé, déjà passé en H24, fenêtre finie) : grisé et non lançable à la synchronisation suivante, sans jamais couper une lecture en cours. Plan injoignable : rien ne change.
 - Un même `id` d'élément peut changer de son et de `kind` (secours remplacé par la chronique attendue) : suivre le dernier plan, sauf pendant la lecture.
 - Passé `expiresAt`, le son n'est plus lançable, même portail injoignable.
-- Pas de départ automatique : c'est l'animateur qui la place. Jamais de départ après `windowEnd` par une heure fixe.
+- Pas de départ automatique : c'est l'animateur qui la place. Aucun départ après `windowEnd`, même à la main. En `strict`, signaler l'heure stricte.
 - Une chronique lancée, d'où qu'elle vienne (médiathèque, conducteur, cart wall), garde son origine (`planItemId`, `mediaId`, `mediaPosition`) et remonte par `PUT /plays` pendant une prise d'antenne, comme un écran.
 - Jouée en entier et à vitesse normale, comme tout son du plan.
 - Les chroniques du plan comptent dans `missingMedia`.
@@ -21,7 +21,7 @@ Tu travailles sur AntennaLive. Lis `AGENTS.md` et applique sa méthode : plan co
 **2. Conducteurs**
 - `GET /rundowns/{date}` pour aujourd'hui et hier (émission commencée avant minuit), toutes les 60 s avec `If-None-Match`, dernier reçu gardé sur disque pour les coupures.
 - **Chargement à la demande** de l'animateur : « Charger le conducteur du portail », avec le choix de l'émission. Jamais de chargement ni de remplacement automatique.
-- Changement au portail après le chargement : le signaler et proposer de recharger. Ne jamais écraser un travail fait au studio sans confirmation, et garder les lignes déjà jouées. Le rechargement s'annule (CON-24).
+- Suivre un conducteur par son `id`, une ligne par son `id`, un écran par son `planItemId`. Changement au portail après le chargement : le signaler et proposer de recharger. Ne jamais écraser un travail fait au studio sans confirmation, et garder les lignes déjà jouées. Le rechargement s'annule (CON-24).
 - Correspondance des lignes :
   - `sound` avec `planItemId` : son de la chronique, avec son origine ;
   - `sound` avec `sound` : son libre copié et contrôlé, sans origine, jamais envoyé en passage sauf s'il entre dans la règle existante des titres ;

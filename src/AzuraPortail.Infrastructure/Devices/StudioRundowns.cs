@@ -7,6 +7,7 @@ namespace AzuraPortail.Infrastructure.Devices;
 public sealed record StudioRundownsView(int Version, DateOnly Date, IReadOnlyList<StudioRundown> Rundowns);
 
 public sealed record StudioRundown(
+    Guid Id,
     Guid BlockKey,
     string Show,
     string Kind,
@@ -55,7 +56,7 @@ public sealed class StudioRundowns(PortalDbContext db, RundownService rundowns, 
             var sounds = await plan.FreeSounds().Where(a => assetIds.Contains(a.Id))
                 .ToDictionaryAsync(a => a.Id, cancellationToken);
             result.Add(new(
-                slot.BlockKey, shows.GetValueOrDefault(slot.ShowId, string.Empty), slot.Kind,
+                slot.RundownId!.Value, slot.BlockKey, shows.GetValueOrDefault(slot.ShowId, string.Empty), slot.Kind,
                 slot.Start.ToUniversalTime(), slot.End.ToUniversalTime(), slot.Orphan,
                 [.. sheet.Lines.Select(line =>
                 {
