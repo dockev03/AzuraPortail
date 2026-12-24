@@ -1,6 +1,7 @@
 <script lang="ts">
   import Pencil from '@lucide/svelte/icons/pencil';
   import type { Segment } from '#lib/api.ts';
+  import AlertStatus from '#lib/components/AlertStatus.svelte';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
   import SoundPlayer from '#lib/components/SoundPlayer.svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -54,6 +55,12 @@
     </span>
   {/if}
 
+  {#if segment.alert}
+    <span class="full row">
+      <span>{t('alert.last_minute')}</span>
+      <AlertStatus alert={segment.alert} />
+    </span>
+  {/if}
   {#if segment.rejectionReason && segment.status === 'rejected'}
     <span class="full">
       {t('segments.rejected_reason').replace('{reason}', () => segment.rejectionReason!)}

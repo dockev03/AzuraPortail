@@ -89,6 +89,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<LiveSignal> LiveSignals => Set<LiveSignal>();
 
+    public DbSet<StudioAlert> StudioAlerts => Set<StudioAlert>();
+
+    public DbSet<AirEvent> AirEvents => Set<AirEvent>();
+
     /// <summary>La station de l'installation (ADR-9), ou null avant sa création.</summary>
     public Task<Guid?> FirstStationIdAsync(CancellationToken cancellationToken) =>
         Stations.OrderBy(s => s.CreatedAt).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(cancellationToken);
@@ -643,6 +647,30 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
             // Une seule prise d'antenne ouverte à la fois par station.
             session.HasIndex(s => s.StationId).IsUnique().HasFilter("ended_at IS NULL");
+        });
+
+        modelBuilder.Entity<StudioAlert>(alert =>
+        {
+            alert.ToTable("studio_alert", table => table.HasCheckConstraint(
+                "ck_studio_alert_change", "change IN ('added', 'replaced', 'withdrawn')"));
+            alert.Property(a => a.Change).HasMaxLength(16);
+            alert.Property(a => a.Label).HasMaxLength(PlayoutRules.MaxLabelLength);
+            alert.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId).OnDelete(DeleteBehavior.Restrict);
+            alert.HasOne<PlayoutItem>().WithMany().HasForeignKey(a => a.PlayoutItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+            alert.HasIndex(a => new { a.StationId, a.WindowEnd });
+            alert.HasIndex(a => a.SegmentId);
+        });
+
+        modelBuilder.Entity<AirEvent>(airEvent =>
+        {
+            airEvent.ToTable("air_event", table => table.HasCheckConstraint("ck_air_event_type", "type IN ('marker')"));
+            airEvent.Property(e => e.Type).HasMaxLength(16);
+            airEvent.Property(e => e.Label).HasMaxLength(AirEvent.MaxLabelLength);
+            airEvent.Property(e => e.DeviceName).HasMaxLength(100);
+            airEvent.HasOne<Station>().WithMany().HasForeignKey(e => e.StationId).OnDelete(DeleteBehavior.Restrict);
+            airEvent.HasIndex(e => new { e.StationId, e.EventId }).IsUnique();
+            airEvent.HasIndex(e => new { e.StationId, e.At });
         });
 
         modelBuilder.Entity<LiveSignal>(signal =>

@@ -49,6 +49,7 @@ public sealed partial class PlanPusher(
             await SendAsync(state, now, cancellationToken);
             state.HasChanges = false;
             state.SentAt = now;
+            await ConfirmAlertsAsync(state, now, cancellationToken);
         }
         catch (AzuraCastException exception)
         {
@@ -104,6 +105,19 @@ public sealed partial class PlanPusher(
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Plan accepté : les changements de dernière minute sont appliqués au H24 (STU-05), sauf pour un élément
+    /// qu'AzuraCast a refusé.
+    /// </summary>
+    private async Task ConfirmAlertsAsync(PlayoutState state, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await db.SaveChangesAsync(cancellationToken);
+        await db.StudioAlerts
+            .Where(a => a.StationId == state.StationId && a.AppliedH24At == null && a.Revision <= state.Revision
+                && !db.PlayoutItems.Any(i => i.Id == a.PlayoutItemId && i.Issue != null))
+            .ExecuteUpdateAsync(set => set.SetProperty(a => a.AppliedH24At, now), cancellationToken);
     }
 
     private async Task RecordAsync(

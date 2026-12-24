@@ -353,6 +353,116 @@ public sealed class StudioSyncTests
     }
 
     [Fact]
+    public async Task Last_minute_change_is_applied_only_once_the_h24_and_the_studio_confirm_it()
+    {
+        await using var test = await Test.StartAsync();
+        var old = await test.AddSoundAsync("Ancien");
+        var fresh = await test.AddSoundAsync("Nouveau");
+        var soon = await test.PublishAsync(At(12, 30), old);
+        var later = await test.PublishAsync(At(15, 0), old);
+        await test.PushPlanAsync();
+        await test.Studio.SyncPlanAsync(Token);
+
+        await test.WithPlanAsync(p => p.ReplaceAsync(test.StationId, soon, Test.Request(At(12, 30), fresh), Token));
+        await test.WithPlanAsync(p => p.ReplaceAsync(test.StationId, later, Test.Request(At(15, 0), fresh), Token));
+        var message = Assert.Single(
+            (await test.Studio.InboxAsync(Token)).Messages, m => m.Change == "replaced");
+        Assert.Equal((soon, "plan_change", null), (message.PlanItemId, message.Type, message.SeenAt));
+        Assert.DoesNotContain((await test.Studio.InboxAsync(Token)).Messages, m => m.PlanItemId == later);
+
+        await test.Studio.SeenAsync(message.Id, Token);
+        test.Host.Time.Now = At(12, 1);
+        await test.Studio.SeenAsync(message.Id, Token);
+        Assert.Equal(At(12, 0), (await test.AlertAsync(message.Id)).SeenAt);
+
+        // Ancienne révision, puis nouvelle avec un son manquant : rien n'est appliqué au studio.
+        await test.Studio.PutStateAsync(live: false, Token);
+        await test.Studio.SyncPlanAsync(Token);
+        await test.Studio.PutStateAsync(live: false, Token);
+        var waiting = await test.AlertAsync(message.Id);
+        Assert.Equal((null, null), (waiting.AppliedH24At, waiting.AppliedStudioAt));
+
+        foreach (var sound in test.Studio.Plan!.Items.SelectMany(i => i.Media))
+        {
+            await test.Studio.CopyAsync(sound, Token);
+        }
+
+        await test.Studio.PutStateAsync(live: false, Token);
+        await test.PushPlanAsync();
+        var applied = await test.AlertAsync(message.Id);
+        Assert.Equal((At(12, 1), At(12, 1)), (applied.AppliedH24At, applied.AppliedStudioAt));
+    }
+
+    [Fact]
+    public async Task Old_sound_heard_after_the_change_is_reported_too_late()
+    {
+        await using var test = await Test.StartAsync();
+        var old = await test.AddSoundAsync("Ancien");
+        var fresh = await test.AddSoundAsync("Nouveau");
+        var id = await test.PublishAsync(At(12, 30), old);
+        await test.Studio.SyncPlanAsync(Token);
+        var item = test.Studio.Plan!.Items[0];
+        await test.WithPlanAsync(p => p.ReplaceAsync(test.StationId, id, Test.Request(At(12, 30), fresh), Token));
+        Assert.False((await test.OnAirAsync()).GetProperty("alerts")[0].GetProperty("tooLate").GetBoolean());
+
+        test.Host.Time.Now = At(12, 35);
+        test.Studio.Finish(item, item.Media[0], At(12, 30));
+        await test.Studio.SendPlaysAsync(Token);
+
+        Assert.True((await test.OnAirAsync()).GetProperty("alerts")[0].GetProperty("tooLate").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Withdrawn_segment_keeps_its_alert()
+    {
+        await using var test = await Test.StartAsync();
+        var sound = await test.AddSoundAsync("Chronique", AudioKind.Segment);
+        var item = await test.PublishAsync(At(12, 30), PlayoutSource.Segment, sound);
+        var segment = await test.AddSegmentAsync(item, sound, "Lancement");
+
+        using var withdrawn = await test.Admin.SendAsync(HttpMethod.Post, $"/api/segments/{segment}/withdraw", null);
+        Assert.Equal(HttpStatusCode.NoContent, withdrawn.StatusCode);
+
+        var message = (await test.Studio.InboxAsync(Token)).Messages.Single(m => m.Change == "withdrawn");
+        using var listed = await test.Admin.SendAsync(HttpMethod.Get, "/api/segments", null);
+        var alert = (await listed.Content.ReadFromJsonAsync<JsonElement>(Token))[0].GetProperty("alert");
+        Assert.Equal((message.Id, "withdrawn"), (alert.GetProperty("id").GetGuid(), alert.GetProperty("change").GetString()));
+    }
+
+    [Fact]
+    public async Task Marker_sent_again_counts_once_and_shows_on_air()
+    {
+        await using var test = await Test.StartAsync();
+        var id = Guid.NewGuid();
+        var at = At(11, 59).AddTicks(1234567);
+
+        await test.Studio.PutMarkerAsync(id, at, " Fou rire ", Token);
+        await test.Studio.PutMarkerAsync(id, at, "Fou rire", Token);
+        var refused = await Assert.ThrowsAsync<StudioApiException>(() =>
+            test.Studio.PutMarkerAsync(id, at, "Autre", Token));
+        Assert.Equal((HttpStatusCode.Conflict, "event_conflict"), (refused.Status, refused.Code));
+        var skew = await Assert.ThrowsAsync<StudioApiException>(() =>
+            test.Studio.PutMarkerAsync(Guid.NewGuid(), At(12, 6), null, Token));
+        Assert.Equal("clock_skew", skew.Code);
+        using var unknown = await test.Studio.SendAsync(
+            HttpMethod.Put, $"events/{Guid.NewGuid()}", Token,
+            r => r.Content = JsonContent.Create(new { type = "incident", at }));
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+
+        var marker = Assert.Single((await test.OnAirAsync()).GetProperty("markers").EnumerateArray());
+        Assert.Equal(("Fou rire", "Studio 1"),
+            (marker.GetProperty("label").GetString(), marker.GetProperty("device").GetString()));
+    }
+
+    [Fact]
+    public async Task Unknown_alert_is_not_found()
+    {
+        await using var test = await Test.StartAsync();
+        var refused = await Assert.ThrowsAsync<StudioApiException>(() => test.Studio.SeenAsync(Guid.NewGuid(), Token));
+        Assert.Equal(HttpStatusCode.NotFound, refused.Status);
+    }
+
+    [Fact]
     public async Task Encoder_and_signed_in_admin_are_kept_out()
     {
         await using var test = await Test.StartAsync("encoder");
@@ -364,6 +474,9 @@ public sealed class StudioSyncTests
             (HttpMethod.Get, $"media/{Guid.NewGuid()}", null),
             (HttpMethod.Put, "state", state),
             (HttpMethod.Put, $"plays/{Guid.NewGuid()}", play),
+            (HttpMethod.Get, "inbox", null),
+            (HttpMethod.Post, $"inbox/{Guid.NewGuid()}/seen", null),
+            (HttpMethod.Put, $"events/{Guid.NewGuid()}", new { type = "marker", at = At(11, 0) }),
         })
         {
             using var encoder = await test.Studio.SendAsync(
@@ -382,14 +495,13 @@ public sealed class StudioSyncTests
         public Task DeleteItemAsync(Guid id, CancellationToken cancellationToken) =>
             throw new AzuraCastException("not_found", "Élément inconnu.");
 
-        public Task<PluginHealth> GetHealthAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<PluginHealth> GetHealthAsync(CancellationToken cancellationToken) => throw new AzuraCastException("unreachable", "Hors ligne.");
 
-        public Task PutPlanAsync(BroadcastPlan plan, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+        public Task PutPlanAsync(BroadcastPlan plan, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task PutItemAsync(Infrastructure.AzuraCast.PlanItem item, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public Task<PluginQueue> GetQueueAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<PluginQueue> GetQueueAsync(CancellationToken cancellationToken) => throw new AzuraCastException("unreachable", "Hors ligne.");
 
         public Task<PlayPage> GetPlaysAsync(string? after, int limit, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
@@ -491,9 +603,9 @@ public sealed class StudioSyncTests
             await action(scope.ServiceProvider.GetRequiredService<PlayoutPlan>());
         }
 
-        public Task AddSegmentAsync(Guid itemId, AudioVersion version, string intro) => WithDbAsync(async db =>
+        public async Task<Guid> AddSegmentAsync(Guid itemId, AudioVersion version, string intro)
         {
-            db.Segments.Add(new Segment
+            var segment = new Segment
             {
                 StationId = StationId,
                 ShowId = ShowId,
@@ -508,9 +620,34 @@ public sealed class StudioSyncTests
                 Mode = PlayoutMode.Soft,
                 Status = SegmentStatus.Scheduled,
                 PlayoutItemId = itemId,
+            };
+            await WithDbAsync(async db =>
+            {
+                db.Segments.Add(segment);
+                await db.SaveChangesAsync(Token);
             });
-            await db.SaveChangesAsync(Token);
-        });
+            return segment.Id;
+        }
+
+        public async Task PushPlanAsync()
+        {
+            await using var scope = Host.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredKeyedService<IJobHandler>(PlanPusher.Type)
+                .HandleAsync(new Job { Type = PlanPusher.Type, Payload = "{}" }, Token);
+        }
+
+        public async Task<StudioAlert> AlertAsync(Guid id)
+        {
+            StudioAlert? alert = null;
+            await WithDbAsync(async db => alert = await db.StudioAlerts.AsNoTracking().SingleAsync(a => a.Id == id, Token));
+            return alert!;
+        }
+
+        public async Task<JsonElement> OnAirAsync()
+        {
+            using var response = await Admin.SendAsync(HttpMethod.Get, "/api/on-air", null);
+            return (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("studio");
+        }
 
         /// <summary>Juge les éléments, le journal d'AzuraCast étant à jour.</summary>
         public async Task SettleAsync()

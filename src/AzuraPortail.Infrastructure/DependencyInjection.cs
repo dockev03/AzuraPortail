@@ -120,6 +120,7 @@ public static class DependencyInjection
     private static void AddPlayout(this IServiceCollection services)
     {
         services.AddScoped<PlayoutPlan>();
+        services.AddScoped<StudioAlerts>();
         services.AddSingleton(NotificationType.FromTexts(NotificationType.PlayoutUnknownMedia));
         services.AddJobHandler<PlanPusher>(PlanPusher.Type);
         services.AddSingleton(PeriodicJob.Every(PlanPusher.Type, PlanPusher.Interval));

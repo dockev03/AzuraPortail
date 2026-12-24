@@ -977,6 +977,70 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("notification", (string)null);
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Playout.AirEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("DeviceName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("device_name");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("label");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_air_event");
+
+                    b.HasIndex("StationId", "At")
+                        .HasDatabaseName("ix_air_event_station_id_at");
+
+                    b.HasIndex("StationId", "EventId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_air_event_station_id_event_id");
+
+                    b.ToTable("air_event", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_air_event_type", "type IN ('marker')");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Playout.LiveSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1306,6 +1370,101 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_playout_state_station_id");
 
                     b.ToTable("playout_state", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Playout.StudioAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AppliedH24At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_h24at");
+
+                    b.Property<DateTimeOffset?>("AppliedStudioAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("applied_studio_at");
+
+                    b.Property<string>("Change")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("change");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("label");
+
+                    b.Property<Guid>("PlayoutItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("playout_item_id");
+
+                    b.PrimitiveCollection<string[]>("RemovedMediaRefs")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("removed_media_refs");
+
+                    b.PrimitiveCollection<Guid[]>("RemovedVersionIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("removed_version_ids");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset?>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.Property<Guid?>("SegmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("segment_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateTimeOffset>("WindowEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("window_end");
+
+                    b.HasKey("Id")
+                        .HasName("pk_studio_alert");
+
+                    b.HasIndex("PlayoutItemId")
+                        .HasDatabaseName("ix_studio_alert_playout_item_id");
+
+                    b.HasIndex("SegmentId")
+                        .HasDatabaseName("ix_studio_alert_segment_id");
+
+                    b.HasIndex("StationId", "WindowEnd")
+                        .HasDatabaseName("ix_studio_alert_station_id_window_end");
+
+                    b.ToTable("studio_alert", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_studio_alert_change", "change IN ('added', 'replaced', 'withdrawn')");
+                        });
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Plays.Play", b =>
@@ -2831,6 +2990,16 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_notification_app_user_user_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Playout.AirEvent", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_air_event_station_station_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Playout.LiveSession", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -2885,6 +3054,23 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_playout_state_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Playout.StudioAlert", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Playout.PlayoutItem", null)
+                        .WithMany()
+                        .HasForeignKey("PlayoutItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_studio_alert_playout_item_playout_item_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_studio_alert_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Plays.Play", b =>

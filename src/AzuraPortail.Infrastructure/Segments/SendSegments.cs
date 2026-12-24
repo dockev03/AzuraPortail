@@ -18,6 +18,7 @@ public sealed partial class SendSegments(
     PortalDbContext db,
     SegmentSounds sounds,
     PlayoutPlan plan,
+    StudioAlerts alerts,
     TimeProvider timeProvider,
     ILogger<SendSegments> logger) : IJobHandler
 {
@@ -112,6 +113,7 @@ public sealed partial class SendSegments(
             occurrence.FallbackItemId = null;
         }
 
+        await alerts.LinkSegmentAsync(published.Item.Id, current.Id, cancellationToken);
         current.PlayoutItemId = published.Item.Id;
         current.Status = SegmentStatus.Scheduled;
         await scope.CommitAsync(cancellationToken);

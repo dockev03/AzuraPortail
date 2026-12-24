@@ -594,5 +594,21 @@
   "errors.rundown_line_changed": "Cette ligne a changé depuis que vous l’avez ouverte. Reprenez la modification.",
   "errors.rundown_screen_fixed": "Un écran publicitaire ne se modifie ni ne se retire.",
   "errors.rundown_screen_tolerance": "Ce déplacement ferait commencer l’écran après sa tolérance.",
-  "errors.rundown_orphan": "Ce créneau n’est plus dans la grille."
+  "errors.rundown_orphan": "Ce créneau n’est plus dans la grille.",
+  "alert.heading": "Changements de dernière minute",
+  "alert.empty": "Aucun changement depuis 24 heures.",
+  "alert.last_minute": "Dernière minute :",
+  "alert.change_added": "Ajouté",
+  "alert.change_replaced": "Remplacé",
+  "alert.change_withdrawn": "Retiré",
+  "alert.too_late": "Trop tard : l’ancien son est passé",
+  "alert.h24_applied": "H24 : appliqué",
+  "alert.h24_pending": "H24 : en attente",
+  "alert.studio_applied": "Studio : appliqué",
+  "alert.studio_pending": "Studio : en attente",
+  "alert.seen": "Vu au studio",
+  "alert.unseen": "Pas encore vu",
+  "on_air.markers": "Marqueurs du studio",
+  "on_air.markers_empty": "Aucun marqueur depuis 24 heures.",
+  "on_air.marker_unnamed": "Marqueur sans libellé"
 }
