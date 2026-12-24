@@ -102,7 +102,9 @@ public sealed partial class SlotWatcher(
             if (row.AuthorAlertedAt is null)
             {
                 row.AuthorAlertedAt = now;
-                await NotifyAsync(await AuthorsAsync(date, cancellationToken), data, cancellationToken);
+                var members = await AuthorsAsync(date, cancellationToken);
+                await NotifyAsync(members, data, cancellationToken);
+                managers |= members.Count == 0; // Personne à prévenir sur la fiche : les responsables tout de suite.
             }
 
             if (managers && row.ManagerAlertedAt is null)

@@ -44,6 +44,18 @@ public sealed partial class SegmentTests
     }
 
     [Fact]
+    public async Task Show_without_members_warns_managers_at_once()
+    {
+        await using var test = await Test.StartAsync();
+        await test.SlotAsync(new(16, 0), PlayoutMode.Soft, tolerance: 15);
+        await test.WithDbAsync(db => db.RoleGrants.Where(g => g.ShowId != null).ExecuteDeleteAsync(Token));
+
+        await test.WatchAsync(At(13, 0));
+
+        Assert.Equal(["admin", "manager"], await test.RecipientsAsync());
+    }
+
+    [Fact]
     public async Task Fallback_is_planned_ahead_replaced_by_the_segment_and_put_back()
     {
         await using var test = await Test.StartAsync(ReviewMode.Direct);
