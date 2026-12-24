@@ -59,7 +59,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [x] | 06a | Conducteur partagé | GRI-04 |
 | [x] | 06b 🧠 🔗 | AntennaLive : connexion, plan, copies locales, passages | STU-03 |
 | [x] | 06c 🔗 | AntennaLive : chroniques, conducteurs | STU-04 |
-| [ ] | 06d 🔗 | AntennaLive : urgences et marqueurs | STU-05 STU-06 |
+| [x] | 06d 🔗 | AntennaLive : urgences et marqueurs | STU-05 STU-06 |
 
 ## Lot 7 : publicité
 | | Étape | Contenu | IDs |
