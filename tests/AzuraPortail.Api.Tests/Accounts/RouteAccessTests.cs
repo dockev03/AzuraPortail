@@ -16,6 +16,7 @@ public sealed class RouteAccessTests
         "/api/branding",
         "/api/branding/{kind}",
         "/api/invitations/accept",
+        "/api/public/schedule",
         "/api/session",
         "/api/studio/v1/pair",
         "/api/theme.css",

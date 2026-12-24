@@ -10,6 +10,7 @@ using AzuraPortail.Infrastructure.Notifications;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
+using AzuraPortail.Infrastructure.Schedules;
 using AzuraPortail.Infrastructure.Security;
 using AzuraPortail.Infrastructure.Segments;
 using AzuraPortail.Infrastructure.Shows;
@@ -69,6 +70,7 @@ public static class DependencyInjection
 
     private static void AddSegments(this IServiceCollection services)
     {
+        services.AddScoped<ScheduleService>();
         services.AddScoped<SegmentService>();
         foreach (var type in new[]
         {

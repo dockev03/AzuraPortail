@@ -72,6 +72,9 @@ public static class AuditActions
     public const string AudioExpiryChanged = "audio.expiry_changed";
     public const string SlotFallbackChanged = "slot.fallback_changed";
     public const string StationSlotAlertChanged = "station.slot_alert_changed";
+    public const string SchedulePublished = "schedule.published";
+    public const string ScheduleRestored = "schedule.restored";
+    public const string ScheduleDraftDiscarded = "schedule.draft_discarded";
     public const string DeviceCreated = "device.created";
     public const string DevicePaired = "device.paired";
     public const string DeviceRevoked = "device.revoked";
@@ -86,5 +89,6 @@ public static class AuditActions
         AudioVersionChosen, StationLoudnessChanged, ShowPolicyChanged, SlotCreated, SlotRemoved, SegmentSubmitted,
         SegmentUpdated, SegmentApproved, SegmentRejected, SegmentWithdrawn, SegmentInvalidated,
         SegmentExpired, AudioExpiryChanged, SlotFallbackChanged, StationSlotAlertChanged,
+        SchedulePublished, ScheduleRestored, ScheduleDraftDiscarded,
     ];
 }

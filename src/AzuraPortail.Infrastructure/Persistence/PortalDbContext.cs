@@ -8,6 +8,7 @@ using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Notifications;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
+using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Segments;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
@@ -42,6 +43,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<SlotOccurrence> SlotOccurrences => Set<SlotOccurrence>();
 
     public DbSet<ShowMemberPolicy> ShowMemberPolicies => Set<ShowMemberPolicy>();
+
+    public DbSet<ScheduleVersion> ScheduleVersions => Set<ScheduleVersion>();
 
     public DbSet<AppUser> Users => Set<AppUser>();
 
@@ -148,6 +151,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
         ConfigureAudio(modelBuilder);
         ConfigureSegments(modelBuilder);
+        ConfigureSchedule(modelBuilder);
         ConfigureAccounts(modelBuilder);
         ConfigureOtp(modelBuilder);
         ConfigureNotifications(modelBuilder);
@@ -460,6 +464,72 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             policy.HasOne<Show>().WithMany().HasForeignKey(p => p.ShowId).OnDelete(DeleteBehavior.Cascade);
             policy.HasOne<AppUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
             policy.HasIndex(p => new { p.ShowId, p.UserId }).IsUnique();
+        });
+    }
+
+    private static void ConfigureSchedule(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ScheduleVersion>(version =>
+        {
+            version.ToTable("schedule_version", table => table.HasCheckConstraint(
+                "ck_schedule_version_status",
+                """
+                (status = 'draft' AND number IS NULL AND published_at IS NULL)
+                OR (status = 'published' AND number IS NOT NULL AND published_at IS NOT NULL)
+                """));
+            version.Property(v => v.Status).HasMaxLength(16);
+            version.HasOne<Station>().WithMany().HasForeignKey(v => v.StationId).OnDelete(DeleteBehavior.Restrict);
+            version.HasOne<AppUser>().WithMany().HasForeignKey(v => v.AuthorId).OnDelete(DeleteBehavior.Restrict);
+            version.HasMany(v => v.Slots).WithOne().HasForeignKey(s => s.VersionId).OnDelete(DeleteBehavior.Cascade);
+            version.HasMany(v => v.Exceptions).WithOne().HasForeignKey(e => e.VersionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Un seul brouillon à la fois par station.
+            version.HasIndex(v => v.StationId).IsUnique().HasFilter("status = 'draft' AND deleted_at IS NULL");
+            version.HasIndex(v => new { v.StationId, v.Number }).IsUnique();
+            version.HasQueryFilter(v => v.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<TemplateSlot>(slot =>
+        {
+            slot.ToTable("template_slot", table =>
+            {
+                table.HasCheckConstraint("ck_template_slot_kind", "kind IN ('live', 'recorded', 'music')");
+                table.HasCheckConstraint("ck_template_slot_day", "day BETWEEN 0 AND 6");
+                table.HasCheckConstraint("ck_template_slot_duration", "duration_minutes BETWEEN 5 AND 1440");
+                table.HasCheckConstraint("ck_template_slot_show", "show_id IS NOT NULL OR kind = 'music'");
+            });
+            slot.Property(s => s.Kind).HasMaxLength(16);
+            slot.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            slot.HasOne<Show>().WithMany().HasForeignKey(s => s.ShowId).OnDelete(DeleteBehavior.Restrict);
+            slot.HasIndex(s => new { s.VersionId, s.Key }).IsUnique();
+        });
+
+        modelBuilder.Entity<ScheduleException>(exception =>
+        {
+            exception.ToTable("schedule_exception", table =>
+            {
+                table.HasCheckConstraint("ck_schedule_exception_kind", "kind IN ('live', 'recorded', 'music')");
+                table.HasCheckConstraint(
+                    "ck_schedule_exception_duration", "duration_minutes BETWEEN 5 AND 1440");
+                table.HasCheckConstraint(
+                    "ck_schedule_exception_action",
+                    """
+                    (action = 'cancel' AND slot_key IS NOT NULL AND time IS NULL AND duration_minutes IS NULL
+                        AND kind IS NULL AND show_id IS NULL)
+                    OR (((action = 'replace' AND slot_key IS NOT NULL) OR (action = 'add' AND slot_key IS NULL))
+                        AND time IS NOT NULL AND duration_minutes IS NOT NULL AND kind IS NOT NULL
+                        AND (show_id IS NOT NULL OR kind = 'music'))
+                    """);
+            });
+            exception.Property(e => e.Action).HasMaxLength(16);
+            exception.Property(e => e.Kind).HasMaxLength(16);
+            exception.HasOne<Station>().WithMany().HasForeignKey(e => e.StationId).OnDelete(DeleteBehavior.Restrict);
+            exception.HasOne<Show>().WithMany().HasForeignKey(e => e.ShowId).OnDelete(DeleteBehavior.Restrict);
+            exception.HasIndex(e => new { e.VersionId, e.Key }).IsUnique();
+
+            // Un ajout n'a pas de créneau visé : PostgreSQL ne compare pas les valeurs nulles.
+            exception.HasIndex(e => new { e.VersionId, e.Date, e.SlotKey }).IsUnique();
         });
     }
 

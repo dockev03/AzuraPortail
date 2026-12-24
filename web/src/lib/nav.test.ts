@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '#lib/api.ts';
-import { mobileNav, navItems } from './nav.ts';
+import { canPublishSchedule, mobileNav, navItems } from './nav.ts';
 
 const session = (roles: Session['roles'], otpSetupRequired = false): Session => ({
   userId: 'u',
@@ -20,6 +20,7 @@ describe('menu selon le rôle', () => {
       '/',
       '/sounds',
       '/segments',
+      '/schedule',
       '/notifications',
       '/security'
     ]);
@@ -39,9 +40,15 @@ describe('menu selon le rôle', () => {
     expect(paths(session([{ role: 'sales', showId: null }]))).not.toContain('/sounds');
   });
 
+  it('la grille se modifie avec un droit sur toute la station', () => {
+    expect(canPublishSchedule(session([{ role: 'station_manager', showId: null }]))).toBe(true);
+    expect(canPublishSchedule(session([{ role: 'station_manager', showId: 's' }]))).toBe(false);
+    expect(canPublishSchedule(session([{ role: 'host', showId: null }]))).toBe(false);
+  });
+
   it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
     const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
     expect(bar).toHaveLength(3);
-    expect(more).toHaveLength(7);
+    expect(more).toHaveLength(8);
   });
 });

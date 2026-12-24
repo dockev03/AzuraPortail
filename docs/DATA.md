@@ -52,9 +52,9 @@ Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : 
 ## Grille
 | Table | Champs clés |
 |---|---|
-| `week_template`, `template_slot` | semaine type : jour, heure locale, durée, émission, type (`live`, `recorded`, `music`), horloge |
-| `schedule_version` | brouillon ou publiée, auteur, date |
-| `schedule_exception` | date, remplace ou annule un créneau |
+| `schedule_version` | brouillon ou publiée, révision, auteur, numéro et date de publication. Un seul brouillon par station ; une version publiée n'est jamais modifiée |
+| `template_slot` | semaine type d'une version : clé gardée d'une version à l'autre, jour, heure locale, durée, type (`live`, `recorded`, `music`), émission (facultative pour la musique). L'horloge arrive en 10d |
+| `schedule_exception` | date d'une version : ajoute (`add`), remplace (`replace`) ou annule (`cancel`) un créneau désigné par sa clé |
 | `segment_slot` | rendez-vous récurrent : émission, jours, heure locale, tolérance, mode, `fallback_version_id` (version du son de secours) |
 | `slot_occurrence` | une date d’un rendez-vous : alertes envoyées aux auteurs puis aux responsables, élément de secours au plan. Unique par rendez-vous et heure |
 | `rundown`, `rundown_item` | conducteur : ligne, type, durée, son, heure fixe, verrouillée, « à couper » |
@@ -102,7 +102,8 @@ Statuts de campagne : `draft` → `approved` → `running` → `ended` → `clos
 
 ## Règles de temps
 - Stockage en UTC. Une récurrence est stockée en heure locale et convertie à chaque occurrence.
-- **Passage à l'heure d'été** : un créneau entre 2h et 3h inexistant est décalé à 3h (2h30 devient 3h00, pas 3h30), avec un avertissement. S'il rejoint un créneau déjà prévu à 3h, les deux sont renvoyés : la grille (05a) et le plan (03c) traitent le conflit.
+- **Passage à l'heure d'été** : un créneau entre 2h et 3h inexistant est décalé à 3h (2h30 devient 3h00, pas 3h30), avec un avertissement. S'il rejoint un créneau déjà prévu à 3h, les deux sont renvoyés et le plan (03c) traite le conflit.
 - **Passage à l'heure d'hiver** : l'heure répétée n'est jouée qu'une fois, à la première occurrence.
+- **Grille** : le début et la fin d'un créneau sont convertis séparément depuis l'heure locale, donc deux voisins restent jointifs. Un créneau entièrement dans l'heure supprimée ne passe pas et l'éditeur le signale ; celui qui couvre l'heure répétée dure une heure de plus.
 - Les bornes viennent du fuseau de la station, jamais de « 2h-3h » en dur : certains fuseaux changent à minuit ou de 30 minutes.
 - Une journée de diffusion va de 0h à 24h, heure de la station, soit 23, 24 ou 25 h réelles. Une règle publicitaire se vérifie sur l'heure **réelle** de passage.

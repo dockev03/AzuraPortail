@@ -49,7 +49,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 ## Lot 5 : grille
 | | Étape | Contenu | IDs |
 |---|---|---|---|
-| [ ] | 05a 🧠 | Semaine type, exceptions, versions, conflits | GRI-01 GRI-02 |
+| [x] | 05a 🧠 | Semaine type, exceptions, versions, conflits | GRI-01 GRI-02 |
 | [ ] | 05b | Vue « à l'antenne » | GRI-03 |
 | [ ] | 05c | **Recette 1** : une semaine d'antenne H24 réelle avec chroniques et grille | |
 
