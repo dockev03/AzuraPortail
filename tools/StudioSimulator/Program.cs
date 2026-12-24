@@ -48,6 +48,23 @@ internal static class Program
             }
         }
 
+        var hello = await studio.HelloAsync(CancellationToken.None);
+        var rundowns = await studio.RundownsAsync(
+            DateOnly.FromDateTime(hello.ServerTime.UtcDateTime), CancellationToken.None);
+        foreach (var rundown in rundowns.Rundowns)
+        {
+            Console.WriteLine($"Conducteur {rundown.Show} {rundown.Start:u}, {rundown.Lines.Count} ligne(s)");
+            foreach (var line in rundown.Lines)
+            {
+                Console.WriteLine($"  {line.Start:u} {line.Type} {line.Label}");
+                if (line.Sound is { } sound)
+                {
+                    var copied = await studio.CopyAsync(sound.Id, sound.Sha256, CancellationToken.None);
+                    Console.WriteLine($"    {(copied ? "copié" : "empreinte fausse")}");
+                }
+            }
+        }
+
         await studio.PutStateAsync(live: false, CancellationToken.None);
     }
 }

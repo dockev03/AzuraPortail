@@ -1,9 +1,12 @@
+using AzuraPortail.Core;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
+using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Playout;
+using AzuraPortail.Infrastructure.Rundowns;
 using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Infrastructure.Devices;
@@ -22,7 +25,8 @@ public sealed record StudioPlanItem(
     IReadOnlyList<StudioPlanMedia> Media);
 
 public sealed record StudioPlanMedia(
-    Guid Id, int Position, string Role, string Title, string? Artist, int DurationMs, string Sha256);
+    Guid Id, int Position, string Role, string Title, string? Artist, int DurationMs, string Sha256,
+    DateTimeOffset? ExpiresAt);
 
 public sealed record StudioFile(string Path, string ContentType, string Sha256);
 
@@ -47,7 +51,7 @@ public sealed class StudioPlan(PortalDbContext db, AudioStorage storage, TimePro
         var sounds = await db.AudioVersions.AsNoTracking()
             .Where(v => versionIds.Contains(v.Id) && v.Sha256 != null)
             .Join(db.AudioAssets.IgnoreQueryFilters(), v => v.AssetId, a => a.Id,
-                (v, a) => new { v.Id, v.Sha256, a.Kind })
+                (v, a) => new { v.Id, v.Sha256, a.Kind, a.ExpiresAt })
             .ToDictionaryAsync(s => s.Id, cancellationToken);
         var itemIds = items.Select(i => i.Id).ToList();
         var intros = await db.Segments.AsNoTracking()
@@ -69,15 +73,40 @@ public sealed class StudioPlan(PortalDbContext db, AudioStorage storage, TimePro
                 {
                     var sound = sounds[m.AudioVersionId!.Value];
                     return new StudioPlanMedia(
-                        sound.Id, m.Position, sound.Kind, m.Title, m.Artist, m.DurationMs, sound.Sha256!);
+                        sound.Id, m.Position, sound.Kind, m.Title, m.Artist, m.DurationMs, sound.Sha256!,
+                        sound.ExpiresAt);
                 })]))]);
     }
 
-    /// <summary>Fichier exact envoyé à AzuraCast. Nul si aucun élément du plan ouvert ne l'utilise.</summary>
+    /// <summary>Chroniques et secours qui peuvent encore commencer, parmi les éléments donnés.</summary>
+    public async Task<HashSet<Guid>> OpenItemsAsync(
+        Guid stationId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        [.. await Open(stationId, PlayoutPlan.Horizon).Where(i => ids.Contains(i.Id)).Select(i => i.Id)
+            .ToListAsync(cancellationToken)];
+
+    /// <summary>
+    /// Sons qu'un conducteur peut remettre au studio hors du plan : jingles et sons propres à une émission. Le son
+    /// d'une chronique n'en fait jamais partie : il ne part que validé, donc par le plan (STU-04).
+    /// </summary>
+    public IQueryable<AudioAsset> FreeSounds()
+    {
+        var now = timeProvider.GetUtcNow();
+        return db.AudioAssets.AsNoTracking().Where(a => a.Status == AudioStatus.Ready
+            && a.CurrentVersionId != null && a.Sha256 != null && a.DurationMs != null
+            && (a.ExpiresAt == null || a.ExpiresAt > now)
+            && (a.Kind == AudioKind.Jingle
+                || (db.Shows.IgnoreQueryFilters().Any(s => s.Id == a.ShowId && s.Kind == ShowKind.Program)
+                    && !db.Segments.IgnoreQueryFilters().Any(s => s.AudioAssetId == a.Id))));
+    }
+
+    /// <summary>
+    /// Fichier exact d'un son du plan, ou d'un son libre posé dans un conducteur proposé. Nul sinon.
+    /// </summary>
     public async Task<StudioFile?> FindFileAsync(Guid stationId, Guid versionId, CancellationToken cancellationToken)
     {
-        if (!await Open(stationId, PlayoutPlan.Horizon)
-                .AnyAsync(i => i.Media.Any(m => m.AudioVersionId == versionId), cancellationToken)
+        var planned = await Open(stationId, PlayoutPlan.Horizon)
+            .AnyAsync(i => i.Media.Any(m => m.AudioVersionId == versionId), cancellationToken);
+        if ((!planned && !await InRundownAsync(stationId, versionId, cancellationToken))
             || await db.AudioVersions.AsNoTracking().SingleAsync(v => v.Id == versionId, cancellationToken)
                 is not { Sha256: { } sha256 } version)
         {
@@ -86,6 +115,19 @@ public sealed class StudioPlan(PortalDbContext db, AudioStorage storage, TimePro
 
         var path = storage.SourcePath(version);
         return File.Exists(path) ? new(path, ContentType(version.Format), sha256) : null;
+    }
+
+    private async Task<bool> InRundownAsync(Guid stationId, Guid versionId, CancellationToken cancellationToken)
+    {
+        var zone = await db.Stations.Where(s => s.Id == stationId).Select(s => s.TimeZone)
+            .SingleAsync(cancellationToken);
+        var first = StationClock.TryCreate(zone, timeProvider)!.Today.AddDays(-1);
+        var last = first.AddDays(RundownService.ListedDays - 1);
+        var sounds = FreeSounds().Where(a => a.CurrentVersionId == versionId);
+        return await db.RundownItems.AnyAsync(
+            i => sounds.Any(a => a.Id == i.AudioAssetId)
+                && db.Rundowns.Any(r => r.Id == i.RundownId && r.Date >= first && r.Date <= last),
+            cancellationToken);
     }
 
     /// <summary>

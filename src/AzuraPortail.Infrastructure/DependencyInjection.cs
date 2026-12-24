@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<AuditLog>();
         services.AddScoped<DeviceRegistry>();
         services.AddScoped<StudioPlan>();
+        services.AddScoped<StudioRundowns>();
         services.AddScoped<StudioJournal>();
         services.AddSingleton(NotificationType.FromTexts(NotificationType.StudioClockSkew));
         services.AddSingleton<PasswordHasher>();
