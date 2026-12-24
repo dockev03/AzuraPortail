@@ -5,8 +5,11 @@
   - ✅ Un passage renvoyé dix fois n'est compté qu'une fois.
   - ✅ Trou de collecte détecté et comblé depuis le dernier curseur ; ce qui manque est signalé.
   - Livré (02b) : collecte H24 toutes les 30 s (tâche `plays.collect`), curseur et passages écrits dans une même transaction. Source muette depuis 5 min : trou ouvert, comblé au retour. Curseur refusé (`invalid_cursor`) : trou `lost`, notification aux admins et responsables d'antenne, relecture depuis le début sans doublon.
-  - Reste : route `PUT /plays/{eventId}` du studio (origine `studio`), avec STU-03.
+  - Livré (06b) : `PUT /plays/{eventId}` du studio (origine `studio`), un renvoi ne compte qu'une fois.
 - **STU-03** (Cx 4) 🔗 **Synchronisation avec AntennaLive** : 48 h de plan, sons vérifiés par empreinte, conducteurs.
+  - ✅ Internet coupé 2 h pendant un direct : aucun faux manqué, passages comptés une fois au retour.
+  - Livré (06b), côté portail : plan, sons, passages, état du direct (ADR-37). Côté AntennaLive : [prompt](../api/prompt-antennalive-06b.md) à dérouler dans son dépôt.
+  - Reste : conducteurs (06c).
 - **STU-04** (choix A, Cx 3) 🔗 **Chroniques validées dans AntennaLive** : disponibles dans la médiathèque, catégorie Chroniques, avec lancement et dates de validité.
   - ✅ Retirée au portail : grisée au studio à la synchronisation suivante, sans couper une lecture en cours.
 - **STU-05** (choix B, Cx 3) 🔗 **Remplacement de dernière minute** : spot ou chronique, avec alerte au studio et accusé « Vu ».

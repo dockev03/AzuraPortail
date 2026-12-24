@@ -1320,6 +1320,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("artist");
 
+                    b.Property<Guid?>("AudioVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_version_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1337,6 +1341,16 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("event_id");
+
+                    b.Property<string>("Fingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<string>("Isrc")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("isrc");
 
                     b.Property<int?>("Listeners")
                         .HasColumnType("integer")

@@ -313,13 +313,15 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             play.Property(p => p.EventId).HasMaxLength(64);
             play.Property(p => p.Origin).HasMaxLength(16);
             play.Property(p => p.MediaRef).HasMaxLength(64);
-            play.Property(p => p.Title).HasMaxLength(300);
-            play.Property(p => p.Artist).HasMaxLength(300);
+            play.Property(p => p.Title).HasMaxLength(Play.MaxTextLength);
+            play.Property(p => p.Artist).HasMaxLength(Play.MaxTextLength);
+            play.Property(p => p.Isrc).HasMaxLength(Play.MaxIsrcLength);
+            play.Property(p => p.Fingerprint).HasMaxLength(64);
             play.HasOne<Station>().WithMany().HasForeignKey(p => p.StationId).OnDelete(DeleteBehavior.Restrict);
             play.HasIndex(p => new { p.StationId, p.EventId }).IsUnique();
             play.HasIndex(p => new { p.StationId, p.StartedAt });
 
-            // Sans clé étrangère : le journal garde un passage même si l'élément est inconnu du portail.
+            // Sans clé étrangère : le journal garde un passage même si l'élément ou le son est inconnu du portail.
             play.HasIndex(p => p.PlanItemId).HasFilter("plan_item_id IS NOT NULL");
         });
 

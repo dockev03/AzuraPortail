@@ -19,6 +19,11 @@ internal static class Program
             var hello = await studio.HelloAsync(CancellationToken.None);
             Console.WriteLine($"Associé : {pairing.Name} ({pairing.Kind})");
             Console.WriteLine($"Station : {hello.StationName}, portail {hello.Version}, heure {hello.ServerTime:O}");
+            if (pairing.Kind == "antenna_live")
+            {
+                await SyncAsync(studio);
+            }
+
             return 0;
         }
         catch (Exception error) when (error is StudioApiException or HttpRequestException)
@@ -26,5 +31,23 @@ internal static class Program
             Console.Error.WriteLine(error.Message);
             return 1;
         }
+    }
+
+    /// <summary>Un passage complet : plan, copies vérifiées, état hors direct. Aucun passage n'est inventé.</summary>
+    private static async Task SyncAsync(StudioClient studio)
+    {
+        await studio.SyncPlanAsync(CancellationToken.None);
+        Console.WriteLine($"Plan : révision {studio.Plan!.Revision}, {studio.Plan.Items.Count} élément(s)");
+        foreach (var item in studio.Plan.Items)
+        {
+            Console.WriteLine($"  {item.DueAt:u} {item.Kind} {item.Label}");
+            foreach (var sound in item.Media)
+            {
+                var copied = await studio.CopyAsync(sound, CancellationToken.None);
+                Console.WriteLine($"    {sound.Title} : {(copied ? "copié" : "empreinte fausse")}");
+            }
+        }
+
+        await studio.PutStateAsync(live: false, CancellationToken.None);
     }
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AzuraPortail.Api.Devices;
+using AzuraPortail.Infrastructure.Devices;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -22,7 +23,7 @@ public sealed class StudioContractTests
             .OfType<RouteEndpoint>()
             .Where(r => r.RoutePattern.RawText!.StartsWith(Prefix, StringComparison.Ordinal))
             .SelectMany(r => r.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods
-                .Select(method => $"{method} {r.RoutePattern.RawText![Prefix.Length..]}"));
+                .Select(method => $"{method} {r.RoutePattern.RawText![Prefix.Length..].Replace(":guid", "")}"));
 
         var promised = _contract.GetProperty("paths").EnumerateObject()
             .SelectMany(path => path.Value.EnumerateObject()
@@ -36,10 +37,20 @@ public sealed class StudioContractTests
     [InlineData("PairRequest", typeof(StudioEndpoints.PairRequest))]
     [InlineData("PairResponse", typeof(StudioEndpoints.PairResponse))]
     [InlineData("Hello", typeof(StudioEndpoints.HelloResponse))]
+    [InlineData("Plan", typeof(StudioPlanView))]
+    [InlineData("Plan/items", typeof(StudioPlanItem))]
+    [InlineData("Plan/items/media", typeof(StudioPlanMedia))]
+    [InlineData("State", typeof(StudioEndpoints.StateRequest))]
+    [InlineData("State/nowPlaying", typeof(StudioEndpoints.NowPlaying))]
+    [InlineData("Play", typeof(StudioEndpoints.PlayRequest))]
     public void Fields_match_the_schema(string schema, Type type)
     {
-        var declared = _contract.GetProperty("components").GetProperty("schemas").GetProperty(schema)
-            .GetProperty("properties").EnumerateObject().Select(p => p.Name);
+        var path = schema.Split('/');
+        var node = path[1..].Aggregate(
+            _contract.GetProperty("components").GetProperty("schemas").GetProperty(path[0]),
+            (parent, name) => parent.GetProperty("properties").GetProperty(name) is var child
+                && child.TryGetProperty("items", out var items) ? items : child);
+        var declared = node.GetProperty("properties").EnumerateObject().Select(p => p.Name);
         var sent = type.GetProperties().Select(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name));
 
         Assert.Equal(declared.Order(StringComparer.Ordinal), sent.Order(StringComparer.Ordinal));

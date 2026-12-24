@@ -1,32 +1,50 @@
 # Prompt : liaison AntennaLive (étape 06b)
 
-À coller dans une session sur le dépôt AntennaLive, une fois l'étape 02c terminée. Joindre le contrat OpenAPI à jour.
+À coller dans une session sur le dépôt AntennaLive, avec deux fichiers joints : `docs/api/studio-v1.openapi.json` et `docs/api/studio-v1.md`. Le portail sert ces routes depuis l'étape 06b.
 
 ---
 Tu travailles sur AntennaLive. Lis `AGENTS.md` et applique sa méthode : plan court d'abord, puis attends mon accord.
 
-**Objectif.** Relier AntennaLive à AzuraPortail, hébergé à distance. AntennaLive est le client : HTTPS sortant, aucun port ouvert.
+**Objectif.** Relier AntennaLive à AzuraPortail, hébergé à distance. AntennaLive est le client : HTTPS sortant, aucun port ouvert au studio.
+
+**Contrat.** Le fichier OpenAPI joint fait foi, `studio-v1.md` l'explique. Signale toute incohérence au lieu de l'interpréter. Routes à utiliser ici : `pair`, `hello`, `plan`, `media`, `state`, `plays`. Celles marquées `x-status: planned` répondent 404 : ne les appelle pas.
 
 **Périmètre**
-1. Réglage **Outils → Intégrations → Portail** : adresse, code d'association, état, dissociation. Jeton protégé par DPAPI, comme les autres.
-2. Lecture du plan sur 48 h toutes les 15 s (`ETag`) et copie locale des sons, contrôlés par `sha256`.
-3. Écrans pub proposés dans le conducteur à leur heure, groupés et verrouillés, avec les heures fixes existantes (CON-14, CON-18).
-4. Envoi des passages, écrit dans la même transaction que `play_log`, repris après coupure, comme OAD-10.
-5. Envoi de l'état du direct au changement et toutes les 15 s.
+1. Réglage **Outils → Intégrations → Portail** : adresse, code d'association, état, dernière synchronisation, dissociation. Le jeton n'est montré qu'une fois par le portail : le protéger par DPAPI, comme les autres. `401 unauthenticated` : appareil révoqué, demander une nouvelle association sans effacer les copies ni les passages en attente.
+2. Plan : `GET /plan` toutes les 15 s avec `If-None-Match`. `304` : rien à faire. Le dernier plan reçu est gardé sur disque et sert pendant une coupure, redémarrage compris.
+3. Sons : `GET /media/{id}` avec reprise par `Range`. Formats possibles : MP3, WAV, FLAC, AAC, Ogg (`Content-Type`). Un son n'est jouable qu'après contrôle du `sha256`. Écrire dans un fichier temporaire, contrôler, puis renommer. Un même `id` désigne toujours le même fichier : ne pas le télécharger deux fois. Une copie sert tant qu'un élément du plan gardé l'utilise ; la purger ensuite, jamais pendant sa lecture.
+4. Écrans pub (`kind: ad_break`) proposés dans le conducteur à leur heure, groupés et verrouillés, avec les heures fixes existantes (CON-14, CON-18). `dueAt` : heure prévue. `windowEnd` : dernier instant pour commencer. `segment` et `fallback` arrivent à l'étape 06c : les ignorer sans erreur, comme tout `kind` ou champ inconnu.
+5. Passages : `PUT /plays/{eventId}` à la fin de chaque son passé à l'antenne, écrans et musique.
+   - `eventId` : UUID créé une seule fois, écrit dans la même transaction que `play_log`, comme OAD-10. Garder le corps exact : un renvoi avec un corps différent est refusé.
+   - Son du plan : `planItemId`, `mediaId` et `mediaPosition` (le champ `position` du plan). Un même son peut être deux fois dans un écran : la position les distingue.
+   - Titre musical : `title` et `artist`, sans ces trois champs. Artiste inconnu : chaîne vide. `isrc` si AntennaLive le connaît, 15 caractères au plus.
+   - `startedAt` et `endedAt` : ce qui a vraiment été entendu. Un son coupé donne une fin plus tôt, jamais la durée prévue.
+   - Réponses : `204`, accusé. `409 event_conflict` ou `400` : ne plus renvoyer, garder et signaler dans le journal. `422 clock_skew` : garder, prévenir que l'heure du PC avance, réessayer plus tard. `401`, `5xx` ou réseau coupé : garder et réessayer avec une attente croissante.
+   - Conservation : jusqu'à l'accusé, 30 jours au moins.
+6. État : `PUT /state` au changement et toutes les 15 s, **même hors direct**.
+   - `live` : vrai seulement si le studio est réellement à l'antenne.
+   - `pendingPlays` : passages terminés, pas encore accusés. **Ne jamais envoyer 0 s'il en reste** : le portail en déduit que son journal est complet et déclare manqué ce qui n'est pas prouvé.
+   - `planRevision` : `revision` du plan appliqué. `missingMedia` : sons du plan sans copie valide.
+   - En rendant l'antenne ou en fermant l'application, envoyer d'abord les passages, puis un dernier état avec `live: false`. Quelques secondes au plus, sans bloquer la fermeture.
 
 **Contraintes**
 - Connecteur distinct de celui d'OnAir-Desk, qui n'accepte que des adresses privées. Ne pas assouplir cette règle existante.
-- Certificat public validé normalement, aucune option pour l'ignorer.
+- HTTPS obligatoire. Certificat validé normalement, aucune option pour l'ignorer.
 - Rien sur le thread audio. Portail injoignable = voyant et mode dégradé, aucun effet sur l'antenne.
-- Une répétition (CON-26) n'envoie rien.
+- Un élément absent du plan n'est plus proposé. S'il est en cours de lecture, il va à son terme. Un plan injoignable n'est pas un plan vide.
+- Une répétition (CON-26) n'envoie ni passage, ni `live: true`.
+- Jeton et code d'association jamais écrits dans les journaux.
+- Un seul AntennaLive associé et actif par station : le dernier état reçu l'emporte.
 - Aucun paquet NuGet sans accord.
 
 **Critères d'acceptation**
 - Internet coupé 2 h : les écrans déjà copiés passent, puis les passages remontent une seule fois.
-- Son dont l'empreinte est fausse : jamais jouable, signalé.
+- Application tuée entre la fin d'un son et son envoi : le passage part au redémarrage, avec le même `eventId`.
+- Son dont l'empreinte est fausse : jamais jouable, signalé, compté dans `missingMedia`.
 - Élément retiré du plan pendant sa lecture : la lecture va à son terme.
-- Horloge du PC décalée : avertissement clair.
-- Tests contre le simulateur du portail.
+- Écran avec le même jingle au début et à la fin : deux passages, positions différentes.
+- Horloge du PC décalée (`hello.serverTime` ou `422 clock_skew`) : avertissement clair.
+- Il n'existe pas de simulateur du portail à installer : écris dans tes tests un faux portail d'après l'OpenAPI (304, `Range`, 401, 409, 422, coupure).
 
-**Contrat** : fichier OpenAPI joint. Il fait foi ; signale toute incohérence au lieu de l'interpréter.
+**À la fin**, donne-moi : ce qui est fait, ce qui reste, et toute question sur le contrat à reporter côté portail.
 ---
