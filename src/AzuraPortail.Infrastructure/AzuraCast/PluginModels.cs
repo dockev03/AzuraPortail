@@ -67,3 +67,12 @@ public sealed record PluginPlay(
     bool Live);
 
 public sealed record PlayPage(string Cursor, IReadOnlyList<PluginPlay> Plays);
+
+/// <summary>
+/// Titre choisi par l'AutoDJ et pas encore à l'antenne. <paramref name="ExpectedAt"/> est l'estimation
+/// d'AzuraCast.
+/// </summary>
+public sealed record PluginQueueItem(
+    string? Title, string? Artist, DateTimeOffset ExpectedAt, int DurationSeconds, Guid? PlanItemId);
+
+public sealed record PluginQueue(IReadOnlyList<PluginQueueItem> Items);

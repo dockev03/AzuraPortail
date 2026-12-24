@@ -7,6 +7,7 @@ using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Mail;
 using AzuraPortail.Infrastructure.Notifications;
+using AzuraPortail.Infrastructure.OnAir;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
@@ -65,6 +66,7 @@ public static class DependencyInjection
         services.AddAudio();
         services.AddScoped<ShowSheets>();
         services.AddSegments();
+        services.AddSingleton<OnAirCache>();
         return services;
     }
 

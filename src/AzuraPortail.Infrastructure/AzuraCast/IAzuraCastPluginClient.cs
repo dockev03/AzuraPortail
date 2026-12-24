@@ -11,6 +11,9 @@ public interface IAzuraCastPluginClient
 
     Task DeleteItemAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>File de l'AutoDJ, dans l'ordre de passage.</summary>
+    Task<PluginQueue> GetQueueAsync(CancellationToken cancellationToken);
+
     /// <summary>Passages terminés après le curseur (null : depuis le début).</summary>
     Task<PlayPage> GetPlaysAsync(string? after, int limit, CancellationToken cancellationToken);
 }

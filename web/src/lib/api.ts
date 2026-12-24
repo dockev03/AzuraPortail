@@ -450,6 +450,43 @@ export interface OnAir {
   isLive: boolean;
 }
 
+export interface OnAirService {
+  ok: boolean;
+  ageSeconds: number | null;
+  version: string | null;
+}
+
+export interface OnAirView {
+  track: {
+    title: string | null;
+    artist: string | null;
+    listeners: number;
+    ageSeconds: number;
+  } | null;
+  isLive: boolean | null;
+  programme: { show: string | null; kind: ScheduleKind; start: string; end: string } | null;
+  upcoming: {
+    source: 'queue' | 'planned';
+    at: string;
+    title: string | null;
+    artist: string | null;
+    kind: 'ad_break' | 'segment' | 'fallback' | 'clock' | null;
+    show: string | null;
+  }[];
+  queueAgeSeconds: number | null;
+  supervision: {
+    azuraCast: OnAirService;
+    plugin: OnAirService;
+    collectionAgeSeconds: number | null;
+    gapAgeSeconds: number | null;
+    planSentAgeSeconds: number | null;
+    planPending: boolean;
+    devices: { name: string; kind: 'antenna_live' | 'encoder'; ageSeconds: number | null }[];
+  } | null;
+}
+
+export const onAirView = () => request<OnAirView>('GET', '/api/on-air');
+
 export const dashboard = () => request<Dashboard>('GET', '/api/dashboard');
 
 export const onAir = () => request<OnAir>('GET', '/api/dashboard/on-air');

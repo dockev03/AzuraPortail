@@ -95,6 +95,7 @@ app.MapAudio();
 app.MapSegments();
 app.MapSchedule();
 app.MapDashboard();
+app.MapOnAir();
 app.MapStation();
 app.MapAudit();
 app.MapNotifications();
