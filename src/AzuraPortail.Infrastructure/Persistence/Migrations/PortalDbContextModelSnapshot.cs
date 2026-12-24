@@ -1503,6 +1503,239 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Schedules.ScheduleException", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int?>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uuid")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<Guid?>("SlotKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("slot_key");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<TimeOnly?>("Time")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("time");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("VersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_schedule_exception");
+
+                    b.HasIndex("ShowId")
+                        .HasDatabaseName("ix_schedule_exception_show_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_schedule_exception_station_id");
+
+                    b.HasIndex("VersionId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_schedule_exception_version_id_key");
+
+                    b.HasIndex("VersionId", "Date", "SlotKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_schedule_exception_version_id_date_slot_key");
+
+                    b.ToTable("schedule_exception", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_schedule_exception_action", "(action = 'cancel' AND slot_key IS NOT NULL AND time IS NULL AND duration_minutes IS NULL\n    AND kind IS NULL AND show_id IS NULL)\nOR (((action = 'replace' AND slot_key IS NOT NULL) OR (action = 'add' AND slot_key IS NULL))\n    AND time IS NOT NULL AND duration_minutes IS NOT NULL AND kind IS NOT NULL\n    AND (show_id IS NOT NULL OR kind = 'music'))");
+
+                            t.HasCheckConstraint("ck_schedule_exception_duration", "duration_minutes BETWEEN 5 AND 1440");
+
+                            t.HasCheckConstraint("ck_schedule_exception_kind", "kind IN ('live', 'recorded', 'music')");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Schedules.ScheduleVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int?>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_schedule_version");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_schedule_version_author_id");
+
+                    b.HasIndex("StationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_schedule_version_station_id")
+                        .HasFilter("status = 'draft' AND deleted_at IS NULL");
+
+                    b.HasIndex("StationId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_schedule_version_station_id_number");
+
+                    b.ToTable("schedule_version", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_schedule_version_status", "(status = 'draft' AND number IS NULL AND published_at IS NULL)\nOR (status = 'published' AND number IS NOT NULL AND published_at IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Schedules.TemplateSlot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer")
+                        .HasColumnName("day");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uuid")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<TimeOnly>("Time")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("time");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("VersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_template_slot");
+
+                    b.HasIndex("ShowId")
+                        .HasDatabaseName("ix_template_slot_show_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_template_slot_station_id");
+
+                    b.HasIndex("VersionId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_template_slot_version_id_key");
+
+                    b.ToTable("template_slot", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_template_slot_day", "day BETWEEN 0 AND 6");
+
+                            t.HasCheckConstraint("ck_template_slot_duration", "duration_minutes BETWEEN 5 AND 1440");
+
+                            t.HasCheckConstraint("ck_template_slot_kind", "kind IN ('live', 'recorded', 'music')");
+
+                            t.HasCheckConstraint("ck_template_slot_show", "show_id IS NOT NULL OR kind = 'music'");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Segments.Segment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2495,6 +2728,69 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_play_gap_station_station_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Schedules.ScheduleException", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Show", null)
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_schedule_exception_show_show_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_schedule_exception_station_station_id");
+
+                    b.HasOne("AzuraPortail.Core.Schedules.ScheduleVersion", null)
+                        .WithMany("Exceptions")
+                        .HasForeignKey("VersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_schedule_exception_schedule_version_version_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Schedules.ScheduleVersion", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_schedule_version_users_author_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_schedule_version_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Schedules.TemplateSlot", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Show", null)
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_template_slot_show_show_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_slot_station_station_id");
+
+                    b.HasOne("AzuraPortail.Core.Schedules.ScheduleVersion", null)
+                        .WithMany("Slots")
+                        .HasForeignKey("VersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_template_slot_schedule_version_version_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Segments.Segment", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Audio.AudioVersion", null)
@@ -2673,6 +2969,13 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("AzuraPortail.Core.Playout.PlayoutItem", b =>
                 {
                     b.Navigation("Media");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Schedules.ScheduleVersion", b =>
+                {
+                    b.Navigation("Exceptions");
+
+                    b.Navigation("Slots");
                 });
 #pragma warning restore 612, 618
         }
