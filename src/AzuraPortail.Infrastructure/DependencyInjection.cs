@@ -74,11 +74,15 @@ public static class DependencyInjection
         {
             NotificationType.SegmentSubmitted, NotificationType.SegmentApproved, NotificationType.SegmentRejected,
             NotificationType.SegmentWithdrawn, NotificationType.SegmentInvalidated,
+            NotificationType.SegmentExpired, NotificationType.SlotEmpty,
         })
         {
             services.AddSingleton(NotificationType.FromTexts(type));
         }
 
+        services.AddScoped<SegmentSounds>();
+        services.AddJobHandler<SlotWatcher>(SlotWatcher.Type);
+        services.AddSingleton(PeriodicJob.Every(SlotWatcher.Type, SlotWatcher.Interval));
         services.AddJobHandler<SendSegments>(SendSegments.Type);
         services.AddSingleton(PeriodicJob.Every(SendSegments.Type, SendSegments.Interval));
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import {
     checkPlacement,
     savePlacement,
@@ -21,12 +22,14 @@
     slots: Slot[];
     /** Passage à modifier, ou rien pour un nouveau. */
     segment?: Segment;
+    /** Rendez-vous déjà choisi. */
+    preset?: { slot: Slot; date: string };
     actions: Actions;
     onsaved: () => void;
     oncancel: () => void;
   }
 
-  let { shows, sounds, slots, segment, actions, onsaved, oncancel }: Props = $props();
+  let { shows, sounds, slots, segment, preset, actions, onsaved, oncancel }: Props = $props();
 
   // La page recrée le formulaire à chaque passage choisi : ces valeurs de départ suffisent.
   const blank = (): Placement => ({
@@ -42,7 +45,12 @@
     acceptConflict: false
   });
 
-  let form = $state(blank());
+  const start = (): Placement =>
+    preset
+      ? withSlot({ ...blank(), showId: preset.slot.showId }, preset.slot, preset.date)
+      : blank();
+
+  let form = $state(untrack(start));
   let check = $state<PlacementCheck>();
 
   const show = $derived(shows.find((s) => s.id === form.showId));

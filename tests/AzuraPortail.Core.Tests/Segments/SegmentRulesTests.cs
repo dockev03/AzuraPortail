@@ -1,3 +1,4 @@
+using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Segments;
 using Xunit;
 
@@ -52,6 +53,26 @@ public sealed class SegmentRulesTests
             UserId = Guid.Empty,
             ReviewMode = mine,
         }));
+
+    [Fact]
+    public void Expiry_closes_the_start_window()
+    {
+        Assert.Equal(At(10, 15), SegmentRules.LastStart(At(10, 15), null));
+        Assert.Equal(At(10, 5), SegmentRules.LastStart(At(10, 15), At(10, 5)));
+        Assert.False(SegmentRules.IsExpiredFor(At(10, 0), PlayoutMode.Soft, At(10, 0, 1)));
+        Assert.True(SegmentRules.IsExpiredFor(At(10, 0), PlayoutMode.Soft, At(10, 0)));
+        Assert.True(SegmentRules.IsExpiredFor(At(10, 0), PlayoutMode.Strict, At(10, 0, 59)));
+    }
+
+    [Theory]
+    [InlineData(8, 59, false, false)]
+    [InlineData(9, 0, true, false)]
+    [InlineData(9, 30, true, true)]
+    [InlineData(10, 0, false, false)]
+    public void Empty_slot_alerts_go_to_authors_then_managers(int hour, int minute, bool authors, bool managers) =>
+        Assert.Equal(
+            (authors, managers),
+            SegmentRules.AlertsDue(At(10, 0), TimeSpan.FromHours(1), At(hour, minute)));
 
     [Fact]
     public void Slot_days_survive_the_mask()

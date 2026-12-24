@@ -20,7 +20,7 @@ using Xunit;
 namespace AzuraPortail.Infrastructure.Tests.Segments;
 
 /// <summary>Chroniques de bout en bout contre le simulateur. Départ à 12:00 UTC, 14:00 à la station.</summary>
-public sealed class SegmentTests
+public sealed partial class SegmentTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -261,7 +261,7 @@ public sealed class SegmentTests
         Assert.Equal(SegmentStatus.Withdrawn, (await test.SegmentAsync(segment.Id)).Status);
     }
 
-    private sealed class Test : IAsyncDisposable
+    private sealed partial class Test : IAsyncDisposable
     {
         private readonly JobTestHost _host;
         private readonly string _audio;
@@ -417,13 +417,13 @@ public sealed class SegmentTests
             return db.SaveChangesAsync(Token);
         });
 
-        public async Task<Guid> SlotAsync(TimeOnly time, string mode, int tolerance)
+        public async Task<Guid> SlotAsync(TimeOnly time, string mode, int tolerance, DayOfWeek? day = null)
         {
             var slot = new SegmentSlot
             {
                 StationId = _station,
                 ShowId = _show,
-                Days = SegmentSlot.Mask([Today.DayOfWeek]),
+                Days = SegmentSlot.Mask([day ?? Today.DayOfWeek]),
                 Time = time,
                 ToleranceMinutes = tolerance,
                 Mode = mode,

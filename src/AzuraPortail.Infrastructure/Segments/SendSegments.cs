@@ -1,9 +1,6 @@
-using System.Globalization;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Segments;
-using AzuraPortail.Core.Time;
-using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
@@ -19,8 +16,7 @@ namespace AzuraPortail.Infrastructure.Segments;
 /// </summary>
 public sealed partial class SendSegments(
     PortalDbContext db,
-    AudioStorage storage,
-    IAzuraCastClient azuraCast,
+    SegmentSounds sounds,
     PlayoutPlan plan,
     TimeProvider timeProvider,
     ILogger<SendSegments> logger) : IJobHandler
@@ -72,40 +68,50 @@ public sealed partial class SendSegments(
             .SingleAsync(a => a.Id == version.AssetId, cancellationToken);
         var show = await db.Shows.IgnoreQueryFilters().AsNoTracking()
             .SingleAsync(s => s.Id == segment.ShowId, cancellationToken);
-        var title = await MediaTitleAsync(stationId, sound, cancellationToken);
-
         // Hors du verrou : l'envoi d'un gros fichier ne doit bloquer ni le plan ni les écrans.
-        if (version.AzuracastMediaId is null)
-        {
-            await using var file = File.OpenRead(storage.SourcePath(version));
-            var media = await azuraCast.UploadAsync(
-                PortalPaths.Root, $"{version.Id:N}.{Extension(version)}", file, cancellationToken);
-
-            // Un titre propre à chaque son : deux titres identiques de suite ne seraient pas prouvés.
-            await azuraCast.SetTagsAsync(media.Id, title, show.Name, cancellationToken);
-            version.AzuracastMediaId = media.UniqueId;
-            await db.SaveChangesAsync(cancellationToken);
-        }
+        var media = await sounds.SendAsync(version, sound, show.Name, cancellationToken);
 
         await using var scope = await PlayoutLock.TakeAsync(db, stationId, cancellationToken);
         var current = await db.Segments.SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
         if (current is not { Status: SegmentStatus.Approved } || current.ApprovedVersionId != version.Id
-            || current.DueAt != segment.DueAt || current.WindowEnd <= timeProvider.GetUtcNow())
+            || current.DueAt != segment.DueAt)
         {
             return; // Changée pendant l'envoi : le passage suivant la reprendra.
+        }
+
+        // L'expiration a pu changer pendant l'envoi. Passé elle, le son ne part plus (CHR-04).
+        var expiresAt = await db.AudioAssets.Where(a => a.Id == sound.Id).Select(a => a.ExpiresAt)
+            .SingleAsync(cancellationToken);
+        var lastStart = SegmentRules.LastStart(current.WindowEnd, expiresAt);
+        if (lastStart <= timeProvider.GetUtcNow()
+            || SegmentRules.IsExpiredFor(current.DueAt, current.Mode, expiresAt))
+        {
+            return;
         }
 
         var request = new PlayoutRequest(
             PlayoutSource.Segment,
             $"{show.Name} : {current.Title}",
             current.DueAt,
-            current.WindowEnd,
+            lastStart,
             current.Mode,
-            [new(version.AzuracastMediaId, title, show.Name,
-                TimeSpan.FromMilliseconds(version.DurationMs!.Value), version.Id)]);
-        var published = current.PlayoutItemId is { } itemId
+            [media]);
+
+        // Le secours mis au plan devient la chronique : un seul élément, jamais les deux à l'antenne.
+        var occurrence = current.PlayoutItemId is null
+            ? await db.SlotOccurrences.FirstOrDefaultAsync(
+                o => o.DueAt == current.DueAt && o.FallbackItemId != null
+                    && db.SegmentSlots.IgnoreQueryFilters().Any(s => s.Id == o.SlotId && s.ShowId == current.ShowId),
+                cancellationToken)
+            : null;
+        var published = (current.PlayoutItemId ?? occurrence?.FallbackItemId) is { } itemId
             ? await plan.ReplaceAsync(stationId, itemId, request, cancellationToken)
             : await plan.PublishAsync(stationId, request, cancellationToken);
+        if (occurrence is not null)
+        {
+            occurrence.FallbackItemId = null;
+        }
+
         current.PlayoutItemId = published.Item.Id;
         current.Status = SegmentStatus.Scheduled;
         await scope.CommitAsync(cancellationToken);
@@ -129,21 +135,6 @@ public sealed partial class SendSegments(
         segment.Status = SegmentStatus.Scheduled;
         await scope.CommitAsync(cancellationToken);
     }
-
-    private async Task<string> MediaTitleAsync(
-        Guid stationId, AudioAsset sound, CancellationToken cancellationToken)
-    {
-        var timeZone = await db.Stations.Where(s => s.Id == stationId).Select(s => s.TimeZone)
-            .SingleAsync(cancellationToken);
-        var local = StationClock.TryCreate(timeZone, timeProvider)!.ToLocal(sound.CreatedAt);
-        return string.Create(CultureInfo.InvariantCulture, $"{sound.Title} ({local:dd/MM HH:mm})");
-    }
-
-    private static string Extension(AudioVersion version) => version.Format switch
-    {
-        "mp3" or "wav" or "flac" or "aac" or "ogg" => version.Format,
-        _ => throw new InvalidOperationException($"Format de son inattendu : {version.Format}."),
-    };
 
     [LoggerMessage(LogLevel.Warning, "Chronique {Id} non envoyée : {Code}. Nouvel essai au passage suivant.")]
     private partial void LogNotSent(Guid id, string code);

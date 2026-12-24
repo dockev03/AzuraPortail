@@ -1,4 +1,5 @@
 using AzuraPortail.Core.Audio;
+using AzuraPortail.Core.Segments;
 
 namespace AzuraPortail.Core;
 
@@ -22,6 +23,9 @@ public sealed class Station : Entity
 
     /// <summary>Crête vraie à ne pas dépasser, en dBTP.</summary>
     public double TargetPeakDb { get; set; } = LoudnessTarget.DefaultPeakDb;
+
+    /// <summary>Délai, avant un rendez-vous encore vide, de la première alerte (CHR-05).</summary>
+    public int EmptySlotAlertMinutes { get; set; } = SegmentRules.DefaultAlertMinutes;
 
     public LoudnessTarget Loudness => new(TargetLufs, TargetPeakDb);
 }

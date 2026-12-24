@@ -195,7 +195,7 @@ public sealed class SegmentService(
             await WithdrawItemAsync(segment, cancellationToken);
         }
 
-        if (changed || segment.Status == SegmentStatus.Rejected)
+        if (changed || segment.Status is SegmentStatus.Rejected or SegmentStatus.Expired)
         {
             await ContentChangedAsync(actor, segment, placement.Show, placement.Sound, cancellationToken);
         }
@@ -231,7 +231,12 @@ public sealed class SegmentService(
             return SegmentErrors.SelfApproval;
         }
 
-        if (sound!.CurrentVersionId != versionId)
+        if (SegmentRules.IsExpiredFor(segment.DueAt, segment.Mode, sound!.ExpiresAt))
+        {
+            return SegmentErrors.SoundExpired;
+        }
+
+        if (sound.CurrentVersionId != versionId)
         {
             return SegmentErrors.Changed;
         }
@@ -301,7 +306,7 @@ public sealed class SegmentService(
         await using var scope = await LockAsync(cancellationToken);
         foreach (var segment in await UpcomingAsync(sound.Id, cancellationToken))
         {
-            if (segment.Status == SegmentStatus.Rejected)
+            if (segment.Status is SegmentStatus.Rejected or SegmentStatus.Expired)
             {
                 continue;
             }
@@ -312,6 +317,53 @@ public sealed class SegmentService(
         }
 
         await scope.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// L'expiration d'un son a changé (CHR-04). Périmé à l'heure prévue : le passage quitte le plan. Sinon, la
+    /// fenêtre de départ est refaite à l'envoi suivant. Un passage déjà parti reste tel quel.
+    /// </summary>
+    public async Task ExpiryChangedAsync(SegmentActor actor, AudioAsset sound, CancellationToken cancellationToken)
+    {
+        await using var scope = await LockAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        foreach (var segment in await UpcomingAsync(sound.Id, cancellationToken))
+        {
+            if (segment.Status is SegmentStatus.Rejected or SegmentStatus.Expired)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (SegmentRules.IsExpiredFor(segment.DueAt, segment.Mode, sound.ExpiresAt) || sound.ExpiresAt <= now)
+                {
+                    await ExpireAsync(segment, cancellationToken);
+                }
+                else if (segment.PlayoutItemId is { } itemId
+                    && await db.PlayoutItems.Where(i => i.Id == itemId).Select(i => i.WindowEnd)
+                        .SingleAsync(cancellationToken) != SegmentRules.LastStart(segment.WindowEnd, sound.ExpiresAt))
+                {
+                    await WithdrawItemAsync(segment, cancellationToken);
+                    segment.Status = SegmentStatus.Approved;
+                }
+            }
+            catch (PlayoutException exception) when (exception.Code == PlayoutErrors.AlreadyStarted)
+            {
+                // Déjà remis à la diffusion : rien ne coupe l'antenne.
+            }
+        }
+
+        await scope.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Le passage ne partira pas : son périmé. L'auteur est prévenu.</summary>
+    public async Task ExpireAsync(Segment segment, CancellationToken cancellationToken)
+    {
+        await WithdrawItemAsync(segment, cancellationToken);
+        segment.Status = SegmentStatus.Expired;
+        Log(AuditActions.SegmentExpired, segment);
+        await NotifyAuthorAsync(null, segment, NotificationType.SegmentExpired, cancellationToken);
     }
 
     /// <summary>Son mis à la corbeille : ses passages à venir sont retirés.</summary>
@@ -534,6 +586,13 @@ public sealed class SegmentService(
             return (SegmentErrors.StrictForbidden, null);
         }
 
+        if ((moved || existing!.AudioAssetId != sound.Id || existing.Status == SegmentStatus.Expired)
+            && (SegmentRules.IsExpiredFor(resolved.Utc, mode, sound.ExpiresAt)
+                || sound.ExpiresAt <= timeProvider.GetUtcNow()))
+        {
+            return (SegmentErrors.SoundExpired, null);
+        }
+
         if ((moved || windowEnd != existing!.WindowEnd) && resolved.Utc <= timeProvider.GetUtcNow())
         {
             return (SegmentErrors.Past, null);
@@ -581,6 +640,7 @@ public sealed class SegmentService(
         var items = await db.PlayoutItems.AsNoTracking().Include(i => i.Media)
             .Where(i => i.StationId == stationId && i.DueAt > from && i.DueAt < to
                 && (i.Status == PlayoutStatus.Planned || i.Status == PlayoutStatus.Synced)
+                && i.Source != PlayoutSource.Fallback // Le secours cède la place.
                 && (i.Source == PlayoutSource.AdBreak || i.Source == PlayoutSource.Segment
                     || i.Mode == PlayoutMode.Strict)
                 && !db.Segments.Any(s => s.PlayoutItemId == i.Id))
@@ -616,9 +676,9 @@ public sealed class SegmentService(
     }
 
     private async Task NotifyAuthorAsync(
-        SegmentActor actor, Segment segment, string type, CancellationToken cancellationToken)
+        SegmentActor? actor, Segment segment, string type, CancellationToken cancellationToken)
     {
-        if (segment.AuthorId != actor.UserId
+        if (segment.AuthorId != actor?.UserId
             && await db.Users.SingleOrDefaultAsync(
                 u => u.Id == segment.AuthorId && u.IsActive, cancellationToken) is { } author)
         {

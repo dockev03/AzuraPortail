@@ -1,5 +1,6 @@
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Segments;
@@ -76,7 +77,12 @@ public static class SegmentEndpoints
         TimeOnly Time,
         int ToleranceMinutes,
         string Mode,
-        IReadOnlyList<DateOnly> Next);
+        IReadOnlyList<DateOnly> Next,
+        Guid? FallbackSoundId,
+        string? Fallback);
+
+    /// <summary>Nul : pas de secours, la musique continue.</summary>
+    public sealed record FallbackRequest(Guid? SoundId = null);
 
     public sealed record PolicyView(Guid UserId, string? ReviewMode, bool CanApprove);
 
@@ -95,7 +101,7 @@ public static class SegmentEndpoints
             SegmentErrors.Forbidden or SegmentErrors.StrictForbidden or SegmentErrors.SelfApproval =>
                 StatusCodes.Status403Forbidden,
             SegmentErrors.Conflict or SegmentErrors.SameSound or SegmentErrors.Changed or SegmentErrors.Closed
-                or SegmentErrors.ShowInactive
+                or SegmentErrors.ShowInactive or SegmentErrors.SoundExpired
                 or PlayoutErrors.AlreadyStarted => StatusCodes.Status409Conflict,
             PlayoutErrors.Unreachable => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status400BadRequest,
@@ -200,13 +206,64 @@ public static class SegmentEndpoints
             var clock = await ClockAsync(db, time, cancellationToken);
             var slots = await db.SegmentSlots.AsNoTracking().OrderBy(s => s.Time).ThenBy(s => s.Id)
                 .ToListAsync(cancellationToken);
+            var fallbacks = await db.AudioVersions.AsNoTracking()
+                .Where(v => db.SegmentSlots.Any(s => s.FallbackVersionId == v.Id))
+                .Join(db.AudioAssets, v => v.AssetId, a => a.Id, (v, a) => new { v.Id, Sound = a.Id, a.Title })
+                .ToDictionaryAsync(v => v.Id, cancellationToken);
             return slots.Where(s => rights.CanSeeShow(s.ShowId)).Select(s => new SlotView(
                 s.Id, s.ShowId, [.. s.DayList()], s.Time, s.ToleranceMinutes, s.Mode,
                 [.. new WeeklyRecurrence(s.DayList(), s.Time)
                     .Occurrences(clock, clock.UtcNow, clock.UtcNow.AddDays(60))
                     .Take(NextOccurrences)
-                    .Select(o => o.Date)]));
+                    .Select(o => o.Date)],
+                s.FallbackVersionId is { } key && fallbacks.TryGetValue(key, out var found) ? found.Sound : null,
+                s.FallbackVersionId is { } id && fallbacks.TryGetValue(id, out var sound) ? sound.Title : null));
         }).RequireActiveAccount();
+
+        // La version choisie est figée : un fichier remplacé ensuite ne part pas sans un nouveau choix.
+        routes.MapPut("/api/slots/{id:guid}/fallback", async (
+            Guid id,
+            FallbackRequest request,
+            PortalDbContext db,
+            AuditLog audit,
+            CancellationToken cancellationToken) =>
+        {
+            if (await db.SegmentSlots.SingleOrDefaultAsync(s => s.Id == id, cancellationToken) is not { } slot)
+            {
+                return ToProblem(SegmentErrors.NotFound);
+            }
+
+            Guid? versionId = null;
+            if (request.SoundId is { } soundId)
+            {
+                var sound = await db.AudioAssets.SingleOrDefaultAsync(
+                    a => a.Id == soundId && a.ShowId == slot.ShowId, cancellationToken);
+                if (sound is null)
+                {
+                    return ToProblem(SegmentErrors.NotFound);
+                }
+
+                if (sound is not { Status: AudioStatus.Ready, CurrentVersionId: not null })
+                {
+                    return ToProblem(SegmentErrors.SoundNotReady);
+                }
+
+                versionId = sound.CurrentVersionId;
+            }
+
+            if (versionId != slot.FallbackVersionId)
+            {
+                var name = await db.Shows.IgnoreQueryFilters().Where(s => s.Id == slot.ShowId)
+                    .Select(s => s.Name).SingleAsync(cancellationToken);
+                audit.Add(
+                    slot.StationId, AuditActions.SlotFallbackChanged, "slot", slot.Id, name,
+                    new { slot.FallbackVersionId }, new { FallbackVersionId = versionId });
+                slot.FallbackVersionId = versionId;
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            return Results.NoContent();
+        }).RequireAccess(PortalAction.PublishSchedule, AccessLevel.Write);
 
         routes.MapPost("/api/shows/{id:guid}/slots", async (
             Guid id,
@@ -421,12 +478,12 @@ public static class SegmentEndpoints
         return views;
     }
 
-    private static async Task<StationClock> ClockAsync(
+    internal static async Task<StationClock> ClockAsync(
         PortalDbContext db, TimeProvider time, CancellationToken cancellationToken) =>
         StationClock.TryCreate(
             await db.Stations.Select(s => s.TimeZone).SingleAsync(cancellationToken), time)!;
 
-    private static LocalTimeView Local(StationClock clock, DateTimeOffset instant)
+    internal static LocalTimeView Local(StationClock clock, DateTimeOffset instant)
     {
         var local = clock.ToLocal(instant).DateTime;
         return new(DateOnly.FromDateTime(local), TimeOnly.FromDateTime(local));

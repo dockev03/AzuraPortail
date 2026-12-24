@@ -12,8 +12,10 @@ Une **chronique** (flash info, météo, info littéraire ou diététique...) est
   - ✅ Remplacer le son après validation annule la validation, sauf en mode direct.
   - ✅ Personne ne valide son propre son en mode « responsable », admin excepté, et c'est journalisé.
 - **CHR-04** (N° 10, Cx 2) **Expiration** : fin de validité par son, durée par défaut par émission. Un son périmé ne part ni en H24 ni au studio.
+  - La validité est portée par le son (ADR-33). Un son de secours hérite de la validité de sa fiche : lui retirer sa date de fin s’il doit rester.
 - **CHR-05** (N° 11, Cx 3) **Créneau vide et son de secours** : alerte à H-1 (réglable) à l'auteur puis au responsable. Son de secours par rendez-vous, sinon la musique continue.
   - ✅ Un son déposé après l'alerte et avant l'heure remplace le secours, si la copie est confirmée côté diffusion.
+  - « Confirmée » : le fichier est reçu par AzuraCast (ADR-33).
 - **CHR-06** (N° 12, Cx 4) **Contrôle et correction audio** : volume, crête, blancs au début et à la fin, saturation, canal muet, durée attendue. Correction du volume et des blancs proposée d'office.
   - ✅ Avant / après écoutable. Original toujours récupérable.
   - Correction retenue d'office (ADR-31). Durée attendue facultative sur la fiche : un écart de plus de 10 % est signalé, jamais refusé.

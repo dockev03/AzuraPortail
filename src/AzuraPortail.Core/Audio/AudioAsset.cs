@@ -53,6 +53,9 @@ public sealed class AudioAsset : StationEntity
 
     public string Status { get; set; } = AudioStatus.Processing;
 
+    /// <summary>Fin de validité : passé cet instant, le son ne part plus (CHR-04). Nul : jamais.</summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
+
     public string? Rejection { get; set; }
 
     public int? DurationMs { get; set; }

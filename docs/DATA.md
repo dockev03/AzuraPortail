@@ -27,14 +27,14 @@ Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à 
 ## Sons et chroniques
 | Table | Champs clés |
 |---|---|
-| `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), version retenue (`current_version_id`) dont il reprend durée, `sha256`, LUFS et crête |
+| `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), version retenue (`current_version_id`) dont il reprend durée, `sha256`, LUFS et crête, `expires_at` (fin de validité, nul : jamais) |
 | `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`, `correction`), mesures (LUFS, crête, blancs, saturation, canal muet, cible du moment), points de coupe et fondus, `azuracast_media_id` (rempli à l'envoi de la version validée) |
 | `audio_upload` | envoi en cours : propriétaire, émission, nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
-| `segment` | un passage de chronique : émission, auteur et personne qui l'a soumis, son, titre, texte de lancement, `due_at` UTC, `window_end`, `mode`, rendez-vous d'origine, statut, version validée, qui a décidé et quand, motif de refus, élément du plan. `valid_from` / `valid_to` à venir en 04d |
+| `segment` | un passage de chronique : émission, auteur et personne qui l'a soumis, son, titre, texte de lancement, `due_at` UTC, `window_end`, `mode`, rendez-vous d'origine, statut, version validée, qui a décidé et quand, motif de refus, élément du plan |
 | `segment_comment` | commentaire horodaté dans le son |
 | `montage_task` | brut, consignes, monteur, échéance, rendu |
 
-Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : `rejected` (motif obligatoire), `withdrawn` ; `expired` viendra en 04d. En validation directe, elle naît `approved`. « Diffusée », « en partie » et « non diffusée » ne sont pas des statuts : ils sont lus sur la preuve de l'élément du plan.
+Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : `rejected` (motif obligatoire), `withdrawn`, `expired` (son périmé avant de passer). En validation directe, elle naît `approved`. « Diffusée », « en partie » et « non diffusée » ne sont pas des statuts : ils sont lus sur la preuve de l'élément du plan.
 
 - `approved` : validée, pas encore au plan. Le travail `segment.send` envoie le fichier à AzuraCast puis publie l'élément, qui passe `scheduled`.
 - Changer le son ou le texte de lancement d'une chronique validée annule la validation et retire l'élément du plan. En validation directe, l'élément est remplacé quand le nouveau fichier est prêt. Changer seulement le titre ne touche à rien.
@@ -42,13 +42,21 @@ Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : 
 - Une chronique retirée, commencée ou dont la fenêtre est passée sans validation ne se modifie plus.
 - Conflit (autre chronique, écran publicitaire, heure stricte) : signalé avec les heures libres proches, et confirmable. Un même son ne peut pas se chevaucher avec lui-même.
 
+### Expiration, créneau vide et secours (CHR-04, CHR-05)
+- La validité est portée par le son. Valeur de départ : `show.validity_hours` au dépôt, modifiable ensuite en heure de la station.
+- La fenêtre de départ au plan s’arrête à l’expiration : le plugin et le studio n’ont rien à savoir. Un son déjà remis à Liquidsoap peut encore passer quelques titres plus tard.
+- Périmé à l’heure prévue : placement refusé, ou passage `expired` et retiré du plan.
+- Créneau vide : aucun passage validé à l’heure du rendez-vous. Alerte au délai `station.empty_slot_alert_minutes` (60) à l’auteur du son en attente, sinon aux personnes de la fiche, puis aux responsables à la moitié du délai, ou tout de suite s’il n’y a personne sur la fiche.
+- Secours : élément `fallback` publié dès que l’occurrence vide est à moins de 48 h. La chronique envoyée à AzuraCast remplace le contenu du même élément. Secours déjà commencé : il reste seul.
+
 ## Grille
 | Table | Champs clés |
 |---|---|
 | `week_template`, `template_slot` | semaine type : jour, heure locale, durée, émission, type (`live`, `recorded`, `music`), horloge |
 | `schedule_version` | brouillon ou publiée, auteur, date |
 | `schedule_exception` | date, remplace ou annule un créneau |
-| `segment_slot` | rendez-vous récurrent : émission, jours, heure locale, tolérance, mode. Son de secours en 04d |
+| `segment_slot` | rendez-vous récurrent : émission, jours, heure locale, tolérance, mode, `fallback_version_id` (version du son de secours) |
+| `slot_occurrence` | une date d’un rendez-vous : alertes envoyées aux auteurs puis aux responsables, élément de secours au plan. Unique par rendez-vous et heure |
 | `rundown`, `rundown_item` | conducteur : ligne, type, durée, son, heure fixe, verrouillée, « à couper » |
 | `shift`, `absence` | planning, absences, remplacements |
 | `studio_booking` | réservation, sans chevauchement (contrainte d'exclusion) |

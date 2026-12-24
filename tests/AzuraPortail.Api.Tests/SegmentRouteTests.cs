@@ -11,7 +11,7 @@ using Xunit;
 namespace AzuraPortail.Api.Tests;
 
 /// <summary>Droits et forme des routes des chroniques. Le comportement est testé avec le moteur.</summary>
-public sealed class SegmentRouteTests
+public sealed partial class SegmentRouteTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

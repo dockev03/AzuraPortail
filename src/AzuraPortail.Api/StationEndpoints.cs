@@ -3,6 +3,7 @@ using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Audio;
+using AzuraPortail.Core.Segments;
 using AzuraPortail.Core.Theming;
 using AzuraPortail.Infrastructure.Branding;
 using Microsoft.Net.Http.Headers;
@@ -40,7 +41,10 @@ public static partial class StationEndpoints
         string? LogoDark,
         string? Icon,
         bool CustomIcon,
-        LoudnessView Loudness);
+        LoudnessView Loudness,
+        int EmptySlotAlertMinutes);
+
+    public sealed record SegmentSettingsRequest(int EmptySlotAlertMinutes);
 
     public static void MapStation(this IEndpointRouteBuilder routes)
     {
@@ -134,7 +138,8 @@ public static partial class StationEndpoints
                 Url(assets, AssetKind.LogoDark),
                 Url(assets, AssetKind.Icon) ?? Url(assets, AssetKind.IconAuto),
                 assets.Any(a => a.Kind == AssetKind.Icon),
-                new(station.TargetLufs, station.TargetPeakDb)));
+                new(station.TargetLufs, station.TargetPeakDb),
+                station.EmptySlotAlertMinutes));
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Read);
 
         settings.MapPut("/station", async (
@@ -156,6 +161,18 @@ public static partial class StationEndpoints
             }
 
             await service.SetLoudnessAsync(target, cancellationToken);
+            return Results.NoContent();
+        }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
+
+        settings.MapPut("/segments", async (
+            SegmentSettingsRequest request, StationSettingsService service, CancellationToken cancellationToken) =>
+        {
+            if (request.EmptySlotAlertMinutes is < SegmentRules.MinAlertMinutes or > SegmentRules.MaxAlertMinutes)
+            {
+                return Invalid(ApiErrors.InvalidRequest);
+            }
+
+            await service.SetEmptySlotAlertAsync(request.EmptySlotAlertMinutes, cancellationToken);
             return Results.NoContent();
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
 

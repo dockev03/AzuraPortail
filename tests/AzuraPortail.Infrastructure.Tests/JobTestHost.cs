@@ -61,7 +61,8 @@ internal sealed class JobTestHost : IAsyncDisposable
         // Les essais de tâches périodiques comptent leurs propres travaux : la collecte, le plan et les chroniques ont les leurs.
         services.RemoveAll<PeriodicJob>();
         foreach (var job in registered.Where(job => job.Type is not (
-            PlayCollector.Type or PlanPusher.Type or PlanSettler.Type or LiveMonitor.Type or SendSegments.Type)))
+            PlayCollector.Type or PlanPusher.Type or PlanSettler.Type or LiveMonitor.Type or SendSegments.Type
+            or SlotWatcher.Type)))
         {
             services.AddSingleton(job);
         }

@@ -455,6 +455,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("duration_ms");
 
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1622,7 +1626,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_segment_mode", "mode IN ('soft', 'strict')");
 
-                            t.HasCheckConstraint("ck_segment_status", "status IN ('submitted', 'approved', 'scheduled', 'rejected', 'withdrawn')");
+                            t.HasCheckConstraint("ck_segment_status", "status IN ('submitted', 'approved', 'scheduled', 'rejected', 'withdrawn', 'expired')");
 
                             t.HasCheckConstraint("ck_segment_window", "window_end >= due_at");
                         });
@@ -1646,6 +1650,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("FallbackVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fallback_version_id");
 
                     b.Property<string>("Mode")
                         .IsRequired()
@@ -1675,6 +1683,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_segment_slot");
+
+                    b.HasIndex("FallbackVersionId")
+                        .HasDatabaseName("ix_segment_slot_fallback_version_id");
 
                     b.HasIndex("ShowId")
                         .HasDatabaseName("ix_segment_slot_show_id");
@@ -1749,6 +1760,65 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Segments.SlotOccurrence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AuthorAlertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("author_alerted_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<Guid?>("FallbackItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fallback_item_id");
+
+                    b.Property<DateTimeOffset?>("ManagerAlertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("manager_alerted_at");
+
+                    b.Property<Guid>("SlotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("slot_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_slot_occurrence");
+
+                    b.HasIndex("FallbackItemId")
+                        .HasDatabaseName("ix_slot_occurrence_fallback_item_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_slot_occurrence_station_id");
+
+                    b.HasIndex("SlotId", "DueAt")
+                        .IsUnique()
+                        .HasDatabaseName("ix_slot_occurrence_slot_id_due_at");
+
+                    b.ToTable("slot_occurrence", (string)null);
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Show", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1808,6 +1878,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<int?>("ValidityHours")
+                        .HasColumnType("integer")
+                        .HasColumnName("validity_hours");
 
                     b.HasKey("Id")
                         .HasName("pk_show");
@@ -1892,6 +1966,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
+
+                    b.Property<int>("EmptySlotAlertMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(60)
+                        .HasColumnName("empty_slot_alert_minutes");
 
                     b.Property<string>("Language")
                         .IsRequired()
@@ -2466,6 +2546,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AzuraPortail.Core.Segments.SegmentSlot", b =>
                 {
+                    b.HasOne("AzuraPortail.Core.Audio.AudioVersion", null)
+                        .WithMany()
+                        .HasForeignKey("FallbackVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_segment_slot_audio_version_fallback_version_id");
+
                     b.HasOne("AzuraPortail.Core.Show", null)
                         .WithMany()
                         .HasForeignKey("ShowId")
@@ -2503,6 +2589,29 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_show_member_policy_users_user_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Segments.SlotOccurrence", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Playout.PlayoutItem", null)
+                        .WithMany()
+                        .HasForeignKey("FallbackItemId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_slot_occurrence_playout_items_fallback_item_id");
+
+                    b.HasOne("AzuraPortail.Core.Segments.SegmentSlot", null)
+                        .WithMany()
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_slot_occurrence_segment_slot_slot_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_slot_occurrence_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Show", b =>

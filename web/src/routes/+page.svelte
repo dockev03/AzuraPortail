@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import DashboardBlocks from '#lib/components/DashboardBlocks.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -33,6 +34,10 @@
     </Notice>
   {:else if roles.length === 0}
     <Notice kind="warning">{t('home.no_role')}</Notice>
+  {/if}
+
+  {#if data.board}
+    <DashboardBlocks board={data.board} />
   {/if}
 
   <section class="grid">

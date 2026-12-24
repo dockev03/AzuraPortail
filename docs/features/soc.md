@@ -6,6 +6,7 @@
   - ✅ Le dernier admin ne peut ni être supprimé ni perdre son rôle.
 - **SOC-02** (N° 2, Cx 3) **Tableau de bord par rôle** : à rendre, à valider, à monter, créneaux vides, écrans pub incomplets, titre à l'antenne. Rôles cumulés : blocs cumulés.
   - ✅ Chaque ligne mène à l'action en un clic.
+  - État après 04d : à valider, à rendre, créneaux vides (7 jours) et titre à l'antenne. « À monter » et « écrans incomplets » viendront avec leurs modules.
 - **SOC-03** (N° 3, Cx 2) **Journal des actions** : dépôt, déplacement, validation, suppression, changement de droits ou de réglages, avec avant / après. Filtres et export CSV pour l'admin.
   - ✅ Aucune route ne permet de modifier ou d'effacer une entrée. Aucun secret enregistré.
 - **SOC-04** (N° 4, Cx 2) **Notifications par e-mail** : son à valider, refusé avec motif, créneau vide, spot manqué, tâche confiée. Réglable par personne, regroupement possible une fois par jour. Double affichage dans le portail.

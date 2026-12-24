@@ -95,7 +95,7 @@ Réglable par un admin dans **Réglages → Station**, avec aperçu avant enregi
 - Thème servi avant l'affichage : pas de flash d'une autre charte.
 
 ## État après 01c
-Coquille (rail, barre du haut, barre mobile), composants et pages existantes en place. Restent à venir avec leurs données : recherche (`Ctrl K`), titre à l'antenne et état du direct, photo de profil, accueil par rôle (SOC-02, 04d), compteurs animés, squelettes de chargement.
+Coquille (rail, barre du haut, barre mobile), composants et pages existantes en place. Restent à venir avec leurs données : recherche (`Ctrl K`), titre à l'antenne et état du direct, photo de profil, compteurs animés, squelettes de chargement.
 
 ## Structure
 - **Bureau** : rail à gauche selon les rôles. Barre du haut : page, titre à l'antenne et état du direct, heure de la station, recherche, notifications, profil.

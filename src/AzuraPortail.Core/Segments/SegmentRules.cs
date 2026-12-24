@@ -1,3 +1,5 @@
+using AzuraPortail.Core.Playout;
+
 namespace AzuraPortail.Core.Segments;
 
 /// <summary>Codes d'erreur stables des chroniques.</summary>
@@ -16,6 +18,7 @@ public static class SegmentErrors
     public const string Closed = "segment_closed";
     public const string ReasonRequired = "segment_reason_required";
     public const string SameSound = "segment_same_sound";
+    public const string SoundExpired = "segment_sound_expired";
 }
 
 /// <summary>Un passage déjà prévu, pour chercher les conflits.</summary>
@@ -33,6 +36,28 @@ public static class SegmentRules
 
     /// <summary>Écart maximal proposé autour de l'heure demandée.</summary>
     private static readonly TimeSpan _searchRange = TimeSpan.FromHours(3);
+
+    public const int DefaultAlertMinutes = 60;
+    public const int MinAlertMinutes = 5;
+    public const int MaxAlertMinutes = 1440;
+    public const int MaxValidityHours = 8760;
+
+    /// <summary>Dernier départ possible : jamais après l'expiration du son (CHR-04).</summary>
+    public static DateTimeOffset LastStart(DateTimeOffset windowEnd, DateTimeOffset? expiresAt) =>
+        expiresAt < windowEnd ? expiresAt.Value : windowEnd;
+
+    /// <summary>Périmé à l'heure prévue. En heure stricte, le plugin a besoin d'une minute pour le lancer.</summary>
+    public static bool IsExpiredFor(DateTimeOffset dueAt, string mode, DateTimeOffset? expiresAt) =>
+        expiresAt is { } end && (mode == PlayoutMode.Strict
+            ? end - dueAt < PlayoutRules.MinStrictWindow
+            : end <= dueAt);
+
+    /// <summary>
+    /// Créneau vide : les auteurs sont prévenus au délai réglé, les responsables à la moitié de ce délai. Rien
+    /// après l'heure prévue.
+    /// </summary>
+    public static (bool Authors, bool Managers) AlertsDue(DateTimeOffset dueAt, TimeSpan lead, DateTimeOffset now) =>
+        now >= dueAt ? (false, false) : (now >= dueAt - lead, now >= dueAt - (lead / 2));
 
     /// <summary>L'exception de la personne l'emporte sur le réglage de l'émission.</summary>
     public static string ReviewModeFor(string showMode, ShowMemberPolicy? policy) => policy?.ReviewMode ?? showMode;

@@ -97,6 +97,22 @@ public sealed class StationSettingsService(PortalDbContext db, AuditLog audit, T
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task SetEmptySlotAlertAsync(int minutes, CancellationToken cancellationToken)
+    {
+        var station = await db.Stations.SingleAsync(cancellationToken);
+        var before = station.EmptySlotAlertMinutes;
+        if (before == minutes)
+        {
+            return;
+        }
+
+        station.EmptySlotAlertMinutes = minutes;
+        audit.Add(
+            station.Id, AuditActions.StationSlotAlertChanged, "station", station.Id, station.Name,
+            new { Minutes = before }, new { Minutes = minutes });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary><paramref name="theme"/> nul : retour aux valeurs d'origine.</summary>
     public async Task SetThemeAsync(ThemeSettings? theme, CancellationToken cancellationToken)
     {

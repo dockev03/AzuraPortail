@@ -35,7 +35,9 @@ public static class AudioEndpoints
         Guid? VersionId,
         IReadOnlyList<VersionView> Versions,
         IReadOnlyList<string> Warnings,
-        bool CanEdit);
+        bool CanEdit,
+        SegmentEndpoints.LocalTimeView? Expires,
+        bool IsExpired);
 
     /// <summary>Une version écoutable. <paramref name="Origin"/> « correction » : celle du portail.</summary>
     public sealed record VersionView(
@@ -49,6 +51,9 @@ public static class AudioEndpoints
         byte[]? Peaks);
 
     public sealed record VersionRequest(Guid VersionId);
+
+    /// <summary>Fin de validité en heure de la station. Sans date : le son ne périme pas.</summary>
+    public sealed record ExpiryRequest(DateOnly? Date = null, TimeOnly? Time = null);
 
     public static void MapAudio(this IEndpointRouteBuilder routes)
     {
@@ -157,7 +162,8 @@ public static class AudioEndpoints
 
     private static void MapSounds(RouteGroupBuilder sounds)
     {
-        sounds.MapGet("", async (HttpContext context, PortalDbContext db, CancellationToken cancellationToken) =>
+        sounds.MapGet("", async (
+            HttpContext context, PortalDbContext db, TimeProvider time, CancellationToken cancellationToken) =>
         {
             var user = context.Features.GetRequiredFeature<SignedInUser>();
             var shows = await db.Shows.IgnoreQueryFilters().Select(s => s.Id).ToListAsync(cancellationToken);
@@ -180,6 +186,7 @@ public static class AudioEndpoints
             var owners = await db.Users.IgnoreQueryFilters()
                 .Where(u => ownerIds.Contains(u.Id))
                 .ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken);
+            var clock = await SegmentEndpoints.ClockAsync(db, time, cancellationToken);
             return assets.Select(a => new SoundView(
                 a.Id,
                 a.ShowId,
@@ -194,7 +201,9 @@ public static class AudioEndpoints
                 a.Status == AudioStatus.Ready && a.Versions.Find(v => v.Id == a.CurrentVersionId) is { } current
                     ? AudioCorrection.Warnings(current, expected.GetValueOrDefault(a.ShowId!.Value))
                     : [],
-                CanEdit(user, a)));
+                CanEdit(user, a),
+                a.ExpiresAt is { } end ? SegmentEndpoints.Local(clock, end) : null,
+                a.ExpiresAt <= clock.UtcNow));
         }).RequireActiveAccount();
 
         // Jamais d'adresse publique : chaque écoute passe par le contrôle des droits.
@@ -273,6 +282,63 @@ public static class AudioEndpoints
                 await transaction.CommitAsync(cancellationToken);
             }
 
+            return Results.NoContent();
+        }).RequireActiveAccount();
+
+        sounds.MapPut("/{id:guid}/expiry", async (
+            Guid id,
+            ExpiryRequest request,
+            HttpContext context,
+            PortalDbContext db,
+            AuditLog audit,
+            SegmentService segments,
+            TimeProvider time,
+            CancellationToken cancellationToken) =>
+        {
+            if (await VisibleAsync(id, context, db, cancellationToken) is not { } asset)
+            {
+                return NotFound();
+            }
+
+            if (!CanEdit(context.Features.GetRequiredFeature<SignedInUser>(), asset))
+            {
+                return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
+            }
+
+            if (request.Date is null != request.Time is null)
+            {
+                return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
+            }
+
+            DateTimeOffset? expiresAt = null;
+            if (request is { Date: { } date, Time: { } hour })
+            {
+                var clock = await SegmentEndpoints.ClockAsync(db, time, cancellationToken);
+                expiresAt = clock.Resolve(date, new TimeOnly(hour.Hour, hour.Minute)).Utc;
+            }
+
+            if (expiresAt == asset.ExpiresAt)
+            {
+                return Results.NoContent();
+            }
+
+            var before = asset.ExpiresAt;
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            asset.ExpiresAt = expiresAt;
+            audit.Add(
+                asset.StationId, AuditActions.AudioExpiryChanged, "audio", asset.Id, asset.Title,
+                new { ExpiresAt = before }, new { ExpiresAt = expiresAt });
+            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await segments.ExpiryChangedAsync(Actor(context), asset, cancellationToken);
+            }
+            catch (PlayoutException exception)
+            {
+                return SegmentEndpoints.ToProblem(exception.Code);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
             return Results.NoContent();
         }).RequireActiveAccount();
 
