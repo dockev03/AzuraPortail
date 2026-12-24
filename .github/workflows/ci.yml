@@ -58,9 +58,21 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
 
+  plugin:
+    runs-on: ubuntu-24.04 # PHP 8.3 et Composer fournis par l'image
+    defaults:
+      run:
+        working-directory: plugin/azuraportail
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpunit
+      - name: Paquets vulnérables
+        run: composer audit
+
   image:
     runs-on: ubuntu-24.04
-    needs: [dotnet, web]
+    needs: [dotnet, web, plugin]
     permissions:
       contents: read
       packages: write
