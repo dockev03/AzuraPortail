@@ -74,7 +74,8 @@ public sealed class OtpTests
         Assert.NotEmpty(routes);
         foreach (var (method, route) in routes)
         {
-            var path = route.RoutePattern.RawText!.Replace("{id:guid}", id, StringComparison.Ordinal);
+            var path = route.RoutePattern.RawText!.Replace("{id:guid}", id, StringComparison.Ordinal)
+                .Replace("{blockKey:guid}", id, StringComparison.Ordinal);
             await AssertProblemAsync(
                 await client.SendAsync(new HttpMethod(method), path, method is "POST" or "PUT" ? new { } : null),
                 403,

@@ -8,6 +8,7 @@ using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Notifications;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
+using AzuraPortail.Core.Rundowns;
 using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Segments;
 using AzuraPortail.Infrastructure.Devices;
@@ -45,6 +46,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<ShowMemberPolicy> ShowMemberPolicies => Set<ShowMemberPolicy>();
 
     public DbSet<ScheduleVersion> ScheduleVersions => Set<ScheduleVersion>();
+
+    public DbSet<Rundown> Rundowns => Set<Rundown>();
+
+    public DbSet<RundownItem> RundownItems => Set<RundownItem>();
 
     public DbSet<AppUser> Users => Set<AppUser>();
 
@@ -152,6 +157,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         ConfigureAudio(modelBuilder);
         ConfigureSegments(modelBuilder);
         ConfigureSchedule(modelBuilder);
+        ConfigureRundowns(modelBuilder);
         ConfigureAccounts(modelBuilder);
         ConfigureOtp(modelBuilder);
         ConfigureNotifications(modelBuilder);
@@ -530,6 +536,45 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
             // Un ajout n'a pas de créneau visé : PostgreSQL ne compare pas les valeurs nulles.
             exception.HasIndex(e => new { e.VersionId, e.Date, e.SlotKey }).IsUnique();
+        });
+    }
+
+    private static void ConfigureRundowns(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Rundown>(rundown =>
+        {
+            rundown.ToTable("rundown", table => table.HasCheckConstraint(
+                "ck_rundown_duration", "duration_minutes BETWEEN 5 AND 1440"));
+            rundown.HasOne<Station>().WithMany().HasForeignKey(r => r.StationId).OnDelete(DeleteBehavior.Restrict);
+            rundown.HasOne<Show>().WithMany().HasForeignKey(r => r.ShowId).OnDelete(DeleteBehavior.Restrict);
+            rundown.HasMany(r => r.Items).WithOne().HasForeignKey(i => i.RundownId).OnDelete(DeleteBehavior.Cascade);
+            rundown.HasIndex(r => new { r.StationId, r.Date, r.BlockKey }).IsUnique();
+            rundown.HasQueryFilter(r => r.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<RundownItem>(item =>
+        {
+            item.ToTable("rundown_item", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_rundown_item_type", "type IN ('sound', 'mic', 'title', 'ad_break', 'note')");
+                table.HasCheckConstraint("ck_rundown_item_duration", "duration_seconds >= 0");
+                table.HasCheckConstraint(
+                    "ck_rundown_item_screen", "(type = 'ad_break') = (playout_item_id IS NOT NULL)");
+            });
+            item.Property(i => i.Type).HasMaxLength(16);
+            item.Property(i => i.Label).HasMaxLength(RundownRules.MaxNoteLength);
+            item.Property(i => i.Artist).HasMaxLength(RundownRules.MaxLabelLength);
+            item.HasOne<Station>().WithMany().HasForeignKey(i => i.StationId).OnDelete(DeleteBehavior.Restrict);
+            item.HasOne<AudioAsset>().WithMany().HasForeignKey(i => i.AudioAssetId).OnDelete(DeleteBehavior.Restrict);
+            item.HasOne<PlayoutItem>().WithMany().HasForeignKey(i => i.PlayoutItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+            item.HasOne<AppUser>().WithMany().HasForeignKey(i => i.LockedById).OnDelete(DeleteBehavior.SetNull);
+            item.HasIndex(i => new { i.RundownId, i.Position });
+
+            // Un écran n'apparaît qu'une fois par conducteur.
+            item.HasIndex(i => new { i.RundownId, i.PlayoutItemId }).IsUnique();
+            item.HasQueryFilter(i => i.DeletedAt == null);
         });
     }
 
