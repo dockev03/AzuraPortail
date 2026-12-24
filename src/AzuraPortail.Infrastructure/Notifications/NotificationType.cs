@@ -29,6 +29,10 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string SegmentInvalidated = "segment.invalidated";
 
+    public const string SegmentExpired = "segment.expired";
+
+    public const string SlotEmpty = "slot.empty";
+
     public static NotificationType FromTexts(string code, bool alwaysImmediate = false) => new(
         code,
         ServerTexts.Get($"notification.{code}.title"),

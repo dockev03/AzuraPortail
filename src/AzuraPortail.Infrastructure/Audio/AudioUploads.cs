@@ -142,6 +142,8 @@ public sealed class AudioUploads(
             return (UploadError.Incomplete, null);
         }
 
+        var validity = await db.Shows.IgnoreQueryFilters().Where(s => s.Id == upload.ShowId)
+            .Select(s => s.ValidityHours).SingleAsync(cancellationToken);
         var asset = new AudioAsset
         {
             StationId = upload.StationId,
@@ -149,6 +151,7 @@ public sealed class AudioUploads(
             ShowId = upload.ShowId,
             Kind = AudioKind.Segment,
             Title = AudioRules.TitleFrom(upload.FileName),
+            ExpiresAt = validity is { } hours ? timeProvider.GetUtcNow().AddHours(hours) : null,
         };
 
         // Le fichier garde son nom : aucun déplacement qui pourrait échouer à moitié.

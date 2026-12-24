@@ -24,7 +24,8 @@ public static class ShowEndpoints
         bool IsActive = true,
         int? ExpectedSeconds = null,
         string? Description = null,
-        string ReviewMode = Core.Segments.ReviewMode.Review);
+        string ReviewMode = Core.Segments.ReviewMode.Review,
+        int? ValidityHours = null);
 
     public sealed record MemberView(Guid UserId, Role Role, string? Name = null);
 
@@ -42,7 +43,8 @@ public static class ShowEndpoints
         int? ExpectedSeconds,
         string? Description,
         string ReviewMode,
-        bool CanPlaceStrict);
+        bool CanPlaceStrict,
+        int? ValidityHours);
 
     public static void MapShows(this IEndpointRouteBuilder routes)
     {
@@ -108,6 +110,7 @@ public static class ShowEndpoints
                 ExpectedSeconds = request.ExpectedSeconds,
                 Description = Clean(request.Description),
                 ReviewMode = request.ReviewMode,
+                ValidityHours = request.ValidityHours,
             };
             db.Shows.Add(show);
             audit.Add(
@@ -117,7 +120,8 @@ public static class ShowEndpoints
                 $"/api/shows/{show.Id}",
                 new ShowView(
                     show.Id, show.Name, show.Kind, show.IsActive, null, [], false, show.ExpectedSeconds,
-                    show.Description, show.ReviewMode, true));
+                    show.Description, show.ReviewMode, true,
+                    show.ValidityHours));
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
 
         shows.MapPut("/{id:guid}", async (
@@ -144,6 +148,7 @@ public static class ShowEndpoints
             show.ExpectedSeconds = request.ExpectedSeconds;
             show.Description = Clean(request.Description);
             show.ReviewMode = request.ReviewMode;
+            show.ValidityHours = request.ValidityHours;
             var after = Snapshot(show);
             if (before != after)
             {
@@ -237,14 +242,18 @@ public static class ShowEndpoints
             s.ExpectedSeconds,
             s.Description,
             s.ReviewMode,
-            rights.Allows(PortalAction.ApproveSegments, AccessLevel.Write, s.Id)))];
+            rights.Allows(PortalAction.ApproveSegments, AccessLevel.Write, s.Id),
+            s.ValidityHours))];
     }
 
     private static ShowSnapshot Snapshot(Show show) =>
-        new(show.Name, show.Kind, show.IsActive, show.ExpectedSeconds, show.Description, show.ReviewMode);
+        new(
+            show.Name, show.Kind, show.IsActive, show.ExpectedSeconds, show.Description, show.ReviewMode,
+            show.ValidityHours);
 
     private sealed record ShowSnapshot(
-        string Name, string Kind, bool IsActive, int? ExpectedSeconds, string? Description, string ReviewMode);
+        string Name, string Kind, bool IsActive, int? ExpectedSeconds, string? Description, string ReviewMode,
+        int? ValidityHours);
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
@@ -252,6 +261,7 @@ public static class ShowEndpoints
         request.Name.Trim().Length is > 0 and <= 200
         && request.Kind is ShowKind.Program or ShowKind.Segment
         && Core.Segments.ReviewMode.IsKnown(request.ReviewMode)
+        && request.ValidityHours is null or (>= 1 and <= SegmentRules.MaxValidityHours)
         && !(request.Description?.Length > 2000)
         && (request.ExpectedSeconds is not { } seconds || (seconds > 0 && seconds <= AudioRules.MaxDuration.TotalSeconds));
 

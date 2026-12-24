@@ -39,6 +39,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<SegmentSlot> SegmentSlots => Set<SegmentSlot>();
 
+    public DbSet<SlotOccurrence> SlotOccurrences => Set<SlotOccurrence>();
+
     public DbSet<ShowMemberPolicy> ShowMemberPolicies => Set<ShowMemberPolicy>();
 
     public DbSet<AppUser> Users => Set<AppUser>();
@@ -112,6 +114,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             station.Property(s => s.TargetPeakDb)
                 .HasDefaultValue(LoudnessTarget.DefaultPeakDb).HasSentinel(LoudnessTarget.DefaultPeakDb);
             station.Ignore(s => s.Loudness);
+            station.Property(s => s.EmptySlotAlertMinutes)
+                .HasDefaultValue(SegmentRules.DefaultAlertMinutes).HasSentinel(SegmentRules.DefaultAlertMinutes);
             station.HasQueryFilter(s => s.DeletedAt == null);
         });
 
@@ -397,7 +401,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             segment.ToTable("segment", table =>
             {
                 table.HasCheckConstraint(
-                    "ck_segment_status", "status IN ('submitted', 'approved', 'scheduled', 'rejected', 'withdrawn')");
+                    "ck_segment_status", "status IN ('submitted', 'approved', 'scheduled', 'rejected', 'withdrawn', 'expired')");
                 table.HasCheckConstraint("ck_segment_mode", "mode IN ('soft', 'strict')");
                 table.HasCheckConstraint("ck_segment_window", "window_end >= due_at");
             });
@@ -428,9 +432,23 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 table.HasCheckConstraint("ck_segment_slot_days", "days BETWEEN 1 AND 127");
             });
             slot.Property(s => s.Mode).HasMaxLength(16);
+            slot.HasOne<AudioVersion>().WithMany().HasForeignKey(s => s.FallbackVersionId)
+                .OnDelete(DeleteBehavior.Restrict);
             slot.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
             slot.HasOne<Show>().WithMany().HasForeignKey(s => s.ShowId).OnDelete(DeleteBehavior.Restrict);
             slot.HasQueryFilter(s => s.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<SlotOccurrence>(occurrence =>
+        {
+            occurrence.ToTable("slot_occurrence");
+            occurrence.HasOne<Station>().WithMany().HasForeignKey(o => o.StationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            occurrence.HasOne<SegmentSlot>().WithMany().HasForeignKey(o => o.SlotId)
+                .OnDelete(DeleteBehavior.Cascade);
+            occurrence.HasOne<PlayoutItem>().WithMany().HasForeignKey(o => o.FallbackItemId)
+                .OnDelete(DeleteBehavior.SetNull);
+            occurrence.HasIndex(o => new { o.SlotId, o.DueAt }).IsUnique();
         });
 
         modelBuilder.Entity<ShowMemberPolicy>(policy =>

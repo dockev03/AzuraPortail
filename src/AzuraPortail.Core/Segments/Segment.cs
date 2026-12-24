@@ -23,6 +23,9 @@ public static class SegmentStatus
     public const string Rejected = "rejected";
     public const string Withdrawn = "withdrawn";
 
+    /// <summary>Son périmé avant d'avoir pu passer (CHR-04).</summary>
+    public const string Expired = "expired";
+
     /// <summary>Statuts d'un passage encore à venir ou en cours.</summary>
     public static readonly string[] Open = [Submitted, Approved, Scheduled];
 }
@@ -82,10 +85,28 @@ public sealed class SegmentSlot : StationEntity
 
     public required string Mode { get; init; }
 
+    /// <summary>Version du son de secours choisie par un responsable. Nulle : la musique continue (CHR-05).</summary>
+    public Guid? FallbackVersionId { get; set; }
+
     public IEnumerable<DayOfWeek> DayList() =>
         Enum.GetValues<DayOfWeek>().Where(day => (Days & (1 << (int)day)) != 0);
 
     public static int Mask(IEnumerable<DayOfWeek> days) => days.Aggregate(0, (mask, day) => mask | (1 << (int)day));
+}
+
+/// <summary>Une date d'un rendez-vous : ce qui a été signalé, et le secours mis au plan.</summary>
+public sealed class SlotOccurrence : StationEntity
+{
+    public required Guid SlotId { get; init; }
+
+    public required DateTimeOffset DueAt { get; init; }
+
+    public DateTimeOffset? AuthorAlertedAt { get; set; }
+
+    public DateTimeOffset? ManagerAlertedAt { get; set; }
+
+    /// <summary>Élément de secours au plan. La chronique attendue le remplace.</summary>
+    public Guid? FallbackItemId { get; set; }
 }
 
 /// <summary>Exception de validation d'une personne sur une émission.</summary>

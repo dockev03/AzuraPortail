@@ -22,6 +22,9 @@ public sealed class Show : StationEntity
     /// <summary>Durée attendue d'un son. Un écart est signalé, jamais refusé.</summary>
     public int? ExpectedSeconds { get; set; }
 
+    /// <summary>Durée de validité donnée aux sons déposés. Nulle : ils ne périment pas.</summary>
+    public int? ValidityHours { get; set; }
+
     public string? Description { get; set; }
 
     /// <summary>Validation directe ou par un responsable (<see cref="Segments.ReviewMode"/>).</summary>
