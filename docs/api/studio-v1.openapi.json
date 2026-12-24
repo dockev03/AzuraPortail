@@ -625,6 +625,18 @@
               "artist",
               "startedAt"
             ]
+          },
+          "keptItems": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Éléments dont le studio garde l'ancienne version parce qu'ils ont commencé."
           }
         },
         "required": [

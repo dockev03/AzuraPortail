@@ -14,11 +14,12 @@ Tu travailles sur AntennaLive. Lis `AGENTS.md` et applique sa méthode : plan co
 - **Vu** : `POST /inbox/{id}/seen`, sur action de l'animateur seulement, réessayé après une coupure, abandonné sur 404.
 - `seenAt` non nul, ou `windowEnd` passée : l'alerte disparaît. Un redémarrage ne réaffiche pas un message déjà vu.
 - Le message n'agit jamais sur le conducteur : seul le plan le fait, avec les règles existantes (ADR-85, ADR-87), sans couper une lecture.
-- `type` inconnu : ignoré.
+- `type` inconnu : ignoré. `change` inconnu : alerte générique « modifié ».
 
 **2. Révision appliquée**
 - `PUT /state` n'annonce une `planRevision` qu'une fois ce plan réellement appliqué (conducteur et médiathèque à jour). Vérifie le code actuel : s'il annonce la révision dès la lecture, corrige.
-- `missingMedia` reste le nombre de sons du plan sans copie valide, et doit être calculé sur cette même révision.
+- `missingMedia` reste le nombre de sons du plan sans copie valide (ou illisible), et doit être calculé sur cette même révision. En répétition, la révision n'avance pas.
+- `keptItems` : les `planItemId` dont le studio garde l'ancienne version parce qu'ils ont commencé, dès le premier état qui annonce la nouvelle révision.
 
 **3. Marqueurs**
 - Un bouton **Marqueur** et un raccourci clavier configurable : un clic note l'instant, libellé facultatif saisi après, sans rien bloquer. L'instant est celui du clic, pas de la validation du libellé.

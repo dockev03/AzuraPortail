@@ -37,7 +37,10 @@ public sealed class StudioAlerts(PortalDbContext db, TimeProvider timeProvider)
         return true;
     }
 
-    /// <summary>Trop tard : un fichier retiré a tout de même un passage sur cet élément.</summary>
+    /// <summary>
+    /// Trop tard : le studio garde l'ancienne version, ou un fichier retiré a tout de même un passage sur cet
+    /// élément.
+    /// </summary>
     public async Task<IReadOnlyList<StudioAlertState>> JudgeAsync(
         IReadOnlyList<StudioAlert> alerts, CancellationToken cancellationToken)
     {
@@ -46,7 +49,7 @@ public sealed class StudioAlerts(PortalDbContext db, TimeProvider timeProvider)
             .Where(p => items.Contains(p.PlanItemId))
             .Select(p => new { p.PlanItemId, p.AudioVersionId, p.MediaRef })
             .ToListAsync(cancellationToken);
-        return [.. alerts.Select(alert => new StudioAlertState(alert, plays.Any(p =>
+        return [.. alerts.Select(alert => new StudioAlertState(alert, alert.KeptByStudioAt is not null || plays.Any(p =>
             p.PlanItemId == alert.PlayoutItemId
             && (p.AudioVersionId is { } version
                 ? alert.RemovedVersionIds.Contains(version)

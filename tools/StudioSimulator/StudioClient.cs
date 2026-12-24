@@ -193,6 +193,9 @@ public sealed class StudioClient(HttpClient http)
         await CheckAsync(response, cancellationToken);
     }
 
+    /// <summary>Éléments commencés dont le studio garde l'ancienne version.</summary>
+    public IList<Guid> KeptItems { get; } = [];
+
     public async Task PutStateAsync(bool live, CancellationToken cancellationToken)
     {
         var state = new
@@ -202,6 +205,7 @@ public sealed class StudioClient(HttpClient http)
             planRevision = Plan?.Revision ?? 0,
             missingMedia = Plan?.Items.SelectMany(i => i.Media).DistinctBy(m => m.Id).Count(m => !IsPlayable(m)) ?? 0,
             pendingPlays = PendingPlays,
+            keptItems = KeptItems,
         };
         using var response = await SendAsync(
             HttpMethod.Put, "state", cancellationToken, r => r.Content = JsonContent.Create(state));
