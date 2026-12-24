@@ -1,4 +1,5 @@
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
@@ -69,10 +70,20 @@ public static class DependencyInjection
         services.AddAzuraCast();
         services.AddPlayout();
         services.AddAudio();
+        services.AddAds();
         services.AddScoped<ShowSheets>();
         services.AddSegments();
         services.AddSingleton<OnAirCache>();
         return services;
+    }
+
+    private static void AddAds(this IServiceCollection services)
+    {
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.AdCampaignSubmitted));
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.AdSpotSubmitted));
+        services.AddScoped<AdNotifications>();
+        services.AddScoped<AdRuleBook>();
+        services.AddScoped<AdCapacity>();
     }
 
     private static void AddSegments(this IServiceCollection services)

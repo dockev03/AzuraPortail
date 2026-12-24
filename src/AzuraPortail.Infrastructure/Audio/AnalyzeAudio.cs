@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using AzuraPortail.Core.Audio;
+using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,8 @@ public sealed class AudioSlots : IDisposable
 /// « en cours » jusqu'à <see cref="CorrectAudio"/>.
 /// </summary>
 public sealed class AnalyzeAudio(
-    PortalDbContext db, AudioStorage storage, AudioProbe probe, AudioSlots slots, JobQueue queue)
+    PortalDbContext db, AudioStorage storage, AudioProbe probe, AudioSlots slots, JobQueue queue,
+    AdNotifications ads)
     : IJobHandler
 {
     public const string Type = "audio.analyze";
@@ -76,6 +78,7 @@ public sealed class AnalyzeAudio(
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
             await db.SaveChangesAsync(cancellationToken);
+            await ads.SoundReadyAsync(asset, cancellationToken);
             if (correction is not null)
             {
                 await queue.EnqueueAsync(

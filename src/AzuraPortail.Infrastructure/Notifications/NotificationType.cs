@@ -35,6 +35,10 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string SlotEmpty = "slot.empty";
 
+    public const string AdCampaignSubmitted = "ad.campaign_submitted";
+
+    public const string AdSpotSubmitted = "ad.spot_submitted";
+
     public static NotificationType FromTexts(string code, bool alwaysImmediate = false) => new(
         code,
         ServerTexts.Get($"notification.{code}.title"),

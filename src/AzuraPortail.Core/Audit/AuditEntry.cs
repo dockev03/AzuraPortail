@@ -93,6 +93,11 @@ public static class AuditActions
     public const string SpotApproved = "spot.approved";
     public const string SpotRejected = "spot.rejected";
     public const string SpotRemoved = "spot.removed";
+    public const string AdBreakCreated = "ad_break.created";
+    public const string AdBreakUpdated = "ad_break.updated";
+    public const string AdBreakDeleted = "ad_break.deleted";
+    public const string AdRuleUpdated = "ad_rule.updated";
+    public const string AdRuleConfirmed = "ad_rule.confirmed";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -107,6 +112,6 @@ public static class AuditActions
         SchedulePublished, ScheduleRestored, ScheduleDraftDiscarded,
         AdvertiserCreated, AdvertiserUpdated, AdvertiserDeleted, CampaignCreated, CampaignUpdated, CampaignApproved,
         CampaignPaused, CampaignResumed, CampaignCancelled, CampaignDeleted, SpotAdded, SpotUpdated, SpotApproved,
-        SpotRejected, SpotRemoved,
+        SpotRejected, SpotRemoved, AdBreakCreated, AdBreakUpdated, AdBreakDeleted, AdRuleUpdated, AdRuleConfirmed,
     ];
 }

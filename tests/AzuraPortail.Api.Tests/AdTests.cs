@@ -200,7 +200,7 @@ public sealed class AdTests
             (await admin.PostAsync($"/api/campaigns/{adminId}/approve", new { revision = 1 })).StatusCode);
     }
 
-    private static async Task<(PortalClient Sales, PortalClient Manager)> TeamAsync(PortalHost host)
+    internal static async Task<(PortalClient Sales, PortalClient Manager)> TeamAsync(PortalHost host)
     {
         await host.AddUserAsync("commercial@example.test", otp: false, new Grant(Role.Sales, null));
         await host.AddUserAsync("antenne@example.test", otp: true, new Grant(Role.StationManager, null));
@@ -226,19 +226,19 @@ public sealed class AdTests
             windows = new[] { new { days = new[] { "monday", "friday" }, start = "07:00", end = "09:00" } },
         };
 
-    private static async Task<Guid> IdAsync(HttpResponseMessage response)
+    internal static async Task<Guid> IdAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("id").GetGuid();
     }
 
-    private static async Task<string?> StatusAsync(PortalClient client, Guid id) =>
+    internal static async Task<string?> StatusAsync(PortalClient client, Guid id) =>
         (await client.JsonAsync($"/api/campaigns/{id}")).GetProperty("summary").GetProperty("status").GetString();
 
-    private static async Task<JsonElement> SpotAsync(PortalClient client, Guid campaign) =>
+    internal static async Task<JsonElement> SpotAsync(PortalClient client, Guid campaign) =>
         Assert.Single((await client.JsonAsync($"/api/campaigns/{campaign}")).GetProperty("spots").EnumerateArray());
 
-    private static async Task DepositSpotAsync(PortalClient client, Guid campaign, byte[] file)
+    internal static async Task DepositSpotAsync(PortalClient client, Guid campaign, byte[] file)
     {
         var started = await client.PostAsync("/api/uploads",
             new { campaignId = campaign, fileName = "spot.wav", size = file.Length, fingerprint = Hash(file) });
@@ -250,9 +250,9 @@ public sealed class AdTests
             (await client.PostAsync($"/api/uploads/{upload}/complete")).StatusCode);
     }
 
-    private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+    internal static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
 
-    private static async Task<byte[]> ToneAsync()
+    internal static async Task<byte[]> ToneAsync()
     {
         var path = Path.Combine(Path.GetTempPath(), $"spot-{Guid.NewGuid():N}.wav");
         using var process = Process.Start("ffmpeg",

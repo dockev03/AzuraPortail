@@ -170,6 +170,9 @@ public sealed class AudioUpload : StationEntity
     /// <summary>Campagne d'un spot. Nul pour un son d'émission.</summary>
     public Guid? CampaignId { get; init; }
 
+    /// <summary>Jingle de station : ni émission ni campagne.</summary>
+    public bool IsJingle { get; init; }
+
     public required string FileName { get; set; }
 
     public required long SizeBytes { get; init; }

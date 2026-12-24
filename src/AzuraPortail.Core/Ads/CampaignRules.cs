@@ -11,6 +11,10 @@ public static class AdErrors
     public const string CampaignEnded = "campaign_ended";
     public const string SelfApproval = "ad_self_approval";
     public const string SoundNotReady = "spot_sound_not_ready";
+    public const string MentionRequired = "spot_mention_required";
+    public const string AdBreakOverlap = "ad_break_overlap";
+    public const string AdBreakJingle = "ad_break_jingle";
+    public const string JingleInUse = "jingle_in_use";
 }
 
 public static class CampaignRules
