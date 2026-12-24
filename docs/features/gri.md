@@ -7,6 +7,8 @@
 - **GRI-02** (N° 18, Cx 2) **Trous et chevauchements** : signalés pendant l'édition. Un chevauchement bloque la publication, un trou demande une confirmation (« la musique H24 prend le relais »). Bloquent aussi : une exception dont le créneau a disparu, une émission inactive.
 - **GRI-03** (N° 19, Cx 3) **Vue « à l'antenne »** : titre en cours, 10 à venir, émission, H24 ou direct, auditeurs, supervision.
   - ✅ Donnée de plus de 60 s affichée comme ancienne, jamais comme actuelle.
+  - « 10 à venir » : 10 lignes au plus, titres de la file puis éléments du plan marqués « prévu ». Aucune musique n'est supposée (ADR-35).
+  - L'émission vient de la grille publiée et est affichée « prévue » : la grille ne prouve rien.
 - **GRI-04** (N° 20, Cx 4) **Conducteur partagé** : préparation à plusieurs, lignes son, micro, titre, écran pub, note ; heures calculées, avance / retard, impression. Édition verrouillée ligne par ligne.
   - ✅ Les écrans pub sont insérés d'office, non supprimables par l'animateur, déplaçables dans leur tolérance.
   - Partage des rôles (ADR-13) : préparation ici, scripts et prompteur dans OnAir-Desk, exécution dans AntennaLive.

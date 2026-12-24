@@ -44,8 +44,17 @@ Constats sur la 0.24.3 (définition OpenAPI et sources publiques), pris en compt
 
 Confirmé sur une vraie instance : une heure stricte n'interrompt pas un autre élément strict. Simplifications connues : aucun passage n'est relevé pendant un direct ; la file de l'AutoDJ n'est pas construite à l'avance.
 
+## À l'antenne (GRI-03)
+| Donnée | Source |
+|---|---|
+| Titre en cours, auditeurs, direct | `GET /api/nowplaying/{station}` |
+| Titres à venir | `GET /queue` du plugin |
+| Version du plugin | `GET /health` du plugin |
+
+L'API du portail relit ces routes à la demande, au plus toutes les 10 s, avec un délai de 3 s. Rien n'est écrit en base. Une réponse de plus de 60 s est montrée comme ancienne.
+
 ## AzuraCast : instance de développement
-Image `ghcr.io/azuracast/azuracast:0.24.3`, publiée sur `127.0.0.1:8080`. Après le premier démarrage : créer l'administrateur par `/setup/register`, une clé API et une station par l'API d'administration. Plugin copié dans `/var/azuracast/www/plugins/azuraportail`, puis `azuracast:setup:migrate`, vider `www_tmp/app_routes.cache.php`, redémarrer `php-fpm`. Contrôle : `plugin/azuraportail/tests/smoke.sh`. Pour les essais, des sons de 20 s générés avec `ffmpeg` et copiés dans le dossier `media` de la station, puis `azuracast:media:sync` et rattachement aux playlists par `PUT /file/{id}`. Direct : activer `enable_streamers`, créer un DJ, port d'entrée 8005 et point de montage `/` ; `ffmpeg` ne sait pas envoyer sur `/` : ouvrir une connexion TCP vers le port 8005, envoyer `SOURCE / HTTP/1.0` avec `Authorization: Basic` et `Content-Type: audio/mpeg`, puis y recopier la sortie MP3 de `ffmpeg -re`.
+Image `ghcr.io/azuracast/azuracast:0.24.3`, publiée sur `127.0.0.1:8080`, lancée avec `MARIADB_RANDOM_ROOT_PASSWORD=yes` (sans quoi la base ne démarre pas). Après le premier démarrage : créer l'administrateur par `/setup/register`, une clé API et une station par l'API d'administration. Plugin copié dans `/var/azuracast/www/plugins/azuraportail`, puis `azuracast:setup:migrate`, vider `www_tmp/app_routes.cache.php`, redémarrer `php-fpm`. Contrôle : `plugin/azuraportail/tests/smoke.sh`. Pour les essais, des sons de 20 s générés avec `ffmpeg` et copiés dans le dossier `media` de la station, puis `azuracast:media:sync` et rattachement aux playlists par `PUT /file/{id}`. Direct : activer `enable_streamers`, créer un DJ, port d'entrée 8005 et point de montage `/` ; `ffmpeg` ne sait pas envoyer sur `/` : ouvrir une connexion TCP vers le port 8005, envoyer `SOURCE / HTTP/1.0` avec `Authorization: Basic` et `Content-Type: audio/mpeg`, puis y recopier la sortie MP3 de `ffmpeg -re`.
 
 ## Volume : qui corrige quoi
 Lu dans les sources d'AzuraCast 0.24.3, de Liquidsoap 2.4.7 et d'AntennaLive, puis mesuré sur le flux d'une instance 0.24.3 le 23/12/2026 (tableau plus bas).

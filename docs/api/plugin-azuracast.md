@@ -9,12 +9,24 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `PUT /plan/items/{id}` | Ajoute ou remplace un élément (urgence) |
 | `DELETE /plan/items/{id}` | Annule un élément non commencé |
 | `GET /plays?after={cursor}&limit=500` | Passages réels, y compris non visibles |
+| `GET /queue` | File de l'AutoDJ, en lecture seule (plugin 0.4.0) |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "0.3.1", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items"] }`.
+- `GET /health` : `{ "pluginVersion": "0.4.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue"] }`.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.
+
+## `GET /queue`
+Les titres pas encore à l'antenne, dans l'ordre de passage, 10 au plus. Le titre en cours n'y est pas. La route ne modifie rien : elle évite de donner au compte du portail le droit `Broadcasting` d'AzuraCast, qui permet aussi de vider la file (ADR-35).
+
+```json
+{ "items": [ { "title": "Titre", "artist": "Artiste", "expectedAt": "2027-01-11T06:20:00Z", "durationSeconds": 215, "planItemId": null } ] }
+```
+
+- `expectedAt` est l'estimation d'AzuraCast, jamais une preuve. `planItemId` désigne l'élément du plan dont vient le son, sinon `null`.
+- Vérifié sur la 0.24.3 le 24/12/2026 : avec la longueur de file d'origine (3), 4 titres sont annoncés, dont ceux déjà remis à Liquidsoap. Un élément inséré porte bien son identifiant.
+- **Ne pas allonger la file** (`autodj_queue_length`) pour en voir davantage : les éléments du plan seraient choisis d'autant plus tôt.
 
 ## `PUT /plan/items/{id}` et `DELETE`
 Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse. Ces deux routes ne changent pas la révision du plan. Annuler un élément inconnu : 404 `not_found`.
