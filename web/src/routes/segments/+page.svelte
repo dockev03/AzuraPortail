@@ -2,6 +2,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
+  import { untrack } from 'svelte';
   import { approveSegment, rejectSegment, withdrawSegment, type Segment } from '#lib/api.ts';
   import Empty from '#lib/components/Empty.svelte';
   import Messages from '#lib/components/Messages.svelte';
@@ -10,7 +11,7 @@
   import SegmentForm from '#lib/components/SegmentForm.svelte';
   import SlotManager from '#lib/components/SlotManager.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { toApprove } from '#lib/segments.ts';
+  import { presetFrom, toApprove } from '#lib/segments.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
   import { pageTitle } from '#lib/title.ts';
 
@@ -24,7 +25,19 @@
   /** `null` : nouveau passage. */
   let editing = $state<Segment | null>();
 
-  const close = () => (editing = undefined);
+  // Venu du tableau de bord : le rendez-vous à remplir ou la chronique à traiter.
+  const wanted = $derived(page.url.searchParams.get('segment'));
+  let preset = $state(untrack(() => presetFrom(page.url.searchParams, data.slots)));
+  if (untrack(() => preset)) editing = null;
+
+  $effect(() => {
+    if (wanted) document.getElementById(`segment-${wanted}`)?.scrollIntoView({ block: 'center' });
+  });
+
+  const close = () => {
+    editing = undefined;
+    preset = undefined;
+  };
 
   const saved = async () => {
     close();
@@ -55,7 +68,13 @@
     subtitle={t('segments.summary').replace('{count}', () => String(data.segments.length))}
   >
     {#if targets.length > 0}
-      <button type="button" onclick={() => (editing = null)}>
+      <button
+        type="button"
+        onclick={() => {
+          preset = undefined;
+          editing = null;
+        }}
+      >
         <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
         {t('segments.place')}
       </button>
@@ -70,6 +89,7 @@
         shows={editing ? data.shows : targets}
         sounds={data.sounds}
         slots={data.slots}
+        {preset}
         segment={editing ?? undefined}
         {actions}
         onsaved={() => void saved()}
@@ -116,6 +136,12 @@
   {/if}
 
   {#if data.canManageSlots}
-    <SlotManager shows={active} slots={data.slots} {actions} onchanged={() => invalidateAll()} />
+    <SlotManager
+      shows={active}
+      slots={data.slots}
+      sounds={data.sounds}
+      {actions}
+      onchanged={() => invalidateAll()}
+    />
   {/if}
 </main>

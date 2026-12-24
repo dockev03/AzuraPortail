@@ -6,6 +6,7 @@ export type SegmentState =
   | 'scheduled'
   | 'rejected'
   | 'withdrawn'
+  | 'expired'
   | 'aired'
   | 'partial'
   | 'missed';
@@ -48,4 +49,21 @@ export function withSlot(placement: Placement, slot: Slot, date: string): Placem
     mode: slot.mode,
     toleranceMinutes: slot.toleranceMinutes
   };
+}
+
+/** L'adresse qui ouvre l'action d'une ligne du tableau de bord. */
+export function actionQuery(line: {
+  segmentId: string | null;
+  slotId: string | null;
+  date: string;
+}): `?${string}` {
+  if (line.segmentId) return `?segment=${line.segmentId}`;
+  return `?slot=${line.slotId}&date=${line.date}`;
+}
+
+/** Rendez-vous demandé par l'adresse, s'il existe encore à cette date. */
+export function presetFrom(query: Pick<URLSearchParams, 'get'>, slots: Slot[]) {
+  const date = query.get('date') ?? '';
+  const slot = slots.find((s) => s.id === query.get('slot') && s.next.includes(date));
+  return slot ? { slot, date } : undefined;
 }

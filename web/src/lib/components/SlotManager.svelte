@@ -1,17 +1,27 @@
 <script lang="ts">
-  import { createSlot, removeSlot, type Show, type Slot, type Weekday } from '#lib/api.ts';
+  import {
+    createSlot,
+    removeSlot,
+    setFallback,
+    type Show,
+    type Slot,
+    type Sound,
+    type Weekday
+  } from '#lib/api.ts';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
   import { t } from '#lib/i18n/index.ts';
+  import { localTime } from '#lib/segments.ts';
   import type { Actions } from '#lib/sensitive.svelte.ts';
 
   interface Props {
     shows: Show[];
     slots: Slot[];
+    sounds: Sound[];
     actions: Actions;
     onchanged: () => Promise<void>;
   }
 
-  let { shows, slots, actions, onchanged }: Props = $props();
+  let { shows, slots, sounds, actions, onchanged }: Props = $props();
 
   const week: Weekday[] = [
     'monday',
@@ -44,6 +54,15 @@
       await onchanged();
     }, t('slots.saved'));
 
+  const choosable = (slot: Slot) =>
+    sounds.filter((s) => s.showId === slot.showId && s.status === 'ready' && !s.isExpired);
+
+  const fallback = (id: string, soundId: string) =>
+    actions.run(async () => {
+      await setFallback(id, soundId || null);
+      await onchanged();
+    }, t('slots.saved'));
+
   const remove = (id: string) =>
     actions.run(async () => {
       await removeSlot(id);
@@ -62,6 +81,26 @@
         {#if slot.mode === 'strict'}
           <span class="badge">{t('segments.strict')}</span>
         {/if}
+        <label class="fallback">
+          {t('slots.fallback')}
+          <select
+            value={slot.fallbackSoundId ?? ''}
+            disabled={actions.busy}
+            onchange={(event) => fallback(slot.id, event.currentTarget.value)}
+          >
+            <option value="">{t('slots.no_fallback')}</option>
+            {#if slot.fallbackSoundId && !choosable(slot).some((s) => s.id === slot.fallbackSoundId)}
+              <option value={slot.fallbackSoundId}>{slot.fallback}</option>
+            {/if}
+            {#each choosable(slot) as sound (sound.id)}
+              <option value={sound.id}>
+                {sound.title}{sound.expires
+                  ? ` (${t('sounds.expires').replace('{date}', () => localTime(sound.expires!.date, sound.expires!.time))})`
+                  : ''}
+              </option>
+            {/each}
+          </select>
+        </label>
         <ConfirmButton
           label={t('slots.remove')}
           warning={t('slots.remove_confirm')}

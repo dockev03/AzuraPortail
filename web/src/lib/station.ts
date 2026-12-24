@@ -46,6 +46,7 @@ export interface StationSettings {
   icon: string | null;
   customIcon: boolean;
   loudness: Loudness;
+  emptySlotAlertMinutes: number;
 }
 
 export type ImageKind = 'logo-light' | 'logo-dark' | 'icon';
@@ -70,6 +71,9 @@ export const saveIdentity = (identity: Identity) =>
 
 export const saveLoudness = (loudness: Loudness) =>
   request<void>('PUT', '/api/settings/loudness', loudness);
+
+export const saveSegmentSettings = (emptySlotAlertMinutes: number) =>
+  request<void>('PUT', '/api/settings/segments', { emptySlotAlertMinutes });
 
 export const previewTheme = (theme: Theme) =>
   request<ThemeView>('POST', '/api/settings/theme/preview', theme);

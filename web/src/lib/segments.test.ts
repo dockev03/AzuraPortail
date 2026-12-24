@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Placement, Segment, Slot } from '#lib/api.ts';
-import { localTime, segmentState, toApprove, withSlot } from './segments.ts';
+import {
+  actionQuery,
+  localTime,
+  presetFrom,
+  segmentState,
+  toApprove,
+  withSlot
+} from './segments.ts';
 
 const segment = (change: Partial<Segment>) =>
   ({ status: 'submitted', outcome: null, canApprove: true, ...change }) as Segment;
@@ -35,5 +42,23 @@ describe('chroniques', () => {
       mode: 'strict',
       toleranceMinutes: 5
     });
+  });
+});
+
+describe('tableau de bord', () => {
+  const slots = [{ id: 'r1', next: ['2026-06-12'] }] as Slot[];
+
+  it('ouvre la chronique ou le rendez-vous à remplir', () => {
+    expect(actionQuery({ segmentId: 's1', slotId: 'r1', date: '2026-06-12' })).toBe('?segment=s1');
+    expect(actionQuery({ segmentId: null, slotId: 'r1', date: '2026-06-12' })).toBe(
+      '?slot=r1&date=2026-06-12'
+    );
+  });
+
+  it("n'ouvre pas un rendez-vous inconnu à cette date", () => {
+    expect(presetFrom(new URLSearchParams('slot=r1&date=2026-06-12'), slots)?.date).toBe(
+      '2026-06-12'
+    );
+    expect(presetFrom(new URLSearchParams('slot=r1&date=2026-06-13'), slots)).toBeUndefined();
   });
 });

@@ -2,8 +2,16 @@
   import Upload from '@lucide/svelte/icons/upload';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
-  import { ApiError, chooseVersion, deleteSound, type Sound } from '#lib/api.ts';
+  import {
+    ApiError,
+    chooseVersion,
+    deleteSound,
+    setExpiry,
+    type LocalTime,
+    type Sound
+  } from '#lib/api.ts';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
+  import ExpiryEditor from '#lib/components/ExpiryEditor.svelte';
   import Empty from '#lib/components/Empty.svelte';
   import Messages from '#lib/components/Messages.svelte';
   import Notice from '#lib/components/Notice.svelte';
@@ -80,6 +88,12 @@
       await chooseVersion(sound.id, versionId);
       await invalidateAll();
     });
+
+  const expire = (sound: Sound, expiry: LocalTime | null) =>
+    actions.run(async () => {
+      await setExpiry(sound.id, expiry);
+      await invalidateAll();
+    }, t('sounds.expiry_saved'));
 
   // La vérification se fait en arrière-plan : on relit tant qu'un son l'attend.
   $effect(() => {
@@ -192,6 +206,9 @@
           {#if sound.status === 'processing'}
             <span class="badge wait" role="status">{t('sounds.processing')}</span>
           {/if}
+          {#if sound.isExpired}
+            <span class="badge wait">{t('sounds.expired')}</span>
+          {/if}
           {#if sound.canEdit}
             <span class="end">
               <ConfirmButton
@@ -202,6 +219,11 @@
               />
             </span>
           {/if}
+          <ExpiryEditor
+            {sound}
+            disabled={actions.busy}
+            onsave={(expiry) => expire(sound, expiry)}
+          />
           {#if sound.status === 'ready'}
             <SoundVersions
               {sound}

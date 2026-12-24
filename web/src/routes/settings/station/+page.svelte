@@ -14,6 +14,7 @@
     resetTheme,
     saveIdentity,
     saveLoudness,
+    saveSegmentSettings,
     saveTheme,
     uploadImage,
     type ImageKind,
@@ -27,6 +28,7 @@
   // Saisies en cours, indépendantes des données tant qu'elles ne sont pas enregistrées.
   let identity = $state(untrack(() => ({ ...data.station.identity })));
   let loudness = $state(untrack(() => ({ ...data.station.loudness })));
+  let alertMinutes = $state(untrack(() => data.station.emptySlotAlertMinutes));
   let theme = $state<Theme>(untrack(() => ({ ...data.station.theme.settings })));
   let preview = $state.raw(untrack(() => data.station.theme));
   let error = $state('');
@@ -177,6 +179,24 @@
       <label>
         {t('station.loudness.peak')}
         <input type="number" required min="-6" max="0" step="0.1" bind:value={loudness.peakDb} />
+      </label>
+      <p><button disabled={busy}>{t('station.save')}</button></p>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>{t('station.slots')}</h2>
+    <p class="muted">{t('station.slots.hint')}</p>
+    <form
+      class="grid"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void run(() => saveSegmentSettings(alertMinutes));
+      }}
+    >
+      <label>
+        {t('station.slots.alert')}
+        <input type="number" required min="5" max="1440" bind:value={alertMinutes} />
       </label>
       <p><button disabled={busy}>{t('station.save')}</button></p>
     </form>

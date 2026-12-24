@@ -216,6 +216,8 @@ export interface Show {
   description: string | null;
   reviewMode: ReviewMode;
   canPlaceStrict: boolean;
+  /** Validité donnée aux sons déposés, en heures. */
+  validityHours: number | null;
 }
 
 export type ReviewMode = 'direct' | 'review';
@@ -224,7 +226,7 @@ export const shows = () => request<Show[]>('GET', '/api/shows');
 
 export type ShowSheet = Pick<
   Show,
-  'name' | 'kind' | 'isActive' | 'expectedSeconds' | 'description' | 'reviewMode'
+  'name' | 'kind' | 'isActive' | 'expectedSeconds' | 'description' | 'reviewMode' | 'validityHours'
 >;
 
 /** Exception de validation d'une personne. */
@@ -283,12 +285,19 @@ export interface Sound {
   versions: SoundVersion[];
   warnings: SoundWarning[];
   canEdit: boolean;
+  /** Fin de validité, heure de la station. */
+  expires: LocalTime | null;
+  isExpired: boolean;
 }
 
 export const sounds = () => request<Sound[]>('GET', '/api/sounds');
 
 export const chooseVersion = (id: string, versionId: string) =>
   request<void>('PUT', `/api/sounds/${id}/version`, { versionId });
+
+/** Sans valeur : le son ne périme pas. */
+export const setExpiry = (id: string, expiry: LocalTime | null) =>
+  request<void>('PUT', `/api/sounds/${id}/expiry`, expiry ?? {});
 
 export const deleteSound = (id: string) => request<void>('DELETE', `/api/sounds/${id}`);
 
@@ -350,7 +359,7 @@ export interface Segment {
   mode: PlayMode;
   toleranceMinutes: number;
   slotId: string | null;
-  status: 'submitted' | 'approved' | 'scheduled' | 'rejected' | 'withdrawn';
+  status: 'submitted' | 'approved' | 'scheduled' | 'rejected' | 'withdrawn' | 'expired';
   outcome: 'aired' | 'partial' | 'missed' | 'not_sent' | null;
   rejectionReason: string | null;
   canApprove: boolean;
@@ -393,6 +402,9 @@ export interface Slot {
   mode: PlayMode;
   /** Prochaines dates. */
   next: string[];
+  /** Son de secours, s'il y en a un. */
+  fallbackSoundId: string | null;
+  fallback: string | null;
 }
 
 export type Weekday =
@@ -411,6 +423,36 @@ export const savePlacement = (placement: Placement, segmentId?: string) =>
   segmentId
     ? request<void>('PUT', `/api/segments/${segmentId}`, placement)
     : request<void>('POST', '/api/segments', placement);
+
+export const setFallback = (slotId: string, soundId: string | null) =>
+  request<void>('PUT', `/api/slots/${slotId}/fallback`, { soundId });
+
+/** Une ligne du tableau de bord : la chronique, ou le rendez-vous à remplir. */
+export interface DashboardLine extends LocalTime {
+  showId: string;
+  show: string;
+  title: string | null;
+  slotId: string | null;
+  segmentId: string | null;
+  status: Segment['status'] | null;
+}
+
+/** Bloc nul : la personne n'y a pas droit. */
+export interface Dashboard {
+  toProvide: DashboardLine[] | null;
+  toApprove: DashboardLine[] | null;
+  emptySlots: DashboardLine[] | null;
+}
+
+export interface OnAir {
+  title: string | null;
+  artist: string | null;
+  isLive: boolean;
+}
+
+export const dashboard = () => request<Dashboard>('GET', '/api/dashboard');
+
+export const onAir = () => request<OnAir>('GET', '/api/dashboard/on-air');
 
 export const approveSegment = (id: string, versionId: string) =>
   request<void>('POST', `/api/segments/${id}/approve`, { versionId });

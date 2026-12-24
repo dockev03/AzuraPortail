@@ -38,6 +38,7 @@
     kind: ShowKind;
     isActive: boolean;
     expectedSeconds: number | null;
+    validityHours: number | null;
     description: string;
     reviewMode: ReviewMode;
     /** Nul tant que la fiche n'est pas lue. */
@@ -62,6 +63,7 @@
       kind: show?.kind ?? filter ?? 'segment',
       isActive: show?.isActive ?? true,
       expectedSeconds: show?.expectedSeconds ?? null,
+      validityHours: show?.validityHours ?? null,
       description: show?.description ?? '',
       reviewMode: show?.reviewMode ?? 'review',
       policies: [],
@@ -115,6 +117,7 @@
         kind: current.kind,
         isActive: current.isActive,
         expectedSeconds: current.expectedSeconds ?? null,
+        validityHours: current.validityHours ?? null,
         description: current.description.trim() || null,
         reviewMode: current.reviewMode
       };
@@ -202,6 +205,12 @@
         {t('shows.expected')}
         <input type="number" min="1" max="10800" bind:value={form.expectedSeconds} />
         <small class="muted">{t('shows.expected_hint')}</small>
+      </label>
+
+      <label>
+        {t('shows.validity')}
+        <input type="number" min="1" max="8760" bind:value={form.validityHours} />
+        <small class="muted">{t('shows.validity_hint')}</small>
       </label>
 
       <label>

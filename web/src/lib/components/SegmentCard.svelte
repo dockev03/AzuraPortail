@@ -22,7 +22,7 @@
   const shown = $derived(segmentState(segment));
 </script>
 
-<li class="card row">
+<li class="card row" id="segment-{segment.id}">
   <strong>{localTime(segment.date, segment.time)}</strong>
   <span>{segment.title}</span>
   <span class={['badge', stateClass(shown)]}>{t(`segments.state_${shown}`)}</span>
