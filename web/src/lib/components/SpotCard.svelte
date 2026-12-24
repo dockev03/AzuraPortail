@@ -13,7 +13,9 @@
     disabled: boolean;
     onsave: (change: Pick<Spot, 'weight' | 'validFrom' | 'validUntil'>) => void;
     onchoose: (versionId: string) => void;
-    onapprove: (versionId: string) => void;
+    /** Mention exigée par le secteur : à cocher avant de valider. */
+    mention: string | null;
+    onapprove: (versionId: string, mentionConfirmed: boolean) => void;
     onreject: (reason: string) => void;
     onremove: () => void;
   }
@@ -25,6 +27,7 @@
     disabled,
     onsave,
     onchoose,
+    mention,
     onapprove,
     onreject,
     onremove
@@ -34,6 +37,7 @@
   let from = $state(untrack(() => spot.validFrom ?? ''));
   let until = $state(untrack(() => spot.validUntil ?? ''));
   let reason = $state('');
+  let heard = $state(false);
 </script>
 
 <li class="card row">
@@ -100,7 +104,17 @@
       }}
     >
       {#if spot.status !== 'approved'}
-        <button type="button" {disabled} onclick={() => onapprove(spot.versionId!)}>
+        {#if mention}
+          <label class="check">
+            <input type="checkbox" bind:checked={heard} />
+            {t('spots.mention_present').replace('{mention}', () => mention)}
+          </label>
+        {/if}
+        <button
+          type="button"
+          disabled={disabled || (mention !== null && !heard)}
+          onclick={() => onapprove(spot.versionId!, heard)}
+        >
           {t('spots.approve')}
         </button>
       {/if}

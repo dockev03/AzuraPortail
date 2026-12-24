@@ -812,6 +812,10 @@ export interface Campaign {
   spots: Spot[];
   canEdit: boolean;
   canApprove: boolean;
+  /** Mention que les spots du secteur doivent comporter. */
+  mention: string | null;
+  /** Écrans encore utilisables. Nul : campagne terminée ou annulée. */
+  capacity: number | null;
 }
 
 export const advertisers = () => request<Advertiser[]>('GET', '/api/advertisers');
@@ -850,11 +854,95 @@ export const updateSpot = (
 export const chooseSpotVersion = (campaignId: string, id: string, versionId: string) =>
   request<void>('PUT', `/api/campaigns/${campaignId}/spots/${id}/version`, { versionId });
 
-export const approveSpot = (campaignId: string, id: string, versionId: string) =>
-  request<void>('POST', `/api/campaigns/${campaignId}/spots/${id}/approve`, { versionId });
+export const approveSpot = (
+  campaignId: string,
+  id: string,
+  versionId: string,
+  mentionConfirmed = false
+) =>
+  request<void>('POST', `/api/campaigns/${campaignId}/spots/${id}/approve`, {
+    versionId,
+    mentionConfirmed
+  });
 
 export const rejectSpot = (campaignId: string, id: string, reason: string) =>
   request<void>('POST', `/api/campaigns/${campaignId}/spots/${id}/reject`, { reason });
 
 export const deleteSpot = (campaignId: string, id: string) =>
   request<void>('DELETE', `/api/campaigns/${campaignId}/spots/${id}`);
+
+export const campaignCapacity = (sheet: CampaignSheet, campaignId?: string) =>
+  request<{ available: number }>(
+    'POST',
+    `/api/campaigns/capacity${campaignId ? `?campaignId=${campaignId}` : ''}`,
+    sheet
+  );
+
+export interface AdBreakSheet {
+  name: string;
+  days: Weekday[];
+  time: string;
+  mode: 'soft' | 'strict';
+  toleranceMinutes: number;
+  maxSeconds: number;
+  openingJingleId: string;
+  closingJingleId: string;
+  isActive: boolean;
+}
+
+export interface AdBreak extends AdBreakSheet {
+  id: string;
+}
+
+export interface Jingle {
+  id: string;
+  title: string;
+  status: Sound['status'];
+  rejection: Sound['rejection'];
+  durationMs: number | null;
+  versionId: string | null;
+  versions: SoundVersion[];
+  warnings: SoundWarning[];
+  inUse: boolean;
+}
+
+export interface ForbiddenWindow {
+  days: Weekday[];
+  start: string;
+  end: string;
+}
+
+export interface SectorRule {
+  sector: AdSector;
+  windows: ForbiddenWindow[];
+  mention: string | null;
+  needsConfirmation: boolean;
+  confirmedAt: string | null;
+  confirmedBy: string | null;
+}
+
+export const adBreaks = () => request<AdBreak[]>('GET', '/api/ad-breaks');
+
+export const saveAdBreak = (id: string | null, sheet: AdBreakSheet) =>
+  id
+    ? request<void>('PUT', `/api/ad-breaks/${id}`, sheet)
+    : request<void>('POST', '/api/ad-breaks', sheet);
+
+export const deleteAdBreak = (id: string) => request<void>('DELETE', `/api/ad-breaks/${id}`);
+
+export const jingles = () => request<Jingle[]>('GET', '/api/jingles');
+
+export const chooseJingleVersion = (id: string, versionId: string) =>
+  request<void>('PUT', `/api/jingles/${id}/version`, { versionId });
+
+export const deleteJingle = (id: string) => request<void>('DELETE', `/api/jingles/${id}`);
+
+export const adRules = () => request<SectorRule[]>('GET', '/api/ad-rules');
+
+export const saveAdRule = (
+  sector: AdSector,
+  rule: { windows: ForbiddenWindow[]; mention: string | null }
+) => request<void>('PUT', `/api/ad-rules/${sector}`, rule);
+
+export const confirmAdRule = (sector: AdSector) =>
+  request<void>('POST', `/api/ad-rules/${sector}/confirm`);

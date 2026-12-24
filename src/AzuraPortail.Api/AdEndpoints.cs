@@ -169,6 +169,7 @@ public static partial class AdEndpoints
 
             // Le secteur décide des règles de diffusion : les campagnes repassent en validation.
             var resubmitted = new List<Campaign>();
+            var reset = new List<Spot>();
             if (sectorChanged)
             {
                 var userId = context.Features.GetRequiredFeature<SignedInUser>().UserId;
@@ -189,12 +190,10 @@ public static partial class AdEndpoints
                 if ((await rules.OfAsync(request.Sector, cancellationToken)).Mention is not null)
                 {
                     var ids = campaigns.Select(c => c.Id).ToList();
-                    foreach (var spot in await db.Spots
+                    reset = await db.Spots
                         .Where(s => ids.Contains(s.CampaignId) && s.Status == SpotStatus.Approved)
-                        .ToListAsync(cancellationToken))
-                    {
-                        Resubmit(spot, userId);
-                    }
+                        .ToListAsync(cancellationToken);
+                    reset.ForEach(spot => Resubmit(spot, userId));
                 }
             }
 

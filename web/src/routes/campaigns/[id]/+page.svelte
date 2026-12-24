@@ -154,6 +154,7 @@
         initial={sheetOf(data.campaign)}
         advertisers={data.advertisers}
         disabled={actions.busy}
+        campaignId={id}
         onsave={save}
       />
     {/key}
@@ -166,6 +167,11 @@
         </li>
       {/each}
     </ul>
+    {#if data.campaign.capacity !== null && data.campaign.capacity < summary.plannedAirings}
+      <Notice kind="warning">
+        {t('campaigns.capacity_short').replace('{available}', () => String(data.campaign.capacity))}
+      </Notice>
+    {/if}
   {/if}
 
   <h2>{t('spots.heading')}</h2>
@@ -208,7 +214,9 @@
           disabled={actions.busy}
           onsave={(change) => act(() => updateSpot(id, spot.id, change), t('campaigns.saved'))}
           onchoose={(versionId) => act(() => chooseSpotVersion(id, spot.id, versionId))}
-          onapprove={(versionId) => act(() => approveSpot(id, spot.id, versionId))}
+          mention={data.campaign.mention}
+          onapprove={(versionId, confirmed) =>
+            act(() => approveSpot(id, spot.id, versionId, confirmed))}
           onreject={(reason) => act(() => rejectSpot(id, spot.id, reason))}
           onremove={() => act(() => deleteSpot(id, spot.id))}
         />
