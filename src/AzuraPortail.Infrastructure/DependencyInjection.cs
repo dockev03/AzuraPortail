@@ -84,6 +84,8 @@ public static class DependencyInjection
         services.AddScoped<AdNotifications>();
         services.AddScoped<AdRuleBook>();
         services.AddScoped<AdCapacity>();
+        services.AddJobHandler<PlaceAds>(PlaceAds.Type);
+        services.AddSingleton(PeriodicJob.Daily(PlaceAds.Type, PlaceAds.Time));
     }
 
     private static void AddSegments(this IServiceCollection services)

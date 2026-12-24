@@ -170,7 +170,7 @@ public sealed class AdBreakTests
         Assert.True(await CountAsync(host, "ad.spot_submitted") > before);
     }
 
-    private static object Screen(Guid jingle, string time) => new
+    internal static object Screen(Guid jingle, string time) => new
     {
         name = "Matin",
         days = new[] { "monday", "tuesday", "wednesday", "thursday", "friday" },
@@ -182,7 +182,7 @@ public sealed class AdBreakTests
         closingJingleId = jingle,
     };
 
-    private static object Campaign(Guid advertiser, int airings = 60) => new
+    internal static object Campaign(Guid advertiser, int airings = 60) => new
     {
         advertiserId = advertiser,
         name = "Été",
@@ -213,7 +213,7 @@ public sealed class AdBreakTests
         return count;
     }
 
-    private static async Task<Guid> JingleAsync(PortalClient client)
+    internal static async Task<Guid> JingleAsync(PortalClient client)
     {
         var file = await ToneAsync();
         var started = await client.PostAsync("/api/uploads",
