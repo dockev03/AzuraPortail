@@ -6,6 +6,7 @@ export interface NavItem {
     | '/'
     | '/sounds'
     | '/segments'
+    | '/schedule'
     | '/notifications'
     | '/security'
     | '/accounts'
@@ -23,6 +24,7 @@ const inbox: NavItem = { path: '/notifications', label: 'home.notifications' };
 const security: NavItem = { path: '/security', label: 'home.security', short: 'nav.security' };
 const sounds: NavItem = { path: '/sounds', label: 'sounds.heading' };
 const segments: NavItem = { path: '/segments', label: 'segments.heading' };
+const schedule: NavItem = { path: '/schedule', label: 'schedule.heading' };
 const admin: NavItem[] = [
   { path: '/accounts', label: 'accounts.heading' },
   { path: '/shows', label: 'shows.heading' },
@@ -33,6 +35,13 @@ const admin: NavItem[] = [
 
 export const isAdmin = (session: Session) =>
   !session.otpSetupRequired && session.roles.some((grant) => grant.role === 'admin');
+
+/** Seul un droit sur toute la station permet de publier la grille. */
+export const canPublishSchedule = (session: Session) =>
+  !session.otpSetupRequired &&
+  session.roles.some(
+    (grant) => grant.showId === null && ['station_manager', 'admin'].includes(grant.role)
+  );
 
 /** Rôles qui déposent ou écoutent des sons. */
 const hasSounds = (session: Session) =>
@@ -46,6 +55,7 @@ export function navItems(session: Session): NavItem[] {
   return [
     home,
     ...(hasSounds(session) ? [sounds, segments] : []),
+    schedule,
     inbox,
     security,
     ...(isAdmin(session) ? admin : [])

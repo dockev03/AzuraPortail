@@ -2,6 +2,7 @@
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Bell from '@lucide/svelte/icons/bell';
   import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+  import CalendarDays from '@lucide/svelte/icons/calendar-days';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import History from '@lucide/svelte/icons/history';
   import House from '@lucide/svelte/icons/house';
@@ -40,6 +41,7 @@
     '/': House,
     '/sounds': AudioLines,
     '/segments': CalendarClock,
+    '/schedule': CalendarDays,
     '/notifications': Bell,
     '/security': ShieldCheck,
     '/accounts': Users,

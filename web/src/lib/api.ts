@@ -471,3 +471,120 @@ export const createSlot = (
 ) => request<void>('POST', `/api/shows/${showId}/slots`, slot);
 
 export const removeSlot = (id: string) => request<void>('DELETE', `/api/slots/${id}`);
+
+/** Type de ce qui passe. Donne sa couleur au créneau (UI.md). */
+export type ScheduleKind = 'live' | 'recorded' | 'music';
+
+export interface ScheduleBlock {
+  time: string;
+  durationMinutes: number;
+  kind: ScheduleKind;
+  /** Facultative pour la musique. */
+  showId: string | null;
+}
+
+export interface ScheduleSlot extends ScheduleBlock {
+  /** Identité du créneau, gardée d'une version à l'autre. */
+  key: string;
+  day: Weekday;
+}
+
+/** Une annulation ne porte ni heure, ni durée, ni émission. */
+export interface ScheduleException {
+  key: string;
+  date: string;
+  action: 'add' | 'replace' | 'cancel';
+  /** Créneau remplacé ou annulé. */
+  slotKey: string | null;
+  time: string | null;
+  durationMinutes: number | null;
+  kind: ScheduleKind | null;
+  showId: string | null;
+}
+
+export interface ScheduleContent {
+  slots: ScheduleSlot[];
+  exceptions: ScheduleException[];
+}
+
+export interface PublishedSchedule extends ScheduleContent {
+  number: number | null;
+  publishedAt: string | null;
+  shows: Record<string, string>;
+}
+
+export interface ScheduleIssue {
+  type: 'overlap' | 'gap' | 'orphan' | 'inactive' | 'skipped';
+  day: Weekday;
+  /** Nulle : la semaine type. */
+  date: string | null;
+  time: string;
+  durationMinutes: number;
+  keys: string[];
+}
+
+/** L'état modifié. Une écriture sur un autre état est refusée. */
+export interface ScheduleToken {
+  versionId: string | null;
+  revision: number;
+}
+
+export interface ScheduleDraft extends ScheduleToken, ScheduleContent {
+  isDraft: boolean;
+  issues: ScheduleIssue[];
+  shows: Record<string, string>;
+}
+
+export interface Change<T> {
+  before: T | null;
+  after: T | null;
+}
+
+/** Une chronique (titre) ou un rendez-vous dont l'émission autour change. */
+export interface ScheduleImpact {
+  showId: string;
+  title: string | null;
+  day: Weekday | null;
+  date: string | null;
+  time: string;
+  before: Pick<ScheduleBlock, 'kind' | 'showId'> | null;
+  after: Pick<ScheduleBlock, 'kind' | 'showId'> | null;
+}
+
+export interface SchedulePreview {
+  draft: ScheduleDraft;
+  slots: Change<ScheduleSlot>[];
+  exceptions: Change<ScheduleException>[];
+  impacts: ScheduleImpact[];
+  shows: Record<string, string>;
+}
+
+export interface ScheduleVersion {
+  id: string;
+  number: number;
+  publishedAt: string;
+  author: string;
+  isCurrent: boolean;
+}
+
+const token = ({ versionId, revision }: ScheduleToken) => ({ versionId, revision });
+
+export const publishedSchedule = () => request<PublishedSchedule>('GET', '/api/schedule');
+
+export const scheduleDraft = () => request<ScheduleDraft>('GET', '/api/schedule/draft');
+
+export const saveSchedule = (state: ScheduleToken, content: ScheduleContent) =>
+  request<ScheduleDraft>('PUT', '/api/schedule/draft', { ...token(state), ...content });
+
+export const discardSchedule = (state: ScheduleToken) =>
+  request<void>('POST', '/api/schedule/draft/discard', token(state));
+
+export const previewSchedule = () => request<SchedulePreview>('GET', '/api/schedule/draft/preview');
+
+export const publishSchedule = (state: ScheduleToken, confirmGaps: boolean) =>
+  request<void>('POST', '/api/schedule/draft/publish', { ...token(state), confirmGaps });
+
+export const scheduleVersions = () => request<ScheduleVersion[]>('GET', '/api/schedule/versions');
+
+export const restoreSchedule = (id: string, state: ScheduleToken) =>
+  request<void>('POST', `/api/schedule/versions/${id}/restore`, token(state));

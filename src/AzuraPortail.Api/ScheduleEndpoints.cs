@@ -23,6 +23,7 @@ public static class ScheduleEndpoints
     /// <summary>Jours détaillés dans l'export, exceptions appliquées.</summary>
     private const int ExportedDays = 14;
 
+    /// <param name="PublishedAt">Heure de la station.</param>
     /// <param name="Shows">Nom des émissions citées, même inactives depuis.</param>
     public sealed record PublishedView(
         int? Number,
@@ -75,12 +76,14 @@ public static class ScheduleEndpoints
         MapDraft(routes.MapGroup("/api/schedule"));
 
         routes.MapGet("/api/schedule", async (
-            ScheduleService service, PortalDbContext db, CancellationToken cancellationToken) =>
+            ScheduleService service, PortalDbContext db, TimeProvider time, CancellationToken cancellationToken) =>
         {
             var version = await service.PublishedAsync(cancellationToken);
+            var clock = await SegmentEndpoints.ClockAsync(db, time, cancellationToken);
             var content = version?.ToContent() ?? ScheduleContent.Empty;
             return new PublishedView(
-                version?.Number, version?.PublishedAt, content.Slots, content.Exceptions,
+                version?.Number, version is null ? null : clock.ToLocal(version.PublishedAt!.Value), content.Slots,
+                [.. content.Exceptions.Where(e => e.Date >= clock.Today)],
                 await NamesAsync(db, cancellationToken, content));
         }).RequireActiveAccount();
 
@@ -129,8 +132,10 @@ public static class ScheduleEndpoints
                 UserId(context), new(request.VersionId, request.Revision), request.ConfirmGaps, cancellationToken)))
             .RequireAccess(PortalAction.PublishSchedule, AccessLevel.Write);
 
-        schedule.MapGet("/versions", async (PortalDbContext db, CancellationToken cancellationToken) =>
+        schedule.MapGet("/versions", async (
+            PortalDbContext db, TimeProvider time, CancellationToken cancellationToken) =>
         {
+            var clock = await SegmentEndpoints.ClockAsync(db, time, cancellationToken);
             var versions = await db.ScheduleVersions.AsNoTracking()
                 .Where(v => v.Status == ScheduleStatus.Published)
                 .OrderByDescending(v => v.Number).Take(MaxListed)
@@ -139,7 +144,7 @@ public static class ScheduleEndpoints
                 .OrderByDescending(v => v.Number)
                 .ToListAsync(cancellationToken);
             return versions.Select((v, index) => new VersionView(
-                v.Id, v.Number!.Value, v.PublishedAt!.Value, v.Name, index == 0));
+                v.Id, v.Number!.Value, clock.ToLocal(v.PublishedAt!.Value), v.Name, index == 0));
         }).RequireAccess(PortalAction.PublishSchedule, AccessLevel.Write);
 
         schedule.MapPost("/versions/{id:guid}/restore", async (
@@ -176,7 +181,7 @@ public static class ScheduleEndpoints
                 station.Name,
                 station.TimeZone,
                 version.Number!.Value,
-                version.PublishedAt!.Value,
+                clock.ToLocal(version.PublishedAt!.Value),
                 [.. content.Slots.Select(s => new PublicSlot(s.Day, s.Time, s.DurationMinutes, s.Kind, Name(s.ShowId)))],
                 [.. ScheduleRules.Airings(content, clock, today, today.AddDays(ExportedDays - 1))
                     .Select(b => new PublicItem(
