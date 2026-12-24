@@ -21,6 +21,7 @@ describe('menu selon le rôle', () => {
       '/sounds',
       '/segments',
       '/schedule',
+      '/rundowns',
       '/on-air',
       '/notifications',
       '/security'
@@ -41,6 +42,11 @@ describe('menu selon le rôle', () => {
     expect(paths(session([{ role: 'sales', showId: null }]))).not.toContain('/sounds');
   });
 
+  it('le conducteur n’est pas proposé au monteur ni au commercial', () => {
+    expect(paths(session([{ role: 'editor', showId: null }]))).not.toContain('/rundowns');
+    expect(paths(session([{ role: 'sales', showId: null }]))).not.toContain('/rundowns');
+  });
+
   it('la grille se modifie avec un droit sur toute la station', () => {
     expect(canPublishSchedule(session([{ role: 'station_manager', showId: null }]))).toBe(true);
     expect(canPublishSchedule(session([{ role: 'station_manager', showId: 's' }]))).toBe(false);
@@ -50,6 +56,6 @@ describe('menu selon le rôle', () => {
   it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
     const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
     expect(bar).toHaveLength(3);
-    expect(more).toHaveLength(9);
+    expect(more).toHaveLength(10);
   });
 });

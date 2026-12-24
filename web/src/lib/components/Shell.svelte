@@ -6,6 +6,7 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import History from '@lucide/svelte/icons/history';
   import House from '@lucide/svelte/icons/house';
+  import ListOrdered from '@lucide/svelte/icons/list-ordered';
   import LogOut from '@lucide/svelte/icons/log-out';
   import MicVocal from '@lucide/svelte/icons/mic-vocal';
   import MonitorSpeaker from '@lucide/svelte/icons/monitor-speaker';
@@ -43,6 +44,7 @@
     '/sounds': AudioLines,
     '/segments': CalendarClock,
     '/schedule': CalendarDays,
+    '/rundowns': ListOrdered,
     '/on-air': Radio,
     '/notifications': Bell,
     '/security': ShieldCheck,
@@ -440,6 +442,19 @@
 
   #appearance {
     inset: auto auto var(--space) calc(var(--space) + 72px);
+  }
+
+  @media print {
+    .shell {
+      display: block;
+      padding: 0;
+    }
+
+    .rail,
+    .bar,
+    header {
+      display: none;
+    }
   }
 
   @media (max-width: 48rem) {

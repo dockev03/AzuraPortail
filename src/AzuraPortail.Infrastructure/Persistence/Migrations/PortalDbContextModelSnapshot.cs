@@ -1503,6 +1503,181 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Rundowns.Rundown", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BlockKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("block_key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_minutes");
+
+                    b.Property<Guid>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<TimeOnly>("Time")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("time");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rundown");
+
+                    b.HasIndex("ShowId")
+                        .HasDatabaseName("ix_rundown_show_id");
+
+                    b.HasIndex("StationId", "Date", "BlockKey", "ShowId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_rundown_station_id_date_block_key_show_id");
+
+                    b.ToTable("rundown", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_rundown_duration", "duration_minutes BETWEEN 5 AND 1440");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Rundowns.RundownItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Artist")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("artist");
+
+                    b.Property<Guid?>("AudioAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_asset_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_seconds");
+
+                    b.Property<TimeOnly?>("FixedTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("fixed_time");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("label");
+
+                    b.Property<Guid?>("LockedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("locked_by_id");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<bool>("Pinned")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pinned");
+
+                    b.Property<Guid?>("PlayoutItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("playout_item_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("RundownId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rundown_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<bool>("ToCut")
+                        .HasColumnType("boolean")
+                        .HasColumnName("to_cut");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rundown_item");
+
+                    b.HasIndex("AudioAssetId")
+                        .HasDatabaseName("ix_rundown_item_audio_asset_id");
+
+                    b.HasIndex("LockedById")
+                        .HasDatabaseName("ix_rundown_item_locked_by_id");
+
+                    b.HasIndex("PlayoutItemId")
+                        .HasDatabaseName("ix_rundown_item_playout_item_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_rundown_item_station_id");
+
+                    b.HasIndex("RundownId", "PlayoutItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_rundown_item_rundown_id_playout_item_id");
+
+                    b.HasIndex("RundownId", "Position")
+                        .HasDatabaseName("ix_rundown_item_rundown_id_position");
+
+                    b.ToTable("rundown_item", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_rundown_item_duration", "duration_seconds >= 0");
+
+                            t.HasCheckConstraint("ck_rundown_item_screen", "(type = 'ad_break') = (playout_item_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_rundown_item_type", "type IN ('sound', 'mic', 'title', 'ad_break', 'note')");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Schedules.ScheduleException", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2728,6 +2903,58 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_play_gap_station_station_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Rundowns.Rundown", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Show", null)
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rundown_show_show_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rundown_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Rundowns.RundownItem", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Audio.AudioAsset", null)
+                        .WithMany()
+                        .HasForeignKey("AudioAssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_rundown_item_audio_asset_audio_asset_id");
+
+                    b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("LockedById")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_rundown_item_users_locked_by_id");
+
+                    b.HasOne("AzuraPortail.Core.Playout.PlayoutItem", null)
+                        .WithMany()
+                        .HasForeignKey("PlayoutItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_rundown_item_playout_items_playout_item_id");
+
+                    b.HasOne("AzuraPortail.Core.Rundowns.Rundown", null)
+                        .WithMany("Items")
+                        .HasForeignKey("RundownId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rundown_item_rundown_rundown_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rundown_item_station_station_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Schedules.ScheduleException", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Show", null)
@@ -2969,6 +3196,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("AzuraPortail.Core.Playout.PlayoutItem", b =>
                 {
                     b.Navigation("Media");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Rundowns.Rundown", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Schedules.ScheduleVersion", b =>

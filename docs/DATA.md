@@ -57,7 +57,8 @@ Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : 
 | `schedule_exception` | date d'une version : ajoute (`add`), remplace (`replace`) ou annule (`cancel`) un créneau désigné par sa clé |
 | `segment_slot` | rendez-vous récurrent : émission, jours, heure locale, tolérance, mode, `fallback_version_id` (version du son de secours) |
 | `slot_occurrence` | une date d’un rendez-vous : alertes envoyées aux auteurs puis aux responsables, élément de secours au plan. Unique par rendez-vous et heure |
-| `rundown`, `rundown_item` | conducteur : ligne, type, durée, son, heure fixe, verrouillée, « à couper » |
+| `rundown` | conducteur d'une émission à une date : clé du bloc de la grille publiée, dernier horaire connu (ADR-36). Unique par station, date et clé |
+| `rundown_item` | ligne : ordre, type (`sound`, `mic`, `title`, `ad_break`, `note`), libellé, artiste, durée, heure locale imposée, « à couper », son, écran du plan et place figée, version, verrou (qui, jusqu'à quand). Retrait en corbeille, annulable |
 | `shift`, `absence` | planning, absences, remplacements |
 | `studio_booking` | réservation, sans chevauchement (contrainte d'exclusion) |
 

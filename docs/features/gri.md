@@ -12,6 +12,11 @@
 - **GRI-04** (N° 20, Cx 4) **Conducteur partagé** : préparation à plusieurs, lignes son, micro, titre, écran pub, note ; heures calculées, avance / retard, impression. Édition verrouillée ligne par ligne.
   - ✅ Les écrans pub sont insérés d'office, non supprimables par l'animateur, déplaçables dans leur tolérance.
   - Partage des rôles (ADR-13) : préparation ici, scripts et prompteur dans OnAir-Desk, exécution dans AntennaLive.
+  - Livré (06a, ADR-36) : conducteur des créneaux « direct » et « enregistré » avec émission, d'hier à 14 jours. Heures calculées depuis le début du créneau, heure imposée avec avance ou retard, écart à la fin du créneau. Impression par le navigateur.
+  - Verrou d'une ligne : pris à l'ouverture, prolongé toutes les 20 s, libéré après 60 s sans nouvelle. La page relit les changements des autres toutes les 5 s.
+  - Sons proposés : ceux de la fiche, les jingles de la station et les chroniques prévues dans le créneau. Les titres musicaux se saisissent à la main jusqu'à la bibliothèque (10a).
+  - Écrans pub : lus dans le plan de diffusion (`ad_break`). Aucun n'existe avant le lot 7. Un déplacement dans le conducteur ne change pas le plan.
+  - Reste : lecture par AntennaLive (`GET /rundowns/{date}`, 06c).
 - **GRI-05** (N° 21, Cx 3) **Planning** : disponibilités, absences, demande de remplacement acceptée par un collègue puis par le responsable. Flux iCal personnel, adresse secrète et révocable.
 - **GRI-06** (N° 22, Cx 2) **Réservation du studio** : créneaux, motif, priorité aux directs de la grille.
   - ✅ Deux réservations simultanées du même créneau : une seule réussit (contrainte en base).
