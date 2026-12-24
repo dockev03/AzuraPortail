@@ -80,7 +80,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 - Au rendu d'antenne, un élément non joué est rattrapé par le H24 tant que sa fenêtre est ouverte. Le verrou est l'identifiant de l'élément : une seule preuve validée par occurrence.
 - Un élément commencé au studio, même en partie, est retiré du plan H24. Limite : des sons déjà remis à Liquidsoap ne peuvent plus l'être.
 - Un élément prévu pendant un direct attend le journal du studio avant d'être déclaré manqué (ADR-37) : `pendingPlays` à 0 après le direct ou après la fenêtre, 24 h au plus. Sans AntennaLive associé, aucune attente.
-- `StudioPlan` donne le plan et les sons, `StudioJournal` reçoit les passages et l'état. Un passage lié au plan déclenche aussitôt un jugement.
+- `StudioPlan` donne le plan et les sons, `StudioRundowns` les conducteurs préparés (ADR-38), `StudioJournal` reçoit les passages et l'état. Un passage lié au plan déclenche aussitôt un jugement.
 - Limite : un seul AntennaLive actif par station, le dernier état reçu l'emporte.
 
 ## Pannes

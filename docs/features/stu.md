@@ -9,9 +9,10 @@
 - **STU-03** (Cx 4) 🔗 **Synchronisation avec AntennaLive** : 48 h de plan, sons vérifiés par empreinte, conducteurs.
   - ✅ Internet coupé 2 h pendant un direct : aucun faux manqué, passages comptés une fois au retour.
   - Livré (06b), côté portail : plan, sons, passages, état du direct (ADR-37). Côté AntennaLive : [prompt](../api/prompt-antennalive-06b.md) à dérouler dans son dépôt.
-  - Reste : conducteurs (06c).
+  - Livré (06c), côté portail : conducteurs (`GET /rundowns/{date}`, ADR-38). Côté AntennaLive : [prompt](../api/prompt-antennalive-06c.md) à dérouler dans son dépôt.
 - **STU-04** (choix A, Cx 3) 🔗 **Chroniques validées dans AntennaLive** : disponibles dans la médiathèque, catégorie Chroniques, avec lancement et dates de validité.
   - ✅ Retirée au portail : grisée au studio à la synchronisation suivante, sans couper une lecture en cours.
+  - Livré (06c), côté portail : le plan porte les chroniques des 48 h, leur lancement et `expiresAt`. La médiathèque est à faire dans AntennaLive.
 - **STU-05** (choix B, Cx 3) 🔗 **Remplacement de dernière minute** : spot ou chronique, avec alerte au studio et accusé « Vu ».
   - ✅ Le portail affiche « appliqué » seulement après confirmation d'AntennaLive ou du plugin. Trop tard : il le dit.
 - **STU-06** (choix F, Cx 2) 🔗 **Marqueurs en direct** : un bouton dans AntennaLive, libellé facultatif, visibles sur l'archive.

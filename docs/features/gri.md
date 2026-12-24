@@ -16,7 +16,7 @@
   - Verrou d'une ligne : pris à l'ouverture, prolongé toutes les 20 s, libéré après 60 s sans nouvelle. La page relit les changements des autres toutes les 5 s.
   - Sons proposés : ceux de la fiche, les jingles de la station et les chroniques prévues dans le créneau. Les titres musicaux se saisissent à la main jusqu'à la bibliothèque (10a).
   - Écrans pub : lus dans le plan de diffusion (`ad_break`). Aucun n'existe avant le lot 7. Un déplacement dans le conducteur ne change pas le plan.
-  - Reste : lecture par AntennaLive (`GET /rundowns/{date}`, 06c).
+  - Livré (06c) : lecture par le studio (`GET /rundowns/{date}`, ADR-38). Le chargement est à faire dans AntennaLive.
 - **GRI-05** (N° 21, Cx 3) **Planning** : disponibilités, absences, demande de remplacement acceptée par un collègue puis par le responsable. Flux iCal personnel, adresse secrète et révocable.
 - **GRI-06** (N° 22, Cx 2) **Réservation du studio** : créneaux, motif, priorité aux directs de la grille.
   - ✅ Deux réservations simultanées du même créneau : une seule réussit (contrainte en base).
