@@ -142,5 +142,5 @@ Déjà présent dans AntennaLive et réutilisable : heures fixes dures et souple
 ## Facturation (externe)
 Le portail dit **ce qui a été diffusé**, l'outil externe **ce qui est dû**.
 1. V1 : export CSV et JSON des campagnes closes.
-2. V1 : API en lecture, clé dédiée limitée aux campagnes closes.
+2. V1 : API en lecture, clé dédiée limitée aux campagnes closes : [contrat](api/facturation-v1.md).
 3. Plus tard : webhook `campaign.closed` et connecteur séparé, idempotent sur l'identifiant de clôture.
