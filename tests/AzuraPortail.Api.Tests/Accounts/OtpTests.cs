@@ -70,6 +70,8 @@ public sealed class OtpTests
             .Where(r => !r.Route.RoutePattern.RawText!.StartsWith("/api/session", StringComparison.Ordinal))
             // Les routes du studio ignorent la session : voir DeviceTests.
             .Where(r => !r.Route.RoutePattern.RawText!.StartsWith("/api/studio/", StringComparison.Ordinal))
+            // La facturation aussi : sa clé seule l'ouvre (AdProofTests).
+            .Where(r => !r.Route.RoutePattern.RawText!.StartsWith("/api/billing/", StringComparison.Ordinal))
             .ToList();
         Assert.NotEmpty(routes);
         foreach (var (method, route) in routes)

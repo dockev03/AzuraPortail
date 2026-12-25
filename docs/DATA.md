@@ -82,7 +82,7 @@ Statuts du plan : `planned` → `synced` → `aired`. Sorties : `partial`, `miss
 | Table | Champs clés |
 |---|---|
 | `advertiser` | nom, secteur (`alcohol`, `credit`, `gambling`, `automotive`, `health`, `other`), contact, `external_ref` |
-| `campaign` | annonceur, nom, période en jours de la station (bornes comprises), passages prévus, priorité (1 à 5), statut, révision, créateur (`created_by_id`, inchangé ensuite : extraits du commercial), auteur de la saisie, qui a validé et quand, `external_ref` (`closed_at` arrive en 08c) |
+| `campaign` | annonceur, nom, période en jours de la station (bornes comprises), passages prévus, priorité (1 à 5), statut, révision, créateur (`created_by_id`, inchangé ensuite : extraits du commercial), auteur de la saisie, qui a validé et quand, `external_ref`, `closed_at` |
 | `campaign_window` | jours (un bit par jour), tranche en heure locale (fin exclue, 00:00 : minuit), poids |
 | `spot` | campagne, son, poids de rotation, validité en jours de la station, statut (`pending`, `approved`, `rejected`), auteur de la saisie, version validée, qui a décidé, motif |
 | `ad_break_template` | écran type : nom, jours, heure locale, mode, retard toléré (min), durée maximale (s, jingles compris), jingles d'ouverture et de fermeture, actif |
@@ -90,9 +90,11 @@ Statuts du plan : `planned` → `synced` → `aired`. Sorties : `partial`, `miss
 | `ad_sector_rule`, `ad_forbidden_window` | règle d'un secteur quand la station la modifie ou la confirme : mention, qui a confirmé et quand, plages interdites. Sans ligne : règle livrée (seul l'alcool en a une) |
 | `ad_placement` | écran, position, campagne (une fois par écran), spot, version validée et sa durée, durée prouvée, statut (`planned`, `aired`, `missed`, `cancelled` : retiré par l'automate d'un écran gelé ou d'un placement à la main, `made_good` : manqué puis rattrapé, `excluded` : retiré à la main), date du placement à la main (`manual_at`, nul : automate), passage manqué qu'il rattrape, alerte envoyée |
 | `ad_shortfall` | passages sans place d'une campagne au dernier calcul, et nombre d'écrans par motif. Pas de ligne : tout est placé |
-| `campaign_closure`, `campaign_adjustment` | bilan figé ; corrections postérieures |
+| `campaign_closure` | une par campagne : date, auteur, bilan en JSON (texte, rendu tel quel). La base refuse de la modifier ou de l'effacer |
+| `campaign_adjustment` | clôture, n° d'ordre, nature (`late_proof`, `withdrawal`), passage, copie en JSON, motif, auteur (nul : portail). Ajout seulement, comme la clôture |
+| `api_key` | clé de facturation : nom, empreinte (la clé n'est jamais gardée), dernier appel, révocation |
 
-Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `cancelled` ; `closed` arrivera en 08c. « En cours » et « terminée » ne sont pas enregistrés : ils se lisent sur la date à la station (ADR-41).
+Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `cancelled` ; `closed` après clôture (PUB-10), sans retour. « En cours » et « terminée » ne sont pas enregistrés : ils se lisent sur la date à la station (ADR-41).
 
 - Changer l'annonceur, la période, les passages, la priorité, les tranches ou le secteur de l'annonceur remet la campagne en brouillon et augmente sa révision. La validation porte sur la révision lue.
 - Un spot est envoyé comme un son de chronique (`audio_upload.campaign_id` à la place de `show_id`) : type `spot`, sans émission ni péremption. Choisir une autre version annule sa validation.

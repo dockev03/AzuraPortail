@@ -126,7 +126,7 @@ public static class AudioEndpoints
                     return NotFound();
                 }
 
-                if (campaign.Status == CampaignStatus.Cancelled)
+                if (campaign.Status is CampaignStatus.Cancelled or CampaignStatus.Closed)
                 {
                     return ApiErrors.Problem(StatusCodes.Status409Conflict, AdErrors.CampaignState);
                 }
@@ -478,7 +478,8 @@ public static class AudioEndpoints
 
         return user.Rights.Allows(PortalAction.Campaigns, AccessLevel.Write)
             && await db.Campaigns.AnyAsync(
-                c => c.Id == upload.CampaignId && c.Status != CampaignStatus.Cancelled, cancellationToken)
+                c => c.Id == upload.CampaignId && c.Status != CampaignStatus.Cancelled
+                    && c.Status != CampaignStatus.Closed, cancellationToken)
                 ? upload
                 : null;
     }

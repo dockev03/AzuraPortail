@@ -6,6 +6,7 @@ using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Archive;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
+using AzuraPortail.Core.Billing;
 using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Notifications;
 using AzuraPortail.Core.Playout;
@@ -121,6 +122,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<AdSectorRule> AdSectorRules => Set<AdSectorRule>();
 
     public DbSet<AdForbiddenWindow> AdForbiddenWindows => Set<AdForbiddenWindow>();
+
+    public DbSet<CampaignClosure> CampaignClosures => Set<CampaignClosure>();
+
+    public DbSet<CampaignAdjustment> CampaignAdjustments => Set<CampaignAdjustment>();
+
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
     /// <summary>La station de l'installation (ADR-9), ou null avant sa création.</summary>
     public Task<Guid?> FirstStationIdAsync(CancellationToken cancellationToken) =>
@@ -474,7 +481,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         modelBuilder.Entity<Campaign>(campaign =>
         {
             campaign.ToTable("campaign", table => table.HasCheckConstraint(
-                "ck_campaign_status", "status IN ('draft', 'approved', 'paused', 'cancelled')"));
+                "ck_campaign_status", "status IN ('draft', 'approved', 'paused', 'cancelled', 'closed')"));
             campaign.Property(c => c.Name).HasMaxLength(CampaignRules.MaxNameLength);
             campaign.Property(c => c.ExternalRef).HasMaxLength(CampaignRules.MaxExternalRefLength);
             campaign.Property(c => c.Status).HasMaxLength(16);
@@ -489,6 +496,35 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         });
 
         modelBuilder.Entity<CampaignWindow>(window => window.ToTable("campaign_window"));
+
+        modelBuilder.Entity<CampaignClosure>(closure =>
+        {
+            closure.ToTable("campaign_closure");
+            closure.HasOne<Station>().WithMany().HasForeignKey(c => c.StationId).OnDelete(DeleteBehavior.Restrict);
+            closure.HasOne<Campaign>().WithMany().HasForeignKey(c => c.CampaignId).OnDelete(DeleteBehavior.Restrict);
+            closure.HasIndex(c => c.CampaignId).IsUnique();
+        });
+
+        modelBuilder.Entity<CampaignAdjustment>(adjustment =>
+        {
+            adjustment.ToTable("campaign_adjustment", table => table.HasCheckConstraint(
+                "ck_campaign_adjustment_kind", "kind IN ('late_proof', 'withdrawal')"));
+            adjustment.Property(a => a.Kind).HasMaxLength(16);
+            adjustment.Property(a => a.Reason).HasMaxLength(AdClosureRules.MaxReasonLength);
+            adjustment.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId).OnDelete(DeleteBehavior.Restrict);
+            adjustment.HasOne<CampaignClosure>().WithMany().HasForeignKey(a => a.ClosureId)
+                .OnDelete(DeleteBehavior.Restrict);
+            adjustment.HasIndex(a => new { a.ClosureId, a.Number }).IsUnique();
+            adjustment.HasIndex(a => new { a.ClosureId, a.PlacementId, a.Kind }).IsUnique();
+        });
+
+        modelBuilder.Entity<ApiKey>(key =>
+        {
+            key.ToTable("api_key");
+            key.Property(k => k.Name).HasMaxLength(Billing.ApiKeys.MaxNameLength);
+            key.HasOne<Station>().WithMany().HasForeignKey(k => k.StationId).OnDelete(DeleteBehavior.Restrict);
+            key.HasIndex(k => k.TokenHash).IsUnique();
+        });
 
         modelBuilder.Entity<Spot>(spot =>
         {

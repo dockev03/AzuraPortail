@@ -17,7 +17,7 @@ using Xunit;
 namespace AzuraPortail.Api.Tests;
 
 /// <summary>Justificatif et extraits (PUB-09). Mercredi 10 juin 2026 : 7h à Paris = 5h UTC.</summary>
-public sealed class AdProofTests
+public sealed partial class AdProofTests
 {
     private const int FrameLength = 417;
 
@@ -172,6 +172,7 @@ public sealed class AdProofTests
                 PlannedAirings = 10,
                 Priority = 3,
                 Status = CampaignStatus.Approved,
+                ApprovedAt = new(2026, 5, 20, 8, 0, 0, TimeSpan.Zero),
                 CreatedById = creator,
                 SubmittedById = creator,
             };

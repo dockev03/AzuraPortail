@@ -18,14 +18,30 @@ public static partial class AdEndpoints
     public sealed record ProofAiringView(
         Guid Id, DateTimeOffset? At, string Spot, bool? IsLive, int? Listeners, bool HasExtract);
 
+    /// <param name="Airing">Passage ajouté ou retiré, à l'heure de la station.</param>
+    public sealed record AdjustmentView(
+        int Number, string Kind, DateTimeOffset At, DateTimeOffset? Airing, string Spot, string? Reason);
+
+    public sealed record ClosureView(
+        Guid Id, DateTimeOffset ClosedAt, bool CanAdjust, IReadOnlyList<AdjustmentView> Adjustments);
+
     /// <param name="CanExtract">La personne peut écouter les extraits de cette campagne.</param>
+    /// <param name="CanClose">La personne peut clore la campagne maintenant.</param>
     public sealed record ProofView(
-        bool IsFinal, bool CanExtract, IReadOnlyList<ProofAiringView> Airings);
+        bool IsFinal,
+        bool CanExtract,
+        bool CanClose,
+        ClosureView? Closure,
+        IReadOnlyList<ProofAiringView> Airings);
 
     private static void MapProof(RouteGroupBuilder proof)
     {
         proof.MapGet("", async (
-            Guid id, HttpContext context, AdProof proofs, CancellationToken cancellationToken) =>
+            Guid id,
+            HttpContext context,
+            AdProof proofs,
+            ClosureReader closures,
+            CancellationToken cancellationToken) =>
         {
             if (await proofs.OfAsync(id, cancellationToken) is not { } found)
             {
@@ -34,9 +50,20 @@ public static partial class AdEndpoints
 
             var user = context.Features.GetRequiredFeature<SignedInUser>();
             var canExtract = ArchiveAccess.HearsCampaign(user.Rights, user.UserId, found.Campaign.CreatedById);
+            var canDecide = user.Rights.Allows(PortalAction.ApproveCampaigns, AccessLevel.Write);
+            var closure = await closures.OfCampaignAsync(id, cancellationToken);
             return Results.Ok(new ProofView(
                 found.IsFinal,
                 canExtract,
+                canDecide && closure is null && found.IsFinal && found.Campaign.ApprovedAt is not null,
+                closure is null
+                    ? null
+                    : new ClosureView(
+                        closure.Id,
+                        closure.ClosedAt,
+                        canDecide,
+                        [.. closure.Adjustments.Select(a => new AdjustmentView(
+                            a.Number, a.Kind, a.At, a.Airing.At, a.Airing.Spot, a.Reason))]),
                 [.. found.Airings.Select(a => new ProofAiringView(
                     a.PlacementId,
                     a.At is { } at ? found.Clock.ToLocal(at) : null,

@@ -19,6 +19,7 @@ export interface NavItem {
     | '/accounts'
     | '/shows'
     | '/devices'
+    | '/keys'
     | '/audit'
     | '/settings/station';
   label: MessageKey;
@@ -45,6 +46,7 @@ const admin: NavItem[] = [
   { path: '/accounts', label: 'accounts.heading' },
   { path: '/shows', label: 'shows.heading' },
   { path: '/devices', label: 'devices.heading' },
+  { path: '/keys', label: 'api_keys.heading' },
   { path: '/audit', label: 'audit.heading' },
   { path: '/settings/station', label: 'station.heading' }
 ];

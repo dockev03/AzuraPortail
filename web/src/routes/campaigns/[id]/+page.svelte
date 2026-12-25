@@ -7,16 +7,19 @@
     approveCampaign,
     approveSpot,
     chooseSpotVersion,
+    closeCampaign,
     deleteCampaign,
     deleteSpot,
     moveCampaign,
     rejectSpot,
     updateCampaign,
     updateSpot,
+    withdrawAiring,
     type CampaignSheet
   } from '#lib/api.ts';
   import { day, sheetOf } from '#lib/campaigns.ts';
   import CampaignForm from '#lib/components/CampaignForm.svelte';
+  import ClosureCard from '#lib/components/ClosureCard.svelte';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
   import Empty from '#lib/components/Empty.svelte';
   import Messages from '#lib/components/Messages.svelte';
@@ -183,6 +186,14 @@
 
   {#if data.proof}
     <ProofCard campaignId={id} proof={data.proof} />
+    <ClosureCard
+      campaignId={id}
+      proof={data.proof}
+      disabled={actions.busy}
+      onclose={() => act(() => closeCampaign(id), t('closure.done'))}
+      onwithdraw={(airingId, reason) =>
+        act(() => withdrawAiring(id, airingId, reason), t('closure.adjusted'))}
+    />
   {/if}
 
   <h2>{t('spots.heading')}</h2>

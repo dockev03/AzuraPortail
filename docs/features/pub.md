@@ -48,6 +48,10 @@ La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
   - Pas de son (trou, ou archive purgée après la durée réglée) : « extrait non disponible ».
 - **PUB-10** (Cx 2) **Clôture et export** : bilan figé, corrections par ajustement, export CSV / JSON et API en lecture.
   - ✅ Deux lectures d'une campagne close donnent le même contenu et le même identifiant de clôture.
+  - Livré (08c, ADR-50) : clôture à la main par le responsable d'antenne ou l'admin, sur une campagne validée au moins une fois, terminée (ou annulée) et sans passage à juger. Définitive : la campagne passe à « close » et rien ne la modifie plus.
+  - Le bilan est celui du justificatif (PUB-09), figé : noms, références, passages, H24 ou direct, connectés, manqués. La purge de l'archive n'en retire que les extraits.
+  - Ajustements numérotés, ajoutés à côté du bilan : preuve tardive (automatique), retrait d'un passage avec motif (à la main). Aucun ajout à la main.
+  - Export CSV et JSON, par campagne ou toutes, pour qui voit les campagnes. API en lecture : [contrat](../api/facturation-v1.md). Aucun webhook ni connecteur en V1.
 
 ## Algorithme de placement
 **Contraintes dures** : campagne et spot validés et en période ; tranche et secteur autorisés ; durée de l'écran ; deux concurrents jamais dans le même écran ; un même annonceur une fois par écran, donc jamais deux fois le même son de suite dans un écran.

@@ -4,6 +4,7 @@ using AzuraPortail.Infrastructure.Archive;
 using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
+using AzuraPortail.Infrastructure.Billing;
 using AzuraPortail.Infrastructure.Branding;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
@@ -54,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<AuditActor>();
         services.AddScoped<AuditLog>();
         services.AddScoped<DeviceRegistry>();
+        services.AddScoped<ApiKeys>();
         services.AddScoped<StudioPlan>();
         services.AddScoped<StudioRundowns>();
         services.AddScoped<StudioJournal>();
@@ -88,7 +90,9 @@ public static class DependencyInjection
         services.AddScoped<AdNotifications>();
         services.AddScoped<AdRuleBook>();
         services.AddScoped<AdCapacity>();
+        services.AddScoped<ClosureReader>();
         services.AddScoped<AdProof>();
+        services.AddScoped<AdClosures>();
         services.AddScoped<PlaceAds>();
         services.AddScoped<ManualPlacements>();
         services.AddJobHandler<PlaceAds>(PlaceAds.Type);

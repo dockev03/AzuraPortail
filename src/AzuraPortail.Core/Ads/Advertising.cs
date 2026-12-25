@@ -21,6 +21,9 @@ public static class CampaignStatus
     public const string Paused = "paused";
     public const string Cancelled = "cancelled";
 
+    /// <summary>Bilan figé (PUB-10) : plus rien ne change.</summary>
+    public const string Closed = "closed";
+
     public const string Running = "running";
     public const string Ended = "ended";
 }
@@ -77,6 +80,8 @@ public sealed class Campaign : StationEntity
     public Guid? ApprovedById { get; set; }
 
     public DateTimeOffset? ApprovedAt { get; set; }
+
+    public DateTimeOffset? ClosedAt { get; set; }
 
     public List<CampaignWindow> Windows { get; } = [];
 }

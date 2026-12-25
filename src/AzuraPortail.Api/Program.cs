@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using AzuraPortail.Api;
 using AzuraPortail.Api.Accounts;
+using AzuraPortail.Api.Billing;
 using AzuraPortail.Api.Devices;
 using AzuraPortail.Infrastructure;
 using AzuraPortail.Infrastructure.Persistence;
@@ -45,7 +46,8 @@ builder.Services.AddSingleton<IAuthorizationHandler, AccessRequirementHandler>()
 builder.Services.AddSingleton<IAuthorizationHandler, DeviceRequirementHandler>();
 builder.Services.AddAuthentication(SessionAuthentication.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthentication>(SessionAuthentication.SchemeName, null)
-    .AddScheme<AuthenticationSchemeOptions, DeviceAuthentication>(DeviceAuthentication.SchemeName, null);
+    .AddScheme<AuthenticationSchemeOptions, DeviceAuthentication>(DeviceAuthentication.SchemeName, null)
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthentication>(ApiKeyAuthentication.SchemeName, null);
 
 // Une route qui n'a déclaré aucune règle est refusée à tout le monde.
 builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder()
@@ -104,6 +106,8 @@ app.MapAudit();
 app.MapNotifications();
 app.MapDevices();
 app.MapStudio();
+app.MapBilling();
+app.MapApiKeys();
 app.Map("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound)).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 

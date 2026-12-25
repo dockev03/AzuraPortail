@@ -15,6 +15,7 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 | Bibliothèque, rotations | non | non | lecture | oui | lecture | non | oui |
 | Campagnes, justificatifs | non | non | non | non | lecture | oui | oui |
 | Valider campagnes et spots | non | non | non | non | oui | non | oui |
+| Clore et ajuster une campagne | non | non | non | non | oui | non | oui |
 | Écrans publicitaires et jingles | non | non | non | non | oui | lecture | oui |
 | Écouter l'archive | ses passages | non | ses émissions | non | oui | extraits de campagne | oui |
 | Modérer les messages | non | non | ses émissions | non | oui | non | oui |
@@ -71,6 +72,11 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Les routes du studio ignorent les sessions : seul le jeton d'appareil compte.
 - Un son n'est servi que s'il est dans le plan des 48 h, et à AntennaLive seulement.
 - Portée minimale : AntennaLive ne voit que le plan, les conducteurs et les messages ; l'encodeur n'envoie que son état.
+
+## Clés d'API de facturation
+- Créées et révoquées par un admin avec un code récent. La clé (256 bits, préfixe `azp_`) est montrée une seule fois ; la base ne garde que son empreinte, les journaux ni l'une ni l'autre.
+- En-tête `Authorization: Bearer`, seules routes ouvertes : `/api/billing/v1/`, en lecture, campagnes closes. Ces routes ignorent les sessions.
+- Pas de limite d'essais : 256 bits ne se devinent pas.
 
 ## Fichiers envoyés
 - Type vérifié par décodage, pas par extension. 500 Mo et 3 h au plus par défaut.

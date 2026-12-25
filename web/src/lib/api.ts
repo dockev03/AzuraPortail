@@ -798,7 +798,7 @@ export interface CampaignSheet {
   windows: CampaignWindow[];
 }
 
-export type CampaignStatus = 'draft' | 'approved' | 'paused' | 'cancelled';
+export type CampaignStatus = 'draft' | 'approved' | 'paused' | 'cancelled' | 'closed';
 export type CampaignPhase = CampaignStatus | 'running' | 'ended';
 
 export interface CampaignSummary {
@@ -956,13 +956,54 @@ export interface ProofAiring {
   hasExtract: boolean;
 }
 
+export interface Adjustment {
+  number: number;
+  kind: 'late_proof' | 'withdrawal';
+  at: string;
+  /** Heure du passage ajouté ou retiré. */
+  airing: string | null;
+  spot: string;
+  reason: string | null;
+}
+
+export interface Closure {
+  id: string;
+  closedAt: string;
+  canAdjust: boolean;
+  adjustments: Adjustment[];
+}
+
 export interface Proof {
   isFinal: boolean;
   canExtract: boolean;
+  canClose: boolean;
+  /** Nul : campagne non close. */
+  closure: Closure | null;
   airings: ProofAiring[];
 }
 
 export const campaignProof = (id: string) => request<Proof>('GET', `/api/campaigns/${id}/proof`);
+
+export const closeCampaign = (id: string) =>
+  request<void>('POST', `/api/campaigns/${id}/closure`, {});
+
+export const withdrawAiring = (id: string, airingId: string, reason: string) =>
+  request<void>('POST', `/api/campaigns/${id}/closure/adjustments`, { airingId, reason });
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  isRevoked: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export const apiKeys = () => request<ApiKey[]>('GET', '/api/api-keys');
+
+export const createApiKey = (name: string) =>
+  request<{ id: string; key: string }>('POST', '/api/api-keys', { name });
+
+export const revokeApiKey = (id: string) => request<void>('DELETE', `/api/api-keys/${id}`);
 
 export const createCampaign = (sheet: CampaignSheet) =>
   request<{ id: string }>('POST', '/api/campaigns', sheet);

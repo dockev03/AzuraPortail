@@ -9,26 +9,78 @@ namespace AzuraPortail.Infrastructure.Ads;
 
 /// <param name="At">Début prouvé, nul si le journal ne désigne plus le passage : jamais l'heure prévue.</param>
 /// <param name="Extract">Période à tirer de l'archive, marge comprise. Nulle : pas de son disponible.</param>
+/// <param name="OnStream">Faux : en direct sans direct vu sur le flux, l'archive ne dit rien du passage.</param>
 public sealed record ProofAiring(
-    Guid PlacementId, DateTimeOffset? At, string Spot, bool? IsLive, int? Listeners, ArchiveSpan? Extract);
+    Guid PlacementId, DateTimeOffset? At, string Spot, bool? IsLive, int? Listeners, ArchiveSpan? Extract,
+    DateTimeOffset? EndedAt, int DurationMs, bool OnStream);
 
-/// <param name="IsFinal">Campagne terminée et tous ses passages jugés. La clôture (08c) figera le reste.</param>
+/// <param name="IsFinal">Campagne terminée et tous ses passages jugés.</param>
+/// <param name="ClosureId">Nul : campagne non close, chiffres encore susceptibles de changer.</param>
 public sealed record Proof(
     Campaign Campaign,
     string Advertiser,
     string Station,
     string? Slogan,
+    string TimeZone,
     StationClock Clock,
     bool IsFinal,
+    Guid? ClosureId,
     int Missed,
     int MadeGood,
     IReadOnlyList<ProofAiring> Airings);
 
 /// <summary>Justificatif d'une campagne (PUB-09) : seuls les passages prouvés y figurent.</summary>
-public sealed class AdProof(PortalDbContext db, TimeProvider timeProvider)
+public sealed class AdProof(PortalDbContext db, ClosureReader closures, TimeProvider timeProvider)
 {
-    /// <summary>Nul si la campagne n'existe pas.</summary>
+    /// <summary>
+    /// Le justificatif à montrer : le bilan figé et ses ajustements si la campagne est close. Nul si elle n'existe pas.
+    /// </summary>
     public async Task<Proof?> OfAsync(Guid campaignId, CancellationToken cancellationToken)
+    {
+        if (await closures.OfCampaignAsync(campaignId, cancellationToken) is not { } closure)
+        {
+            return await LiveAsync(campaignId, cancellationToken);
+        }
+
+        var campaign = await db.Campaigns.AsNoTracking().SingleAsync(c => c.Id == campaignId, cancellationToken);
+        var content = closure.Content;
+        var clock = StationClock.TryCreate(content.TimeZone, timeProvider)
+            ?? throw new InvalidOperationException("Fuseau de la station inconnu.");
+        var retained = closure.Retained;
+        var (_, sources) = await ArchiveOfAsync(
+            [.. retained.Where(a => a is { At: not null, EndedAt: not null })
+                .Select(a => (a.At!.Value.ToUniversalTime(), a.EndedAt!.Value.ToUniversalTime()))],
+            cancellationToken);
+        var lateProofs = closure.Adjustments.Where(a => a.Kind == AdjustmentKind.LateProof)
+            .Select(a => a.Airing.Id).ToHashSet();
+        return new Proof(
+            campaign,
+            content.Advertiser.Name,
+            content.Station,
+            content.Slogan,
+            content.TimeZone,
+            clock,
+            true,
+            closure.Id,
+            content.MissedIds.Count(id => !lateProofs.Contains(id)),
+            content.MadeGoodIds.Count(id => !lateProofs.Contains(id)),
+            [.. retained.Select(a => new ProofAiring(
+                a.Id,
+                a.At?.ToUniversalTime(),
+                a.Spot,
+                a.Mode is null ? null : a.Mode == "live",
+                a.Listeners,
+                // Figé : seul le son peut disparaître, avec la purge de l'archive.
+                a is { OnStream: true, At: { } at, EndedAt: { } end }
+                    ? ExtractOf(at.ToUniversalTime(), end.ToUniversalTime(), a.DurationMs, sources)
+                    : null,
+                a.EndedAt?.ToUniversalTime(),
+                a.DurationMs,
+                a.OnStream))]);
+    }
+
+    /// <summary>Le justificatif recalculé sur le journal. Nul si la campagne n'existe pas.</summary>
+    public async Task<Proof?> LiveAsync(Guid campaignId, CancellationToken cancellationToken)
     {
         if (await db.Campaigns.AsNoTracking().SingleOrDefaultAsync(c => c.Id == campaignId, cancellationToken)
             is not { } campaign)
@@ -80,14 +132,16 @@ public sealed class AdProof(PortalDbContext db, TimeProvider timeProvider)
         .ToList();
 
         var played = proven.Select(a => a.Play).OfType<Play>().ToList();
-        var (gaps, sources) = await ArchiveOfAsync(played, cancellationToken);
+        var (gaps, sources) = await ArchiveOfAsync(
+            [.. played.Select(p => (p.StartedAt, p.EndedAt))], cancellationToken);
         var readings = await ReadingsOfAsync(played, cancellationToken);
         var airings = proven.Select(a =>
         {
             var title = titles.GetValueOrDefault(a.Placement.SpotId, string.Empty);
             if (a.Play is not { } play)
             {
-                return new ProofAiring(a.Placement.Id, null, title, null, null, null);
+                return new ProofAiring(
+                    a.Placement.Id, null, title, null, null, null, null, a.Placement.DurationMs, false);
             }
 
             var isStudio = play.Origin == PlayOrigin.Studio;
@@ -105,7 +159,12 @@ public sealed class AdProof(PortalDbContext db, TimeProvider timeProvider)
                     counted,
                     reading?.IsRecorderListening
                         ?? AdProofRules.IsRecorderListening(gaps, play.StartedAt, play.EndedAt)),
-                isHeardOnStream ? ExtractOf(play, a.Placement.DurationMs, sources) : null);
+                isHeardOnStream
+                    ? ExtractOf(play.StartedAt, play.EndedAt, a.Placement.DurationMs, sources)
+                    : null,
+                play.EndedAt,
+                a.Placement.DurationMs,
+                isHeardOnStream);
         }).ToList();
 
         var today = clock.Today;
@@ -115,8 +174,10 @@ public sealed class AdProof(PortalDbContext db, TimeProvider timeProvider)
             advertiser,
             station.Name,
             station.Slogan,
+            station.TimeZone,
             clock,
             isOver && !placements.Any(p => p.Placement.Status == AdPlacementStatus.Planned),
+            null,
             placements.Count(p => p.Placement.Status == AdPlacementStatus.Missed),
             placements.Count(p => p.Placement.Status == AdPlacementStatus.MadeGood),
             airings);
@@ -138,15 +199,15 @@ public sealed class AdProof(PortalDbContext db, TimeProvider timeProvider)
     }
 
     private async Task<(List<RecorderGap> Gaps, List<ArchiveSource> Sources)> ArchiveOfAsync(
-        List<Play> plays, CancellationToken cancellationToken)
+        List<(DateTimeOffset Start, DateTimeOffset End)> plays, CancellationToken cancellationToken)
     {
         if (plays.Count == 0)
         {
             return ([], []);
         }
 
-        var from = plays.Min(p => p.StartedAt).AddHours(-2); // Plus long qu'aucun fichier.
-        var to = plays.Max(p => p.EndedAt) + ArchiveRules.Margin;
+        var from = plays.Min(p => p.Start).AddHours(-2); // Plus long qu'aucun fichier.
+        var to = plays.Max(p => p.End) + ArchiveRules.Margin;
         var gaps = await db.ArchiveGaps.AsNoTracking()
             .Where(g => g.StartedAt < to && (g.EndedAt == null || g.EndedAt > from))
             .Select(g => new RecorderGap(g.StartedAt, g.EndedAt, g.Cause))
@@ -160,11 +221,12 @@ public sealed class AdProof(PortalDbContext db, TimeProvider timeProvider)
     /// <summary>
     /// Le spot et 10 s de chaque côté, jamais plus : un journal trop long ne doit pas ouvrir le reste de l'antenne.
     /// </summary>
-    private static ArchiveSpan? ExtractOf(Play play, int durationMs, List<ArchiveSource> sources)
+    private static ArchiveSpan? ExtractOf(
+        DateTimeOffset start, DateTimeOffset endedAt, int durationMs, List<ArchiveSource> sources)
     {
-        var longest = play.StartedAt.AddMilliseconds(durationMs) + PlayoutRounding;
-        var end = play.EndedAt < longest ? play.EndedAt : longest;
-        var span = new ArchiveSpan(play.StartedAt - ArchiveRules.Margin, end + ArchiveRules.Margin);
+        var longest = start.AddMilliseconds(durationMs) + PlayoutRounding;
+        var end = endedAt < longest ? endedAt : longest;
+        var span = new ArchiveSpan(start - ArchiveRules.Margin, end + ArchiveRules.Margin);
         return ArchiveRules.Cover(sources, span) is null ? null : span;
     }
 

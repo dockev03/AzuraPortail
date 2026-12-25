@@ -9,6 +9,7 @@ public static class AdErrors
     public const string CampaignChanged = "campaign_changed";
     public const string CampaignState = "campaign_state";
     public const string CampaignEnded = "campaign_ended";
+    public const string CampaignNotFinal = "campaign_not_final";
     public const string SelfApproval = "ad_self_approval";
     public const string SoundNotReady = "spot_sound_not_ready";
     public const string MentionRequired = "spot_mention_required";
@@ -46,7 +47,7 @@ public static class CampaignRules
     /// </summary>
     public static string PhaseOf(string status, DateOnly start, DateOnly end, DateOnly today) => status switch
     {
-        CampaignStatus.Cancelled => CampaignStatus.Cancelled,
+        CampaignStatus.Cancelled or CampaignStatus.Closed => status,
         CampaignStatus.Approved or CampaignStatus.Paused when today > end => CampaignStatus.Ended,
         CampaignStatus.Approved when today >= start => CampaignStatus.Running,
         _ => status,

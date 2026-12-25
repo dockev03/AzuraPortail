@@ -515,7 +515,7 @@ public static partial class AdEndpoints
                 var userId = context.Features.GetRequiredFeature<SignedInUser>().UserId;
                 reset = await db.Spots
                     .Where(s => s.Status == SpotStatus.Approved && db.Campaigns.Any(c => c.Id == s.CampaignId
-                        && c.Status != CampaignStatus.Cancelled
+                        && c.Status != CampaignStatus.Cancelled && c.Status != CampaignStatus.Closed
                         && db.Advertisers.Any(a => a.Id == c.AdvertiserId && a.Sector == sector)))
                     .ToListAsync(cancellationToken);
                 reset.ForEach(spot => Resubmit(spot, userId));
