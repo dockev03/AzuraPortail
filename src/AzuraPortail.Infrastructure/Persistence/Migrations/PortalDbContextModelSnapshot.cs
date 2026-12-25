@@ -2318,6 +2318,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_live");
 
+                    b.Property<bool?>("IsRecorderListening")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_recorder_listening");
+
                     b.Property<int>("Listeners")
                         .HasColumnType("integer")
                         .HasColumnName("listeners");

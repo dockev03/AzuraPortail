@@ -116,6 +116,39 @@ public sealed class AdProofTests
             (await manager.GetAsync($"/api/campaigns/{Guid.CreateVersion7()}/proof/pdf")).StatusCode);
     }
 
+    [Fact]
+    public async Task The_recorder_noted_in_the_sample_keeps_the_figure_after_the_purge()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (manager, _, campaign) = await SeedAsync(host);
+        await AirAsync(host, campaign, 0, listeners: 12);
+        await SampleAsync(host, 10, 12, isLive: false, isRecorderListening: false);
+
+        var proof = await manager.JsonAsync($"/api/campaigns/{campaign.Id}/proof");
+
+        // Aucun trou en base, comme après la purge : sans le relevé, un auditeur serait retiré à tort.
+        Assert.Equal(12, proof.GetProperty("airings")[0].GetProperty("listeners").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_live_airing_the_stream_did_not_carry_has_no_extract()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (manager, _, campaign) = await SeedAsync(host);
+        await WriteAsync(host, -60, 1200);
+        var cut = await AirAsync(host, campaign, 0, studio: true);
+        await SampleAsync(host, 10, 8, isLive: false);
+        await AirAsync(host, campaign, 600, studio: true);
+        await SampleAsync(host, 610, 8);
+
+        var airings = (await manager.JsonAsync($"/api/campaigns/{campaign.Id}/proof")).GetProperty("airings");
+        var sound = await manager.GetAsync($"/api/campaigns/{campaign.Id}/proof/airings/{cut}/audio");
+
+        Assert.False(airings[0].GetProperty("hasExtract").GetBoolean());
+        Assert.True(airings[1].GetProperty("hasExtract").GetBoolean());
+        Assert.Equal(HttpStatusCode.Conflict, sound.StatusCode);
+    }
+
     private sealed record Seeded(Guid Id, Guid Spot, Guid Version, Guid Asset);
 
     /// <summary>Un responsable, le commercial créateur, et une campagne d'un spot validé.</summary>
@@ -280,7 +313,8 @@ public sealed class AdProofTests
         return template.Id;
     }
 
-    private static Task SampleAsync(PortalHost host, double at, int listeners) =>
+    private static Task SampleAsync(
+        PortalHost host, double at, int listeners, bool isLive = true, bool? isRecorderListening = null) =>
         host.WithDbAsync(async db =>
         {
             db.ListenerSamples.Add(new()
@@ -288,7 +322,8 @@ public sealed class AdProofTests
                 StationId = await db.Stations.Select(s => s.Id).SingleAsync(Token),
                 At = _seven.AddSeconds(at),
                 Listeners = listeners,
-                IsLive = true,
+                IsLive = isLive,
+                IsRecorderListening = isRecorderListening,
             });
             await db.SaveChangesAsync(Token);
         });
