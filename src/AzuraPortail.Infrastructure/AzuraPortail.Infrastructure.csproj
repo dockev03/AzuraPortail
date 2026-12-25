@@ -1,9 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="Texts/fr.json" LogicalName="AzuraPortail.Texts.fr.json" />
-    <!-- DejaVu (licence dans Ads/Fonts/LICENSE.txt) : le PDF du justificatif (PUB-09). -->
-    <EmbeddedResource Include="Ads/Fonts/*.ttf" LogicalName="AzuraPortail.Fonts.%(Filename)%(Extension)" />
-    <None Include="Ads/Fonts/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="DejaVu-LICENSE.txt" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MailKit" />

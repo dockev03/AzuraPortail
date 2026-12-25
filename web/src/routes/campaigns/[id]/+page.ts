@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { advertisers, ApiError, campaign, campaignReport } from '#lib/api.ts';
+import { advertisers, ApiError, campaign, campaignProof } from '#lib/api.ts';
 import { adSession } from '#lib/guard.ts';
 
 export async function load({ params }) {
@@ -11,7 +11,7 @@ export async function load({ params }) {
     }),
     advertisers()
   ]);
-  // Jamais validée : rien n’a pu passer.
-  const report = sheet.placement ? await campaignReport(params.id) : null;
-  return { campaign: sheet, advertisers: companies, report };
+  // Jamais validée : rien n'a pu être diffusé.
+  const proof = sheet.placement ? await campaignProof(params.id) : null;
+  return { campaign: sheet, advertisers: companies, proof };
 }

@@ -18,8 +18,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     id = table.Column<Guid>(type: "uuid", nullable: false),
                     at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     listeners = table.Column<int>(type: "integer", nullable: false),
-                    live = table.Column<bool>(type: "boolean", nullable: false),
-                    recorder = table.Column<bool>(type: "boolean", nullable: false),
+                    is_live = table.Column<bool>(type: "boolean", nullable: false),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -39,8 +38,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
             migrationBuilder.CreateIndex(
                 name: "ix_listener_sample_station_id_at",
                 table: "listener_sample",
-                columns: new[] { "station_id", "at" },
-                unique: true);
+                columns: new[] { "station_id", "at" });
         }
 
         /// <inheritdoc />

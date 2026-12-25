@@ -80,6 +80,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<PlayCursor> PlayCursors => Set<PlayCursor>();
 
+    public DbSet<ListenerSample> ListenerSamples => Set<ListenerSample>();
+
     public DbSet<PlayGap> PlayGaps => Set<PlayGap>();
 
     public DbSet<PlayoutItem> PlayoutItems => Set<PlayoutItem>();
@@ -91,8 +93,6 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<LiveSession> LiveSessions => Set<LiveSession>();
 
     public DbSet<LiveSignal> LiveSignals => Set<LiveSignal>();
-
-    public DbSet<ListenerSample> ListenerSamples => Set<ListenerSample>();
 
     public DbSet<StudioAlert> StudioAlerts => Set<StudioAlert>();
 
@@ -364,6 +364,13 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
             // Sans clé étrangère : le journal garde un passage même si l'élément ou le son est inconnu du portail.
             play.HasIndex(p => p.PlanItemId).HasFilter("plan_item_id IS NOT NULL");
+        });
+
+        modelBuilder.Entity<ListenerSample>(sample =>
+        {
+            sample.ToTable("listener_sample");
+            sample.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            sample.HasIndex(s => new { s.StationId, s.At });
         });
 
         modelBuilder.Entity<PlayCursor>(cursor =>
@@ -852,13 +859,6 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             hour.Ignore(h => h.EndedAt);
             hour.HasOne<Station>().WithMany().HasForeignKey(h => h.StationId).OnDelete(DeleteBehavior.Restrict);
             hour.HasIndex(h => new { h.StationId, h.StartedAt }).IsUnique();
-        });
-
-        modelBuilder.Entity<ListenerSample>(sample =>
-        {
-            sample.ToTable("listener_sample");
-            sample.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
-            sample.HasIndex(s => new { s.StationId, s.At }).IsUnique();
         });
 
         modelBuilder.Entity<ArchiveGap>(gap =>

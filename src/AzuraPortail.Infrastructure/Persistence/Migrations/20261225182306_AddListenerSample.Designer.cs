@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AzuraPortail.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PortalDbContext))]
-    [Migration("20261225185103_AddListenerSample")]
+    [Migration("20261225182306_AddListenerSample")]
     partial class AddListenerSample
     {
         /// <inheritdoc />
@@ -932,6 +932,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
 
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2313,17 +2317,13 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<bool>("IsLive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_live");
+
                     b.Property<int>("Listeners")
                         .HasColumnType("integer")
                         .HasColumnName("listeners");
-
-                    b.Property<bool>("Live")
-                        .HasColumnType("boolean")
-                        .HasColumnName("live");
-
-                    b.Property<bool>("Recorder")
-                        .HasColumnType("boolean")
-                        .HasColumnName("recorder");
 
                     b.Property<Guid>("StationId")
                         .HasColumnType("uuid")
@@ -2337,7 +2337,6 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasName("pk_listener_sample");
 
                     b.HasIndex("StationId", "At")
-                        .IsUnique()
                         .HasDatabaseName("ix_listener_sample_station_id_at");
 
                     b.ToTable("listener_sample", (string)null);

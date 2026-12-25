@@ -313,34 +313,6 @@ public sealed class PlayoutEngineTests
     }
 
     [Fact]
-    public async Task Listeners_are_sampled_once_a_minute_live_included()
-    {
-        await using var test = await Test.StartAsync();
-        test.Simulator.Station.Write(s => s.SetLive(true, "Studio"));
-        await test.HandleAsync(LiveMonitor.Type);
-        await test.HandleAsync(LiveMonitor.Type); // Même minute : rien de plus.
-        await test.WithDbAsync(async db =>
-        {
-            db.ArchiveHours.Add(new()
-            {
-                StationId = test.StationId,
-                StartedAt = At(12, 0),
-                DurationMs = 60_000,
-            });
-            return await db.SaveChangesAsync(Token);
-        });
-        test.MoveTo(At(12, 1));
-        await test.HandleAsync(LiveMonitor.Type); // Fichier à jour : l'enregistreur écoute.
-        test.Simulator.Failure.Status = 503;
-        test.MoveTo(At(12, 2));
-        await test.HandleAsync(LiveMonitor.Type); // Injoignable : aucun relevé, plutôt qu'un zéro supposé.
-
-        var samples = await test.WithDbAsync(db => db.ListenerSamples.OrderBy(s => s.At).ToListAsync(Token));
-        Assert.Equal([false, true], samples.Select(s => s.Recorder));
-        Assert.All(samples, sample => Assert.True(sample.Live));
-    }
-
-    [Fact]
     public async Task Without_a_station_the_jobs_do_nothing()
     {
         await using var test = await Test.StartAsync(withStation: false);

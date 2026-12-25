@@ -1,5 +1,4 @@
 using AzuraPortail.Core.Playout;
-using AzuraPortail.Core.Plays;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
@@ -23,8 +22,6 @@ public sealed partial class LiveMonitor(
 
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
 
-    private static readonly TimeSpan _recorderFresh = TimeSpan.FromSeconds(30);
-
     /// <summary>Relève la connexion de l'animateur vue par AzuraCast.</summary>
     public async Task HandleAsync(Job job, CancellationToken cancellationToken)
     {
@@ -33,47 +30,17 @@ public sealed partial class LiveMonitor(
             return;
         }
 
-        NowPlaying? playing = null;
+        bool? isLive = null;
         try
         {
-            playing = await azuraCast.GetNowPlayingAsync(cancellationToken);
+            isLive = (await azuraCast.GetNowPlayingAsync(cancellationToken)).Live.IsLive;
         }
         catch (AzuraCastException exception)
         {
             LogUnavailable(exception.Code);
         }
 
-        await UpdateAsync(stationId, LiveSource.AzuraCast, playing?.Live.IsLive, cancellationToken);
-        if (playing is not null)
-        {
-            await SampleAsync(stationId, playing, cancellationToken);
-        }
-    }
-
-    /// <summary>Le premier relevé de chaque minute est gardé : les auditeurs d'un passage en direct (PUB-09).</summary>
-    private async Task SampleAsync(Guid stationId, NowPlaying playing, CancellationToken cancellationToken)
-    {
-        var now = timeProvider.GetUtcNow();
-        var minute = new DateTimeOffset(now.UtcTicks - (now.UtcTicks % TimeSpan.TicksPerMinute), TimeSpan.Zero);
-        if (await db.ListenerSamples.AnyAsync(s => s.StationId == stationId && s.At >= minute, cancellationToken))
-        {
-            return;
-        }
-
-        // Le fichier en cours avance à chaque enregistrement : récent, l'enregistreur est connecté au flux.
-        var since = now.AddHours(-2);
-        var files = await db.ArchiveHours.AsNoTracking()
-            .Where(h => h.StationId == stationId && h.StartedAt >= since)
-            .ToListAsync(cancellationToken);
-        db.ListenerSamples.Add(new ListenerSample
-        {
-            StationId = stationId,
-            At = now,
-            Listeners = playing.Listeners.Unique,
-            Live = playing.Live.IsLive,
-            Recorder = files.Any(f => f.EndedAt >= now - _recorderFresh),
-        });
-        await db.SaveChangesAsync(cancellationToken);
+        await UpdateAsync(stationId, LiveSource.AzuraCast, isLive, cancellationToken);
     }
 
     /// <summary>Enregistre l'état d'une source (null : injoignable), puis ouvre ou ferme la session.</summary>

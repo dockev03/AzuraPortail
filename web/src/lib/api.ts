@@ -945,36 +945,24 @@ export const campaigns = () => request<CampaignSummary[]>('GET', '/api/campaigns
 
 export const campaign = (id: string) => request<Campaign>('GET', `/api/campaigns/${id}`);
 
-export interface AdReportLine {
-  placementId: string;
-  /** À l’heure de la station, décalage compris. */
-  start: string;
-  end: string;
+export interface ProofAiring {
+  id: string;
+  /** Nul : le journal ne désigne plus le passage. */
+  at: string | null;
   spot: string;
-  version: number | null;
-  playedMs: number;
-  origin: 'h24' | 'studio';
-  /** Connectés au moment du passage. Nul : non disponible. */
+  isLive: boolean | null;
+  /** Connectés au moment du passage, pas une audience mesurée. Nul : non disponible. */
   listeners: number | null;
   hasExtract: boolean;
 }
 
-/** Justificatif d’une campagne : seuls les passages prouvés y figurent. */
-export interface AdReport {
-  campaignId: string;
-  advertiser: string;
-  campaign: string;
-  startDate: string;
-  endDate: string;
-  planned: number;
-  aired: number;
-  missed: number;
-  madeGood: number;
-  lines: AdReportLine[];
+export interface Proof {
+  isFinal: boolean;
+  canExtract: boolean;
+  airings: ProofAiring[];
 }
 
-export const campaignReport = (id: string) =>
-  request<AdReport>('GET', `/api/campaigns/${id}/report`);
+export const campaignProof = (id: string) => request<Proof>('GET', `/api/campaigns/${id}/proof`);
 
 export const createCampaign = (sheet: CampaignSheet) =>
   request<{ id: string }>('POST', '/api/campaigns', sheet);
