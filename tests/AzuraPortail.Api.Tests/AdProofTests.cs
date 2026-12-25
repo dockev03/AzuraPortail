@@ -34,6 +34,7 @@ public sealed class AdProofTests
         var (manager, _, campaign) = await SeedAsync(host);
         await AirAsync(host, campaign, 0, listeners: 12);
         await AirAsync(host, campaign, 600, studio: true);
+        await SampleAsync(host, 610, 8);
         await AirAsync(host, campaign, 1200, status: AdPlacementStatus.Missed);
         await AirAsync(host, campaign, 1800, status: AdPlacementStatus.Planned);
 
@@ -45,7 +46,7 @@ public sealed class AdProofTests
         Assert.False(airings[0].GetProperty("isLive").GetBoolean());
         Assert.Equal(11, airings[0].GetProperty("listeners").GetInt32());
         Assert.True(airings[1].GetProperty("isLive").GetBoolean());
-        Assert.Equal(JsonValueKind.Null, airings[1].GetProperty("listeners").ValueKind);
+        Assert.Equal(7, airings[1].GetProperty("listeners").GetInt32());
         Assert.False(proof.GetProperty("isFinal").GetBoolean());
 
         var csv = await manager.GetAsync($"/api/campaigns/{campaign.Id}/proof/csv");
@@ -55,7 +56,7 @@ public sealed class AdProofTests
         Assert.Equal(3, lines.Length);
         Assert.Contains("Auditeurs connectés au moment du passage", lines[0], StringComparison.Ordinal);
         Assert.Equal("\"2026-06-10\";\"07:00:00\";\"UTC+02:00\";\"Pain chaud\";\"H24\";\"11\"", lines[1]);
-        Assert.EndsWith("\"Direct\";\"non disponible\"", lines[2], StringComparison.Ordinal);
+        Assert.EndsWith("\"Direct\";\"7\"", lines[2], StringComparison.Ordinal);
 
         var pdf = await manager.GetAsync($"/api/campaigns/{campaign.Id}/proof/pdf");
         Assert.Equal("application/pdf", pdf.Content.Headers.ContentType!.MediaType);
@@ -278,6 +279,19 @@ public sealed class AdProofTests
         db.Add(template);
         return template.Id;
     }
+
+    private static Task SampleAsync(PortalHost host, double at, int listeners) =>
+        host.WithDbAsync(async db =>
+        {
+            db.ListenerSamples.Add(new()
+            {
+                StationId = await db.Stations.Select(s => s.Id).SingleAsync(Token),
+                At = _seven.AddSeconds(at),
+                Listeners = listeners,
+                IsLive = true,
+            });
+            await db.SaveChangesAsync(Token);
+        });
 
     /// <summary>Un fichier de trames muettes, avec sa ligne.</summary>
     private static async Task WriteAsync(PortalHost host, double from, double to)

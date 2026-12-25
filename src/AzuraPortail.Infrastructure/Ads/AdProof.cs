@@ -79,14 +79,19 @@ public sealed class AdProof(PortalDbContext db, TimeProvider timeProvider)
         .OrderBy(a => a.Play?.StartedAt ?? a.DueAt).ThenBy(a => a.Placement.Id)
         .ToList();
 
-        var (gaps, sources) = await ArchiveOfAsync([.. proven.Select(a => a.Play).OfType<Play>()], cancellationToken);
+        var played = proven.Select(a => a.Play).OfType<Play>().ToList();
+        var (gaps, sources) = await ArchiveOfAsync(played, cancellationToken);
+        var readings = await ReadingsOfAsync(
+            [.. played.Where(p => p.Origin == PlayOrigin.Studio)], cancellationToken);
         var airings = proven.Select(a => new ProofAiring(
             a.Placement.Id,
             a.Play?.StartedAt,
             titles.GetValueOrDefault(a.Placement.SpotId, string.Empty),
             a.Play is null ? null : a.Play.Origin == PlayOrigin.Studio,
             a.Play is null ? null : AdProofRules.Listeners(
-                a.Play.Origin, a.Play.Listeners,
+                a.Play.Origin == PlayOrigin.Studio
+                    ? AdProofRules.LiveCount(readings, a.Play.StartedAt, a.Play.EndedAt)
+                    : a.Play.Listeners,
                 AdProofRules.IsRecorderListening(gaps, a.Play.StartedAt, a.Play.EndedAt)),
             a.Play is null ? null : ExtractOf(a.Play, a.Placement.DurationMs, sources)))
             .ToList();
@@ -103,6 +108,21 @@ public sealed class AdProof(PortalDbContext db, TimeProvider timeProvider)
             placements.Count(p => p.Placement.Status == AdPlacementStatus.Missed),
             placements.Count(p => p.Placement.Status == AdPlacementStatus.MadeGood),
             airings);
+    }
+
+    private async Task<List<ListenerReading>> ReadingsOfAsync(List<Play> plays, CancellationToken cancellationToken)
+    {
+        if (plays.Count == 0)
+        {
+            return [];
+        }
+
+        var from = plays.Min(p => p.StartedAt) - AdProofRules.SampleReach;
+        var to = plays.Max(p => p.EndedAt) + AdProofRules.SampleReach;
+        return await db.ListenerSamples.AsNoTracking()
+            .Where(s => s.At >= from && s.At <= to)
+            .Select(s => new ListenerReading(s.At, s.Listeners, s.IsLive))
+            .ToListAsync(cancellationToken);
     }
 
     private async Task<(List<RecorderGap> Gaps, List<ArchiveSource> Sources)> ArchiveOfAsync(

@@ -226,6 +226,8 @@ public static class DependencyInjection
         services.AddSingleton(NotificationType.FromTexts(NotificationType.PlaysLost));
         services.AddJobHandler<PlayCollector>(PlayCollector.Type);
         services.AddSingleton(PeriodicJob.Every(PlayCollector.Type, PlayCollector.Interval));
+        services.AddJobHandler<ListenerSampler>(ListenerSampler.Type);
+        services.AddSingleton(PeriodicJob.Every(ListenerSampler.Type, ListenerSampler.Interval));
         services.AddScoped<NotificationService>();
         services.AddScoped<DeviceService>();
         services.AddJobHandler<SendDigests>(SendDigests.Type);
