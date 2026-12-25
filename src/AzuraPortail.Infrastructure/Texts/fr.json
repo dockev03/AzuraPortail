@@ -91,6 +91,8 @@
   "notification.ad.campaign_submitted.body": "La campagne « {label} » de {advertiser} attend votre validation.",
   "notification.ad.spot_submitted.title": "Spot à valider",
   "notification.ad.spot_submitted.body": "Le spot « {label} » de la campagne « {campaign} » attend votre validation.",
+  "notification.ad.unreplaced.title": "Passages manqués sans rattrapage",
+  "notification.ad.unreplaced.body": "Campagne « {label} » : {count} passage(s) manqué(s) n'ont pas de place avant la fin de la campagne, le {date}. Prolongez-la, élargissez ses tranches ou prévenez l'annonceur.",
   "notification.ad.forbidden_airing.title": "Publicité hors plage autorisée",
   "notification.ad.forbidden_airing.body": "Un spot de la campagne « {campaign} » est passé le {date}, dans une plage interdite à son secteur. Il était sans doute déjà parti vers l'antenne quand un direct l'a retardé.",
   "notification.segment.submitted.title": "Chronique à valider",

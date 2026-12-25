@@ -57,6 +57,9 @@
               <li class={{ withdrawn: spot.status === 'cancelled' }}>
                 <a href={resolve('/campaigns/[id]', { id: spot.campaignId })}>{spot.campaign}</a>
                 · {spot.advertiser} · {spot.spot} · {seconds(spot.durationMs)} s
+                {#if spot.isMakeGood}
+                  <span class="badge">{t('ad_plan.make_good')}</span>
+                {/if}
                 {#if spot.status !== 'planned'}
                   <span
                     class={[

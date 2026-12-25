@@ -738,6 +738,8 @@
   "placement.pending": "Calcul en cours",
   "placement.aired": "{count} diffusé(s)",
   "placement.missed": "{count} manqué(s)",
+  "placement.rescheduled": "{count} rattrapage(s) prévu(s)",
+  "placement.made_good": "{count} manqué(s) rattrapé(s)",
   "placement.awaiting": "{count} en attente de preuve",
   "placement.upcoming": "{count} à venir, jusqu’au {date}",
   "placement.complete": "Tous les passages prévus d’ici le {date} ont leur place.",
@@ -765,5 +767,7 @@
   "ad_plan.status_cancelled": "Retiré",
   "ad_plan.status_aired": "Diffusé",
   "ad_plan.status_missed": "Manqué",
+  "ad_plan.status_made_good": "Manqué, rattrapé",
+  "ad_plan.make_good": "Rattrapage",
   "spots.mention_present": "J’ai vérifié que le spot dit : « {mention} »"
 }

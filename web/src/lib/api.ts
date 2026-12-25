@@ -836,8 +836,12 @@ export type PlacementReason =
 export interface AdPlacement {
   /** Prouvés, assez longs pour compter. */
   aired: number;
-  /** Manqués, ou coupés trop tôt. */
+  /** Manqués ou coupés trop tôt, pas encore rattrapés. */
   missed: number;
+  /** Manqués dont le remplaçant est prouvé. */
+  madeGood: number;
+  /** Rattrapages placés, pas encore prouvés. */
+  rescheduled: number;
   /** L’heure de l’écran est passée, la preuve n’est pas encore là. */
   awaiting: number;
   upcoming: number;
@@ -867,7 +871,9 @@ export interface PlannedBreak {
     spot: string;
     durationMs: number;
     /** « planned » ne prouve rien, « cancelled » : retiré. */
-    status: 'planned' | 'cancelled' | 'aired' | 'missed';
+    status: 'planned' | 'cancelled' | 'aired' | 'missed' | 'made_good';
+    /** Rattrape un passage manqué. */
+    isMakeGood: boolean;
   }[];
 }
 

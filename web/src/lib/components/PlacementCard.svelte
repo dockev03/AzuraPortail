@@ -17,6 +17,16 @@
       {t('placement.missed').replace('{count}', () => String(placement.missed))}
     </span>
   {/if}
+  {#if placement.rescheduled > 0}
+    <span class="muted">
+      {t('placement.rescheduled').replace('{count}', () => String(placement.rescheduled))}
+    </span>
+  {/if}
+  {#if placement.madeGood > 0}
+    <span class="muted">
+      {t('placement.made_good').replace('{count}', () => String(placement.madeGood))}
+    </span>
+  {/if}
   {#if placement.awaiting > 0}
     <span class="muted">
       {t('placement.awaiting').replace('{count}', () => String(placement.awaiting))}

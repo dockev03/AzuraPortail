@@ -73,7 +73,7 @@ public sealed class SettleAds(
                 {
                     placement.Status = AdPlacementStatus.Aired;
                 }
-                else if (before != AdPlacementStatus.Cancelled)
+                else if (before is not (AdPlacementStatus.Cancelled or AdPlacementStatus.MadeGood))
                 {
                     placement.Status = AdPlacementStatus.Missed;
                 }
@@ -85,6 +85,15 @@ public sealed class SettleAds(
             }
 
             row.Screen.SettledAt = row.SettledAt;
+            var madeGood = row.Screen.Placements.Where(p => p.Status == AdPlacementStatus.Aired)
+                .Select(p => p.MakesGoodId).OfType<Guid>().ToList();
+            foreach (var original in await db.AdPlacements.Where(p => madeGood.Contains(p.Id)).ToListAsync(cancellationToken))
+            {
+                // Diffusé finalement, par une preuve tardive : il le reste.
+                original.Status = original.Status == AdPlacementStatus.Missed
+                    ? AdPlacementStatus.MadeGood
+                    : original.Status;
+            }
         }
 
         return changed;

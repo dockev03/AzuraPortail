@@ -525,11 +525,13 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         modelBuilder.Entity<AdPlacement>(placement =>
         {
             placement.ToTable("ad_placement", table => table.HasCheckConstraint(
-                "ck_ad_placement_status", "status IN ('planned', 'cancelled', 'aired', 'missed')"));
+                "ck_ad_placement_status", "status IN ('planned', 'cancelled', 'aired', 'missed', 'made_good')"));
             placement.Property(p => p.Status).HasMaxLength(16);
             placement.HasOne<Campaign>().WithMany().HasForeignKey(p => p.CampaignId)
                 .OnDelete(DeleteBehavior.Restrict);
             placement.HasOne<Spot>().WithMany().HasForeignKey(p => p.SpotId).OnDelete(DeleteBehavior.Restrict);
+            placement.HasOne<AdPlacement>().WithMany().HasForeignKey(p => p.MakesGoodId)
+                .OnDelete(DeleteBehavior.Restrict);
             placement.HasOne<AudioVersion>().WithMany().HasForeignKey(p => p.AudioVersionId)
                 .OnDelete(DeleteBehavior.Restrict);
             // Une campagne passe une fois par écran au plus.

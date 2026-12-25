@@ -1,3 +1,4 @@
+using System.Globalization;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
@@ -53,6 +54,32 @@ public sealed class AdNotifications(
             new Dictionary<string, string> { ["label"] = asset.Title, ["campaign"] = campaign.Name },
             [spot.SubmittedById],
             cancellationToken);
+    }
+
+    /// <summary>À qui a saisi la campagne ; parti, aux autres commerciaux ; à défaut, aux responsables (PUB-08).</summary>
+    public async Task UnreplacedAsync(Campaign campaign, int count, CancellationToken cancellationToken)
+    {
+        var users = await db.Users.Include(u => u.Grants)
+            .Where(u => u.StationId == campaign.StationId && u.IsActive)
+            .ToListAsync(cancellationToken);
+        var recipients = users.Where(u => u.Id == campaign.SubmittedById).ToList();
+        foreach (var roles in (Role[][])[[Role.Sales], [Role.Admin, Role.StationManager]])
+        {
+            recipients = recipients.Count > 0
+                ? recipients
+                : [.. users.Where(u => u.Grants.Any(g => roles.Contains(g.Role) && g.ShowId == null))];
+        }
+
+        var data = new Dictionary<string, string>
+        {
+            ["label"] = campaign.Name,
+            ["count"] = count.ToString(CultureInfo.InvariantCulture),
+            ["date"] = campaign.EndDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+        };
+        foreach (var user in recipients)
+        {
+            await notifications.NotifyAsync(user, NotificationType.AdUnreplaced, data, cancellationToken);
+        }
     }
 
     public async Task ForbiddenAiringAsync(
