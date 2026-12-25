@@ -12,6 +12,7 @@
     previewTheme,
     removeImage,
     resetTheme,
+    saveAdSettings,
     saveIdentity,
     saveLoudness,
     saveSegmentSettings,
@@ -29,6 +30,7 @@
   let identity = $state(untrack(() => ({ ...data.station.identity })));
   let loudness = $state(untrack(() => ({ ...data.station.loudness })));
   let alertMinutes = $state(untrack(() => data.station.emptySlotAlertMinutes));
+  let airedPercent = $state(untrack(() => data.station.adMinAiredPercent));
   let theme = $state<Theme>(untrack(() => ({ ...data.station.theme.settings })));
   let preview = $state.raw(untrack(() => data.station.theme));
   let error = $state('');
@@ -197,6 +199,24 @@
       <label>
         {t('station.slots.alert')}
         <input type="number" required min="5" max="1440" bind:value={alertMinutes} />
+      </label>
+      <p><button disabled={busy}>{t('station.save')}</button></p>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>{t('station.ads')}</h2>
+    <p class="muted">{t('station.ads.hint')}</p>
+    <form
+      class="grid"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void run(() => saveAdSettings(airedPercent));
+      }}
+    >
+      <label>
+        {t('station.ads.percent')}
+        <input type="number" required min="50" max="100" bind:value={airedPercent} />
       </label>
       <p><button disabled={busy}>{t('station.save')}</button></p>
     </form>

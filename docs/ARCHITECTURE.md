@@ -103,6 +103,8 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Collecte des passages | 30 s, curseur persistant, trou ouvert après 5 min sans réponse |
 | Créneaux (`slot.watch`) : chroniques périmées, alertes de créneau vide, son de secours | 1 min |
 | Placement publicitaire (`ad.place`) | Chaque nuit à 4h05 et à chaque modification qui compte (campagne, spot, secteur, écran, jingle, règle, fuseau), demandé par `PortalDbContext` dans la même transaction. Un calcul couvre toutes les demandes en attente |
+| Envoi des écrans (`ad.send`) : sons vers AzuraCast, puis un élément du plan par écran des 48 h, seulement s'il diffère | 15 s |
+| Preuve des spots (`ad.settle`) : jugement de l'élément reporté sur chaque spot, nouveau placement demandé si un passage est manqué | 30 s |
 | Archive | Continu, un fichier par heure |
 | Purges, sauvegardes | Nuit (travaux terminés : 3h40, après 7 jours ; accès expirés : 3h45 ; journal : 3h50, après 12 mois) |
 | E-mails | À la demande, 28 tentatives (environ un jour) |

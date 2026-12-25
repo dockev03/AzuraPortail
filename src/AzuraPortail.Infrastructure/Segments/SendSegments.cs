@@ -16,7 +16,7 @@ namespace AzuraPortail.Infrastructure.Segments;
 /// </summary>
 public sealed partial class SendSegments(
     PortalDbContext db,
-    SegmentSounds sounds,
+    PlayoutSounds sounds,
     PlayoutPlan plan,
     StudioAlerts alerts,
     TimeProvider timeProvider,

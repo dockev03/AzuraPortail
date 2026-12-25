@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Infrastructure.Ads;
 
-/// <summary>Alerte de capacité (PUB-01) : les écrans qui restent suffisent-ils aux passages prévus ?</summary>
+/// <summary>
+/// Alerte de capacité (PUB-01) : passages déjà acquis et écrans qui restent suffisent-ils aux passages prévus ?
+/// </summary>
 public sealed class AdCapacity(PortalDbContext db, AdRuleBook rules, TimeProvider timeProvider)
 {
     /// <param name="campaignId">Campagne existante, pour la durée de ses spots. Nulle à la saisie.</param>
@@ -39,7 +41,15 @@ public sealed class AdCapacity(PortalDbContext db, AdRuleBook rules, TimeProvide
                     s => s.AudioAssetId, a => a.Id, (s, a) => a.DurationMs)
                 .MinAsync(cancellationToken);
         var rule = await rules.OfAsync(sector, cancellationToken);
-        return AdBreakRules.Capacity(
+        // Diffusés, ou attendus dans un écran dont l'heure est passée. Les manqués sont à refaire.
+        var acquired = campaignId is null
+            ? 0
+            : await db.AdPlacements.CountAsync(
+                p => p.CampaignId == campaignId && (p.Status == AdPlacementStatus.Aired
+                    || (p.Status == AdPlacementStatus.Planned
+                        && db.AdBreaks.Any(b => b.Id == p.AdBreakId && b.DueAt <= clock.UtcNow))),
+                cancellationToken);
+        return acquired + AdBreakRules.Capacity(
             start, end, windows, screens, rule.Forbidden,
             spot is { } ms ? TimeSpan.FromMilliseconds(ms) : AdBreakRules.AssumedSpot,
             clock);

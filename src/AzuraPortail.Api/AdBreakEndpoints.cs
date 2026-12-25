@@ -66,7 +66,7 @@ public static partial class AdEndpoints
         string? ConfirmedBy);
 
     public sealed record PlacedSpotView(
-        Guid CampaignId, string Campaign, string Advertiser, string Spot, int DurationMs, bool Withdrawn);
+        Guid CampaignId, string Campaign, string Advertiser, string Spot, int DurationMs, string Status);
 
     /// <summary>
     /// <paramref name="DueAt"/> : à l'heure de la station. <paramref name="FilledMs"/> : jingles compris, 0 si l'écran est vide, donc pas diffusé.
@@ -88,11 +88,14 @@ public static partial class AdEndpoints
         DateOnly Date, DateOnly Until, bool IsPending, IReadOnlyList<PlannedBreakView> Breaks);
 
     /// <summary>
-    /// Bilan du placement. <paramref name="Past"/> : prévus dans un écran dont l'heure est passée, sans preuve de
-    /// diffusion avant 07d. <paramref name="Reasons"/> : écrans refusés, par motif.
+    /// Bilan de la campagne. <paramref name="Awaiting"/> : l'heure de l'écran est passée, la preuve n'est pas encore
+    /// là. <paramref name="Missed"/> : manqués ou trop courts. <paramref name="Missing"/> : sans place au dernier
+    /// calcul. <paramref name="Reasons"/> : écrans refusés, par motif.
     /// </summary>
     public sealed record PlacementView(
-        int Past,
+        int Aired,
+        int Missed,
+        int Awaiting,
         int Upcoming,
         int Missing,
         IReadOnlyDictionary<string, int> Reasons,
@@ -238,22 +241,22 @@ public static partial class AdEndpoints
         [
             .. breaks.Select(b =>
             {
-                var planned = b.Placements.Where(p => p.Status == AdPlacementStatus.Planned).ToList();
+                var kept = b.Placements.Where(p => p.Status != AdPlacementStatus.Cancelled).ToList();
                 return new PlannedBreakView(
                     b.Id,
                     b.Name,
                     clock.ToLocal(b.DueAt),
                     b.Mode,
                     b.MaxSeconds,
-                    planned.Count == 0
+                    kept.Count == 0
                         ? 0
-                        : planned.Sum(p => p.DurationMs) + jingles[b.OpeningJingleId] + jingles[b.ClosingJingleId],
+                        : kept.Sum(p => p.DurationMs) + jingles[b.OpeningJingleId] + jingles[b.ClosingJingleId],
                     b.Issue,
                     b.DueAt < now + PlacementEngine.Freeze,
                     [
                         .. b.Placements.OrderBy(p => p.Position).Select(p => new PlacedSpotView(
                             p.CampaignId, spots[p.SpotId].Campaign, spots[p.SpotId].Advertiser, spots[p.SpotId].Title,
-                            p.DurationMs, p.Status == AdPlacementStatus.Cancelled)),
+                            p.DurationMs, p.Status)),
                     ]);
             }),
         ]);
@@ -268,7 +271,12 @@ public static partial class AdEndpoints
             .Join(db.AdBreaks, p => p.AdBreakId, b => b.Id, (_, b) => b.DueAt);
         var shortfall = await db.AdShortfalls.AsNoTracking()
             .SingleOrDefaultAsync(s => s.CampaignId == campaignId, cancellationToken);
+        var statuses = await db.AdPlacements.Where(p => p.CampaignId == campaignId)
+            .GroupBy(p => p.Status).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
         return new(
+            statuses.GetValueOrDefault(AdPlacementStatus.Aired),
+            statuses.GetValueOrDefault(AdPlacementStatus.Missed),
             await planned.CountAsync(due => due <= now, cancellationToken),
             await planned.CountAsync(due => due > now, cancellationToken),
             shortfall?.Missing ?? 0,

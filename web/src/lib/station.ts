@@ -47,6 +47,7 @@ export interface StationSettings {
   customIcon: boolean;
   loudness: Loudness;
   emptySlotAlertMinutes: number;
+  adMinAiredPercent: number;
 }
 
 export type ImageKind = 'logo-light' | 'logo-dark' | 'icon';
@@ -74,6 +75,9 @@ export const saveLoudness = (loudness: Loudness) =>
 
 export const saveSegmentSettings = (emptySlotAlertMinutes: number) =>
   request<void>('PUT', '/api/settings/segments', { emptySlotAlertMinutes });
+
+export const saveAdSettings = (minAiredPercent: number) =>
+  request<void>('PUT', '/api/settings/ads', { minAiredPercent });
 
 export const previewTheme = (theme: Theme) =>
   request<ThemeView>('POST', '/api/settings/theme/preview', theme);

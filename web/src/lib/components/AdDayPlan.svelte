@@ -54,11 +54,18 @@
         {#if screen.spots.length > 0}
           <ol>
             {#each screen.spots as spot (spot.campaignId)}
-              <li class={{ withdrawn: spot.withdrawn }}>
+              <li class={{ withdrawn: spot.status === 'cancelled' }}>
                 <a href={resolve('/campaigns/[id]', { id: spot.campaignId })}>{spot.campaign}</a>
                 · {spot.advertiser} · {spot.spot} · {seconds(spot.durationMs)} s
-                {#if spot.withdrawn}
-                  ({t('ad_plan.withdrawn')})
+                {#if spot.status !== 'planned'}
+                  <span
+                    class={[
+                      'badge',
+                      { ok: spot.status === 'aired', wait: spot.status === 'missed' }
+                    ]}
+                  >
+                    {t(`ad_plan.status_${spot.status}`)}
+                  </span>
                 {/if}
               </li>
             {/each}

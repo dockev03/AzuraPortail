@@ -21,7 +21,7 @@ namespace AzuraPortail.Infrastructure.Segments;
 public sealed partial class SlotWatcher(
     PortalDbContext db,
     SegmentService segments,
-    SegmentSounds sounds,
+    PlayoutSounds sounds,
     PlayoutPlan plan,
     NotificationService notifications,
     TimeProvider timeProvider,

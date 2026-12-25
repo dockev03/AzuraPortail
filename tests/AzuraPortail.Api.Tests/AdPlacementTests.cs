@@ -50,7 +50,7 @@ public sealed class AdPlacementTests
 
         var placement = await PlacementAsync(sales, id);
         Assert.False(placement.GetProperty("isPending").GetBoolean());
-        Assert.Equal(0, placement.GetProperty("past").GetInt32());
+        Assert.All(["aired", "missed", "awaiting"], (string name) => Assert.Equal(0, placement.GetProperty(name).GetInt32()));
         Assert.Equal(6, placement.GetProperty("upcoming").GetInt32());
         Assert.Equal(54, placement.GetProperty("missing").GetInt32());
         Assert.Equal("2026-07-07", placement.GetProperty("until").GetString());
@@ -60,6 +60,7 @@ public sealed class AdPlacementTests
         var screen = Assert.Single(friday.GetProperty("breaks").EnumerateArray());
         var placed = Assert.Single(screen.GetProperty("spots").EnumerateArray());
         Assert.Equal("Fournil", placed.GetProperty("advertiser").GetString());
+        Assert.Equal("planned", placed.GetProperty("status").GetString());
         Assert.True(screen.GetProperty("filledMs").GetInt32() > placed.GetProperty("durationMs").GetInt32());
         // Sans spot, l'écran n'est pas diffusé : pas même ses jingles.
         var empty = Assert.Single((await sales.JsonAsync("/api/ad-breaks/plan?date=2026-06-11"))

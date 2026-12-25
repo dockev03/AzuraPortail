@@ -45,6 +45,25 @@ public sealed class StationTests
     }
 
     [Fact]
+    public async Task The_airing_threshold_has_a_default_is_bounded_and_logged()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (admin, _) = await host.AdminAsync();
+        Assert.Equal(95,
+            (await admin.JsonAsync("/api/settings/station")).GetProperty("adMinAiredPercent").GetInt32());
+        foreach (var wrong in new[] { 49, 101 })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest,
+                (await admin.PutAsync("/api/settings/ads", new { minAiredPercent = wrong })).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await admin.PutAsync("/api/settings/ads", new { minAiredPercent = 90 })).StatusCode);
+        var entry = Assert.Single(await LogAsync(admin, AuditActions.StationAdThresholdChanged));
+        Assert.Equal(90, entry.GetProperty("after").GetProperty("percent").GetInt32());
+    }
+
+    [Fact]
     public async Task Loudness_target_has_a_default_is_bounded_and_logged()
     {
         await using var host = await PortalHost.StartAsync();

@@ -131,5 +131,10 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 - **File normale** : deux sons en plus de celui à l'antenne. Aucun retrait à l'unité. Seule commande : `next_song.flush_and_skip`, qui vide la file **et coupe le titre en cours**.
 - **File stricte** : `interrupting_requests.remove <rid>` vide **toute** la file en attente, pas seulement le son visé (trois essais sur trois). Le son à l'antenne continue. `interrupting_requests.flush_and_skip` coupe aussi le son à l'antenne, puis la musique reprend.
 
+### Constats sur les écrans publicitaires (0.24.3, étape 07d)
+- Écran souple de quatre sons (4, 12, 15 et 4 s) prévu à 00:18:00 : à l'antenne à 00:18:07, à la fin du titre en cours, d'un seul bloc et sans trou. Chaque spot est prouvé à sa durée exacte.
+- Campagne mise en pause 8 s avant l'heure : l'écran était déjà remis à Liquidsoap (409 `item_started`). Il est passé entier et le portail le dit.
+- Écran strict prévu à 00:22:00 : premier son à 00:22:01. Un spot de 12 s y est lu 11 s, à cause de l'arrondi à la seconde : d'où la marge de l'ADR-44.
+
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.

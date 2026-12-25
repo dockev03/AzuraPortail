@@ -7,8 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Infrastructure.Ads;
 
-/// <summary>Prévient qui peut valider qu'une campagne ou un spot attend (SECURITY.md).</summary>
-public sealed class AdNotifications(PortalDbContext db, NotificationService notifications)
+/// <summary>Prévient les responsables : campagne ou spot à valider (SECURITY.md), passage hors plage autorisée.</summary>
+public sealed class AdNotifications(
+    PortalDbContext db, NotificationService notifications, TimeProvider timeProvider)
 {
     public async Task CampaignSubmittedAsync(Campaign campaign, CancellationToken cancellationToken)
     {
@@ -51,6 +52,23 @@ public sealed class AdNotifications(PortalDbContext db, NotificationService noti
             NotificationType.AdSpotSubmitted,
             new Dictionary<string, string> { ["label"] = asset.Title, ["campaign"] = campaign.Name },
             [spot.SubmittedById],
+            cancellationToken);
+    }
+
+    public async Task ForbiddenAiringAsync(
+        AdPlacement placement, DateTimeOffset startedAt, CancellationToken cancellationToken)
+    {
+        var campaign = await db.Campaigns.IgnoreQueryFilters().SingleAsync(
+            c => c.Id == placement.CampaignId, cancellationToken);
+        await NotifyAsync(
+            campaign.StationId,
+            NotificationType.AdForbiddenAiring,
+            new Dictionary<string, string>
+            {
+                ["campaign"] = campaign.Name,
+                ["date"] = await db.LocalDateAsync(timeProvider, startedAt, cancellationToken),
+            },
+            [],
             cancellationToken);
     }
 

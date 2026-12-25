@@ -30,16 +30,31 @@ public sealed class AdBreak : StationEntity
     /// <summary>Pourquoi l'écran ne peut rien recevoir, voir <see cref="PlacementReason"/>. Nul : utilisable.</summary>
     public string? Issue { get; set; }
 
+    /// <summary>Élément du plan de diffusion, gardé même annulé : une preuve tardive peut encore arriver.</summary>
+    public Guid? PlayoutItemId { get; set; }
+
+    /// <summary>Parti à l'antenne avant un changement : son contenu ne bouge plus.</summary>
+    public DateTimeOffset? LockedAt { get; set; }
+
+    /// <summary>Jugement de l'élément du plan déjà reporté sur les spots.</summary>
+    public DateTimeOffset? SettledAt { get; set; }
+
     public List<AdPlacement> Placements { get; } = [];
 }
 
 public static class AdPlacementStatus
 {
-    /// <summary>Prévu. Ne dit jamais que le spot est passé : la preuve vient avec 07d.</summary>
+    /// <summary>Prévu, ou passé sans preuve pour l'instant.</summary>
     public const string Planned = "planned";
 
     /// <summary>Retiré d'un écran déjà gelé, sans remplaçant.</summary>
     public const string Cancelled = "cancelled";
+
+    /// <summary>Prouvé, assez long pour compter (<see cref="AdAiring.Counts"/>).</summary>
+    public const string Aired = "aired";
+
+    /// <summary>Pas de preuve une fois le journal complet, ou passage trop court : à replacer.</summary>
+    public const string Missed = "missed";
 }
 
 /// <summary>Un spot dans un écran.</summary>
@@ -56,6 +71,12 @@ public sealed class AdPlacement : Entity
 
     /// <summary>Durée de la version validée au moment du placement.</summary>
     public required int DurationMs { get; set; }
+
+    /// <summary>Fichier exact placé : la version validée à ce moment-là.</summary>
+    public Guid? AudioVersionId { get; set; }
+
+    /// <summary>Durée prouvée par le journal. Nulle tant que rien n'est jugé.</summary>
+    public int? PlayedMs { get; set; }
 
     public string Status { get; set; } = AdPlacementStatus.Planned;
 }

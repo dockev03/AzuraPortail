@@ -11,7 +11,17 @@
 
 <h2>{t('placement.heading')}</h2>
 <div class="card row">
-  <span>{t('placement.past').replace('{count}', () => String(placement.past))}</span>
+  <span>{t('placement.aired').replace('{count}', () => String(placement.aired))}</span>
+  {#if placement.missed > 0}
+    <span class="badge wait">
+      {t('placement.missed').replace('{count}', () => String(placement.missed))}
+    </span>
+  {/if}
+  {#if placement.awaiting > 0}
+    <span class="muted">
+      {t('placement.awaiting').replace('{count}', () => String(placement.awaiting))}
+    </span>
+  {/if}
   <span>
     {t('placement.upcoming')
       .replace('{count}', () => String(placement.upcoming))

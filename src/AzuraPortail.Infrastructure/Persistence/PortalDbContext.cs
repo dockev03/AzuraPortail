@@ -152,6 +152,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             station.Ignore(s => s.Loudness);
             station.Property(s => s.EmptySlotAlertMinutes)
                 .HasDefaultValue(SegmentRules.DefaultAlertMinutes).HasSentinel(SegmentRules.DefaultAlertMinutes);
+            station.Property(s => s.AdMinAiredPercent)
+                .HasDefaultValue(AdAiring.DefaultMinPercent).HasSentinel(AdAiring.DefaultMinPercent);
             station.HasQueryFilter(s => s.DeletedAt == null);
         });
 
@@ -512,6 +514,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 .OnDelete(DeleteBehavior.Restrict);
             screen.HasOne<AudioAsset>().WithMany().HasForeignKey(b => b.ClosingJingleId)
                 .OnDelete(DeleteBehavior.Restrict);
+            screen.HasOne<PlayoutItem>().WithMany().HasForeignKey(b => b.PlayoutItemId)
+                .OnDelete(DeleteBehavior.Restrict);
             screen.HasMany(b => b.Placements).WithOne().HasForeignKey(p => p.AdBreakId)
                 .OnDelete(DeleteBehavior.Cascade);
             screen.HasIndex(b => new { b.TemplateId, b.Date }).IsUnique();
@@ -521,11 +525,13 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         modelBuilder.Entity<AdPlacement>(placement =>
         {
             placement.ToTable("ad_placement", table => table.HasCheckConstraint(
-                "ck_ad_placement_status", "status IN ('planned', 'cancelled')"));
+                "ck_ad_placement_status", "status IN ('planned', 'cancelled', 'aired', 'missed')"));
             placement.Property(p => p.Status).HasMaxLength(16);
             placement.HasOne<Campaign>().WithMany().HasForeignKey(p => p.CampaignId)
                 .OnDelete(DeleteBehavior.Restrict);
             placement.HasOne<Spot>().WithMany().HasForeignKey(p => p.SpotId).OnDelete(DeleteBehavior.Restrict);
+            placement.HasOne<AudioVersion>().WithMany().HasForeignKey(p => p.AudioVersionId)
+                .OnDelete(DeleteBehavior.Restrict);
             // Une campagne passe une fois par écran au plus.
             placement.HasIndex(p => new { p.AdBreakId, p.CampaignId }).IsUnique();
         });

@@ -1,3 +1,4 @@
+using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Segments;
 
@@ -26,6 +27,9 @@ public sealed class Station : Entity
 
     /// <summary>Délai, avant un rendez-vous encore vide, de la première alerte (CHR-05).</summary>
     public int EmptySlotAlertMinutes { get; set; } = SegmentRules.DefaultAlertMinutes;
+
+    /// <summary>Part d'un spot à diffuser pour que le passage compte, en pour cent (PUB-08).</summary>
+    public int AdMinAiredPercent { get; set; } = AdAiring.DefaultMinPercent;
 
     public LoudnessTarget Loudness => new(TargetLufs, TargetPeakDb);
 }
