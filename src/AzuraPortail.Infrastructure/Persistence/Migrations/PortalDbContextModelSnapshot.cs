@@ -926,6 +926,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("approved_by_id");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -999,8 +1003,136 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("campaign", null, t =>
                         {
-                            t.HasCheckConstraint("ck_campaign_status", "status IN ('draft', 'approved', 'paused', 'cancelled')");
+                            t.HasCheckConstraint("ck_campaign_status", "status IN ('draft', 'approved', 'paused', 'cancelled', 'closed')");
                         });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.CampaignAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Airing")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("airing");
+
+                    b.Property<Guid>("ClosureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closure_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("PlacementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("placement_id");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_campaign_adjustment");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_campaign_adjustment_station_id");
+
+                    b.HasIndex("ClosureId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_campaign_adjustment_closure_id_number");
+
+                    b.HasIndex("ClosureId", "PlacementId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_campaign_adjustment_closure_id_placement_id_kind");
+
+                    b.ToTable("campaign_adjustment", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_campaign_adjustment_kind", "kind IN ('late_proof', 'withdrawal')");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.CampaignClosure", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<DateTimeOffset>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("ClosedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by_id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_campaign_closure");
+
+                    b.HasIndex("CampaignId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_campaign_closure_campaign_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_campaign_closure_station_id");
+
+                    b.ToTable("campaign_closure", (string)null);
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Ads.CampaignWindow", b =>
@@ -1600,6 +1732,60 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_audit_log_at_id");
 
                     b.ToTable("audit_log", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Billing.ApiKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<byte[]>("TokenHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_api_key");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_api_key_station_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_api_key_token_hash");
+
+                    b.ToTable("api_key", (string)null);
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Devices.Device", b =>
@@ -3922,6 +4108,40 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_campaign_station_station_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Ads.CampaignAdjustment", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Ads.CampaignClosure", null)
+                        .WithMany()
+                        .HasForeignKey("ClosureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_adjustment_campaign_closure_closure_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_adjustment_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Ads.CampaignClosure", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Ads.Campaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_closure_campaign_campaign_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_closure_station_station_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Ads.CampaignWindow", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Ads.Campaign", null)
@@ -4052,6 +4272,16 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_audit_log_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Billing.ApiKey", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_api_key_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Devices.Device", b =>

@@ -95,11 +95,29 @@ public static partial class AdEndpoints
         MapAdvertisers(routes.MapGroup("/api/advertisers"));
         var campaigns = routes.MapGroup("/api/campaigns");
         MapCampaigns(campaigns);
-        MapSpots(campaigns.MapGroup("/{id:guid}/spots"));
+        MapSpots(campaigns.MapGroup("/{id:guid}/spots").AddEndpointFilter(KeepClosedUnchangedAsync));
         MapProof(campaigns.MapGroup("/{id:guid}/proof"));
+        MapClosure(campaigns.MapGroup("/{id:guid}/closure"));
+        MapClosures(routes.MapGroup("/api/closures"));
         MapAdBreaks(routes.MapGroup("/api/ad-breaks"));
         MapJingles(routes.MapGroup("/api/jingles"));
         MapRules(routes.MapGroup("/api/ad-rules"));
+    }
+
+    /// <summary>Les spots d'une campagne close s'écoutent encore, mais ne changent plus.</summary>
+    private static async ValueTask<object?> KeepClosedUnchangedAsync(
+        EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var request = context.HttpContext.Request;
+        if (!HttpMethods.IsGet(request.Method)
+            && Guid.TryParse(request.RouteValues["id"]?.ToString(), out var id)
+            && await context.HttpContext.RequestServices.GetRequiredService<PortalDbContext>().Campaigns
+                .AnyAsync(c => c.Id == id && c.Status == CampaignStatus.Closed, context.HttpContext.RequestAborted))
+        {
+            return Conflict(AdErrors.CampaignState);
+        }
+
+        return await next(context);
     }
 
     private static void MapAdvertisers(RouteGroupBuilder advertisers)
@@ -176,7 +194,8 @@ public static partial class AdEndpoints
             {
                 var userId = context.Features.GetRequiredFeature<SignedInUser>().UserId;
                 var campaigns = await db.Campaigns
-                    .Where(c => c.AdvertiserId == id && c.Status != CampaignStatus.Cancelled)
+                    .Where(c => c.AdvertiserId == id && c.Status != CampaignStatus.Cancelled
+                        && c.Status != CampaignStatus.Closed)
                     .ToListAsync(cancellationToken);
                 foreach (var campaign in campaigns)
                 {
@@ -273,7 +292,8 @@ public static partial class AdEndpoints
                 .ToDictionaryAsync(a => a.Id, cancellationToken);
             var sector = await db.Advertisers.Where(a => a.Id == campaign.AdvertiserId).Select(a => a.Sector)
                 .SingleAsync(cancellationToken);
-            int? available = summary.Phase is CampaignStatus.Ended or CampaignStatus.Cancelled
+            int? available = summary.Phase
+                is CampaignStatus.Ended or CampaignStatus.Cancelled or CampaignStatus.Closed
                 ? null
                 : await capacity.CountAsync(
                     sector, campaign.StartDate, campaign.EndDate, DayWindows(campaign.Windows), id, cancellationToken);
@@ -285,7 +305,7 @@ public static partial class AdEndpoints
                 [.. spots.Where(s => assets.ContainsKey(s.AudioAssetId))
                     .Select(s => View(s, assets[s.AudioAssetId], user))],
                 user.Rights.Allows(PortalAction.Campaigns, AccessLevel.Write)
-                    && campaign.Status != CampaignStatus.Cancelled,
+                    && campaign.Status is not (CampaignStatus.Cancelled or CampaignStatus.Closed),
                 CanApprove(user, campaign.SubmittedById) && campaign.Status == CampaignStatus.Draft
                     && summary.Phase != CampaignStatus.Ended,
                 (await rules.OfAsync(sector, cancellationToken)).Mention,
@@ -381,7 +401,7 @@ public static partial class AdEndpoints
                 return NotFound();
             }
 
-            if (campaign.Status == CampaignStatus.Cancelled)
+            if (campaign.Status is CampaignStatus.Cancelled or CampaignStatus.Closed)
             {
                 return Conflict(AdErrors.CampaignState);
             }

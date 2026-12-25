@@ -13,11 +13,18 @@ namespace AzuraPortail.Infrastructure.Ads;
 /// nouveau placement : il ne compte plus comme placé.
 /// </summary>
 public sealed class SettleAds(
-    PortalDbContext db, AdRuleBook rules, AdNotifications notifications, TimeProvider timeProvider) : IJobHandler
+    PortalDbContext db,
+    AdRuleBook rules,
+    AdNotifications notifications,
+    AdClosures closures,
+    TimeProvider timeProvider) : IJobHandler
 {
     public const string Type = "ad.settle";
 
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+
+    /// <summary>Campagnes dont un passage vient d'être prouvé. Le service vit le temps d'un travail.</summary>
+    private readonly HashSet<Guid> _newlyAired = [];
 
     public async Task HandleAsync(Job job, CancellationToken cancellationToken)
     {
@@ -37,6 +44,13 @@ public sealed class SettleAds(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        if (_newlyAired.Count > 0)
+        {
+            // Une campagne close ne change pas : la preuve tardive devient un ajustement (PUB-10).
+            await closures.AddLateProofsAsync(_newlyAired, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -72,6 +86,10 @@ public sealed class SettleAds(
                 if (AdAiring.Counts(playedMs, placement.DurationMs, minPercent))
                 {
                     placement.Status = AdPlacementStatus.Aired;
+                    if (before != AdPlacementStatus.Aired)
+                    {
+                        _newlyAired.Add(placement.CampaignId);
+                    }
                 }
                 else if (before is not (AdPlacementStatus.Cancelled or AdPlacementStatus.MadeGood))
                 {

@@ -91,6 +91,10 @@ public static class AuditActions
     public const string CampaignResumed = "campaign.resumed";
     public const string CampaignCancelled = "campaign.cancelled";
     public const string CampaignDeleted = "campaign.deleted";
+    public const string CampaignClosed = "campaign.closed";
+    public const string CampaignAdjusted = "campaign.adjusted";
+    public const string ApiKeyCreated = "api_key.created";
+    public const string ApiKeyRevoked = "api_key.revoked";
     public const string SpotAdded = "spot.added";
     public const string SpotUpdated = "spot.updated";
     public const string SpotApproved = "spot.approved";
@@ -119,6 +123,6 @@ public static class AuditActions
         AdvertiserCreated, AdvertiserUpdated, AdvertiserDeleted, CampaignCreated, CampaignUpdated, CampaignApproved,
         CampaignPaused, CampaignResumed, CampaignCancelled, CampaignDeleted, SpotAdded, SpotUpdated, SpotApproved,
         SpotRejected, SpotRemoved, AdBreakCreated, AdBreakUpdated, AdBreakDeleted, AdSpotPlaced, AdSpotExcluded,
-        AdRuleUpdated, AdRuleConfirmed,
+        AdRuleUpdated, AdRuleConfirmed, CampaignClosed, CampaignAdjusted, ApiKeyCreated, ApiKeyRevoked,
     ];
 }

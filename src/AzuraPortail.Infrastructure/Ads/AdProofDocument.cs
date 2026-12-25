@@ -48,6 +48,11 @@ public static class AdProofDocument
             header.Insert(3, $"{Text("reference")} : {campaign.ExternalRef}");
         }
 
+        if (proof.ClosureId is { } closure)
+        {
+            header.Add($"{Text("closure")} : {closure}");
+        }
+
         if (!proof.IsFinal)
         {
             header.Add(Text("provisional"));
