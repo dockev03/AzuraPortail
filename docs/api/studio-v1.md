@@ -41,6 +41,7 @@ Le portail refuse un passage à plus de 5 min dans le futur, mais ne voit pas un
       "windowEnd": "2027-01-11T06:35:00Z",
       "mode": "soft",
       "locked": true,
+      "air": "studio",
       "intro": null,
       "media": [
         { "id": "0194f3c2-0001-7000-8000-000000000001", "position": 0, "role": "jingle", "title": "Ouverture pub", "artist": null, "durationMs": 4000, "sha256": "…", "expiresAt": null },
@@ -51,6 +52,7 @@ Le portail refuse un passage à plus de 5 min dans le futur, mais ne voit pas un
 }
 ```
 - `kind` comme dans le contrat du plugin, sans `clock`. `intro` : texte de lancement d'une chronique.
+- `air` : qui passe l'écran, `studio` ou `h24`. Toujours nul hors `ad_break`. Voir « Écrans publicitaires en direct ».
 - `revision` augmente à chaque changement du plan, et à chaque envoi au plugin. L'`ETag` suit toute la réponse : à renvoyer dans `If-None-Match`, 304 si rien n'a changé.
 - `hours` : de 1 à 48. Seuls les éléments qui peuvent encore commencer sont donnés, sans ceux déjà passés en H24.
 - `media[].id` désigne un fichier précis, toujours le même contenu. Un même son peut être deux fois dans un élément, à deux `position`.
@@ -63,6 +65,15 @@ Le portail refuse un passage à plus de 5 min dans le futur, mais ne voit pas un
 - Une chronique ou un secours ne part jamais seul tant que l'animateur ne l'a pas placé, même en `strict` : signaler l'heure stricte. Non lancé, il sera déclaré manqué.
 - Un élément `segment` ou `fallback` porte aujourd'hui un seul son. S'il en a plusieurs un jour, les enchaîner dans l'ordre.
 - Un son du plan est joué en entier et à vitesse normale : ni varispeed, ni master tempo, ni enchaînement calé, ni repères de début ou de fin ajoutés, ni fondu qui écourte la fin. Le gain à la lecture est permis.
+
+### Écrans publicitaires en direct
+Un écran n'a qu'un détenteur (ADR-46). Champ `air`, ajouté à l'étape 07e.
+1. Le studio envoie `live: true`. Le portail retire du H24 les écrans des 4 h à venir, puis les donne avec `air: "studio"`. Le compte avance pendant tout le direct. Relire le plan toutes les 5 s pendant la minute qui suit la prise d'antenne.
+2. Un écran resté `h24` pendant le direct était déjà parti dans AzuraCast, ou AzuraCast ne répondait pas. Le studio ne le lance pas.
+3. Le studio ne lance que les écrans `studio` du dernier plan reçu, entiers, entre `dueAt` et `windowEnd`. Cette valeur tient pendant une coupure : le portail ne reprend pas un écran confié à un studio muet.
+4. `live: false` avec `pendingPlays` à 0 rend au H24 ce qui n'a pas commencé. Le studio ne lance alors plus aucun écran avant un nouveau `live: true` accusé et un plan reçu ensuite. Arrêter ou finir l'écran en cours et envoyer ses passages **avant** cet état.
+5. Studio muet : ses écrans attendent son journal, 24 h au plus, avant d'être jugés manqués. Une preuve plus tardive corrige encore.
+6. Un écran confié ne change plus à moins d'une minute de son heure, ni tant que le studio est muet : sa preuve retrouve toujours ce qui a été joué.
 
 ## `GET /rundowns/{date}`
 ```json

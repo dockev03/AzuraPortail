@@ -65,7 +65,7 @@ Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : 
 ## Plan et preuves
 | Table | Champs clés |
 |---|---|
-| `playout_item` | source (`segment`, `ad_break`, `clock`, `fallback`), libellé, `due_at` UTC, `mode` (`soft`, `strict`), `window_end`, priorité (déduite), révision du premier envoi, statut, `issue` (refus d'AzuraCast), `interrupted`, `studio_started_at` (pris par le studio), `settled_at` |
+| `playout_item` | source (`segment`, `ad_break`, `clock`, `fallback`), libellé, `due_at` UTC, `mode` (`soft`, `strict`), `window_end`, priorité (déduite), révision du premier envoi, statut, `issue` (refus d'AzuraCast), `interrupted`, `studio_started_at` (pris par le studio), `studio_held_at` (écran confié au studio, absent du H24), `settled_at` |
 | `playout_item_media` | ordre, `media_ref` (`unique_id` AzuraCast), titre, artiste, durée, `audio_version_id` facultatif (le fichier exact du portail, rempli à partir de 04c) ; après jugement : statut (`aired`, `partial`, `missed`) et durée prouvée |
 | `playout_state` | envoi du plan : dernière révision utilisée, changement en attente, dernier envoi réussi. Une ligne par station, qui sert de verrou au plan |
 | `play` | **journal unique** : `event_id` unique par station (`h24:{historyId}` pour AzuraCast, UUID pour le studio), `started_at`, `ended_at`, origine (`h24`, `studio`), `media_ref` (`unique_id` AzuraCast), `plan_item_id` et `media_position` (nuls pour un titre de l'AutoDJ), titre, artiste, auditeurs, direct ; pour le studio : `audio_version_id`, `isrc` et `fingerprint` (empreinte du contenu, distingue un renvoi d'un conflit). « Complet ou coupé » est jugé sur `playout_item_media` |

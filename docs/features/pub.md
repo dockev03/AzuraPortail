@@ -25,9 +25,14 @@ La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
   - Écran jamais envoyé (AzuraCast en panne) : manqué 15 min après la fin de sa fenêtre.
   - Rattrapage (07d-2) : l'automate replace chaque manqué dans la période, d'abord dans la même tranche, au plus tôt, un par jour avant d'en mettre deux. Il s'ajoute au rythme normal sans passer devant les autres campagnes. Le manqué devient « rattrapé » quand son remplaçant est prouvé ; un remplaçant manqué est rejoué pour le même original.
   - Plus de place avant la fin de la campagne : une alerte, une seule par passage, à qui l'a saisie (parti : aux commerciaux, à défaut aux responsables).
-  - Limites : pendant un direct, AzuraCast ne joue pas l'écran ; sans preuve du studio (07e), il est manqué. Un spot déjà remis à Liquidsoap avant un direct passe après lui, parfois hors de sa plage autorisée : les responsables sont prévenus.
+  - Limites : pendant un direct, AzuraCast ne joue pas l'écran ; sans preuve du studio, il est manqué. Un spot déjà remis à Liquidsoap avant un direct passe après lui, parfois hors de sa plage autorisée : les responsables sont prévenus.
 - **PUB-07** (Cx 4) 🔗 **Diffusion en direct** : écran complet dans AntennaLive, verrouillé, sons copiés à l'avance.
   - ✅ Internet coupé 2 h au studio : les écrans passent, les preuves remontent ensuite, sans doublon.
+  - Livré côté portail (07e) : un écran est au studio **ou** au H24 (ADR-46). Pendant un direct, les écrans des 4 h à venir sont confiés au studio, qui les garde même muet.
+  - Aucun écran confié n'est jugé manqué, donc rattrapé, avant que le studio ait tout renvoyé, ou 24 h.
+  - Studio muet : l'automate gèle les écrans confiés, au lieu des seules 30 prochaines minutes.
+  - Reste : appliquer [le prompt AntennaLive](../api/prompt-antennalive-07e.md), puis l'essai de coupure sur le vrai studio.
+  - Limites : un écran prévu dans les premières minutes d'un direct (deux ou trois titres) peut déjà être chez Liquidsoap, il passe alors après le direct. Un direct commencé sans Internet n'a aucun écran. Appareil révoqué pendant une coupure : ses écrans reviennent au H24, même si le studio les joue encore.
 - **PUB-08** (Cx 3) **Rattrapage** : spot manqué ou coupé replacé dans la période, même tranche si possible. Sinon, alerte au commercial.
   - Un passage compte s'il a duré 95 % du spot au moins (réglable dans les réglages de la station, à 1 s près : AzuraCast arrondit à la seconde, ADR-44).
 - **PUB-09** (Cx 4) **Justificatif** : PDF et CSV par campagne avec date, heure, spot, H24 ou direct, auditeurs en ligne. Extrait audio de chaque passage choisi, tiré de l'archive.
