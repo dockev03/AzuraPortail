@@ -5,7 +5,7 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 ## Socle
 | Table | Champs clés |
 |---|---|
-| `station` | nom, slogan, fuseau, langue, `theme` (jsonb, vide : couleurs d'origine). Une seule ligne en V1, clé étrangère présente partout (ADR-9) |
+| `station` | nom, slogan, fuseau, langue, `theme` (jsonb, vide : couleurs d'origine), `archive_retention_days` (90, de 31 à 365). Une seule ligne en V1, clé étrangère présente partout (ADR-9) |
 | `station_asset` | logo clair, logo sombre, icône choisie, icône générée : octets réencodés, type, empreinte. Un par genre, remplacé ou effacé pour de bon |
 | `app_user` | e-mail unique hors corbeille, en minuscules, nom, mot de passe haché (nul avant l'invitation acceptée), actif, dernière connexion, résumé quotidien des e-mails |
 | `user_session` | session de 12 h : empreinte du jeton, expiration, révocation, second facteur franchi le (vide : code attendu), dernier code saisi le. Effacée la nuit après expiration |
@@ -106,9 +106,13 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 | `music_category`, `rotation_rule` | poids, écarts titre / artiste / album |
 | `clock`, `clock_slot` | heure type |
 | `listener_message` | texte, canal, statut de modération, date d'effacement |
-| `archive_hour`, `archive_gap` | fichier par heure, durée réelle, empreinte ; trous détectés |
+| `archive_hour` | un fichier : `started_at` (instant UTC, aussi son nom), `duration_ms`, `sha256` (nul tant qu'il s'écrit). Coupé à chaque heure et à chaque reprise, donc plusieurs lignes pour une heure interrompue |
+| `archive_gap` | début, fin (nulle : en cours), cause (`stream`, `fallback`, `stopped`, `disk`, `format`), `alerted_at` |
 | `listener_sample` | auditeurs par minute |
 | `listener_stat_day` | agrégat quotidien d'AzuraCast (PIL-06) : jour de la station, dimension (`total`, `country`, `region`, `city`, `device`, `client`), valeur, auditeurs uniques, écoutes, durée d'écoute. Aucune IP. Gardé plusieurs années, trous de collecte marqués |
+
+- Archive : les fichiers font foi. Au démarrage, le worker recale les lignes d'après le dossier ; un fichier absent disparaît de la base.
+- Deux fichiers séparés d'une seconde au plus se suivent. Au-delà, il y a un trou.
 
 ## Règles de temps
 - Stockage en UTC. Une récurrence est stockée en heure locale et convertie à chaque occurrence.

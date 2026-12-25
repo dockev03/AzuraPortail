@@ -25,7 +25,7 @@
 | `portail-worker` | Même image, autre commande : analyse audio, plans de diffusion, collecte des passages, archive, e-mails |
 | PostgreSQL | Données et file de travaux (`SKIP LOCKED`) |
 | Volume `audio` | Originaux, versions prêtes à diffuser, formes d'onde, extraits |
-| Volume `archive` | Un fichier par heure du flux public |
+| Volume `archive` | Fichiers MP3 du flux public, une heure au plus chacun, nommés par leur instant UTC |
 | Plugin `azuraportail` | Monté en lecture seule dans AzuraCast : reçoit le plan, l'insère dans l'AutoDJ, expose les passages |
 | Caddy | HTTPS et noms de domaine du portail et d'AzuraCast |
 
@@ -107,8 +107,8 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Placement publicitaire (`ad.place`) | Chaque nuit à 4h05 et à chaque modification qui compte (campagne, spot, secteur, écran, jingle, règle, fuseau), demandé par `PortalDbContext` dans la même transaction. Un calcul couvre toutes les demandes en attente |
 | Envoi des écrans (`ad.send`) : sons vers AzuraCast, puis un élément du plan par écran des 48 h, seulement s'il diffère | 15 s |
 | Preuve des spots (`ad.settle`) : jugement de l'élément reporté sur chaque spot, nouveau placement demandé si un passage est manqué | 30 s |
-| Archive | Continu, un fichier par heure |
-| Purges, sauvegardes | Nuit (travaux terminés : 3h40, après 7 jours ; accès expirés : 3h45 ; journal : 3h50, après 12 mois) |
+| Archive | Continu, un seul enregistreur à la fois (verrou dans le volume), base mise à jour toutes les 5 s |
+| Purges, sauvegardes | Nuit (travaux terminés : 3h40, après 7 jours ; accès expirés : 3h45 ; journal : 3h50, après 12 mois ; archive : 4h05, selon la durée réglée) |
 | E-mails | À la demande, 28 tentatives (environ un jour) |
 | Résumé des notifications | Chaque jour à 7h, heure de la station |
 | État des composants (vue « à l'antenne ») | Lu à la demande par l'API, au plus toutes les 10 s |

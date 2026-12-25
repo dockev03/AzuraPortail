@@ -41,6 +41,7 @@ Constats sur la 0.24.3 (définition OpenAPI et sources publiques), pris en compt
 | `POST /_sim/live` | `{"live":true,"streamer":"Studio"}` | ouvre ou ferme un direct |
 | `POST /_sim/media` | `{"path":"portail/a.mp3","lengthSeconds":20}` | ajoute un son ou change sa durée (30 s par défaut à l'envoi) |
 | `POST /_sim/failure` | `{"status":503,"delaySeconds":0}` | panne ou lenteur ; `{}` rétablit |
+| `POST /_sim/stream` | `{"state":"fallback"}` | flux public `/listen/radio.mp3` (silence) : `ok`, `fallback` (titre vide) ou `down` |
 
 Confirmé sur une vraie instance : une heure stricte n'interrompt pas un autre élément strict. Simplifications connues : aucun passage n'est relevé pendant un direct ; la file de l'AutoDJ n'est pas construite à l'avance.
 
@@ -52,6 +53,22 @@ Confirmé sur une vraie instance : une heure stricte n'interrompt pas un autre �
 | Version du plugin | `GET /health` du plugin |
 
 L'API du portail relit ces routes à la demande, au plus toutes les 10 s, avec un délai de 3 s. Rien n'est écrit en base. Une réponse de plus de 60 s est montrée comme ancienne.
+
+## Flux public et archive (PIL-04)
+Adresse : `station.listen_url` de `GET /api/nowplaying/{station}` (montage par défaut), ou `Archive:StreamUrl` s'il est rempli. MP3 seulement.
+
+Mesuré sur une vraie 0.24.3 le 25/12/2026 :
+
+| Situation | Constat | Effet sur l'archive |
+|---|---|---|
+| Connexion | Icecast envoie d'un coup jusqu'à 64 Ko, soit 4 s à 128 kbit/s | Avance déduite de l'heure du fichier |
+| Liquidsoap arrêté | Le flux continue avec le fichier de repli d'Icecast ; `StreamTitle='';` environ 1 s après | Trou `fallback`, son gardé |
+| Icecast arrêté | Connexion fermée, retour en 5 s environ | Trou `stream`, nouvel essai chaque seconde (toutes les 5 s après 30 échecs) |
+| Direct sans métadonnées | L'ancien titre reste affiché | Pas de trou |
+| `is_online` | Change avec 10 s de retard ou plus | Non utilisé |
+
+- PostgreSQL arrêté : l'enregistrement continue, la base est rattrapée ensuite (vérifié). Arrêt brutal du worker : une seconde de son perdue au plus, en plus du temps d'arrêt.
+- L'enregistreur compte pour **1 auditeur**. Aucune exclusion trouvée dans AzuraCast : à déduire dans PIL-01 et PIL-06.
 
 ## AzuraCast : instance de développement
 Image `ghcr.io/azuracast/azuracast:0.24.3`, publiée sur `127.0.0.1:8080`, lancée avec `MARIADB_RANDOM_ROOT_PASSWORD=yes` (sans quoi la base ne démarre pas). Après le premier démarrage : créer l'administrateur par `/setup/register`, une clé API et une station par l'API d'administration. Plugin copié dans `/var/azuracast/www/plugins/azuraportail`, puis `azuracast:setup:migrate`, vider `www_tmp/app_routes.cache.php`, redémarrer `php-fpm`. Contrôle : `plugin/azuraportail/tests/smoke.sh`. Pour les essais, des sons de 20 s générés avec `ffmpeg` et copiés dans le dossier `media` de la station, puis `azuracast:media:sync` et rattachement aux playlists par `PUT /file/{id}`. Direct : activer `enable_streamers`, créer un DJ, port d'entrée 8005 et point de montage `/` ; `ffmpeg` ne sait pas envoyer sur `/` : ouvrir une connexion TCP vers le port 8005, envoyer `SOURCE / HTTP/1.0` avec `Authorization: Basic` et `Content-Type: audio/mpeg`, puis y recopier la sortie MP3 de `ffmpeg -re`.

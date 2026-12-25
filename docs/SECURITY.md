@@ -21,6 +21,7 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 | Réglages, comptes, appareils | non | non | non | non | non | non | oui |
 
 La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des cases :
+- Archive : l'animateur écoute les créneaux de ses émissions selon la grille en vigueur **ce jour-là**, le chroniqueur ses passages **prouvés**, avec 10 s de marge de chaque côté. Les extraits de campagne du commercial arrivent avec 08b : d'ici là, il n'a pas accès. Chaque téléchargement est inscrit au journal (`archive.extracted`), l'écoute ne l'est pas.
 - Conducteur : sans droit de lecture sur l'émission, il répond « introuvable ».
 - Personne ne valide la campagne ou le spot qu'il a saisi, admin excepté. Les spots ne s'écoutent que par les routes des campagnes.
 - Placer ou retirer un spot d'un écran à la main suit le droit d'écriture des écrans, et va au journal.
@@ -96,7 +97,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 |---|---|
 | Messages d'auditeurs | 30 jours, puis effacement |
 | Journal des actions | 12 mois |
-| Archive d'antenne | 90 jours, réglable, 31 au moins ⚠️ |
+| Archive d'antenne | 90 jours, réglable de 31 à 365 ⚠️ |
 | Adresses IP des auditeurs | Jamais copiées depuis AzuraCast |
 
 Formulaire auditeur : mention d'information et lien vers la politique de confidentialité, à fournir par la station.

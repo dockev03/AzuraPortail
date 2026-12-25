@@ -115,7 +115,7 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 | Campagne | Avancement prévu / diffusé / manqué, passages sans place et pourquoi, spots |
 | Écrans publicitaires | Écrans types, journée placée (contenu, remplissage, écran vide « non diffusé »), jingles |
 | À l'antenne | En cours, 10 à venir, auditeurs, supervision |
-| Archive | Frise de 24 h, repères, extraction |
+| Archive | Heures réelles du jour (23 à 25), trous hachurés, repères de l'heure choisie, réécoute, extrait saisi à la seconde |
 
 ## Comportements
 - Glisser-déposer toujours doublé d'une action au clavier et d'un formulaire.

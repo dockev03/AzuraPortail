@@ -17,7 +17,7 @@
   - ✅ Le portail affiche « appliqué » seulement après confirmation d'AntennaLive ou du plugin. Trop tard : il le dit.
   - Livré (06d), côté portail : alerte au studio, « Vu », « appliqué » H24 et studio, « trop tard » (ADR-39). Les spots en profiteront dès le lot 7.
 - **STU-06** (choix F, Cx 2) 🔗 **Marqueurs en direct** : un bouton dans AntennaLive, libellé facultatif, visibles sur l'archive.
-  - Livré (06d), côté portail : réception et liste des 24 h sur « à l'antenne ». Affichage sur l'archive avec 08b. Côté AntennaLive : [prompt](../api/prompt-antennalive-06d.md) à dérouler dans son dépôt.
+  - Livré (06d), côté portail : réception et liste des 24 h sur « à l'antenne ». Affichage sur l'archive : livré avec 08a. Côté AntennaLive : [prompt](../api/prompt-antennalive-06d.md) à dérouler dans son dépôt.
 - **STU-07** (choix E, Cx 3) **Supervision** : portail, base, plugin, AzuraCast, AntennaLive, encodeur, espace disque. Alerte e-mail après un délai, puis au retour à la normale.
   - ✅ Studio éteint hors émission : « hors ligne », sans alerte. Pendant un direct prévu : alerte.
 - **STU-08** (choix E, Cx 2) 🔗 **État de l'encodeur** : diffusion, niveaux, blanc, enregistrement, PC de secours.
