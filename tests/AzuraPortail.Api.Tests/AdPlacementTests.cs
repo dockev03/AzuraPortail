@@ -525,6 +525,7 @@ public sealed class AdPlacementTests
                     Priority = priority,
                     Status = CampaignStatus.Approved,
                     ApprovedAt = Now,
+                    CreatedById = _userId,
                     SubmittedById = _userId,
                 };
                 db.Add(advertiser);

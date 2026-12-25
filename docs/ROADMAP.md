@@ -76,7 +76,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | | Étape | Contenu | IDs |
 |---|---|---|---|
 | [x] | 08a 🧠 | Archive du flux, trous, purge, frise, extraction | PIL-04 |
-| [ ] | 08b | Justificatif PDF / CSV et extraits | PUB-09 |
+| [x] | 08b | Justificatif PDF / CSV et extraits | PUB-09 |
 | [ ] | 08c | Clôture, export, API de facturation | PUB-10 |
 | [ ] | 08d | **Recette 2** : une campagne test complète, H24 et direct, avec coupure Internet au studio | |
 

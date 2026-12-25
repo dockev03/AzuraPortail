@@ -429,6 +429,7 @@ public sealed partial class AdBroadcastTests
                     PlannedAirings = airings,
                     Priority = 3,
                     Status = CampaignStatus.Approved,
+                    CreatedById = _user,
                     SubmittedById = _user,
                 };
                 db.AddRange(advertiser, campaign, Window(campaign.Id, only ?? default, only?.AddHours(1) ?? default), new Spot

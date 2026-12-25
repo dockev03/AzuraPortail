@@ -23,6 +23,7 @@
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import PlacementCard from '#lib/components/PlacementCard.svelte';
+  import ProofCard from '#lib/components/ProofCard.svelte';
   import SpotCard from '#lib/components/SpotCard.svelte';
   import { errorMessage, t } from '#lib/i18n/index.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
@@ -178,6 +179,10 @@
 
   {#if data.campaign.placement}
     <PlacementCard placement={data.campaign.placement} />
+  {/if}
+
+  {#if data.proof}
+    <ProofCard campaignId={id} proof={data.proof} />
   {/if}
 
   <h2>{t('spots.heading')}</h2>

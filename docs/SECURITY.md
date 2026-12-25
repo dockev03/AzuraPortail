@@ -21,7 +21,7 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 | Réglages, comptes, appareils | non | non | non | non | non | non | oui |
 
 La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des cases :
-- Archive : l'animateur écoute les créneaux de ses émissions selon la grille en vigueur **ce jour-là**, le chroniqueur ses passages **prouvés**, avec 10 s de marge de chaque côté. Les extraits de campagne du commercial arrivent avec 08b : d'ici là, il n'a pas accès. Chaque téléchargement est inscrit au journal (`archive.extracted`), l'écoute ne l'est pas.
+- Archive : l'animateur écoute les créneaux de ses émissions selon la grille en vigueur **ce jour-là**, le chroniqueur ses passages **prouvés**, avec 10 s de marge de chaque côté. Le commercial n'a que les extraits des passages prouvés des campagnes qu'il a créées, choisis passage par passage (jamais par heures), avec la même marge ; le reste de l'archive lui est fermé. Chaque téléchargement est inscrit au journal (`archive.extracted`), l'écoute ne l'est pas.
 - Conducteur : sans droit de lecture sur l'émission, il répond « introuvable ».
 - Personne ne valide la campagne ou le spot qu'il a saisi, admin excepté. Les spots ne s'écoutent que par les routes des campagnes.
 - Placer ou retirer un spot d'un écran à la main suit le droit d'écriture des écrans, et va au journal.

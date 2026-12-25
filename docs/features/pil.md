@@ -2,7 +2,7 @@
 
 - **PIL-01** (N° 32, Cx 3) **Statistiques** : auditeurs moyens et maximum par émission, chronique et tranche ; comparaison à la même tranche des semaines précédentes ; export CSV.
   - ✅ Une petite audience est montrée avec ses valeurs réelles, pas seulement en pourcentage.
-  - ⚠️ L'enregistreur de l'archive (PIL-04) compte pour 1 auditeur dans AzuraCast : le déduire ici et dans PIL-06.
+  - ⚠️ L'enregistreur de l'archive (PIL-04) compte pour 1 auditeur dans AzuraCast : le déduire ici et dans PIL-06 (déjà fait pour le justificatif, ADR-49, à confirmer sur une vraie instance).
 - **PIL-06** (ajouté le 23/12/2026, Cx 3) **Statistiques d'audience sur plusieurs années** : auditeurs uniques, écoutes et durée d'écoute par jour, semaine, mois et année ; géographie (pays, région, ville), appareils, navigateurs et applications ; comparaison d'une année sur l'autre ; export CSV. Les données viennent d'AzuraCast (rapports d'écoute), le portail les **archive en agrégats** pour garder l'historique au-delà de la purge d'AzuraCast.
   - ✅ Aucune adresse IP n'est copiée dans le portail : seuls des totaux par jour, pays, région, ville, appareil et client sont gardés.
   - ✅ Un trou de collecte (portail ou AzuraCast indisponible) est signalé sur la courbe, jamais comblé par une valeur supposée. Reprise automatique au rattrapage suivant.

@@ -945,6 +945,25 @@ export const campaigns = () => request<CampaignSummary[]>('GET', '/api/campaigns
 
 export const campaign = (id: string) => request<Campaign>('GET', `/api/campaigns/${id}`);
 
+export interface ProofAiring {
+  id: string;
+  /** Nul : le journal ne désigne plus le passage. */
+  at: string | null;
+  spot: string;
+  isLive: boolean | null;
+  /** Connectés au moment du passage, pas une audience mesurée. Nul : non disponible. */
+  listeners: number | null;
+  hasExtract: boolean;
+}
+
+export interface Proof {
+  isFinal: boolean;
+  canExtract: boolean;
+  airings: ProofAiring[];
+}
+
+export const campaignProof = (id: string) => request<Proof>('GET', `/api/campaigns/${id}/proof`);
+
 export const createCampaign = (sheet: CampaignSheet) =>
   request<{ id: string }>('POST', '/api/campaigns', sheet);
 

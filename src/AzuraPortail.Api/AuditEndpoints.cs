@@ -4,6 +4,7 @@ using System.Text.Json;
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Audit;
+using AzuraPortail.Core.Documents;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Texts;
@@ -152,12 +153,12 @@ public static class AuditEndpoints
         CancellationToken cancellationToken)
     {
         await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-        await writer.WriteAsync(Line(
+        await writer.WriteAsync(Csv.Line(
             [.. new[] { "date", "actor", "action", "object", "before", "after" }
                 .Select(column => ServerTexts.Get("audit.csv." + column))]));
         await foreach (var entry in entries.WithCancellation(cancellationToken))
         {
-            await writer.WriteAsync(Line(
+            await writer.WriteAsync(Csv.Line(
                 clock.ToLocal(entry.At).ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture),
                 entry.ActorName ?? ServerTexts.Get("audit.actor.server"),
                 Label(entry.Action),
@@ -165,20 +166,5 @@ public static class AuditEndpoints
                 entry.Before,
                 entry.After));
         }
-    }
-
-    private static string Line(params string?[] cells) => string.Join(';', cells.Select(Cell)) + "\r\n";
-
-    private static string Cell(string? value)
-    {
-        value ??= string.Empty;
-
-        // Un tableur exécute une cellule qui commence ainsi : l'apostrophe l'en empêche.
-        if (value.Length > 0 && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r' or '\n')
-        {
-            value = "'" + value;
-        }
-
-        return "\"" + value.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
     }
 }
