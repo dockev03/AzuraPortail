@@ -294,6 +294,27 @@ public sealed class StudioSyncTests
     }
 
     [Fact]
+    public async Task Studio_starts_a_break_only_once_it_holds_it()
+    {
+        await using var test = await Test.StartAsync();
+        var spot = await test.AddSoundAsync("Spot");
+        await test.PublishAsync(At(12, 0), spot);
+        await test.PublishAsync(At(12, 30), PlayoutSource.Segment, spot);
+        await test.Studio.SyncPlanAsync(Token);
+        await test.Studio.CopyAsync(test.Studio.Plan!.Items[0].Media[0], Token);
+        Assert.Equal(["h24", null], test.Studio.Plan.Items.Select(i => i.Air));
+        Assert.False(test.Studio.MayStart(test.Studio.Plan.Items[0], At(12, 1)));
+
+        await test.Studio.PutStateAsync(live: true, Token);
+        await test.HandleAsync(StudioHandover.Type);
+
+        Assert.True(await test.Studio.SyncPlanAsync(Token));
+        Assert.Equal(["studio", null], test.Studio.Plan.Items.Select(i => i.Air));
+        Assert.True(test.Studio.MayStart(test.Studio.Plan.Items[0], At(12, 1)));
+        Assert.False(test.Studio.MayStart(test.Studio.Plan.Items[0], At(12, 16)));
+    }
+
+    [Fact]
     public async Task Silent_studio_is_waited_for_a_day_then_a_late_proof_still_corrects()
     {
         await using var test = await Test.StartAsync();
@@ -672,11 +693,13 @@ public sealed class StudioSyncTests
             return segment.Id;
         }
 
-        public async Task PushPlanAsync()
+        public Task PushPlanAsync() => HandleAsync(PlanPusher.Type);
+
+        public async Task HandleAsync(string type)
         {
             await using var scope = Host.Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredKeyedService<IJobHandler>(PlanPusher.Type)
-                .HandleAsync(new Job { Type = PlanPusher.Type, Payload = "{}" }, Token);
+            await scope.ServiceProvider.GetRequiredKeyedService<IJobHandler>(type)
+                .HandleAsync(new Job { Type = type, Payload = "{}" }, Token);
         }
 
         public async Task<StudioAlert> AlertAsync(Guid id)

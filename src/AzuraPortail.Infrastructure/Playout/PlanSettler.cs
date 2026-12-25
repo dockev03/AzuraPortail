@@ -120,7 +120,7 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
     }
 
     /// <summary>
-    /// Élément prévu pendant un direct : le studio l'a peut-être joué sans avoir encore pu le dire. Son journal
+    /// Élément confié au studio, ou prévu pendant un direct : le studio l'a peut-être joué sans avoir encore pu le dire. Son journal
     /// est complet quand il annonce n'avoir plus rien à envoyer, après le direct ou après la fenêtre.
     /// </summary>
     private async Task<bool> AwaitsStudioAsync(
@@ -134,6 +134,16 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
             return false;
         }
 
+        var studioUntil = await db.PlayCursors
+            .Where(c => c.StationId == item.StationId && c.Source == StudioJournal.Source)
+            .Select(c => c.LastSuccessAt)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (item.StudioHeldAt is not null)
+        {
+            // Confié : même si le direct semble fini, faute de réseau, le studio a pu le jouer.
+            return !(studioUntil >= closesAt);
+        }
+
         var ends = await db.LiveSessions
             .Where(s => s.StationId == item.StationId && s.StartedAt <= item.WindowEnd
                 && (s.EndedAt == null || s.EndedAt >= item.DueAt))
@@ -144,10 +154,6 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
             return false;
         }
 
-        var studioUntil = await db.PlayCursors
-            .Where(c => c.StationId == item.StationId && c.Source == StudioJournal.Source)
-            .Select(c => c.LastSuccessAt)
-            .SingleOrDefaultAsync(cancellationToken);
         var needed = ends.Max(end => end is { } at && at < closesAt ? at : closesAt);
         return !(studioUntil >= needed);
     }

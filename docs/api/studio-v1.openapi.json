@@ -493,6 +493,18 @@
                 "locked": {
                   "type": "boolean"
                 },
+                "air": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "studio",
+                    "h24",
+                    null
+                  ],
+                  "description": "Qui passe l'écran. studio : confié au studio, retiré du H24. h24 : jamais lançable au studio. Toujours nul hors ad_break."
+                },
                 "intro": {
                   "type": [
                     "string",

@@ -136,5 +136,9 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 - Campagne mise en pause 8 s avant l'heure : l'écran était déjà remis à Liquidsoap (409 `item_started`). Il est passé entier et le portail le dit.
 - Écran strict prévu à 00:22:00 : premier son à 00:22:01. Un spot de 12 s y est lu 11 s, à cause de l'arrondi à la seconde : d'où la marge de l'ADR-44.
 
+### Constats sur les écrans pendant un direct (0.24.3, étape 07e)
+- `DELETE /plan/items/{id}` pendant un direct : 204 pour un élément prévu, et pour un élément en file mais pas encore remis à Liquidsoap (ses lignes de file partent aussi). 409 `item_started` s'il est remis à Liquidsoap, même si aucun de ses sons n'a été entendu.
+- Cet élément est bien passé après le direct, ses deux sons prouvés : le studio ne doit pas le jouer.
+
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.

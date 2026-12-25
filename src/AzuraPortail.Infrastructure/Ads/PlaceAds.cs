@@ -5,6 +5,7 @@ using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Playout;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -72,7 +73,7 @@ public sealed class PlaceAds(
     private async Task PlaceAsync(Guid stationId, StationClock clock, CancellationToken cancellationToken)
     {
         var now = clock.UtcNow;
-        var frozenUntil = now + PlacementEngine.Freeze;
+        var frozenUntil = await FrozenUntilAsync(stationId, now, cancellationToken);
         var today = clock.Today;
         var until = today.AddDays(PlacementEngine.HorizonDays - 1);
         var clearance = await AdClearance.LoadAsync(db, rules, stationId, clock, cancellationToken);
@@ -117,6 +118,24 @@ public sealed class PlaceAds(
         await WriteShortfallsAsync(stationId, result.Shortfalls, cancellationToken);
         await AlertAsync(stationId, until, result.Shortfalls, missed, already, today, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Gel de 30 min. Studio muet : jusqu'au dernier écran qu'il détient, car il joue ce qu'il a déjà copié (ADR-46).
+    /// </summary>
+    private async Task<DateTimeOffset> FrozenUntilAsync(
+        Guid stationId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var usual = now + PlacementEngine.Freeze;
+        if (await StudioHandover.HearsAsync(db, stationId, now, cancellationToken))
+        {
+            return usual;
+        }
+
+        var held = await db.PlayoutItems
+            .Where(i => i.StationId == stationId && i.StudioHeldAt != null && i.WindowEnd > now)
+            .MaxAsync(i => (DateTimeOffset?)i.DueAt, cancellationToken);
+        return held is { } dueAt && dueAt >= usual ? dueAt.AddSeconds(1) : usual;
     }
 
     /// <summary>

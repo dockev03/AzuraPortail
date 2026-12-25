@@ -35,6 +35,7 @@ public enum StudioPlayResult
 public sealed class StudioJournal(
     PortalDbContext db,
     LiveMonitor live,
+    StudioHandover handover,
     JobQueue queue,
     NotificationService notifications,
     TimeProvider timeProvider)
@@ -117,7 +118,14 @@ public sealed class StudioJournal(
         Guid stationId, bool isLive, int pendingPlays, long planRevision, int missingMedia,
         IReadOnlyCollection<Guid> keptItems, CancellationToken cancellationToken)
     {
+        var takesAir = isLive && !await StudioHandover.IsStudioLiveAsync(
+            db, stationId, timeProvider.GetUtcNow(), cancellationToken);
         await live.UpdateAsync(stationId, LiveSource.Studio, isLive, cancellationToken);
+        if (takesAir)
+        {
+            // Prise d'antenne : sans attendre la tâche périodique.
+            await queue.EnqueueAsync(StudioHandover.Type, new { }, stationId, cancellationToken: cancellationToken);
+        }
 
         // D'abord les éléments gardés : ils ne doivent jamais passer pour appliqués.
         await MarkKeptAsync(stationId, planRevision, keptItems, cancellationToken);
@@ -144,6 +152,10 @@ public sealed class StudioJournal(
             ON CONFLICT (station_id, source) DO UPDATE SET last_success_at = {now}, updated_at = {now}
             """,
             cancellationToken);
+        if (!isLive)
+        {
+            await handover.GiveBackAsync(stationId, cancellationToken);
+        }
     }
 
     /// <summary>

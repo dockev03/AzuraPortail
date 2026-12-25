@@ -70,7 +70,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [ ] | 07c-2 | Placement à la main d'un spot, jamais déplacé par l'automate | PUB-04 |
 | [x] | 07d 🧠 | Diffusion H24 et preuves | PUB-06 |
 | [x] | 07d-2 🧠 | Rattrapage : même tranche si possible, lien avec le passage manqué, alerte au commercial | PUB-08 |
-| [ ] | 07e 🧠 🔗 | Diffusion pendant les directs | PUB-07 |
+| [x] | 07e 🧠 🔗 | Diffusion pendant les directs | PUB-07 |
 
 ## Lot 8 : archive et justificatifs
 | | Étape | Contenu | IDs |

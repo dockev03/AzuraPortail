@@ -64,7 +64,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 `src/AzuraPortail.Core/Playout` (règles pures) et `src/AzuraPortail.Infrastructure/Playout`.
 - Un module passe par `PlayoutPlan` : `PublishAsync`, `ReplaceAsync`, `CancelAsync`. La publication renvoie les éléments de même rang qui se chevauchent. Refus : `PlayoutException` avec un `code` stable.
 - Deux sons consécutifs de mêmes titre et artiste sont refusés : AzuraCast n'inscrirait pas le second.
-- Modifier ou annuler interroge le plugin, seul à savoir si l'élément a commencé. Plugin injoignable : refus (`playout_unreachable`), sauf au-delà de 48 h.
+- Modifier ou annuler interroge le plugin, seul à savoir si l'élément a commencé. Plugin injoignable : refus (`playout_unreachable`), sauf au-delà de 48 h. Écran confié au studio : refus si le studio est muet (`playout_studio_silent`) ou à moins d'1 min de l'heure.
 - Son inconnu d'AzuraCast : l'élément est écarté, le reste du plan part, les admins et les responsables sont prévenus.
 - Révision du plugin en avance (base du portail restaurée) : le portail repart au-dessus.
 
@@ -78,6 +78,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 - Deux signaux : l'état `live` envoyé par AntennaLive et la connexion du DJ vue par AzuraCast. AntennaLive prime s'il a moins de 45 s. Aucun signal récent : la session en cours ne change pas.
 - Pendant un direct, seul AntennaLive prouve les passages du studio.
 - Au rendu d'antenne, un élément non joué est rattrapé par le H24 tant que sa fenêtre est ouverte. Le verrou est l'identifiant de l'élément : une seule preuve validée par occurrence.
+- **Écran pub : un seul détenteur** (ADR-46). `StudioHandover` confie au studio les écrans des 4 h à venir pendant un direct annoncé par AntennaLive, et les reprend au rendu d'antenne. Studio muet : il les garde, même si AzuraCast ne voit plus de direct.
 - Un élément commencé au studio, même en partie, est retiré du plan H24. Limite : des sons déjà remis à Liquidsoap ne peuvent plus l'être.
 - Un élément prévu pendant un direct attend le journal du studio avant d'être déclaré manqué (ADR-37) : `pendingPlays` à 0 après le direct ou après la fenêtre, 24 h au plus. Sans AntennaLive associé, aucune attente.
 - `StudioPlan` donne le plan et les sons, `StudioRundowns` les conducteurs préparés (ADR-38), `StudioJournal` reçoit les passages et l'état. Un passage lié au plan déclenche aussitôt un jugement.
@@ -88,7 +89,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 |---|---|---|
 | Portail arrêté | AzuraCast suit sa copie du plan (48 h), puis ses playlists | Passages relus depuis le dernier curseur |
 | Plugin en erreur | L'AutoDJ d'origine continue : le plugin intercepte toutes ses exceptions | Alerte de supervision |
-| Internet coupé au studio | AntennaLive joue ses copies locales | Passages renvoyés à la reconnexion |
+| Internet coupé au studio | AntennaLive joue ses copies locales, écrans confiés compris ; AzuraCast reprend le flux web sans ces écrans | Passages renvoyés à la reconnexion, aucun rattrapage avant |
 | Analyse audio en échec | Son non planifiable, motif affiché | Relance ou nouveau dépôt |
 
 ## Traitements de fond
@@ -100,6 +101,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Envoi du plan (`plan.push`) | À chaque changement, au moins toutes les 5 min ; nouvel essai toutes les 30 s après un échec |
 | Jugement des éléments (`plan.settle`) | 30 s |
 | État du direct (`live.watch`) | 15 s |
+| Écrans confiés au studio (`studio.handover`) | 15 s, et à la prise d'antenne |
 | Collecte des passages | 30 s, curseur persistant, trou ouvert après 5 min sans réponse |
 | Créneaux (`slot.watch`) : chroniques périmées, alertes de créneau vide, son de secours | 1 min |
 | Placement publicitaire (`ad.place`) | Chaque nuit à 4h05 et à chaque modification qui compte (campagne, spot, secteur, écran, jingle, règle, fuseau), demandé par `PortalDbContext` dans la même transaction. Un calcul couvre toutes les demandes en attente |

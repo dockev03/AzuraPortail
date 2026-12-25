@@ -23,7 +23,7 @@ namespace AzuraPortail.Infrastructure.Tests.Ads;
 /// Écrans de bout en bout contre le simulateur (PUB-06). Départ le mercredi 10 juin à 12:00 UTC, 14:00 à la station.
 /// Jingles et spots de 30 s.
 /// </summary>
-public sealed class AdBroadcastTests
+public sealed partial class AdBroadcastTests
 {
     private static readonly DateOnly Today = new(2026, 6, 10);
 
@@ -337,7 +337,7 @@ public sealed class AdBroadcastTests
         Assert.Contains("11/06/2026 17:05", notice.Data, StringComparison.Ordinal);
     }
 
-    private sealed class Test : IAsyncDisposable
+    private sealed partial class Test : IAsyncDisposable
     {
         private readonly JobTestHost _host;
         private readonly string _audio;
