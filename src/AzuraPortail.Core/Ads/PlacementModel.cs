@@ -34,7 +34,13 @@ public sealed record PlacementSpot(
 
 public sealed record PlacementWindow(DayWindow Window, int Weight);
 
-/// <summary><paramref name="AlreadyPlaced"/> : passages diffusés, ou attendus dans un écran passé ou gelé : à ne plus placer.</summary>
+/// <summary>Un passage manqué à replacer, à son heure d'origine.</summary>
+public sealed record MissedAiring(Guid Id, DateOnly Date, TimeOnly Time);
+
+/// <summary>
+/// <paramref name="AlreadyPlaced"/> : passages diffusés, ou attendus dans un écran passé ou gelé : à ne plus placer.
+/// <paramref name="Missed"/> : manqués sans remplaçant, du plus ancien au plus récent.
+/// </summary>
 public sealed record PlacementCampaign(
     Guid Id,
     Guid AdvertiserId,
@@ -45,7 +51,8 @@ public sealed record PlacementCampaign(
     int Priority,
     IReadOnlyList<PlacementWindow> Windows,
     IReadOnlyList<PlacementSpot> Spots,
-    int AlreadyPlaced = 0);
+    int AlreadyPlaced = 0,
+    IReadOnlyList<MissedAiring>? Missed = null);
 
 /// <summary>Un passage que le moteur ne touche pas : il occupe sa place et compte pour les règles.</summary>
 public sealed record KeptPlacement(Guid CampaignId, Guid AdvertiserId, string Sector, int DurationMs);
@@ -77,10 +84,14 @@ public sealed record PlacementInput(
     IReadOnlyList<PlacementCampaign> Campaigns,
     IReadOnlyDictionary<string, IReadOnlyList<DayWindow>> Forbidden);
 
+/// <summary><paramref name="MakesGoodId"/> : passage manqué que celui-ci rattrape.</summary>
 public sealed record PlacedSpot(
-    Guid TemplateId, DateOnly Date, int Position, Guid CampaignId, Guid SpotId, int DurationMs);
+    Guid TemplateId, DateOnly Date, int Position, Guid CampaignId, Guid SpotId, int DurationMs,
+    Guid? MakesGoodId = null);
 
-public sealed record PlacementShortfall(Guid CampaignId, int Missing, IReadOnlyDictionary<string, int> Reasons);
+/// <summary><paramref name="Unreplaced"/> : manqués restés sans remplaçant, compris dans <paramref name="Missing"/>.</summary>
+public sealed record PlacementShortfall(
+    Guid CampaignId, int Missing, IReadOnlyDictionary<string, int> Reasons, IReadOnlyList<Guid> Unreplaced);
 
 public sealed record PlacementResult(
     IReadOnlyList<PlacedSpot> Placed, IReadOnlyList<PlacementShortfall> Shortfalls);

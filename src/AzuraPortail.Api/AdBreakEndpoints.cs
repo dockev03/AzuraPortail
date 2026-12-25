@@ -66,7 +66,8 @@ public static partial class AdEndpoints
         string? ConfirmedBy);
 
     public sealed record PlacedSpotView(
-        Guid CampaignId, string Campaign, string Advertiser, string Spot, int DurationMs, string Status);
+        Guid CampaignId, string Campaign, string Advertiser, string Spot, int DurationMs, string Status,
+        bool IsMakeGood);
 
     /// <summary>
     /// <paramref name="DueAt"/> : à l'heure de la station. <paramref name="FilledMs"/> : jingles compris, 0 si l'écran est vide, donc pas diffusé.
@@ -89,12 +90,15 @@ public static partial class AdEndpoints
 
     /// <summary>
     /// Bilan de la campagne. <paramref name="Awaiting"/> : l'heure de l'écran est passée, la preuve n'est pas encore
-    /// là. <paramref name="Missed"/> : manqués ou trop courts. <paramref name="Missing"/> : sans place au dernier
+    /// là. <paramref name="Missed"/> : manqués ou trop courts, pas encore
+    /// rattrapés, dont <paramref name="Rescheduled"/> déjà replacés. <paramref name="Missing"/> : sans place au dernier
     /// calcul. <paramref name="Reasons"/> : écrans refusés, par motif.
     /// </summary>
     public sealed record PlacementView(
         int Aired,
         int Missed,
+        int MadeGood,
+        int Rescheduled,
         int Awaiting,
         int Upcoming,
         int Missing,
@@ -256,7 +260,7 @@ public static partial class AdEndpoints
                     [
                         .. b.Placements.OrderBy(p => p.Position).Select(p => new PlacedSpotView(
                             p.CampaignId, spots[p.SpotId].Campaign, spots[p.SpotId].Advertiser, spots[p.SpotId].Title,
-                            p.DurationMs, p.Status)),
+                            p.DurationMs, p.Status, p.MakesGoodId is not null)),
                     ]);
             }),
         ]);
@@ -277,6 +281,10 @@ public static partial class AdEndpoints
         return new(
             statuses.GetValueOrDefault(AdPlacementStatus.Aired),
             statuses.GetValueOrDefault(AdPlacementStatus.Missed),
+            statuses.GetValueOrDefault(AdPlacementStatus.MadeGood),
+            await db.AdPlacements.CountAsync(
+                p => p.CampaignId == campaignId && p.Status == AdPlacementStatus.Planned && p.MakesGoodId != null,
+                cancellationToken),
             await planned.CountAsync(due => due <= now, cancellationToken),
             await planned.CountAsync(due => due > now, cancellationToken),
             shortfall?.Missing ?? 0,

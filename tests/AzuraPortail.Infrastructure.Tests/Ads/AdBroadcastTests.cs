@@ -3,6 +3,7 @@ using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
 using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
+using AzuraPortail.Core.Notifications;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
 using AzuraPortail.Infrastructure.Ads;
@@ -159,6 +160,72 @@ public sealed class AdBroadcastTests
         await test.PlaceAndSendAsync();
         Assert.Empty((await test.BreakAsync(evening)).Placements);
         Assert.Contains(await test.ItemsAsync(), i => i.Status == PlayoutStatus.Cancelled);
+    }
+
+    [Fact]
+    public async Task A_replacement_makes_good_the_missed_airing_even_after_a_second_failure()
+    {
+        await using var test = await Test.StartAsync();
+        var afternoon = await test.ScreenAsync(new(14, 40));
+        var evening = await test.ScreenAsync(new(16, 0));
+        var night = await test.ScreenAsync(new(20, 0));
+        var id = await test.CampaignAsync(airings: 1, only: new(14, 0));
+        await test.PlaceAndSendAsync();
+        await test.WidenAsync(id);
+        test.Simulator.Station.Write(s => s.SetLive(true, "Studio"));
+        test.SetNow(At(13, 13));
+        await test.SettleAsync();
+        await test.PlaceAndSendAsync();
+        var original = Assert.Single((await test.BreakAsync(afternoon)).Placements);
+        Assert.Equal(original.Id, Assert.Single((await test.BreakAsync(evening)).Placements).MakesGoodId);
+
+        // Le remplaçant est manqué à son tour : c'est toujours l'original qu'on rattrape, une seule fois.
+        test.SetNow(At(14, 40));
+        await test.SettleAsync();
+        await test.PlaceAndSendAsync();
+        Assert.Equal(AdPlacementStatus.Missed, Assert.Single((await test.BreakAsync(evening)).Placements).Status);
+        var last = Assert.Single((await test.BreakAsync(night)).Placements);
+        Assert.Equal(original.Id, last.MakesGoodId);
+        Assert.Equal(AdPlacementStatus.Missed, Assert.Single((await test.BreakAsync(afternoon)).Placements).Status);
+
+        await test.StudioPlayAsync(night, last.AudioVersionId!.Value, At(18, 1), 30);
+        test.SetNow(At(19, 0));
+        await test.SettleAsync();
+        Assert.Equal(AdPlacementStatus.MadeGood, Assert.Single((await test.BreakAsync(afternoon)).Placements).Status);
+        await test.PlaceAndSendAsync();
+        Assert.Equal(3, await test.CountAsync(id));
+        Assert.Empty(await test.NoticesAsync("ad.unreplaced"));
+    }
+
+    [Fact]
+    public async Task The_salesperson_is_told_once_when_nothing_can_replace_a_missed_airing()
+    {
+        await using var test = await Test.StartAsync();
+        await test.ScreenAsync(new(14, 40));
+        await test.CampaignAsync(airings: 1); // Un seul jour, un seul écran.
+        await test.PlaceAndSendAsync();
+        test.Simulator.Station.Write(s => s.SetLive(true, "Studio"));
+        test.SetNow(At(13, 13));
+        await test.SettleAsync();
+        await test.PlaceAndSendAsync();
+        await test.PlaceAndSendAsync();
+        var notice = Assert.Single(await test.NoticesAsync("ad.unreplaced"));
+        Assert.Contains("10/06/2026", notice.Data, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_last_day_judged_after_the_end_of_the_campaign_still_alerts()
+    {
+        await using var test = await Test.StartAsync();
+        await test.ScreenAsync(new(23, 50));
+        await test.CampaignAsync(airings: 1);
+        await test.PlaceAndSendAsync();
+        test.Simulator.Station.Write(s => s.SetLive(true, "Studio"));
+        test.SetNow(At(23, 0)); // 1h le lendemain à la station.
+        await test.SettleAsync();
+        await test.PlaceAndSendAsync();
+        await test.PlaceAndSendAsync();
+        Assert.Single(await test.NoticesAsync("ad.unreplaced"));
     }
 
     [Fact]
@@ -502,6 +569,9 @@ public sealed class AdBroadcastTests
 
         public Task<List<PlayoutItem>> ItemsAsync() => WithDbAsync(db => db.PlayoutItems.AsNoTracking()
             .Include(i => i.Media.OrderBy(m => m.Position)).OrderBy(i => i.CreatedAt).ToListAsync(Token));
+
+        public Task<List<Notification>> NoticesAsync(string type) =>
+            WithDbAsync(db => db.Notifications.Where(n => n.Type == type).ToListAsync(Token));
 
         public Task<int> CountAsync(Guid campaign) =>
             WithDbAsync(db => db.AdPlacements.CountAsync(p => p.CampaignId == campaign, Token));

@@ -23,6 +23,8 @@ La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
   - Un spot perd son droit de passer : l'écran est refait sans lui. Plus aucun spot, écran type supprimé : élément annulé. Déjà commencé : écran figé, et le portail garde ce qui passe vraiment.
   - États d'un spot : prévu, diffusé, manqué, retiré. Un manqué ne compte plus comme placé : l'automate lui cherche une autre place. Une preuve tardive corrige, et retire le remplaçant s'il n'est pas gelé.
   - Écran jamais envoyé (AzuraCast en panne) : manqué 15 min après la fin de sa fenêtre.
+  - Rattrapage (07d-2) : l'automate replace chaque manqué dans la période, d'abord dans la même tranche, au plus tôt, un par jour avant d'en mettre deux. Il s'ajoute au rythme normal sans passer devant les autres campagnes. Le manqué devient « rattrapé » quand son remplaçant est prouvé ; un remplaçant manqué est rejoué pour le même original.
+  - Plus de place avant la fin de la campagne : une alerte, une seule par passage, à qui l'a saisie (parti : aux commerciaux, à défaut aux responsables).
   - Limites : pendant un direct, AzuraCast ne joue pas l'écran ; sans preuve du studio (07e), il est manqué. Un spot déjà remis à Liquidsoap avant un direct passe après lui, parfois hors de sa plage autorisée : les responsables sont prévenus.
 - **PUB-07** (Cx 4) 🔗 **Diffusion en direct** : écran complet dans AntennaLive, verrouillé, sons copiés à l'avance.
   - ✅ Internet coupé 2 h au studio : les écrans passent, les preuves remontent ensuite, sans doublon.

@@ -14,7 +14,8 @@ namespace AzuraPortail.Infrastructure.Ads;
 /// Placement automatique (PUB-04) : tient à jour les écrans des 28 jours à venir et leurs spots. N'écrit que les
 /// différences : rejoué, il ne change rien.
 /// </summary>
-public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider timeProvider) : IJobHandler
+public sealed class PlaceAds(
+    PortalDbContext db, AdRuleBook rules, AdNotifications notifications, TimeProvider timeProvider) : IJobHandler
 {
     public const string Type = "ad.place";
 
@@ -75,7 +76,6 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
         var today = clock.Today;
         var until = today.AddDays(PlacementEngine.HorizonDays - 1);
         var clearance = await AdClearance.LoadAsync(db, rules, stationId, clock, cancellationToken);
-        List<PlacementCampaign> campaigns = [.. clearance.Campaigns.Where(c => c.EndDate >= today)];
 
         // Les écrans d'avant-hier au plus tôt : assez pour savoir ce qui est déjà passé aujourd'hui.
         var saved = await db.AdBreaks.Include(b => b.Placements)
@@ -92,7 +92,12 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
             .GroupBy(p => p.CampaignId)
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count, cancellationToken);
-        campaigns = [.. campaigns.Select(c => c with { AlreadyPlaced = already.GetValueOrDefault(c.Id) })];
+        var missed = await MissedAsync(stationId, frozenUntil, clock, cancellationToken);
+        List<PlacementCampaign> campaigns = [.. clearance.Campaigns.Where(c => c.EndDate >= today).Select(c => c with
+        {
+            AlreadyPlaced = already.GetValueOrDefault(c.Id),
+            Missed = [.. missed[c.Id]],
+        })];
 
         var templates = await AdScreenList.LoadAsync(db, cancellationToken);
         // Un écran passe une fois par date : passé ou gelé, son occurrence ne se refait pas à une autre heure.
@@ -110,7 +115,66 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
             breaks.Where(b => !b.IsFrozen && b.Date <= until), result.Placed,
             campaigns.SelectMany(c => c.Spots).ToDictionary(s => s.Id, s => s.VersionId));
         await WriteShortfallsAsync(stationId, result.Shortfalls, cancellationToken);
+        await AlertAsync(stationId, until, result.Shortfalls, missed, already, today, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Manqués à rattraper, par campagne. Un rattrapage diffusé, ou attendu dans un écran passé ou gelé, suffit ; un
+    /// rattrapage manqué remet l'original dans la liste.
+    /// </summary>
+    private async Task<ILookup<Guid, MissedAiring>> MissedAsync(
+        Guid stationId, DateTimeOffset frozenUntil, StationClock clock, CancellationToken cancellationToken) =>
+        (await db.AdPlacements
+            .Where(p => p.Status == AdPlacementStatus.Missed && p.MakesGoodId == null
+                && !db.AdPlacements.Any(r => r.MakesGoodId == p.Id
+                    && (r.Status == AdPlacementStatus.Aired || (r.Status == AdPlacementStatus.Planned
+                        && db.AdBreaks.Any(b => b.Id == r.AdBreakId && b.DueAt < frozenUntil)))))
+            .Join(db.AdBreaks.Where(b => b.StationId == stationId), p => p.AdBreakId, b => b.Id,
+                (p, b) => new { p.Id, p.CampaignId, b.Date, b.DueAt })
+            .OrderBy(p => p.DueAt).ThenBy(p => p.Id)
+            .ToListAsync(cancellationToken))
+        .ToLookup(p => p.CampaignId, p => new MissedAiring(
+            p.Id, p.Date, TimeOnly.FromTimeSpan(clock.ToLocal(p.DueAt).TimeOfDay)));
+
+    /// <summary>
+    /// Prévient le commercial des manqués qui n'auront pas de remplaçant dans la période, une fois chacun. Tant que
+    /// la campagne dépasse les jours placés, une place peut encore s'ouvrir.
+    /// </summary>
+    private async Task AlertAsync(
+        Guid stationId,
+        DateOnly until,
+        IReadOnlyList<PlacementShortfall> shortfalls,
+        ILookup<Guid, MissedAiring> missed,
+        Dictionary<Guid, int> already,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var lost = shortfalls.SelectMany(s => s.Unreplaced).ToHashSet();
+        var ids = missed.Select(m => m.Key).ToList();
+        var ending = await db.Campaigns
+            .Where(c => c.StationId == stationId && ids.Contains(c.Id) && c.Status == CampaignStatus.Approved
+                && c.EndDate <= until)
+            .ToListAsync(cancellationToken);
+        foreach (var campaign in ending)
+        {
+            // Déjà finie, le moteur ne la voit plus : tout ce qui lui manque est perdu.
+            var unreplaced = (campaign.EndDate < today
+                    ? missed[campaign.Id].Take(
+                        Math.Max(0, campaign.PlannedAirings - already.GetValueOrDefault(campaign.Id)))
+                    : missed[campaign.Id].Where(m => lost.Contains(m.Id)))
+                .Select(m => m.Id).ToList();
+            var toAlert = await db.AdPlacements
+                .Where(p => unreplaced.Contains(p.Id) && p.AlertedAt == null)
+                .ToListAsync(cancellationToken);
+            if (toAlert.Count == 0)
+            {
+                continue;
+            }
+
+            toAlert.ForEach(p => p.AlertedAt = timeProvider.GetUtcNow());
+            await notifications.UnreplacedAsync(campaign, toAlert.Count, cancellationToken);
+        }
     }
 
     /// <summary>Un écran gelé ne reçoit plus rien, mais ce qui n'a plus le droit de passer en sort.</summary>
@@ -247,6 +311,7 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
                 placement.SpotId = spot.SpotId;
                 placement.DurationMs = spot.DurationMs;
                 placement.AudioVersionId = versions[spot.SpotId];
+                placement.MakesGoodId = spot.MakesGoodId;
                 placement.Status = AdPlacementStatus.Planned;
                 continue;
             }
@@ -259,6 +324,7 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
                 SpotId = spot.SpotId,
                 DurationMs = spot.DurationMs,
                 AudioVersionId = versions[spot.SpotId],
+                MakesGoodId = spot.MakesGoodId,
             });
         }
 

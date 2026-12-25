@@ -59,7 +59,8 @@ public sealed class PlacementEngine
         }
 
         return new(Placed(), [.. _needs.Where(n => n.Missing > 0)
-            .Select(n => new PlacementShortfall(n.Campaign.Id, n.Missing, Explain(n.Campaign)))]);
+            .Select(n => new PlacementShortfall(
+                n.Campaign.Id, n.Missing, Explain(n.Campaign), n.Unreplaced))]);
     }
 
     /// <summary>Un passage à la fois : campagne la plus contrainte, puis la plus en retard, puis la plus prioritaire.</summary>
@@ -99,7 +100,10 @@ public sealed class PlacementEngine
             horizon = Math.Max(0, last.DayNumber - first.DayNumber + 1);
         }
 
-        return new Need(campaign, usable, horizon, (int)(((remaining * horizon) + total - 1) / total));
+        // Un manqué s'ajoute à la part de l'horizon : son rattrapage n'attend pas, et le reste ne bouge pas.
+        List<MissedAiring> missed = [.. (campaign.Missed ?? []).Take((int)remaining)];
+        remaining -= missed.Count;
+        return new Need(campaign, usable, horizon, (int)(((remaining * horizon) + total - 1) / total), missed);
     }
 
     /// <summary>Ce qui écarte un écran quoi que fassent les autres campagnes. Nul : possible.</summary>
@@ -146,7 +150,7 @@ public sealed class PlacementEngine
 
     /// <summary>
     /// L'écran libre le plus proche de l'heure idéale du passage. Cette heure est prise dans la part de période qui
-    /// lui revient : le rythme est tenu, et les passages s'étalent sur la journée.
+    /// lui revient : le rythme est tenu, et les passages s'étalent sur la journée. Les rattrapages viennent ensuite.
     /// </summary>
     private bool TryPlace(Need need)
     {
@@ -157,12 +161,15 @@ public sealed class PlacementEngine
         }
 
         var share = (need.Phase + (number * GoldenRatio)) % 1;
-        var ideal = (need.Placed + share) / need.Goal * need.TotalWeight;
-        foreach (var slot in need.Nearest(ideal))
+        var missed = need.NextMissed;
+        var slots = missed is null
+            ? need.Nearest((need.Placed + share) / need.RegularGoal * need.TotalWeight)
+            : need.ForMissed(missed);
+        foreach (var slot in slots)
         {
             if (JoinWith(need, slot, number, without: null) is { } spot)
             {
-                slot.Entries.Add(new Entry(need, spot, number));
+                slot.Entries.Add(new Entry(need, spot, number, missed?.Id));
                 need.Placed++;
                 return true;
             }
@@ -175,9 +182,9 @@ public sealed class PlacementEngine
     private bool TrySwap(Need need)
     {
         var number = need.Campaign.AlreadyPlaced + need.Placed;
-        foreach (var candidate in need.Candidates)
+        var missed = need.NextMissed;
+        foreach (var slot in missed is null ? need.Candidates.Select(c => c.Slot) : need.ForMissed(missed))
         {
-            var slot = candidate.Slot;
             foreach (var entry in slot.Entries)
             {
                 if (_swapTries >= MaxSwapTries)
@@ -198,7 +205,7 @@ public sealed class PlacementEngine
                     {
                         slot.Entries.Remove(entry);
                         target.Entries.Add(entry with { Spot = moved });
-                        slot.Entries.Add(new Entry(need, spot, number));
+                        slot.Entries.Add(new Entry(need, spot, number, missed?.Id));
                         need.Placed++;
                         return true;
                     }
@@ -270,7 +277,7 @@ public sealed class PlacementEngine
                 {
                     var entry = entries[(turn + i) % entries.Count];
                     placed.Add(new(slot.Break.TemplateId, slot.Break.Date, first + i, entry.Need.Campaign.Id,
-                        entry.Spot.Id, entry.Spot.DurationMs));
+                        entry.Spot.Id, entry.Spot.DurationMs, entry.MakesGoodId));
                 }
 
                 turn++;
@@ -280,7 +287,7 @@ public sealed class PlacementEngine
         return placed;
     }
 
-    private sealed record Entry(Need Need, PlacementSpot Spot, int Number);
+    private sealed record Entry(Need Need, PlacementSpot Spot, int Number, Guid? MakesGoodId);
 
     /// <summary>Sa part de l'axe des poids : une tranche de poids 3 y tient trois fois plus de place.</summary>
     private sealed record Candidate(Slot Slot, long Start, long End);
@@ -303,9 +310,20 @@ public sealed class PlacementEngine
     private sealed class Need
     {
         private readonly List<PlacementSpot> _rotation;
+        private readonly List<MissedAiring> _missed;
+        private readonly int _regular;
 
-        public Need(PlacementCampaign campaign, List<Candidate> candidates, long totalWeight, int quota)
+        /// <param name="campaign">Campagne à placer.</param>
+        /// <param name="candidates">Écrans possibles.</param>
+        /// <param name="totalWeight">Longueur de l'axe des poids.</param>
+        /// <param name="regular">Passages normaux de l'horizon.</param>
+        /// <param name="missed">Passages à rattraper, en plus.</param>
+        public Need(
+            PlacementCampaign campaign, List<Candidate> candidates, long totalWeight, int regular,
+            List<MissedAiring> missed)
         {
+            var quota = regular + missed.Count;
+            (_regular, _missed) = (regular, missed);
             Campaign = campaign;
             Candidates = candidates;
             TotalWeight = totalWeight;
@@ -339,6 +357,14 @@ public sealed class PlacementEngine
         /// <summary>Ce que les écrans permettent au mieux : une demande impossible ne donne aucun avantage.</summary>
         public int Goal => Math.Min(Quota, Candidates.Count);
 
+        public int RegularGoal => Math.Min(_regular, Candidates.Count);
+
+        /// <summary>Le manqué à rattraper maintenant. Nul : c'est encore le tour d'un passage normal.</summary>
+        public MissedAiring? NextMissed => Placed >= _regular && Placed < Quota ? _missed[Placed - _regular] : null;
+
+        /// <summary>Les passages normaux sont servis d'abord : ce qui manque, ce sont les rattrapages.</summary>
+        public IReadOnlyList<Guid> Unreplaced => [.. _missed.TakeLast(Missing).Select(m => m.Id)];
+
         /// <summary>Retard en dixièmes : à moins d'un dixième d'écart, la priorité décide.</summary>
         public int Lateness => Goal == 0 ? 0 : (int)((((Goal - Placed) * 10L) + Goal - 1) / Goal);
 
@@ -357,6 +383,25 @@ public sealed class PlacementEngine
                     || (before >= 0 && position - Candidates[before].End <= Candidates[high].Start - position);
                 yield return Candidates[takeBefore ? before-- : high++].Slot;
             }
+        }
+
+        /// <summary>
+        /// Écrans pour un rattrapage : même tranche d'abord, puis un rattrapage par jour avant d'en mettre deux, puis
+        /// le plus tôt.
+        /// </summary>
+        public IEnumerable<Slot> ForMissed(MissedAiring missed)
+        {
+            var windows = Campaign.Windows.Select(w => w.Window)
+                .Where(w => w.Covers(missed.Date.DayOfWeek, missed.Time)).ToList();
+            var perDay = Candidates.Select(c => c.Slot)
+                .Where(s => s.Entries.Any(e => e.Need == this && e.MakesGoodId is not null))
+                .GroupBy(s => s.Break.Date).ToDictionary(g => g.Key, g => g.Count());
+            // Liste figée : l'appelant modifie les écrans qu'il parcourt.
+            return Candidates.Select(c => c.Slot)
+                .OrderBy(s => !windows.Any(w => w.Covers(s.Break.Date.DayOfWeek, s.Break.Time)))
+                .ThenBy(s => perDay.GetValueOrDefault(s.Break.Date))
+                .ThenBy(s => s.Break.DueAt).ThenBy(s => s.Break.TemplateId)
+                .ToList();
         }
 
         /// <summary>La version dont c'est le tour, ou la suivante qui est valable et qui tient.</summary>

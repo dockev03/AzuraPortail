@@ -7,6 +7,8 @@ describe('placement', () => {
   const placement: AdPlacement = {
     aired: 0,
     missed: 0,
+    madeGood: 0,
+    rescheduled: 0,
     awaiting: 0,
     upcoming: 3,
     missing: 4,
@@ -42,8 +44,10 @@ describe('placement', () => {
 
   it('un écran vidé de ses spots n’est pas diffusé', () => {
     const spot = { campaignId: 'c', campaign: '', advertiser: '', spot: '', durationMs: 1 };
-    const screen = { spots: [{ ...spot, status: 'cancelled' }] } as PlannedBreak;
+    const screen = { spots: [{ ...spot, status: 'cancelled', isMakeGood: false }] } as PlannedBreak;
     expect(isAired(screen)).toBe(false);
-    expect(isAired({ ...screen, spots: [{ ...spot, status: 'planned' }] })).toBe(true);
+    expect(isAired({ ...screen, spots: [{ ...spot, status: 'planned', isMakeGood: false }] })).toBe(
+      true
+    );
   });
 });

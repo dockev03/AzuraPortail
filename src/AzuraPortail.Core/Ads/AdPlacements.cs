@@ -55,6 +55,9 @@ public static class AdPlacementStatus
 
     /// <summary>Pas de preuve une fois le journal complet, ou passage trop court : à replacer.</summary>
     public const string Missed = "missed";
+
+    /// <summary>Manqué, puis rattrapé : son remplaçant est prouvé (PUB-08).</summary>
+    public const string MadeGood = "made_good";
 }
 
 /// <summary>Un spot dans un écran.</summary>
@@ -77,6 +80,12 @@ public sealed class AdPlacement : Entity
 
     /// <summary>Durée prouvée par le journal. Nulle tant que rien n'est jugé.</summary>
     public int? PlayedMs { get; set; }
+
+    /// <summary>Passage manqué que celui-ci rattrape. Toujours l'original, même si un premier rattrapage a échoué.</summary>
+    public Guid? MakesGoodId { get; set; }
+
+    /// <summary>Alerte « manqué sans rattrapage possible » envoyée.</summary>
+    public DateTimeOffset? AlertedAt { get; set; }
 
     public string Status { get; set; } = AdPlacementStatus.Planned;
 }

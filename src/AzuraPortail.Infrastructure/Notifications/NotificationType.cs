@@ -39,6 +39,8 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string AdSpotSubmitted = "ad.spot_submitted";
 
+    public const string AdUnreplaced = "ad.unreplaced";
+
     public const string AdForbiddenAiring = "ad.forbidden_airing";
 
     public static NotificationType FromTexts(string code, bool alwaysImmediate = false) => new(

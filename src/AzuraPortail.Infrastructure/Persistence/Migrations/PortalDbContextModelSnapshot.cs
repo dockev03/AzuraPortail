@@ -673,6 +673,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("ad_break_id");
 
+                    b.Property<DateTimeOffset?>("AlertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alerted_at");
+
                     b.Property<Guid?>("AudioVersionId")
                         .HasColumnType("uuid")
                         .HasColumnName("audio_version_id");
@@ -692,6 +696,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<int>("DurationMs")
                         .HasColumnType("integer")
                         .HasColumnName("duration_ms");
+
+                    b.Property<Guid?>("MakesGoodId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("makes_good_id");
 
                     b.Property<int?>("PlayedMs")
                         .HasColumnType("integer")
@@ -724,6 +732,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("CampaignId")
                         .HasDatabaseName("ix_ad_placement_campaign_id");
 
+                    b.HasIndex("MakesGoodId")
+                        .HasDatabaseName("ix_ad_placement_makes_good_id");
+
                     b.HasIndex("SpotId")
                         .HasDatabaseName("ix_ad_placement_spot_id");
 
@@ -733,7 +744,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ad_placement", null, t =>
                         {
-                            t.HasCheckConstraint("ck_ad_placement_status", "status IN ('planned', 'cancelled', 'aired', 'missed')");
+                            t.HasCheckConstraint("ck_ad_placement_status", "status IN ('planned', 'cancelled', 'aired', 'missed', 'made_good')");
                         });
                 });
 
@@ -3677,6 +3688,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_ad_placement_campaign_campaign_id");
+
+                    b.HasOne("AzuraPortail.Core.Ads.AdPlacement", null)
+                        .WithMany()
+                        .HasForeignKey("MakesGoodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ad_placement_ad_placement_makes_good_id");
 
                     b.HasOne("AzuraPortail.Core.Ads.Spot", null)
                         .WithMany()

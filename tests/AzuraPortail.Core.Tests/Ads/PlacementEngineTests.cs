@@ -233,6 +233,52 @@ public sealed class PlacementEngineTests
     }
 
     [Fact]
+    public void A_missed_airing_is_replaced_in_its_own_window_first_and_soon()
+    {
+        PlacementWindow[] windows =
+        [
+            new(new DayWindow(Every, new TimeOnly(7, 0), new TimeOnly(9, 0)), 1),
+            new(new DayWindow(Every, new TimeOnly(17, 0), new TimeOnly(19, 0)), 1),
+        ];
+        var evening = new MissedAiring(Id(900), Monday.AddDays(-1), new TimeOnly(18, 0));
+        var one = Assert.Single(Run(Week(60, 8, 18),
+            Campaign(1, 1, windows: windows) with { Missed = [evening] }).Placed);
+        Assert.Equal((Monday, Id(5000 + (18 * 60)), evening.Id), (one.Date, one.TemplateId, one.MakesGoodId!.Value));
+
+        // Plus aucun écran le soir : une autre tranche de la campagne vaut mieux que rien.
+        var other = Assert.Single(Run(Week(60, 8), Campaign(1, 1, windows: windows) with { Missed = [evening] }).Placed);
+        Assert.Equal((Monday, evening.Id), (other.Date, other.MakesGoodId!.Value));
+    }
+
+    [Fact]
+    public void Replacements_come_on_top_of_the_normal_pace_one_a_day()
+    {
+        List<MissedAiring> missed =
+            [.. Enumerable.Range(0, 3).Select(i => new MissedAiring(Id(900 + i), Monday.AddDays(-1), new(8 + i, 0)))];
+        var plain = Run(Week(60, 8, 12, 16, 20), Campaign(1, 7)).Placed;
+        var result = Run(Week(60, 8, 12, 16, 20), Campaign(1, 10) with { Missed = missed });
+
+        Assert.Empty(result.Shortfalls);
+        Assert.Equal(plain.Select(p => (p.Date, p.TemplateId)).Order(),
+            result.Placed.Where(p => p.MakesGoodId is null).Select(p => (p.Date, p.TemplateId)).Order());
+        var replacements = result.Placed.Where(p => p.MakesGoodId is not null).ToList();
+        Assert.Equal(missed.Select(m => m.Id).Order(), replacements.Select(p => p.MakesGoodId!.Value).Order());
+        Assert.Equal([Monday, Monday.AddDays(1), Monday.AddDays(2)], replacements.Select(p => p.Date).Order());
+    }
+
+    [Fact]
+    public void Missed_airings_without_room_are_named_and_never_exceed_the_order()
+    {
+        List<MissedAiring> missed =
+            [.. Enumerable.Range(0, 3).Select(i => new MissedAiring(Id(900 + i), Monday.AddDays(-1), new(8, 0)))];
+        var shortfall = Shortfall(Run([Break(0, 8), Break(0, 9)], Campaign(1, 3, days: 1) with { Missed = missed }), 1);
+        Assert.Equal(missed[2].Id, Assert.Single(shortfall.Unreplaced));
+
+        // Commande réduite entre-temps : un seul passage reste dû.
+        Assert.Single(Run(Week(60, 8), Campaign(1, 5, already: 4) with { Missed = missed }).Placed);
+    }
+
+    [Fact]
     public void An_exchange_makes_room_for_the_last_airing()
     {
         // 1 et 2 sont aussi contraintes l'une que l'autre. 1, prioritaire, prend parfois l'écran de 8h, le seul de 3.

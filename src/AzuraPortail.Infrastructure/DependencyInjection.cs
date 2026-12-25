@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.AddSingleton(NotificationType.FromTexts(NotificationType.AdCampaignSubmitted));
         services.AddSingleton(NotificationType.FromTexts(NotificationType.AdSpotSubmitted));
         services.AddSingleton(NotificationType.FromTexts(NotificationType.AdForbiddenAiring));
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.AdUnreplaced));
         services.AddScoped<AdNotifications>();
         services.AddScoped<AdRuleBook>();
         services.AddScoped<AdCapacity>();
