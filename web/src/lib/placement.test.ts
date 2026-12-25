@@ -37,17 +37,42 @@ describe('placement', () => {
       'used',
       'advertiser',
       'competitor',
-      'full'
+      'full',
+      'excluded'
     ];
     for (const code of codes) expect(fr).toHaveProperty([`placement.reason_${code}`]);
   });
 
+  it('chaque refus d’un spot à la main a son texte', () => {
+    const codes = [
+      'jingle',
+      'overlap',
+      'window',
+      'sector',
+      'no_spot',
+      'too_long',
+      'advertiser',
+      'competitor',
+      'full',
+      'campaign',
+      'quota'
+    ];
+    for (const code of codes) expect(fr).toHaveProperty([`errors.placement_${code}`]);
+  });
+
   it('un écran vidé de ses spots n’est pas diffusé', () => {
-    const spot = { campaignId: 'c', campaign: '', advertiser: '', spot: '', durationMs: 1 };
-    const screen = { spots: [{ ...spot, status: 'cancelled', isMakeGood: false }] } as PlannedBreak;
-    expect(isAired(screen)).toBe(false);
-    expect(isAired({ ...screen, spots: [{ ...spot, status: 'planned', isMakeGood: false }] })).toBe(
-      true
-    );
+    const spot = {
+      campaignId: 'c',
+      campaign: '',
+      advertiser: '',
+      spot: '',
+      durationMs: 1,
+      isMakeGood: false,
+      isManual: false
+    };
+    for (const status of ['cancelled', 'excluded'] as const) {
+      expect(isAired({ spots: [{ ...spot, status }] } as PlannedBreak)).toBe(false);
+    }
+    expect(isAired({ spots: [{ ...spot, status: 'planned' }] } as PlannedBreak)).toBe(true);
   });
 });

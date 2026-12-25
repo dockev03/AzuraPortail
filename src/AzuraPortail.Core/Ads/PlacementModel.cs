@@ -23,6 +23,15 @@ public static class PlacementReason
 
     public const string Competitor = "competitor";
     public const string Full = "full";
+
+    /// <summary>Retirée de cet écran à la main.</summary>
+    public const string Excluded = "excluded";
+
+    /// <summary>Spot à la main : campagne en brouillon, en pause ou annulée.</summary>
+    public const string Campaign = "campaign";
+
+    /// <summary>Spot à la main : tous les passages commandés sont déjà pris.</summary>
+    public const string Quota = "quota";
 }
 
 /// <summary>Un spot validé, avec la durée de sa version validée.</summary>
@@ -58,6 +67,12 @@ public sealed record PlacementCampaign(
 public sealed record KeptPlacement(Guid CampaignId, Guid AdvertiserId, string Sector, int DurationMs);
 
 /// <summary>
+/// Un passage placé à la main (PUB-04), saisi à <paramref name="At"/>. <paramref name="MakesGoodId"/> : manqué qu'il
+/// rattrape.
+/// </summary>
+public sealed record ManualSpot(Guid CampaignId, Guid SpotId, DateTimeOffset At = default, Guid? MakesGoodId = null);
+
+/// <summary>
 /// Un écran à venir. <paramref name="SpotRoomMs"/> : durée hors jingles. <paramref name="Issue"/> : motif qui le
 /// rend inutilisable. Gelé, il ne reçoit plus rien.
 /// </summary>
@@ -71,10 +86,14 @@ public sealed record PlacementBreak(
     long SpotRoomMs,
     string? Issue = null,
     bool IsFrozen = false,
-    IReadOnlyList<KeptPlacement>? Kept = null);
+    IReadOnlyList<KeptPlacement>? Kept = null,
+    IReadOnlyList<ManualSpot>? Manual = null,
+    IReadOnlyList<Guid>? Excluded = null);
 
 /// <summary>
-/// Tout ce dont dépend le résultat. Les écrans vont jusqu'à la fin des campagnes, pour répartir leurs passages ;
+/// Tout ce dont dépend le résultat. Les passages à la main sont jugés dans l'ordre de leur saisie : un nouveau ne
+/// déloge jamais un ancien.
+/// Les écrans vont jusqu'à la fin des campagnes, pour répartir leurs passages ;
 /// seuls ceux d'ici <paramref name="Until"/> (compris) reçoivent des spots.
 /// </summary>
 public sealed record PlacementInput(
@@ -93,5 +112,11 @@ public sealed record PlacedSpot(
 public sealed record PlacementShortfall(
     Guid CampaignId, int Missing, IReadOnlyDictionary<string, int> Reasons, IReadOnlyList<Guid> Unreplaced);
 
+/// <summary>Passage à la main qui enfreint une règle dure : il sort de l'écran, voir <see cref="PlacementReason"/>.</summary>
+public sealed record RejectedSpot(Guid TemplateId, DateOnly Date, Guid CampaignId, string Reason);
+
+/// <summary><paramref name="Placed"/> comprend les passages à la main acceptés, sur leur écran.</summary>
 public sealed record PlacementResult(
-    IReadOnlyList<PlacedSpot> Placed, IReadOnlyList<PlacementShortfall> Shortfalls);
+    IReadOnlyList<PlacedSpot> Placed,
+    IReadOnlyList<PlacementShortfall> Shortfalls,
+    IReadOnlyList<RejectedSpot> Rejected);

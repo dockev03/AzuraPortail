@@ -48,6 +48,21 @@ public static class ApiErrors
     public const string CampaignEnded = "campaign_ended";
     public const string AdSelfApproval = "ad_self_approval";
     public const string SpotSoundNotReady = "spot_sound_not_ready";
+    public const string AdBreakFrozen = "ad_break_frozen";
+
+    // Refus d'un spot à la main : « placement_ » suivi du motif (PlacementReason).
+    public const string PlacementJingle = "placement_jingle";
+    public const string PlacementOverlap = "placement_overlap";
+    public const string PlacementWindow = "placement_window";
+    public const string PlacementSector = "placement_sector";
+    public const string PlacementNoSpot = "placement_no_spot";
+    public const string PlacementTooLong = "placement_too_long";
+    public const string PlacementUsed = "placement_used";
+    public const string PlacementAdvertiser = "placement_advertiser";
+    public const string PlacementCompetitor = "placement_competitor";
+    public const string PlacementFull = "placement_full";
+    public const string PlacementCampaign = "placement_campaign";
+    public const string PlacementQuota = "placement_quota";
 
     public static string DefaultCode(int? status) => status switch
     {

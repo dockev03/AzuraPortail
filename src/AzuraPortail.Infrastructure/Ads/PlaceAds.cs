@@ -70,7 +70,9 @@ public sealed class PlaceAds(
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private async Task PlaceAsync(Guid stationId, StationClock clock, CancellationToken cancellationToken)
+    /// <summary>Recalcule et enregistre. L'appelant tient la transaction et <see cref="LockAsync"/>.</summary>
+    internal async Task<IReadOnlyList<RejectedSpot>> PlaceAsync(
+        Guid stationId, StationClock clock, CancellationToken cancellationToken)
     {
         var now = clock.UtcNow;
         var frozenUntil = await FrozenUntilAsync(stationId, now, cancellationToken);
@@ -104,26 +106,43 @@ public sealed class PlaceAds(
         // Un écran passe une fois par date : passé ou gelé, son occurrence ne se refait pas à une autre heure.
         var settled = saved.Where(b => b.DueAt < frozenUntil).Select(b => (b.TemplateId, b.Date)).ToHashSet();
         var last = campaigns.Select(c => c.EndDate).Append(until).Max();
+        var open = saved.Where(b => b.DueAt >= frozenUntil).ToDictionary(b => (b.TemplateId, b.Date));
         var breaks = WithOverlaps(
         [
             .. frozen.Select(b => Frozen(b, campaigns, clock)),
             .. templates.SelectMany(t => Upcoming(t, frozenUntil, last, clock))
-                .Where(b => !settled.Contains((b.TemplateId, b.Date))),
+                .Where(b => !settled.Contains((b.TemplateId, b.Date)))
+                .Select(b => open.TryGetValue((b.TemplateId, b.Date), out var screen)
+                    ? b with
+                    {
+                        Manual = ByHand(screen, missed),
+                        Excluded = [.. screen.Placements.Where(p => p.Status == AdPlacementStatus.Excluded)
+                            .Select(p => p.CampaignId)],
+                    }
+                    : b),
         ]);
 
         var result = PlacementEngine.Run(new(today, until, breaks, campaigns, clearance.Forbidden), clock);
         Write(stationId, saved.Where(b => b.DueAt >= frozenUntil), templates,
             breaks.Where(b => !b.IsFrozen && b.Date <= until), result.Placed,
-            campaigns.SelectMany(c => c.Spots).ToDictionary(s => s.Id, s => s.VersionId));
+            campaigns.SelectMany(c => c.Spots).ToDictionary(s => s.Id, s => s.VersionId), result.Rejected);
         await WriteShortfallsAsync(stationId, result.Shortfalls, cancellationToken);
         await AlertAsync(stationId, until, result.Shortfalls, missed, already, today, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        return result.Rejected;
     }
+
+    /// <summary>Passages à la main d'un écran pas encore gelé. Un manqué prouvé depuis n'est plus à rattraper.</summary>
+    internal static List<ManualSpot> ByHand(AdBreak screen, ILookup<Guid, MissedAiring> missed) =>
+        [.. screen.Placements.Where(p => p.ManualAt != null && p.Status == AdPlacementStatus.Planned)
+            .OrderBy(p => p.ManualAt).ThenBy(p => p.Id)
+            .Select(p => new ManualSpot(p.CampaignId, p.SpotId, p.ManualAt!.Value,
+                missed[p.CampaignId].Any(m => m.Id == p.MakesGoodId) ? p.MakesGoodId : null))];
 
     /// <summary>
     /// Gel de 30 min. Studio muet : jusqu'au dernier écran qu'il détient, car il joue ce qu'il a déjà copié (ADR-46).
     /// </summary>
-    private async Task<DateTimeOffset> FrozenUntilAsync(
+    internal async Task<DateTimeOffset> FrozenUntilAsync(
         Guid stationId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var usual = now + PlacementEngine.Freeze;
@@ -142,7 +161,7 @@ public sealed class PlaceAds(
     /// Manqués à rattraper, par campagne. Un rattrapage diffusé, ou attendu dans un écran passé ou gelé, suffit ; un
     /// rattrapage manqué remet l'original dans la liste.
     /// </summary>
-    private async Task<ILookup<Guid, MissedAiring>> MissedAsync(
+    internal async Task<ILookup<Guid, MissedAiring>> MissedAsync(
         Guid stationId, DateTimeOffset frozenUntil, StationClock clock, CancellationToken cancellationToken) =>
         (await db.AdPlacements
             .Where(p => p.Status == AdPlacementStatus.Missed && p.MakesGoodId == null
@@ -276,7 +295,8 @@ public sealed class PlaceAds(
         IReadOnlyList<TemplateRoom> templates,
         IEnumerable<PlacementBreak> breaks,
         IReadOnlyList<PlacedSpot> placed,
-        Dictionary<Guid, Guid> versions)
+        Dictionary<Guid, Guid> versions,
+        IReadOnlyList<RejectedSpot> rejected)
     {
         var existing = saved.ToDictionary(b => (b.TemplateId, b.Date));
         var byTemplate = templates.ToDictionary(t => t.Template.Id, t => t.Template);
@@ -312,6 +332,13 @@ public sealed class PlaceAds(
             screen.OpeningJingleId = template.OpeningJingleId;
             screen.ClosingJingleId = template.ClosingJingleId;
             screen.Issue = wanted.Issue;
+            // Un spot à la main refusé sort de l'écran, mais reste visible « retiré ».
+            foreach (var placement in screen.Placements.Where(p => p.ManualAt != null
+                && rejected.Any(r => (r.TemplateId, r.Date, r.CampaignId) == (key.TemplateId, key.Date, p.CampaignId))))
+            {
+                placement.Status = AdPlacementStatus.Cancelled;
+            }
+
             WriteSpots(screen, spots[key], versions);
         }
 
@@ -326,6 +353,11 @@ public sealed class PlaceAds(
         {
             if (existing.Remove(spot.CampaignId, out var placement))
             {
+                if (placement.Status != AdPlacementStatus.Planned)
+                {
+                    placement.ManualAt = null; // Retiré puis repris par l'automate : il n'est plus à la main.
+                }
+
                 placement.Position = spot.Position;
                 placement.SpotId = spot.SpotId;
                 placement.DurationMs = spot.DurationMs;
@@ -347,7 +379,9 @@ public sealed class PlaceAds(
             });
         }
 
-        db.AdPlacements.RemoveRange(existing.Values);
+        // Les retraits à la main, voulus ou subis, gardent leur ligne.
+        db.AdPlacements.RemoveRange(
+            existing.Values.Where(p => p.ManualAt == null && p.Status != AdPlacementStatus.Excluded));
     }
 
     private async Task WriteShortfallsAsync(

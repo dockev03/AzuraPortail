@@ -25,6 +25,7 @@ public sealed class PlacementEngine
     private readonly List<Slot> _slots;
     private readonly List<Need> _needs;
     private readonly Dictionary<(string Sector, Slot Slot), bool> _forbidden = [];
+    private readonly List<RejectedSpot> _rejected = [];
     private int _swapTries;
 
     private PlacementEngine(PlacementInput input, StationClock clock)
@@ -33,7 +34,13 @@ public sealed class PlacementEngine
         _clock = clock;
         _slots = [.. input.Breaks.OrderBy(b => b.DueAt).ThenBy(b => b.Time).ThenBy(b => b.TemplateId)
             .Select(b => new Slot(b))];
-        _needs = [.. input.Campaigns.OrderBy(c => c.Id).Select(Prepare)];
+        var manual = SeatManual();
+        _needs = [.. input.Campaigns.OrderBy(c => c.Id).Select(c => Prepare(c, [.. manual.Where(m => m.Campaign == c)]))];
+        foreach (var seat in manual)
+        {
+            var need = _needs.First(n => n.Campaign == seat.Campaign);
+            seat.Slot.Entries.Add(new Entry(need, seat.Spot, 0, seat.MakesGoodId, IsManual: true));
+        }
     }
 
     /// <summary>Même secteur, sauf « autre », qui ne dit rien du métier (ADR-43).</summary>
@@ -60,7 +67,59 @@ public sealed class PlacementEngine
 
         return new(Placed(), [.. _needs.Where(n => n.Missing > 0)
             .Select(n => new PlacementShortfall(
-                n.Campaign.Id, n.Missing, Explain(n.Campaign), n.Unreplaced))]);
+                n.Campaign.Id, n.Missing, Explain(n.Campaign), n.Unreplaced))], _rejected);
+    }
+
+    /// <summary>
+    /// Les passages à la main d'abord : ils prennent leur place avant l'automate, après contrôle des mêmes règles dures.
+    /// </summary>
+    private List<Seat> SeatManual()
+    {
+        var seats = new List<Seat>();
+        var campaigns = _input.Campaigns.ToDictionary(c => c.Id);
+        foreach (var (slot, manual) in _slots
+            .SelectMany(slot => (slot.Break.Manual ?? []).Select(manual => (slot, manual)))
+            .OrderBy(m => m.manual.At))
+        {
+            campaigns.TryGetValue(manual.CampaignId, out var campaign);
+            var spot = campaign?.Spots.FirstOrDefault(
+                s => s.Id == manual.SpotId && s.IsValidOn(slot.Break.Date));
+            var taken = seats.Where(s => s.Slot == slot).ToList();
+            var reason = campaign is null ? PlacementReason.Campaign
+                : spot is null ? PlacementReason.NoSpot
+                : campaign.AlreadyPlaced + seats.Count(s => s.Campaign == campaign) >= campaign.PlannedAirings
+                    ? PlacementReason.Quota
+                : ManualReason(campaign, spot, slot, taken);
+            if (reason is null)
+            {
+                seats.Add(new Seat(slot, campaign!, spot!, manual.MakesGoodId));
+            }
+            else
+            {
+                _rejected.Add(new(slot.Break.TemplateId, slot.Break.Date, manual.CampaignId, reason));
+            }
+        }
+
+        return seats;
+    }
+
+    private string? ManualReason(PlacementCampaign campaign, PlacementSpot spot, Slot slot, List<Seat> taken)
+    {
+        if (StaticReason(campaign, slot) is { } reason)
+        {
+            return reason;
+        }
+
+        var occupants = (slot.Break.Kept ?? []).Concat(taken.Select(s => new KeptPlacement(
+            s.Campaign.Id, s.Campaign.AdvertiserId, s.Campaign.Sector, s.Spot.DurationMs))).ToList();
+        if (Conflict(campaign, occupants) is { } conflict)
+        {
+            return conflict;
+        }
+
+        return spot.DurationMs > slot.Break.SpotRoomMs ? PlacementReason.TooLong
+            : spot.DurationMs > slot.Break.SpotRoomMs - occupants.Sum(o => (long)o.DurationMs) ? PlacementReason.Full
+            : null;
     }
 
     /// <summary>Un passage à la fois : campagne la plus contrainte, puis la plus en retard, puis la plus prioritaire.</summary>
@@ -70,7 +129,7 @@ public sealed class PlacementEngine
         .FirstOrDefault();
 
     /// <summary>Écrans possibles d'une campagne, et sa part de passages d'ici la fin de l'horizon.</summary>
-    private Need Prepare(PlacementCampaign campaign)
+    private Need Prepare(PlacementCampaign campaign, List<Seat> manual)
     {
         long total = 0, horizon = 0;
         var usable = new List<Candidate>();
@@ -100,10 +159,17 @@ public sealed class PlacementEngine
             horizon = Math.Max(0, last.DayNumber - first.DayNumber + 1);
         }
 
-        // Un manqué s'ajoute à la part de l'horizon : son rattrapage n'attend pas, et le reste ne bouge pas.
-        List<MissedAiring> missed = [.. (campaign.Missed ?? []).Take((int)remaining)];
+        // Un manqué s'ajoute à la part de l'horizon : son rattrapage n'attend pas, et le reste ne bouge pas. Celui
+        // qu'un passage à la main rattrape déjà ne revient pas.
+        var covered = manual.Select(m => m.MakesGoodId).OfType<Guid>().ToHashSet();
+        remaining = Math.Max(0, remaining - covered.Count);
+        var byHand = manual.Count(m => m.MakesGoodId is null);
+        List<MissedAiring> missed = [.. (campaign.Missed ?? []).Where(m => !covered.Contains(m.Id))
+            .Take((int)Math.Max(0, remaining - byHand))];
         remaining -= missed.Count;
-        return new Need(campaign, usable, horizon, (int)(((remaining * horizon) + total - 1) / total), missed);
+        // Les passages à la main sont dans l'horizon : ils comptent dans sa part, sans s'y ajouter.
+        var share = (int)(((remaining * horizon) + total - 1) / total);
+        return new Need(campaign, usable, horizon, Math.Max(0, share - byHand), missed, manual.Count);
     }
 
     /// <summary>Ce qui écarte un écran quoi que fassent les autres campagnes. Nul : possible.</summary>
@@ -154,7 +220,7 @@ public sealed class PlacementEngine
     /// </summary>
     private bool TryPlace(Need need)
     {
-        var number = need.Campaign.AlreadyPlaced + need.Placed;
+        var number = need.Campaign.AlreadyPlaced + need.Manual + need.Placed;
         if (need.Placed >= need.Goal)
         {
             return false;
@@ -181,7 +247,7 @@ public sealed class PlacementEngine
     /// <summary>Déplace un passage d'une autre campagne, s'il a sa place ailleurs et libère celle qu'il faut.</summary>
     private bool TrySwap(Need need)
     {
-        var number = need.Campaign.AlreadyPlaced + need.Placed;
+        var number = need.Campaign.AlreadyPlaced + need.Manual + need.Placed;
         var missed = need.NextMissed;
         foreach (var slot in missed is null ? need.Candidates.Select(c => c.Slot) : need.ForMissed(missed))
         {
@@ -193,7 +259,7 @@ public sealed class PlacementEngine
                 }
 
                 _swapTries++;
-                if (entry.Need == need || JoinWith(need, slot, number, entry) is not { } spot)
+                if (entry.IsManual || entry.Need == need || JoinWith(need, slot, number, entry) is not { } spot)
                 {
                     continue;
                 }
@@ -222,10 +288,15 @@ public sealed class PlacementEngine
             ? need.SpotFor(number, slot.Break.Date, slot.RoomMs + (without?.Spot.DurationMs ?? 0))
             : null;
 
-    private static string? Conflict(PlacementCampaign campaign, Slot slot, Entry? without)
+    private static string? Conflict(PlacementCampaign campaign, Slot slot, Entry? without) =>
+        slot.Break.Excluded?.Contains(campaign.Id) == true
+            ? PlacementReason.Excluded
+            : Conflict(campaign, slot.Occupants(without));
+
+    private static string? Conflict(PlacementCampaign campaign, IEnumerable<KeptPlacement> occupants)
     {
         string? reason = null;
-        foreach (var (id, advertiser, sector, _) in slot.Occupants(without))
+        foreach (var (id, advertiser, sector, _) in occupants)
         {
             if (id == campaign.Id)
             {
@@ -253,7 +324,7 @@ public sealed class PlacementEngine
             && s.Break.Date >= campaign.StartDate && s.Break.Date <= campaign.EndDate))
         {
             var conflict = Conflict(campaign, slot, null);
-            var reason = conflict == PlacementReason.Used
+            var reason = conflict is PlacementReason.Used or PlacementReason.Excluded
                 ? conflict
                 : StaticReason(campaign, slot) ?? conflict ?? PlacementReason.Full;
             reasons[reason] = reasons.GetValueOrDefault(reason) + 1;
@@ -287,7 +358,10 @@ public sealed class PlacementEngine
         return placed;
     }
 
-    private sealed record Entry(Need Need, PlacementSpot Spot, int Number, Guid? MakesGoodId);
+    private sealed record Entry(Need Need, PlacementSpot Spot, int Number, Guid? MakesGoodId, bool IsManual = false);
+
+    /// <summary>Un passage à la main accepté.</summary>
+    private sealed record Seat(Slot Slot, PlacementCampaign Campaign, PlacementSpot Spot, Guid? MakesGoodId);
 
     /// <summary>Sa part de l'axe des poids : une tranche de poids 3 y tient trois fois plus de place.</summary>
     private sealed record Candidate(Slot Slot, long Start, long End);
@@ -318,12 +392,13 @@ public sealed class PlacementEngine
         /// <param name="totalWeight">Longueur de l'axe des poids.</param>
         /// <param name="regular">Passages normaux de l'horizon.</param>
         /// <param name="missed">Passages à rattraper, en plus.</param>
+        /// <param name="manual">Passages à la main de l'horizon.</param>
         public Need(
             PlacementCampaign campaign, List<Candidate> candidates, long totalWeight, int regular,
-            List<MissedAiring> missed)
+            List<MissedAiring> missed, int manual)
         {
             var quota = regular + missed.Count;
-            (_regular, _missed) = (regular, missed);
+            (_regular, _missed, Manual) = (regular, missed, manual);
             Campaign = campaign;
             Candidates = candidates;
             TotalWeight = totalWeight;
@@ -335,6 +410,8 @@ public sealed class PlacementEngine
         }
 
         public PlacementCampaign Campaign { get; }
+
+        public int Manual { get; }
 
         /// <summary>Écrans possibles de l'horizon, dans l'ordre, placés sur l'axe des poids de tranche.</summary>
         public List<Candidate> Candidates { get; }

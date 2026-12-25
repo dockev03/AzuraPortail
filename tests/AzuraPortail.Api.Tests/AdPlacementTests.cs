@@ -5,6 +5,7 @@ using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
+using AzuraPortail.Core.Playout;
 using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
@@ -254,6 +255,153 @@ public sealed class AdPlacementTests
         Assert.False(await world.IsPendingAsync());
     }
 
+    [Fact]
+    public async Task A_manual_spot_stays_and_a_removal_is_not_undone()
+    {
+        await using var world = await World.StartAsync();
+        var noon = await world.ScreenAsync("18:00");
+        var evening = await world.ScreenAsync("20:00");
+        var id = await world.CampaignAsync(airings: 1, end: Today);
+        await world.RunAsync();
+        var manager = await world.ManagerAsync();
+        var auto = (await world.SpotsAsync(noon)).Count == 1 ? noon : evening;
+        var other = auto == noon ? evening : noon;
+
+        // Le seul passage commandé est à l'automate : à la main, il change d'écran.
+        Assert.Equal(HttpStatusCode.NoContent, (await world.PlaceAsync(manager, other, id)).StatusCode);
+        Assert.NotNull(Assert.Single(await world.SpotsAsync(other)).ManualAt);
+        Assert.Empty(await world.SpotsAsync(auto));
+        await world.CampaignAsync(airings: 2, end: Today, priority: 5);
+        await world.RunAsync();
+        Assert.Contains(await world.SpotsAsync(other), p => p.CampaignId == id && p.ManualAt != null);
+        var plan = await manager.JsonAsync("/api/ad-breaks/plan");
+        Assert.Contains(plan.GetProperty("breaks").EnumerateArray().SelectMany(b => b.GetProperty("spots").EnumerateArray()),
+            spot => spot.GetProperty("isManual").GetBoolean());
+
+        // Retiré : la campagne va ailleurs, et ne revient pas là.
+        Assert.Equal(HttpStatusCode.NoContent, (await world.RemoveAsync(manager, other, id)).StatusCode);
+        await world.RequestAsync();
+        await world.RunAsync();
+        var gone = (await world.SpotsAsync(other)).Single(p => p.CampaignId == id);
+        Assert.Equal(AdPlacementStatus.Excluded, gone.Status);
+        Assert.Null(gone.ManualAt);
+        Assert.Contains(await world.SpotsAsync(auto), p => p.CampaignId == id && p.Status == AdPlacementStatus.Planned);
+
+        // Seul un placement à la main l'y ramène.
+        Assert.Equal(HttpStatusCode.NoContent, (await world.PlaceAsync(manager, other, id)).StatusCode);
+        Assert.Contains(await world.SpotsAsync(other), p => p.CampaignId == id && p.Status == AdPlacementStatus.Planned);
+        Assert.Equal(["ad_break.spot_excluded", "ad_break.spot_placed", "ad_break.spot_placed"],
+            (await world.ReadAsync(db => db.AuditEntries.Where(a => a.Action.StartsWith("ad_break.spot"))
+                .Select(a => a.Action).ToListAsync(Token))).Order());
+    }
+
+    [Fact]
+    public async Task A_refused_manual_spot_writes_nothing()
+    {
+        await using var world = await World.StartAsync();
+        var screen = await world.ScreenAsync("20:00");
+        var first = await world.CampaignAsync(airings: 1, sector: "health", end: Today);
+        var rival = await world.CampaignAsync(airings: 1, sector: "health", end: Today);
+        await world.RunAsync();
+        var manager = await world.ManagerAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await world.PlaceAsync(manager, screen, first)).StatusCode);
+        var before = await world.StateAsync();
+
+        var candidates = await manager.JsonAsync(
+            $"/api/ad-breaks/occurrences/{(await world.BreakAsync(screen)).Id}/candidates");
+        Assert.Equal(["competitor"], candidates.EnumerateArray()
+            .Where(c => c.GetProperty("campaignId").GetGuid() == rival)
+            .Select(c => c.GetProperty("reason").GetString()));
+        var refused = await world.PlaceAsync(manager, screen, rival);
+
+        Assert.Equal("placement_competitor", await PortalClient.CodeAsync(refused));
+        Assert.Equal(before, await world.StateAsync());
+        var sales = await world.Host.SignInAsync("commercial@example.test");
+        Assert.Equal(HttpStatusCode.Forbidden, (await world.PlaceAsync(sales, screen, rival)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await world.RemoveAsync(sales, screen, first)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_frozen_screen_takes_no_manual_change()
+    {
+        await using var world = await World.StartAsync();
+        var soon = await world.ScreenAsync("14:45");
+        var limit = await world.ScreenAsync("15:00");
+        var id = await world.CampaignAsync(airings: 2, end: Today);
+        await world.RunAsync();
+        var manager = await world.ManagerAsync();
+        world.Host.Time.Now = Now.AddMinutes(30).AddSeconds(-2); // Chaque saisie avance d'une seconde.
+
+        Assert.Equal("ad_break_frozen", await PortalClient.CodeAsync(await world.PlaceAsync(manager, soon, id)));
+        Assert.Equal("ad_break_frozen", await PortalClient.CodeAsync(await world.RemoveAsync(manager, soon, id)));
+        Assert.Equal(HttpStatusCode.NoContent, (await world.PlaceAsync(manager, limit, id)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_mute_studio_keeps_the_screens_it_holds()
+    {
+        await using var world = await World.StartAsync();
+        var screen = await world.ScreenAsync("16:00");
+        var id = await world.CampaignAsync(airings: 1, end: Today);
+        await world.RunAsync();
+        var manager = await world.ManagerAsync();
+        await world.ItemAsync(screen, PlayoutStatus.Planned, held: true);
+
+        Assert.Equal("ad_break_frozen", await PortalClient.CodeAsync(await world.RemoveAsync(manager, screen, id)));
+    }
+
+    [Fact]
+    public async Task A_manual_spot_that_loses_its_right_to_air_is_withdrawn_for_good()
+    {
+        await using var world = await World.StartAsync();
+        var screen = await world.ScreenAsync("20:00");
+        var id = await world.CampaignAsync(airings: 1, end: Today);
+        await world.RunAsync();
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await world.PlaceAsync(await world.ManagerAsync(), screen, id)).StatusCode);
+
+        await world.ChangeAsync<Campaign>(id, c => c.Status = CampaignStatus.Paused);
+        await world.RunAsync();
+        await world.RequestAsync();
+        await world.RunAsync();
+        var withdrawn = Assert.Single(await world.SpotsAsync(screen));
+        Assert.Equal(AdPlacementStatus.Cancelled, withdrawn.Status);
+        Assert.NotNull(withdrawn.ManualAt);
+
+        // La campagne reprend : l'automate peut la remettre, mais ce n'est plus un placement à la main.
+        await world.ChangeAsync<Campaign>(id, c => c.Status = CampaignStatus.Approved);
+        await world.RunAsync();
+        var back = Assert.Single(await world.SpotsAsync(screen));
+        Assert.Equal(AdPlacementStatus.Planned, back.Status);
+        Assert.Null(back.ManualAt);
+    }
+
+    [Fact]
+    public async Task A_manual_spot_makes_good_a_missed_airing_and_an_excluded_one_is_never_judged()
+    {
+        await using var world = await World.StartAsync();
+        var early = await world.ScreenAsync("16:00");
+        var late = await world.ScreenAsync("20:00");
+        // Quatre passages pour quatre écrans : les deux campagnes sont partout.
+        var id = await world.CampaignAsync(airings: 4, end: Today.AddDays(1));
+        var gone = await world.CampaignAsync(airings: 4, end: Today.AddDays(1));
+        await world.RunAsync();
+        var manager = await world.ManagerAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await world.RemoveAsync(manager, early, gone)).StatusCode);
+        var first = (await world.SpotsAsync(early)).Single(p => p.CampaignId == id);
+
+        world.Host.Time.Now = Now.AddHours(3);
+        await world.ItemAsync(early, PlayoutStatus.Missed, held: false);
+        await world.SettleAsync();
+        Assert.Equal(AdPlacementStatus.Missed, (await world.SpotsAsync(early)).Single(p => p.CampaignId == id).Status);
+        Assert.Equal(AdPlacementStatus.Excluded,
+            (await world.SpotsAsync(early)).Single(p => p.CampaignId == gone).Status);
+
+        manager = await world.ManagerAsync();
+        Assert.Equal(HttpStatusCode.NoContent, (await world.PlaceAsync(manager, late, id)).StatusCode);
+        Assert.Equal(first.Id, (await world.SpotsAsync(late)).Single(p => p.CampaignId == id).MakesGoodId);
+    }
+
     private static async Task<JsonElement> PlacementAsync(PortalClient client, Guid campaign) =>
         (await client.JsonAsync($"/api/campaigns/{campaign}")).GetProperty("placement");
 
@@ -278,6 +426,64 @@ public sealed class AdPlacementTests
             world.StationId = await world.ReadAsync(db => db.Stations.Select(s => s.Id).SingleAsync(Token));
             world.Jingle = (await world.SoundAsync(AudioKind.Jingle, 3000)).Asset;
             return world;
+        }
+
+        private bool _hasManager;
+
+        public async Task<PortalClient> ManagerAsync()
+        {
+            if (!_hasManager)
+            {
+                await host.AddUserAsync("resp@example.test", otp: true, new Grant(Role.StationManager, null));
+                _hasManager = true;
+            }
+
+            return await host.SignInAsync("resp@example.test");
+        }
+
+        public async Task<HttpResponseMessage> PlaceAsync(PortalClient client, Guid screen, Guid campaign)
+        {
+            host.Time.Now += TimeSpan.FromSeconds(1); // Deux saisies n'ont jamais la même heure.
+            var spotId = await ReadAsync(db => db.Spots.Where(s => s.CampaignId == campaign).Select(s => s.Id)
+                .SingleAsync(Token));
+            return await client.PostAsync(
+                $"/api/ad-breaks/occurrences/{(await BreakAsync(screen)).Id}/spots", new { spotId });
+        }
+
+        public async Task<HttpResponseMessage> RemoveAsync(PortalClient client, Guid screen, Guid campaign) =>
+            await client.DeleteAsync($"/api/ad-breaks/occurrences/{(await BreakAsync(screen)).Id}/spots/{campaign}");
+
+        /// <summary>L'élément du plan de l'écran du jour, comme l'envoi l'aurait laissé.</summary>
+        public async Task ItemAsync(Guid screen, string status, bool held)
+        {
+            var saved = await BreakAsync(screen);
+            var item = new PlayoutItem
+            {
+                StationId = StationId,
+                Source = PlayoutSource.AdBreak,
+                Label = saved.Name,
+                DueAt = saved.DueAt,
+                WindowEnd = saved.WindowEnd,
+                Mode = saved.Mode,
+                Priority = 1,
+                Status = status,
+                StudioHeldAt = held ? host.Time.Now : null,
+                SettledAt = status == PlayoutStatus.Missed ? host.Time.Now : null,
+            };
+            await WriteAsync(db => db.PlayoutItems.Add(item));
+            await ChangeAsync<AdBreak>(saved.Id, b => b.PlayoutItemId = item.Id);
+        }
+
+        public async Task SettleAsync()
+        {
+            await WriteAsync(db => db.Jobs.Add(new Job
+            {
+                Type = SettleAds.Type,
+                Payload = "{}",
+                RunAt = host.Time.Now,
+                MaxAttempts = 1,
+            }));
+            await RunAsync();
         }
 
         public async Task<Guid> ScreenAsync(string time)

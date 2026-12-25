@@ -210,7 +210,7 @@
     </ul>
   {/if}
 
-  <AdDayPlan plan={data.plan} />
+  <AdDayPlan plan={data.plan} canEdit={data.canEdit} />
 
   <h2>{t('jingles.heading')}</h2>
   {#if data.canEdit}

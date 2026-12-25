@@ -97,6 +97,8 @@ public static class AuditActions
     public const string AdBreakCreated = "ad_break.created";
     public const string AdBreakUpdated = "ad_break.updated";
     public const string AdBreakDeleted = "ad_break.deleted";
+    public const string AdSpotPlaced = "ad_break.spot_placed";
+    public const string AdSpotExcluded = "ad_break.spot_excluded";
     public const string AdRuleUpdated = "ad_rule.updated";
     public const string AdRuleConfirmed = "ad_rule.confirmed";
 
@@ -114,6 +116,7 @@ public static class AuditActions
         SchedulePublished, ScheduleRestored, ScheduleDraftDiscarded,
         AdvertiserCreated, AdvertiserUpdated, AdvertiserDeleted, CampaignCreated, CampaignUpdated, CampaignApproved,
         CampaignPaused, CampaignResumed, CampaignCancelled, CampaignDeleted, SpotAdded, SpotUpdated, SpotApproved,
-        SpotRejected, SpotRemoved, AdBreakCreated, AdBreakUpdated, AdBreakDeleted, AdRuleUpdated, AdRuleConfirmed,
+        SpotRejected, SpotRemoved, AdBreakCreated, AdBreakUpdated, AdBreakDeleted, AdSpotPlaced, AdSpotExcluded,
+        AdRuleUpdated, AdRuleConfirmed,
     ];
 }

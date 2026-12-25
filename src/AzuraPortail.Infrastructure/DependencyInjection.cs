@@ -86,6 +86,8 @@ public static class DependencyInjection
         services.AddScoped<AdNotifications>();
         services.AddScoped<AdRuleBook>();
         services.AddScoped<AdCapacity>();
+        services.AddScoped<PlaceAds>();
+        services.AddScoped<ManualPlacements>();
         services.AddJobHandler<PlaceAds>(PlaceAds.Type);
         services.AddSingleton(PeriodicJob.Daily(PlaceAds.Type, PlaceAds.Time));
         services.AddJobHandler<SendAdBreaks>(SendAdBreaks.Type);

@@ -12,7 +12,12 @@ La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
   - Capacité : écrans encore utilisables d'ici la fin, un passage au plus par écran, selon les tranches, la règle du secteur et le spot le plus court (30 s supposées sans spot). Maximum théorique : la concurrence entre campagnes relève de 07c. Les passages diffusés ou en attente de preuve s'y ajoutent, pas les manqués.
 - **PUB-04** (Cx 5) **Placement automatique** : voir l'algorithme plus bas.
   - Livré (07c) : occurrences des 28 jours à venir, spots placés, passages sans place expliqués par motif, journée placée sur la page des écrans, bilan sur la campagne.
-  - Reste (07c-2) : placer ou retirer un spot à la main.
+  - Livré (07c-2) : le responsable d'antenne ou l'admin place ou retire un spot dans un écran, depuis la journée placée (ADR-47).
+  - Placé à la main : jamais déplacé. Il passe avant les spots automatiques, qui sont replacés ailleurs, et compte dans les passages commandés. S'il reste un manqué sans remplaçant, il le rattrape.
+  - Mêmes règles dures qu'en automatique, à la saisie et à chaque calcul. Entre deux spots à la main, le premier saisi garde sa place. Un spot qui enfreint une règle est retiré et ne revient pas tout seul à la main.
+  - Retiré à la main : l'automate ne remet plus la campagne dans cet écran ; seul un placement à la main l'y ramène.
+  - Refusé sur un écran gelé, commencé, ou détenu par un studio muet. Un écran confié à un studio joignable reste modifiable au-delà de 30 min.
+  - Écran type supprimé, désactivé ou retiré de ce jour : ses spots à la main et ses retraits disparaissent avec lui.
 - **PUB-05** (Cx 3) **Règles par secteur** : secteur obligatoire, plages interdites, mentions à confirmer. Règle « alcool » livrée d'office, à faire confirmer par la station : publicité **permise** de 0h à 17h, et de 0h à 7h le mercredi, donc interdite le reste du temps.
   - Un écran est permis si tout son passage possible (heure, retard toléré, durée maximale) évite les plages interdites, à l'heure réelle de la station.
   - L'admin peut modifier une règle avec un code récent ; toute modification est à confirmer de nouveau. Une règle non confirmée s'applique quand même.
@@ -21,7 +26,7 @@ La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
 - **PUB-06** (Cx 4) **Diffusion en H24** par le plan de diffusion : l'écran part en un seul bloc.
   - Livré (07d) : un élément du plan par écran, jingle, spots, jingle, publié 48 h à l'avance et corrigé tant qu'il n'a pas commencé. Campagne, spot, fichier et règle du secteur sont revérifiés à chaque passage (15 s), jusqu'au bout du retard toléré.
   - Un spot perd son droit de passer : l'écran est refait sans lui. Plus aucun spot, écran type supprimé : élément annulé. Déjà commencé : écran figé, et le portail garde ce qui passe vraiment.
-  - États d'un spot : prévu, diffusé, manqué, retiré. Un manqué ne compte plus comme placé : l'automate lui cherche une autre place. Une preuve tardive corrige, et retire le remplaçant s'il n'est pas gelé.
+  - États d'un spot : prévu, diffusé, manqué, retiré, retiré à la main. Un manqué ne compte plus comme placé : l'automate lui cherche une autre place. Une preuve tardive corrige, et retire le remplaçant s'il n'est pas gelé.
   - Écran jamais envoyé (AzuraCast en panne) : manqué 15 min après la fin de sa fenêtre.
   - Rattrapage (07d-2) : l'automate replace chaque manqué dans la période, d'abord dans la même tranche, au plus tôt, un par jour avant d'en mettre deux. Il s'ajoute au rythme normal sans passer devant les autres campagnes. Le manqué devient « rattrapé » quand son remplaçant est prouvé ; un remplaçant manqué est rejoué pour le même original.
   - Plus de place avant la fin de la campagne : une alerte, une seule par passage, à qui l'a saisie (parti : aux commerciaux, à défaut aux responsables).
@@ -61,7 +66,7 @@ La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
 - Même entrée, même résultat (aucun hasard, départage par identifiant) : testable et explicable. L'instant du calcul fait partie de l'entrée.
 - Un écran à moins de 30 min de son heure est gelé, sauf remplacement urgent (STU-05) : rien n'y est ajouté, déplacé ni remplacé, même si l'écran type change. Seul un spot qui n'a plus le droit de passer en sort (campagne en pause, annulée ou en brouillon, spot refusé, règle du secteur), sans remplaçant.
 - Un écran type passe une fois par date : le déplacer plus tard le jour même, après son passage, ne le fait pas repasser.
-- Un placement fait à la main n'est jamais déplacé par l'automate.
+- Un placement fait à la main n'est jamais déplacé par l'automate, et les échanges ne le touchent pas.
 
 ## Notifications
 Responsables d'antenne et admins actifs, sauf l'auteur de la saisie :

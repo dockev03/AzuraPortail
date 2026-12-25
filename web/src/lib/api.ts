@@ -831,7 +831,23 @@ export type PlacementReason =
   | 'used'
   | 'advertiser'
   | 'competitor'
-  | 'full';
+  | 'full'
+  | 'excluded';
+
+/** Refus d’un spot à la main. */
+export type ManualReason =
+  Exclude<PlacementReason, 'frozen' | 'used' | 'excluded'> | 'campaign' | 'quota';
+
+export interface AdCandidate {
+  spotId: string;
+  campaignId: string;
+  campaign: string;
+  advertiser: string;
+  spot: string;
+  durationMs: number;
+  /** Nul : le spot peut aller dans l’écran. */
+  reason: ManualReason | null;
+}
 
 export interface AdPlacement {
   /** Prouvés, assez longs pour compter. */
@@ -870,10 +886,12 @@ export interface PlannedBreak {
     advertiser: string;
     spot: string;
     durationMs: number;
-    /** « planned » ne prouve rien, « cancelled » : retiré. */
-    status: 'planned' | 'cancelled' | 'aired' | 'missed' | 'made_good';
+    /** « planned » ne prouve rien, « cancelled » : retiré, « excluded » : retiré à la main. */
+    status: 'planned' | 'cancelled' | 'aired' | 'missed' | 'made_good' | 'excluded';
     /** Rattrape un passage manqué. */
     isMakeGood: boolean;
+    /** Placé à la main : l’automate ne le déplace pas. */
+    isManual: boolean;
   }[];
 }
 
@@ -997,6 +1015,17 @@ export const saveAdBreak = (id: string | null, sheet: AdBreakSheet) =>
   id
     ? request<void>('PUT', `/api/ad-breaks/${id}`, sheet)
     : request<void>('POST', '/api/ad-breaks', sheet);
+
+const occurrence = (id: string) => `/api/ad-breaks/occurrences/${id}`;
+
+export const adCandidates = (screenId: string) =>
+  request<AdCandidate[]>('GET', `${occurrence(screenId)}/candidates`);
+
+export const placeSpot = (screenId: string, spotId: string) =>
+  request<void>('POST', `${occurrence(screenId)}/spots`, { spotId });
+
+export const excludeSpot = (screenId: string, campaignId: string) =>
+  request<void>('DELETE', `${occurrence(screenId)}/spots/${campaignId}`);
 
 export const deleteAdBreak = (id: string) => request<void>('DELETE', `/api/ad-breaks/${id}`);
 
