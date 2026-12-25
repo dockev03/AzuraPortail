@@ -58,6 +58,9 @@ public static class AdPlacementStatus
 
     /// <summary>Manqué, puis rattrapé : son remplaçant est prouvé (PUB-08).</summary>
     public const string MadeGood = "made_good";
+
+    /// <summary>Retiré à la main : l'automate ne remet pas la campagne dans cet écran.</summary>
+    public const string Excluded = "excluded";
 }
 
 /// <summary>Un spot dans un écran.</summary>
@@ -88,6 +91,12 @@ public sealed class AdPlacement : Entity
     public DateTimeOffset? AlertedAt { get; set; }
 
     public string Status { get; set; } = AdPlacementStatus.Planned;
+
+    /// <summary>
+    /// Placé à la main : l'automate ne le déplace jamais, il ne peut que le retirer. Le premier saisi passe avant les
+    /// suivants. Nul : placé par l'automate. Qui l'a fait est au journal d'audit.
+    /// </summary>
+    public DateTimeOffset? ManualAt { get; set; }
 }
 
 /// <summary>Passages sans place d'une campagne au dernier calcul, et pourquoi. Pas de ligne : tout est placé.</summary>

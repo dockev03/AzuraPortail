@@ -525,7 +525,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         modelBuilder.Entity<AdPlacement>(placement =>
         {
             placement.ToTable("ad_placement", table => table.HasCheckConstraint(
-                "ck_ad_placement_status", "status IN ('planned', 'cancelled', 'aired', 'missed', 'made_good')"));
+                "ck_ad_placement_status", "status IN ('planned', 'cancelled', 'aired', 'missed', 'made_good', 'excluded')"));
             placement.Property(p => p.Status).HasMaxLength(16);
             placement.HasOne<Campaign>().WithMany().HasForeignKey(p => p.CampaignId)
                 .OnDelete(DeleteBehavior.Restrict);

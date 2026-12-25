@@ -57,7 +57,7 @@ public sealed class SettleAds(
         var changed = false;
         foreach (var row in judged)
         {
-            foreach (var placement in row.Screen.Placements)
+            foreach (var placement in row.Screen.Placements.Where(p => p.Status != AdPlacementStatus.Excluded))
             {
                 var sound = placement.AudioVersionId is null
                     ? null

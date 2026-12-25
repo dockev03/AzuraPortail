@@ -701,6 +701,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("makes_good_id");
 
+                    b.Property<DateTimeOffset?>("ManualAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("manual_at");
+
                     b.Property<int?>("PlayedMs")
                         .HasColumnType("integer")
                         .HasColumnName("played_ms");
@@ -744,7 +748,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ad_placement", null, t =>
                         {
-                            t.HasCheckConstraint("ck_ad_placement_status", "status IN ('planned', 'cancelled', 'aired', 'missed', 'made_good')");
+                            t.HasCheckConstraint("ck_ad_placement_status", "status IN ('planned', 'cancelled', 'aired', 'missed', 'made_good', 'excluded')");
                         });
                 });
 

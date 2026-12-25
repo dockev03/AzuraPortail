@@ -278,6 +278,114 @@ public sealed class PlacementEngineTests
         Assert.Single(Run(Week(60, 8), Campaign(1, 5, already: 4) with { Missed = missed }).Placed);
     }
 
+    private static PlacementBreak ByHand(PlacementBreak screen, params int[] campaigns) =>
+        screen with { Manual = [.. campaigns.Select((id, i) => new ManualSpot(Id(id), Id(1000 + id), Monday.ToDateTime(default).AddMinutes(i)))] };
+
+    [Fact]
+    public void A_manual_spot_keeps_its_screen_and_the_automate_works_around_it()
+    {
+        // 2 est à la main sur le seul écran : 1, pourtant prioritaire, ne le déloge pas.
+        var result = Run([ByHand(Break(0, 8), 2)],
+            Campaign(1, 1, "health", priority: 5, days: 1), Campaign(2, 1, "health", days: 1));
+        Assert.Equal(Id(2), Assert.Single(result.Placed).CampaignId);
+        Assert.Empty(result.Rejected);
+        Assert.Equal(1, Shortfall(result, 1).Reasons[PlacementReason.Competitor]);
+    }
+
+    [Fact]
+    public void A_manual_spot_counts_in_the_share_without_adding_to_it()
+    {
+        var breaks = Week(60, 8);
+        breaks[0] = ByHand(breaks[0], 1);
+        var result = Run(breaks, Campaign(1, 4));
+        Assert.Equal(4, result.Placed.Count);
+        Assert.Single(result.Placed, p => p.Date == Monday);
+    }
+
+    [Fact]
+    public void A_manual_spot_is_never_exchanged_to_make_room()
+    {
+        var breaks = Week(30, 8);
+        breaks[0] = ByHand(breaks[0], 1);
+        // 2 n'a que lundi : un spot automatique lui céderait la place, pas un spot à la main.
+        var result = Run(breaks, Campaign(1, 1), Campaign(2, 1, days: 1));
+        Assert.Equal(Id(1), Assert.Single(result.Placed).CampaignId);
+        Assert.Equal(1, Shortfall(result, 2).Missing);
+    }
+
+    [Fact]
+    public void An_excluded_campaign_does_not_come_back_on_that_screen()
+    {
+        var breaks = Week(60, 8);
+        breaks[2] = breaks[2] with { Excluded = [Id(1)] };
+        var result = Run(breaks, Campaign(1, 7));
+        Assert.Equal(6, result.Placed.Count);
+        Assert.DoesNotContain(result.Placed, p => p.Date == Monday.AddDays(2));
+        Assert.Equal(1, Shortfall(result, 1).Reasons[PlacementReason.Excluded]);
+    }
+
+    [Theory]
+    [InlineData(PlacementReason.Quota)]
+    [InlineData(PlacementReason.Window)]
+    [InlineData(PlacementReason.Sector)]
+    [InlineData(PlacementReason.TooLong)]
+    [InlineData(PlacementReason.Full)]
+    [InlineData(PlacementReason.Competitor)]
+    [InlineData(PlacementReason.Advertiser)]
+    [InlineData(PlacementReason.NoSpot)]
+    [InlineData(PlacementReason.Campaign)]
+    [InlineData(PlacementReason.Jingle)]
+    public void A_manual_spot_still_obeys_the_hard_rules(string reason)
+    {
+        var first = Campaign(1, 1, "health", days: 1);
+        var second = reason switch
+        {
+            PlacementReason.Quota => Campaign(2, 1, days: 1, already: 1),
+            PlacementReason.Window => Campaign(2, 1, days: 1,
+                windows: [new(new DayWindow(Every, new TimeOnly(12, 0), new TimeOnly(13, 0)), 1)]),
+            PlacementReason.Sector => Campaign(2, 1, "alcohol", days: 1),
+            PlacementReason.TooLong => Campaign(2, 1, days: 1, spots: [Spot(2, 90)]),
+            PlacementReason.Full => Campaign(2, 1, days: 1, spots: [Spot(2, 45)]),
+            PlacementReason.Competitor => Campaign(2, 1, "health", days: 1),
+            PlacementReason.Advertiser => Campaign(2, 1, advertiser: 1, days: 1),
+            PlacementReason.NoSpot => Campaign(2, 1, days: 1, spots: []),
+            _ => Campaign(2, 1, days: 1),
+        };
+        var hour = reason == PlacementReason.Sector ? 18 : 8;
+        var screen = reason switch
+        {
+            PlacementReason.Campaign => ByHand(Break(0, hour), 9),
+            PlacementReason.Jingle => ByHand(Break(0, hour), 2) with { Issue = PlacementReason.Jingle },
+            // Le premier saisi garde sa place : c'est le second qui est refusé.
+            PlacementReason.Competitor or PlacementReason.Advertiser or PlacementReason.Full => ByHand(Break(0, hour), 1, 2),
+            _ => ByHand(Break(0, hour), 2),
+        };
+
+        var rejected = Assert.Single(Run([screen], first, second).Rejected);
+
+        Assert.Equal(reason, rejected.Reason);
+    }
+
+    [Fact]
+    public void The_order_is_counted_across_screens_by_entry_date()
+    {
+        var early = Break(0, 8) with { Manual = [new(Id(1), Id(1001), new DateTimeOffset(2026, 5, 2, 0, 0, 0, TimeSpan.Zero))] };
+        var late = Break(0, 12) with { Manual = [new(Id(1), Id(1001), new DateTimeOffset(2026, 5, 1, 0, 0, 0, TimeSpan.Zero))] };
+        var result = Run([early, late], Campaign(1, 1, days: 1));
+        Assert.Equal(late.TemplateId, Assert.Single(result.Placed).TemplateId);
+        Assert.Equal(early.TemplateId, Assert.Single(result.Rejected).TemplateId);
+    }
+
+    [Fact]
+    public void A_missed_airing_made_good_by_hand_is_not_replaced_twice()
+    {
+        var missed = new MissedAiring(Id(7), Monday.AddDays(-1), new TimeOnly(8, 0));
+        var screen = Break(0, 8) with { Manual = [new(Id(1), Id(1001), MakesGoodId: missed.Id)] };
+        var result = Run([screen, Break(0, 12)], Campaign(1, 1, days: 1) with { Missed = [missed] });
+        Assert.Equal(missed.Id, Assert.Single(result.Placed).MakesGoodId);
+        Assert.Empty(result.Shortfalls);
+    }
+
     [Fact]
     public void An_exchange_makes_room_for_the_last_airing()
     {

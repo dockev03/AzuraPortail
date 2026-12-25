@@ -65,9 +65,12 @@ public static partial class AdEndpoints
         DateTimeOffset? ConfirmedAt,
         string? ConfirmedBy);
 
+    public sealed record ManualSpotRequest(Guid SpotId);
+
     public sealed record PlacedSpotView(
         Guid CampaignId, string Campaign, string Advertiser, string Spot, int DurationMs, string Status,
-        bool IsMakeGood);
+        bool IsMakeGood,
+        bool IsManual);
 
     /// <summary>
     /// <paramref name="DueAt"/> : à l'heure de la station. <paramref name="FilledMs"/> : jingles compris, 0 si l'écran est vide, donc pas diffusé.
@@ -114,6 +117,30 @@ public static partial class AdEndpoints
             var clock = await SegmentEndpoints.ClockAsync(db, time, cancellationToken);
             return await PlanAsync(db, clock, date ?? clock.Today, cancellationToken);
         }).RequireAccess(PortalAction.AdBreaks, AccessLevel.Read);
+
+        screens.MapGet("/occurrences/{id:guid}/candidates", async (
+            Guid id, ManualPlacements placements, CancellationToken cancellationToken) =>
+        {
+            var (outcome, candidates) = await placements.CandidatesAsync(id, cancellationToken);
+            return outcome is null ? Results.Ok(candidates) : Refused(outcome);
+        }).RequireAccess(PortalAction.AdBreaks, AccessLevel.Write);
+
+        screens.MapPost("/occurrences/{id:guid}/spots", async (
+            Guid id,
+            ManualSpotRequest request,
+            ManualPlacements placements,
+            CancellationToken cancellationToken) =>
+            await placements.AddAsync(id, request.SpotId, cancellationToken) is { } refusal
+                ? Refused(refusal)
+                : Results.NoContent())
+            .RequireAccess(PortalAction.AdBreaks, AccessLevel.Write);
+
+        screens.MapDelete("/occurrences/{id:guid}/spots/{campaignId:guid}", async (
+            Guid id, Guid campaignId, ManualPlacements placements, CancellationToken cancellationToken) =>
+            await placements.RemoveAsync(id, campaignId, cancellationToken) is { } refusal
+                ? Refused(refusal)
+                : Results.NoContent())
+            .RequireAccess(PortalAction.AdBreaks, AccessLevel.Write);
 
         screens.MapGet("", async (PortalDbContext db, CancellationToken cancellationToken) =>
             (await db.AdBreakTemplates.AsNoTracking().OrderBy(t => t.Time).ThenBy(t => t.Name).ThenBy(t => t.Id)
@@ -220,6 +247,13 @@ public static partial class AdEndpoints
         }).RequireAccess(PortalAction.AdBreaks, AccessLevel.Write);
     }
 
+    private static IResult Refused(string outcome) => outcome switch
+    {
+        ManualPlacements.Unknown => NotFound(),
+        ManualPlacements.Frozen => Conflict(ApiErrors.AdBreakFrozen),
+        _ => Conflict("placement_" + outcome),
+    };
+
     private static async Task<AdPlanView> PlanAsync(
         PortalDbContext db, StationClock clock, DateOnly date, CancellationToken cancellationToken)
     {
@@ -245,7 +279,8 @@ public static partial class AdEndpoints
         [
             .. breaks.Select(b =>
             {
-                var kept = b.Placements.Where(p => p.Status != AdPlacementStatus.Cancelled).ToList();
+                var kept = b.Placements
+                    .Where(p => p.Status is not (AdPlacementStatus.Cancelled or AdPlacementStatus.Excluded)).ToList();
                 return new PlannedBreakView(
                     b.Id,
                     b.Name,
@@ -260,7 +295,7 @@ public static partial class AdEndpoints
                     [
                         .. b.Placements.OrderBy(p => p.Position).Select(p => new PlacedSpotView(
                             p.CampaignId, spots[p.SpotId].Campaign, spots[p.SpotId].Advertiser, spots[p.SpotId].Title,
-                            p.DurationMs, p.Status, p.MakesGoodId is not null)),
+                            p.DurationMs, p.Status, p.MakesGoodId is not null, p.ManualAt is not null)),
                     ]);
             }),
         ]);

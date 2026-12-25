@@ -84,6 +84,8 @@
   "audit.action.ad_break.created": "Écran publicitaire créé",
   "audit.action.ad_break.updated": "Écran publicitaire modifié",
   "audit.action.ad_break.deleted": "Écran publicitaire supprimé",
+  "audit.action.ad_break.spot_placed": "Spot placé à la main",
+  "audit.action.ad_break.spot_excluded": "Spot retiré d’un écran à la main",
   "audit.action.ad_rule.updated": "Règle de secteur modifiée",
   "audit.action.ad_rule.confirmed": "Règle de secteur confirmée",
   "ad_rule.alcohol.mention": "L'abus d'alcool est dangereux pour la santé.",
