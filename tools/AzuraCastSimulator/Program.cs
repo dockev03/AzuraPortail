@@ -54,6 +54,7 @@ app.Use(async (context, next) =>
 
 app.MapNativeApi(stationId);
 app.MapPluginApi(stationId);
+app.MapStreamApi();
 app.MapControlApi();
 
 await app.RunAsync();

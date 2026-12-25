@@ -1,5 +1,6 @@
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Ads;
+using AzuraPortail.Infrastructure.Archive;
 using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
@@ -71,6 +72,7 @@ public static class DependencyInjection
         services.AddPlayout();
         services.AddAudio();
         services.AddAds();
+        services.AddArchive();
         services.AddScoped<ShowSheets>();
         services.AddSegments();
         services.AddSingleton<OnAirCache>();
@@ -135,6 +137,33 @@ public static class DependencyInjection
         services.AddJobHandler<CorrectAudio>(CorrectAudio.Type);
         services.AddJobHandler<AudioMaintenance>(AudioMaintenance.Type);
         services.AddSingleton(PeriodicJob.Daily(AudioMaintenance.Type, AudioMaintenance.Time));
+    }
+
+    private static void AddArchive(this IServiceCollection services)
+    {
+        services.AddOptions<ArchiveOptions>().Configure<IConfiguration>((options, configuration) =>
+        {
+            var section = configuration.GetSection(ArchiveOptions.Section);
+            options.Path = section[nameof(ArchiveOptions.Path)] ?? options.Path;
+            options.StreamUrl = section[nameof(ArchiveOptions.StreamUrl)];
+        });
+
+        // Flux sans fin : aucun délai global. Redirection refusée, l'adresse est celle qui est réglée.
+        services.AddHttpClient(ArchiveRecorder.ClientName, http =>
+            {
+                http.Timeout = Timeout.InfiniteTimeSpan;
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("AzuraPortail-Archive");
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+        services.TryAddSingleton<ArchiveStorage>();
+        services.AddSingleton<ArchiveRecorder>();
+        services.AddScoped<ArchiveCatalog>();
+        services.AddScoped<ArchiveReader>();
+        services.AddScoped<ArchiveAccess>();
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.ArchiveInterrupted));
+        services.AddJobHandler<PurgeArchive>(PurgeArchive.Type);
+        services.AddSingleton(PeriodicJob.Daily(PurgeArchive.Type, PurgeArchive.Time));
     }
 
     private static void AddPlayout(this IServiceCollection services)

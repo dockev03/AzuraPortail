@@ -50,6 +50,7 @@ public sealed class RouteAccessTests
             { "GET", "/api/audit/export" },
             { "GET", "/api/settings/station" },
             { "PUT", "/api/settings/station" },
+            { "PUT", "/api/settings/archive" },
             { "POST", "/api/settings/theme/preview" },
             { "PUT", "/api/settings/theme" },
             { "DELETE", "/api/settings/theme" },

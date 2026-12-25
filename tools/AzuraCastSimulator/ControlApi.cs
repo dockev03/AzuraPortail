@@ -48,7 +48,21 @@ public static class ControlApi
             failure.Delay = TimeSpan.FromSeconds(command.DelaySeconds ?? 0);
             return Results.NoContent();
         });
+
+        // Flux public : « ok », « fallback » (Liquidsoap arrêté, Icecast diffuse son repli) ou « down ».
+        group.MapPost("/stream", (StreamCommand command, SimFailure failure) =>
+        {
+            if (!Enum.TryParse<StreamState>(command.State, ignoreCase: true, out var state))
+            {
+                return Results.BadRequest();
+            }
+
+            failure.Stream = state;
+            return Results.NoContent();
+        });
     }
+
+    private sealed record StreamCommand(string? State);
 
     private sealed record ClockCommand(double? Speed, double? AdvanceSeconds);
 

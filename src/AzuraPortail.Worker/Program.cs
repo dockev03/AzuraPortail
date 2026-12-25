@@ -7,6 +7,7 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.AddPortalInfrastructure();
 builder.Services.AddHostedService<JobWorker>();
+builder.Services.AddHostedService<ArchiveWorker>();
 
 var host = builder.Build();
 

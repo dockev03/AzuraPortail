@@ -32,6 +32,7 @@ internal sealed class PortalHost : IAsyncDisposable
         _factory = new PortalFactory(connectionString).WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Audio:Path", AudioPath);
+            builder.UseSetting("Archive:Path", Path.Combine(AudioPath, "archive"));
             builder.UseSetting("Portal:PublicUrl", "https://portail.example");
             builder.UseSetting("Portal:TrustedProxies:0", "10.0.0.0/8");
             builder.ConfigureTestServices(services =>

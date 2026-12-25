@@ -21,8 +21,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /data/audio \
-    && chown $APP_UID /data/audio
+    && mkdir -p /data/audio /data/archive \
+    && chown $APP_UID /data/audio /data/archive
 WORKDIR /app
 COPY --from=build /app ./
 COPY --from=web /src/web/build ./wwwroot

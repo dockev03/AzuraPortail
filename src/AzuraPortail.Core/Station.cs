@@ -1,4 +1,5 @@
 using AzuraPortail.Core.Ads;
+using AzuraPortail.Core.Archive;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Segments;
 
@@ -30,6 +31,9 @@ public sealed class Station : Entity
 
     /// <summary>Part d'un spot à diffuser pour que le passage compte, en pour cent (PUB-08).</summary>
     public int AdMinAiredPercent { get; set; } = AdAiring.DefaultMinPercent;
+
+    /// <summary>Durée de conservation de l'archive d'antenne, en jours (PIL-04).</summary>
+    public int ArchiveRetentionDays { get; set; } = ArchiveRules.DefaultRetentionDays;
 
     public LoudnessTarget Loudness => new(TargetLufs, TargetPeakDb);
 }

@@ -21,6 +21,8 @@
   "audit.action.show.created": "Émission créée",
   "audit.action.show.updated": "Émission modifiée",
   "audit.action.audio.uploaded": "Son déposé",
+  "audit.action.station.archive_changed": "Conservation de l'archive modifiée",
+  "audit.action.archive.extracted": "Extrait de l'archive téléchargé",
   "audit.action.audio.deleted": "Son supprimé",
   "audit.action.advertiser.created": "Annonceur créé",
   "audit.action.advertiser.updated": "Annonceur modifié",
@@ -109,6 +111,13 @@
   "notification.segment.invalidated.body": "Le son de « {label} », prévue le {date}, a changé : elle attend une nouvelle validation.",
   "notification.segment.expired.title": "Chronique périmée",
   "notification.segment.expired.body": "Le son de « {label} », prévue le {date}, est périmé : elle ne passera pas.",
+  "notification.archive.interrupted.title": "Archive de l'antenne interrompue",
+  "notification.archive.interrupted.body": "L'antenne n'est plus archivée depuis le {from}. Cause : {cause}. L'enregistrement reprendra tout seul dès que possible, et la période manquante restera signalée.",
+  "archive.cause.stream": "le flux d'AzuraCast est injoignable ou muet",
+  "archive.cause.fallback": "AzuraCast diffuse son message de repli à la place de l'antenne",
+  "archive.cause.stopped": "l'enregistreur du portail était arrêté",
+  "archive.cause.disk": "le disque de l'archive est plein ou refuse l'écriture",
+  "archive.cause.format": "le flux n'est pas en MP3, seul format enregistré",
   "notification.slot.empty.title": "Créneau vide",
   "notification.slot.empty.body": "Aucun son validé pour « {label} », prévue le {date}."
 }

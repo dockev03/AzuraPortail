@@ -5,7 +5,8 @@ public static class NativeApi
 {
     public static void MapNativeApi(this IEndpointRouteBuilder routes, int stationId)
     {
-        routes.MapGet($"/api/nowplaying/{stationId}", (SimStation station) => station.Read(NowPlaying));
+        routes.MapGet($"/api/nowplaying/{stationId}", (SimStation station, HttpRequest request) =>
+            station.Read(s => NowPlaying(s, $"{request.Scheme}://{request.Host}{StreamApi.Path}")));
 
         var group = routes.MapGroup($"/api/station/{stationId}");
 
@@ -93,7 +94,7 @@ public static class NativeApi
         artist = media.Artist,
     };
 
-    private static object NowPlaying(SimStation station)
+    private static object NowPlaying(SimStation station, string listenUrl)
     {
         object? nowPlaying = null;
         if (station.Current is var (media, startedAt))
@@ -119,6 +120,7 @@ public static class NativeApi
                 broadcast_start = station.LiveSince?.ToUnixTimeSeconds(),
             },
             now_playing = nowPlaying,
+            station = new { listen_url = listenUrl },
             is_online = true,
         };
     }
