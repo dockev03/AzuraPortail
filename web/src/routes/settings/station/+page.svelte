@@ -13,6 +13,7 @@
     removeImage,
     resetTheme,
     saveAdSettings,
+    saveArchiveSettings,
     saveIdentity,
     saveLoudness,
     saveSegmentSettings,
@@ -31,6 +32,7 @@
   let loudness = $state(untrack(() => ({ ...data.station.loudness })));
   let alertMinutes = $state(untrack(() => data.station.emptySlotAlertMinutes));
   let airedPercent = $state(untrack(() => data.station.adMinAiredPercent));
+  let retentionDays = $state(untrack(() => data.station.archiveRetentionDays));
   let theme = $state<Theme>(untrack(() => ({ ...data.station.theme.settings })));
   let preview = $state.raw(untrack(() => data.station.theme));
   let error = $state('');
@@ -217,6 +219,24 @@
       <label>
         {t('station.ads.percent')}
         <input type="number" required min="50" max="100" bind:value={airedPercent} />
+      </label>
+      <p><button disabled={busy}>{t('station.save')}</button></p>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>{t('station.archive')}</h2>
+    <p class="muted">{t('station.archive.hint')}</p>
+    <form
+      class="grid"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void run(() => saveArchiveSettings(retentionDays));
+      }}
+    >
+      <label>
+        {t('station.archive.days')}
+        <input type="number" required min="31" max="365" bind:value={retentionDays} />
       </label>
       <p><button disabled={busy}>{t('station.save')}</button></p>
     </form>

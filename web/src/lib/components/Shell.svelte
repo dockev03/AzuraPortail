@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Archive from '@lucide/svelte/icons/archive';
   import Megaphone from '@lucide/svelte/icons/megaphone';
   import Store from '@lucide/svelte/icons/store';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
@@ -50,6 +51,7 @@
     '/schedule': CalendarDays,
     '/rundowns': ListOrdered,
     '/on-air': Radio,
+    '/archive': Archive,
     '/campaigns': Megaphone,
     '/advertisers': Store,
     '/ad-breaks': Clapperboard,
