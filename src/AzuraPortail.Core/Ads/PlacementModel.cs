@@ -26,14 +26,15 @@ public static class PlacementReason
 }
 
 /// <summary>Un spot validé, avec la durée de sa version validée.</summary>
-public sealed record PlacementSpot(Guid Id, int DurationMs, int Weight, DateOnly? ValidFrom, DateOnly? ValidUntil)
+public sealed record PlacementSpot(
+    Guid Id, int DurationMs, int Weight, DateOnly? ValidFrom, DateOnly? ValidUntil, Guid VersionId = default)
 {
     public bool IsValidOn(DateOnly date) => !(date < ValidFrom) && !(date > ValidUntil);
 }
 
 public sealed record PlacementWindow(DayWindow Window, int Weight);
 
-/// <summary><paramref name="AlreadyPlaced"/> : passages des écrans passés ou gelés, à ne plus placer.</summary>
+/// <summary><paramref name="AlreadyPlaced"/> : passages diffusés, ou attendus dans un écran passé ou gelé : à ne plus placer.</summary>
 public sealed record PlacementCampaign(
     Guid Id,
     Guid AdvertiserId,

@@ -2,6 +2,7 @@ using System.Data.Common;
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Segments;
 using AzuraPortail.Core.Theming;
@@ -42,7 +43,10 @@ public static partial class StationEndpoints
         string? Icon,
         bool CustomIcon,
         LoudnessView Loudness,
-        int EmptySlotAlertMinutes);
+        int EmptySlotAlertMinutes,
+        int AdMinAiredPercent);
+
+    public sealed record AdSettingsRequest(int MinAiredPercent);
 
     public sealed record SegmentSettingsRequest(int EmptySlotAlertMinutes);
 
@@ -139,7 +143,8 @@ public static partial class StationEndpoints
                 Url(assets, AssetKind.Icon) ?? Url(assets, AssetKind.IconAuto),
                 assets.Any(a => a.Kind == AssetKind.Icon),
                 new(station.TargetLufs, station.TargetPeakDb),
-                station.EmptySlotAlertMinutes));
+                station.EmptySlotAlertMinutes,
+                station.AdMinAiredPercent));
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Read);
 
         settings.MapPut("/station", async (
@@ -173,6 +178,18 @@ public static partial class StationEndpoints
             }
 
             await service.SetEmptySlotAlertAsync(request.EmptySlotAlertMinutes, cancellationToken);
+            return Results.NoContent();
+        }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
+
+        settings.MapPut("/ads", async (
+            AdSettingsRequest request, StationSettingsService service, CancellationToken cancellationToken) =>
+        {
+            if (request.MinAiredPercent is < AdAiring.LowestMinPercent or > 100)
+            {
+                return Invalid(ApiErrors.InvalidRequest);
+            }
+
+            await service.SetAdMinAiredPercentAsync(request.MinAiredPercent, cancellationToken);
             return Results.NoContent();
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
 

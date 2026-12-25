@@ -5,7 +5,9 @@ import { isAired, reasonsOf } from './placement.ts';
 
 describe('placement', () => {
   const placement: AdPlacement = {
-    past: 0,
+    aired: 0,
+    missed: 0,
+    awaiting: 0,
     upcoming: 3,
     missing: 4,
     reasons: { full: 2, competitor: 5, used: 2, window: 0 },
@@ -40,8 +42,8 @@ describe('placement', () => {
 
   it('un écran vidé de ses spots n’est pas diffusé', () => {
     const spot = { campaignId: 'c', campaign: '', advertiser: '', spot: '', durationMs: 1 };
-    const screen = { spots: [{ ...spot, withdrawn: true }] } as PlannedBreak;
+    const screen = { spots: [{ ...spot, status: 'cancelled' }] } as PlannedBreak;
     expect(isAired(screen)).toBe(false);
-    expect(isAired({ ...screen, spots: [{ ...spot, withdrawn: false }] })).toBe(true);
+    expect(isAired({ ...screen, spots: [{ ...spot, status: 'planned' }] })).toBe(true);
   });
 });

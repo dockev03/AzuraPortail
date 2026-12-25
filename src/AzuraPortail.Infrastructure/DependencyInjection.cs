@@ -81,11 +81,16 @@ public static class DependencyInjection
     {
         services.AddSingleton(NotificationType.FromTexts(NotificationType.AdCampaignSubmitted));
         services.AddSingleton(NotificationType.FromTexts(NotificationType.AdSpotSubmitted));
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.AdForbiddenAiring));
         services.AddScoped<AdNotifications>();
         services.AddScoped<AdRuleBook>();
         services.AddScoped<AdCapacity>();
         services.AddJobHandler<PlaceAds>(PlaceAds.Type);
         services.AddSingleton(PeriodicJob.Daily(PlaceAds.Type, PlaceAds.Time));
+        services.AddJobHandler<SendAdBreaks>(SendAdBreaks.Type);
+        services.AddSingleton(PeriodicJob.Every(SendAdBreaks.Type, SendAdBreaks.Interval));
+        services.AddJobHandler<SettleAds>(SettleAds.Type);
+        services.AddSingleton(PeriodicJob.Every(SettleAds.Type, SettleAds.Interval));
     }
 
     private static void AddSegments(this IServiceCollection services)
@@ -103,7 +108,6 @@ public static class DependencyInjection
             services.AddSingleton(NotificationType.FromTexts(type));
         }
 
-        services.AddScoped<SegmentSounds>();
         services.AddJobHandler<SlotWatcher>(SlotWatcher.Type);
         services.AddSingleton(PeriodicJob.Every(SlotWatcher.Type, SlotWatcher.Interval));
         services.AddJobHandler<SendSegments>(SendSegments.Type);
@@ -132,6 +136,7 @@ public static class DependencyInjection
 
     private static void AddPlayout(this IServiceCollection services)
     {
+        services.AddScoped<PlayoutSounds>();
         services.AddScoped<PlayoutPlan>();
         services.AddScoped<StudioAlerts>();
         services.AddSingleton(NotificationType.FromTexts(NotificationType.PlayoutUnknownMedia));

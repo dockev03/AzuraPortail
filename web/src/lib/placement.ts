@@ -7,6 +7,7 @@ export const reasonsOf = ({ reasons }: AdPlacement) =>
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
 
 /** Sans spot, ni l’écran ni ses jingles ne passent. */
-export const isAired = (screen: PlannedBreak) => screen.spots.some((spot) => !spot.withdrawn);
+export const isAired = (screen: PlannedBreak) =>
+  screen.spots.some((spot) => spot.status !== 'cancelled');
 
 export const seconds = (ms: number) => Math.round(ms / 1000);

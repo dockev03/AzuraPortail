@@ -834,8 +834,12 @@ export type PlacementReason =
   | 'full';
 
 export interface AdPlacement {
-  /** Prévus dans un écran dont l’heure est passée : pas une preuve de diffusion. */
-  past: number;
+  /** Prouvés, assez longs pour compter. */
+  aired: number;
+  /** Manqués, ou coupés trop tôt. */
+  missed: number;
+  /** L’heure de l’écran est passée, la preuve n’est pas encore là. */
+  awaiting: number;
   upcoming: number;
   missing: number;
   /** Écrans refusés, par motif. */
@@ -862,7 +866,8 @@ export interface PlannedBreak {
     advertiser: string;
     spot: string;
     durationMs: number;
-    withdrawn: boolean;
+    /** « planned » ne prouve rien, « cancelled » : retiré. */
+    status: 'planned' | 'cancelled' | 'aired' | 'missed';
   }[];
 }
 

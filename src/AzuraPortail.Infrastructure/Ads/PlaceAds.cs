@@ -42,13 +42,17 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
         _ => false,
     };
 
+    /// <summary>Une seule écriture des écrans à la fois : placement, envoi et jugement s'attendent.</summary>
+    internal static Task LockAsync(PortalDbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext('ad_place'))", cancellationToken);
+
     private static bool IsChanged(EntityEntry entry, params string[] properties) =>
         entry.State == EntityState.Modified && properties.Any(p => entry.Property(p).IsModified);
 
     public async Task HandleAsync(Job job, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext('ad_place'))", cancellationToken);
+        await LockAsync(db, cancellationToken);
 
         // Avant toute lecture : une demande visible ici porte sur des données que ce calcul va lire.
         await db.Jobs
@@ -70,19 +74,20 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
         var frozenUntil = now + PlacementEngine.Freeze;
         var today = clock.Today;
         var until = today.AddDays(PlacementEngine.HorizonDays - 1);
-        var forbidden = (await rules.AllAsync(cancellationToken)).ToDictionary(r => r.Sector, r => r.Forbidden);
-        var campaigns = await LoadCampaignsAsync(stationId, today, cancellationToken);
+        var clearance = await AdClearance.LoadAsync(db, rules, stationId, clock, cancellationToken);
+        List<PlacementCampaign> campaigns = [.. clearance.Campaigns.Where(c => c.EndDate >= today)];
 
         // Les écrans d'avant-hier au plus tôt : assez pour savoir ce qui est déjà passé aujourd'hui.
         var saved = await db.AdBreaks.Include(b => b.Placements)
             .Where(b => b.StationId == stationId && b.DueAt > now.AddDays(-2))
             .ToListAsync(cancellationToken);
         var frozen = saved.Where(b => b.DueAt > now && b.DueAt < frozenUntil).ToList();
-        Withdraw(frozen, campaigns, forbidden, clock);
+        // Un écran souple attend son tour jusqu'au bout de son retard toléré : on peut encore en retirer un spot.
+        Withdraw(saved.Where(b => b.WindowEnd > now && b.DueAt < frozenUntil), clearance);
         await db.SaveChangesAsync(cancellationToken);
 
         var already = await db.AdPlacements
-            .Where(p => p.Status == AdPlacementStatus.Planned
+            .Where(p => (p.Status == AdPlacementStatus.Planned || p.Status == AdPlacementStatus.Aired)
                 && db.AdBreaks.Any(b => b.Id == p.AdBreakId && b.StationId == stationId && b.DueAt < frozenUntil))
             .GroupBy(p => p.CampaignId)
             .Select(g => new { g.Key, Count = g.Count() })
@@ -100,66 +105,23 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
                 .Where(b => !settled.Contains((b.TemplateId, b.Date))),
         ]);
 
-        var result = PlacementEngine.Run(new(today, until, breaks, campaigns, forbidden), clock);
+        var result = PlacementEngine.Run(new(today, until, breaks, campaigns, clearance.Forbidden), clock);
         Write(stationId, saved.Where(b => b.DueAt >= frozenUntil), templates,
-            breaks.Where(b => !b.IsFrozen && b.Date <= until), result.Placed);
+            breaks.Where(b => !b.IsFrozen && b.Date <= until), result.Placed,
+            campaigns.SelectMany(c => c.Spots).ToDictionary(s => s.Id, s => s.VersionId));
         await WriteShortfallsAsync(stationId, result.Shortfalls, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Campagnes validées et pas finies, avec leurs seuls spots validés.</summary>
-    private async Task<List<PlacementCampaign>> LoadCampaignsAsync(
-        Guid stationId, DateOnly today, CancellationToken cancellationToken)
-    {
-        var campaigns = await db.Campaigns.AsNoTracking().Include(c => c.Windows)
-            .Where(c => c.StationId == stationId && c.Status == CampaignStatus.Approved && c.EndDate >= today)
-            .ToListAsync(cancellationToken);
-        var ids = campaigns.Select(c => c.Id).ToList();
-        var advertiserIds = campaigns.Select(c => c.AdvertiserId).Distinct().ToList();
-        var sectors = await db.Advertisers.Where(a => advertiserIds.Contains(a.Id))
-            .ToDictionaryAsync(a => a.Id, a => a.Sector, cancellationToken);
-        var spots = (await db.Spots.AsNoTracking()
-                .Where(s => ids.Contains(s.CampaignId) && s.Status == SpotStatus.Approved)
-                .Join(db.AudioVersions.Where(v => v.DurationMs != null), s => s.ApprovedVersionId, v => v.Id,
-                    (s, v) => new
-                    {
-                        s.CampaignId,
-                        Spot = new PlacementSpot(s.Id, v.DurationMs!.Value, s.Weight, s.ValidFrom, s.ValidUntil),
-                    })
-                .ToListAsync(cancellationToken))
-            .ToLookup(s => s.CampaignId, s => s.Spot);
-        return [.. campaigns.Select(c => new PlacementCampaign(
-            c.Id,
-            c.AdvertiserId,
-            sectors[c.AdvertiserId],
-            c.StartDate,
-            c.EndDate,
-            c.PlannedAirings,
-            c.Priority,
-            [.. c.Windows.Select(w => new PlacementWindow(new DayWindow(w.Days, w.Start, w.End), w.Weight))],
-            [.. spots[c.Id]]))];
-    }
-
     /// <summary>Un écran gelé ne reçoit plus rien, mais ce qui n'a plus le droit de passer en sort.</summary>
-    private static void Withdraw(
-        IEnumerable<AdBreak> frozen,
-        IReadOnlyList<PlacementCampaign> campaigns,
-        IReadOnlyDictionary<string, IReadOnlyList<DayWindow>> forbidden,
-        StationClock clock)
+    private static void Withdraw(IEnumerable<AdBreak> frozen, AdClearance clearance)
     {
-        foreach (var screen in frozen)
+        foreach (var screen in frozen.Where(b => b.LockedAt is null))
         {
-            foreach (var placement in screen.Placements)
+            foreach (var placement in screen.Placements.Where(p =>
+                p.Status == AdPlacementStatus.Planned && !clearance.MayAir(screen, p)))
             {
-                var allowed = campaigns.FirstOrDefault(c => c.Id == placement.CampaignId) is { } campaign
-                    && screen.Date >= campaign.StartDate && screen.Date <= campaign.EndDate
-                    && campaign.Spots.Any(s => s.Id == placement.SpotId && s.IsValidOn(screen.Date))
-                    && !AdBreakRules.IsForbidden(forbidden[campaign.Sector], screen.DueAt,
-                        screen.WindowEnd - screen.DueAt, TimeSpan.FromSeconds(screen.MaxSeconds), clock);
-                if (!allowed)
-                {
-                    placement.Status = AdPlacementStatus.Cancelled;
-                }
+                placement.Status = AdPlacementStatus.Cancelled;
             }
         }
     }
@@ -230,7 +192,8 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
         IEnumerable<AdBreak> saved,
         IReadOnlyList<TemplateRoom> templates,
         IEnumerable<PlacementBreak> breaks,
-        IReadOnlyList<PlacedSpot> placed)
+        IReadOnlyList<PlacedSpot> placed,
+        Dictionary<Guid, Guid> versions)
     {
         var existing = saved.ToDictionary(b => (b.TemplateId, b.Date));
         var byTemplate = templates.ToDictionary(t => t.Template.Id, t => t.Template);
@@ -266,14 +229,14 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
             screen.OpeningJingleId = template.OpeningJingleId;
             screen.ClosingJingleId = template.ClosingJingleId;
             screen.Issue = wanted.Issue;
-            WriteSpots(screen, spots[key]);
+            WriteSpots(screen, spots[key], versions);
         }
 
         // Écran type retiré, désactivé ou qui ne passe plus ce jour-là.
         db.AdBreaks.RemoveRange(existing.Values);
     }
 
-    private void WriteSpots(AdBreak screen, IEnumerable<PlacedSpot> wanted)
+    private void WriteSpots(AdBreak screen, IEnumerable<PlacedSpot> wanted, Dictionary<Guid, Guid> versions)
     {
         var existing = screen.Placements.ToDictionary(p => p.CampaignId);
         foreach (var spot in wanted)
@@ -283,6 +246,7 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
                 placement.Position = spot.Position;
                 placement.SpotId = spot.SpotId;
                 placement.DurationMs = spot.DurationMs;
+                placement.AudioVersionId = versions[spot.SpotId];
                 placement.Status = AdPlacementStatus.Planned;
                 continue;
             }
@@ -294,6 +258,7 @@ public sealed class PlaceAds(PortalDbContext db, AdRuleBook rules, TimeProvider 
                 CampaignId = spot.CampaignId,
                 SpotId = spot.SpotId,
                 DurationMs = spot.DurationMs,
+                AudioVersionId = versions[spot.SpotId],
             });
         }
 

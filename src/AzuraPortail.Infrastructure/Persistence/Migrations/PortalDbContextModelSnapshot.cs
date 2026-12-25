@@ -464,6 +464,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("issue");
 
+                    b.Property<DateTimeOffset?>("LockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_at");
+
                     b.Property<int>("MaxSeconds")
                         .HasColumnType("integer")
                         .HasColumnName("max_seconds");
@@ -483,6 +487,14 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OpeningJingleId")
                         .HasColumnType("uuid")
                         .HasColumnName("opening_jingle_id");
+
+                    b.Property<Guid?>("PlayoutItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("playout_item_id");
+
+                    b.Property<DateTimeOffset?>("SettledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("settled_at");
 
                     b.Property<Guid>("StationId")
                         .HasColumnType("uuid")
@@ -508,6 +520,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OpeningJingleId")
                         .HasDatabaseName("ix_ad_break_opening_jingle_id");
+
+                    b.HasIndex("PlayoutItemId")
+                        .HasDatabaseName("ix_ad_break_playout_item_id");
 
                     b.HasIndex("StationId", "DueAt")
                         .HasDatabaseName("ix_ad_break_station_id_due_at");
@@ -658,6 +673,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("ad_break_id");
 
+                    b.Property<Guid?>("AudioVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_version_id");
+
                     b.Property<Guid>("CampaignId")
                         .HasColumnType("uuid")
                         .HasColumnName("campaign_id");
@@ -673,6 +692,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<int>("DurationMs")
                         .HasColumnType("integer")
                         .HasColumnName("duration_ms");
+
+                    b.Property<int?>("PlayedMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("played_ms");
 
                     b.Property<int>("Position")
                         .HasColumnType("integer")
@@ -695,6 +718,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_ad_placement");
 
+                    b.HasIndex("AudioVersionId")
+                        .HasDatabaseName("ix_ad_placement_audio_version_id");
+
                     b.HasIndex("CampaignId")
                         .HasDatabaseName("ix_ad_placement_campaign_id");
 
@@ -707,7 +733,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ad_placement", null, t =>
                         {
-                            t.HasCheckConstraint("ck_ad_placement_status", "status IN ('planned', 'cancelled')");
+                            t.HasCheckConstraint("ck_ad_placement_status", "status IN ('planned', 'cancelled', 'aired', 'missed')");
                         });
                 });
 
@@ -3220,6 +3246,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("AdMinAiredPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(95)
+                        .HasColumnName("ad_min_aired_percent");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3569,6 +3601,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_ad_break_audio_assets_opening_jingle_id");
 
+                    b.HasOne("AzuraPortail.Core.Playout.PlayoutItem", null)
+                        .WithMany()
+                        .HasForeignKey("PlayoutItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ad_break_playout_items_playout_item_id");
+
                     b.HasOne("AzuraPortail.Core.Station", null)
                         .WithMany()
                         .HasForeignKey("StationId")
@@ -3626,6 +3664,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_ad_placement_ad_break_ad_break_id");
+
+                    b.HasOne("AzuraPortail.Core.Audio.AudioVersion", null)
+                        .WithMany()
+                        .HasForeignKey("AudioVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ad_placement_audio_versions_audio_version_id");
 
                     b.HasOne("AzuraPortail.Core.Ads.Campaign", null)
                         .WithMany()

@@ -97,6 +97,23 @@ public sealed class StationSettingsService(PortalDbContext db, AuditLog audit, T
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>Ne rejuge pas les passages déjà comptés.</summary>
+    public async Task SetAdMinAiredPercentAsync(int percent, CancellationToken cancellationToken)
+    {
+        var station = await db.Stations.SingleAsync(cancellationToken);
+        var before = station.AdMinAiredPercent;
+        if (before == percent)
+        {
+            return;
+        }
+
+        station.AdMinAiredPercent = percent;
+        audit.Add(
+            station.Id, AuditActions.StationAdThresholdChanged, "station", station.Id, station.Name,
+            new { Percent = before }, new { Percent = percent });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task SetEmptySlotAlertAsync(int minutes, CancellationToken cancellationToken)
     {
         var station = await db.Stations.SingleAsync(cancellationToken);

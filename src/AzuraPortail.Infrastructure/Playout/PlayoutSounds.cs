@@ -7,17 +7,17 @@ using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace AzuraPortail.Infrastructure.Segments;
+namespace AzuraPortail.Infrastructure.Playout;
 
 /// <summary>Met une version d'un son dans AzuraCast, une seule fois, et la décrit pour le plan.</summary>
-public sealed class SegmentSounds(
+public sealed class PlayoutSounds(
     PortalDbContext db,
     AudioStorage storage,
     IAzuraCastClient azuraCast,
     TimeProvider timeProvider)
 {
     public async Task<PlayoutSound> SendAsync(
-        AudioVersion version, AudioAsset sound, string showName, CancellationToken cancellationToken)
+        AudioVersion version, AudioAsset sound, string artist, CancellationToken cancellationToken)
     {
         var title = await TitleAsync(sound, cancellationToken);
         if (version.AzuracastMediaId is null)
@@ -27,12 +27,12 @@ public sealed class SegmentSounds(
                 PortalPaths.Root, $"{version.Id:N}.{Extension(version)}", file, cancellationToken);
 
             // Un titre propre à chaque son : deux titres identiques de suite ne seraient pas prouvés.
-            await azuraCast.SetTagsAsync(media.Id, title, showName, cancellationToken);
+            await azuraCast.SetTagsAsync(media.Id, title, artist, cancellationToken);
             version.AzuracastMediaId = media.UniqueId;
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return new(version.AzuracastMediaId, title, showName,
+        return new(version.AzuracastMediaId, title, artist,
             TimeSpan.FromMilliseconds(version.DurationMs!.Value), version.Id);
     }
 
