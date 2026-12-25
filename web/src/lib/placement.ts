@@ -6,8 +6,13 @@ export const reasonsOf = ({ reasons }: AdPlacement) =>
     .filter(([, count]) => count > 0)
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
 
+type Spot = PlannedBreak['spots'][number];
+
+/** Sorti de l’écran, par l’automate ou à la main. */
+export const isWithdrawn = (spot: Spot) =>
+  spot.status === 'cancelled' || spot.status === 'excluded';
+
 /** Sans spot, ni l’écran ni ses jingles ne passent. */
-export const isAired = (screen: PlannedBreak) =>
-  screen.spots.some((spot) => spot.status !== 'cancelled');
+export const isAired = (screen: PlannedBreak) => screen.spots.some((spot) => !isWithdrawn(spot));
 
 export const seconds = (ms: number) => Math.round(ms / 1000);
