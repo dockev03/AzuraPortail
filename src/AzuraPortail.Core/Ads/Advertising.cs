@@ -68,6 +68,9 @@ public sealed class Campaign : StationEntity
     /// <summary>Augmente à chaque changement à valider : on valide ce qu'on a lu.</summary>
     public int Revision { get; set; } = 1;
 
+    /// <summary>Qui l'a créée, et ne change plus : le commercial en tire les extraits (PUB-09).</summary>
+    public required Guid CreatedById { get; init; }
+
     /// <summary>Dernière personne à avoir saisi le contenu : elle ne le valide pas elle-même.</summary>
     public required Guid SubmittedById { get; set; }
 

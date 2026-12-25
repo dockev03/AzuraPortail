@@ -64,7 +64,7 @@ internal sealed class JobTestHost : IAsyncDisposable
         foreach (var job in registered.Where(job => job.Type is not (
             PlayCollector.Type or PlanPusher.Type or PlanSettler.Type or LiveMonitor.Type or SendSegments.Type
             or StudioHandover.Type
-            or SlotWatcher.Type or SendAdBreaks.Type or SettleAds.Type)))
+            or SlotWatcher.Type or SendAdBreaks.Type or SettleAds.Type or ListenerSampler.Type)))
         {
             services.AddSingleton(job);
         }

@@ -96,6 +96,7 @@ public static partial class AdEndpoints
         var campaigns = routes.MapGroup("/api/campaigns");
         MapCampaigns(campaigns);
         MapSpots(campaigns.MapGroup("/{id:guid}/spots"));
+        MapProof(campaigns.MapGroup("/{id:guid}/proof"));
         MapAdBreaks(routes.MapGroup("/api/ad-breaks"));
         MapJingles(routes.MapGroup("/api/jingles"));
         MapRules(routes.MapGroup("/api/ad-rules"));
@@ -333,6 +334,7 @@ public static partial class AdEndpoints
                 return Invalid();
             }
 
+            var userId = context.Features.GetRequiredFeature<SignedInUser>().UserId;
             var campaign = new Campaign
             {
                 StationId = advertiser.StationId,
@@ -343,7 +345,8 @@ public static partial class AdEndpoints
                 PlannedAirings = request.PlannedAirings,
                 Priority = request.Priority,
                 ExternalRef = Clean(request.ExternalRef),
-                SubmittedById = context.Features.GetRequiredFeature<SignedInUser>().UserId,
+                CreatedById = userId,
+                SubmittedById = userId,
             };
             campaign.Windows.AddRange(Windows(campaign.Id, request.Windows));
             db.Campaigns.Add(campaign);

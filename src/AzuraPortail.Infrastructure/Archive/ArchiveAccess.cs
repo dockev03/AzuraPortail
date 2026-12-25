@@ -16,6 +16,12 @@ public sealed class ArchiveAccess(PortalDbContext db)
     /// <summary>Tout, sans regarder la grille ni les passages.</summary>
     public static bool HearsAll(EffectiveRights rights) => rights.Allows(PortalAction.ListenArchive, AccessLevel.Read);
 
+    /// <summary>Extraits d'une campagne : tout pour qui entend tout, sinon le commercial qui l'a créée.</summary>
+    public static bool HearsCampaign(EffectiveRights rights, Guid userId, Guid createdById) =>
+        HearsAll(rights)
+        || (userId == createdById && rights.Allows(
+            PortalAction.ListenArchive, AccessLevel.Read, verified: AccessCondition.CampaignExtract));
+
     /// <summary>Faux : aucun rôle n'ouvre l'archive, même en partie.</summary>
     public async Task<bool> HasAnyAsync(EffectiveRights rights, CancellationToken cancellationToken) =>
         HearsAll(rights)

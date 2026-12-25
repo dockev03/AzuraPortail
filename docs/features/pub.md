@@ -42,6 +42,10 @@ La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
   - Un passage compte s'il a duré 95 % du spot au moins (réglable dans les réglages de la station, à 1 s près : AzuraCast arrondit à la seconde, ADR-44).
 - **PUB-09** (Cx 4) **Justificatif** : PDF et CSV par campagne avec date, heure, spot, H24 ou direct, auditeurs en ligne. Extrait audio de chaque passage choisi, tiré de l'archive.
   - ✅ Auditeurs présentés comme « connectés au moment du passage », jamais comme une audience mesurée. Donnée absente : « non disponible ».
+  - Livré (08b, ADR-49) : sur la fiche de la campagne, les passages prouvés, le PDF et le CSV, marqués « provisoire » tant que la campagne n'est pas terminée et jugée. Extrait d'un passage : le spot et 10 s de chaque côté.
+  - Extraits : responsable d'antenne, admin, et le commercial qui a **créé** la campagne. PDF et CSV : tous ceux qui voient les campagnes.
+  - Auditeurs : l'enregistreur de l'archive est retiré du compte. En direct, le portail prend son relevé des connectés (toutes les 30 s), à une minute au plus du passage. Sans relevé, ou sans direct vu par AzuraCast à ce moment : « non disponible ».
+  - Pas de son (trou, ou archive purgée après la durée réglée) : « extrait non disponible ».
 - **PUB-10** (Cx 2) **Clôture et export** : bilan figé, corrections par ajustement, export CSV / JSON et API en lecture.
   - ✅ Deux lectures d'une campagne close donnent le même contenu et le même identifiant de clôture.
 

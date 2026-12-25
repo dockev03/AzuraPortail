@@ -82,7 +82,7 @@ Statuts du plan : `planned` → `synced` → `aired`. Sorties : `partial`, `miss
 | Table | Champs clés |
 |---|---|
 | `advertiser` | nom, secteur (`alcohol`, `credit`, `gambling`, `automotive`, `health`, `other`), contact, `external_ref` |
-| `campaign` | annonceur, nom, période en jours de la station (bornes comprises), passages prévus, priorité (1 à 5), statut, révision, auteur de la saisie, qui a validé et quand, `external_ref` (`closed_at` arrive en 08c) |
+| `campaign` | annonceur, nom, période en jours de la station (bornes comprises), passages prévus, priorité (1 à 5), statut, révision, créateur (`created_by_id`, inchangé ensuite : extraits du commercial), auteur de la saisie, qui a validé et quand, `external_ref` (`closed_at` arrive en 08c) |
 | `campaign_window` | jours (un bit par jour), tranche en heure locale (fin exclue, 00:00 : minuit), poids |
 | `spot` | campagne, son, poids de rotation, validité en jours de la station, statut (`pending`, `approved`, `rejected`), auteur de la saisie, version validée, qui a décidé, motif |
 | `ad_break_template` | écran type : nom, jours, heure locale, mode, retard toléré (min), durée maximale (s, jingles compris), jingles d'ouverture et de fermeture, actif |
@@ -108,7 +108,7 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 | `listener_message` | texte, canal, statut de modération, date d'effacement |
 | `archive_hour` | un fichier : `started_at` (instant UTC, aussi son nom), `duration_ms`, `sha256` (nul tant qu'il s'écrit). Coupé à chaque heure et à chaque reprise, donc plusieurs lignes pour une heure interrompue |
 | `archive_gap` | début, fin (nulle : en cours), cause (`stream`, `fallback`, `stopped`, `disk`, `format`), `alerted_at` |
-| `listener_sample` | auditeurs par minute |
+| `listener_sample` | relevé toutes les 30 s : instant, connectés, direct vu par AzuraCast. Gardé sans limite pour l'instant (totaux seuls, aucune donnée personnelle) |
 | `listener_stat_day` | agrégat quotidien d'AzuraCast (PIL-06) : jour de la station, dimension (`total`, `country`, `region`, `city`, `device`, `client`), valeur, auditeurs uniques, écoutes, durée d'écoute. Aucune IP. Gardé plusieurs années, trous de collecte marqués |
 
 - Archive : les fichiers font foi. Au démarrage, le worker recale les lignes d'après le dossier ; un fichier absent disparaît de la base.
