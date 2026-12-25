@@ -9,6 +9,7 @@
   import Clapperboard from '@lucide/svelte/icons/clapperboard';
   import Scale from '@lucide/svelte/icons/scale';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import KeyRound from '@lucide/svelte/icons/key-round';
   import History from '@lucide/svelte/icons/history';
   import House from '@lucide/svelte/icons/house';
   import ListOrdered from '@lucide/svelte/icons/list-ordered';
@@ -61,6 +62,7 @@
     '/accounts': Users,
     '/shows': MicVocal,
     '/devices': MonitorSpeaker,
+    '/keys': KeyRound,
     '/audit': History,
     '/settings/station': Settings
   };

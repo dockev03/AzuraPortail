@@ -1,4 +1,5 @@
 <script lang="ts">
+  /* eslint-disable svelte/no-navigation-without-resolve -- fichiers servis par l'API, pas des pages */
   import Plus from '@lucide/svelte/icons/plus';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -12,6 +13,7 @@
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { t } from '#lib/i18n/index.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
+  import { closureFileUrl } from '#lib/proof.ts';
   import { pageTitle } from '#lib/title.ts';
 
   let { data } = $props();
@@ -60,6 +62,13 @@
       onsave={create}
       oncancel={() => (adding = false)}
     />
+  {/if}
+
+  {#if data.campaigns.some((item) => item.phase === 'closed')}
+    <div class="card row">
+      <a class="button ghost" href={closureFileUrl('csv')} download>{t('closure.all_csv')}</a>
+      <a class="button ghost" href={closureFileUrl('json')} download>{t('closure.all_json')}</a>
+    </div>
   {/if}
 
   {#if data.campaigns.length === 0}

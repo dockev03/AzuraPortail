@@ -3,6 +3,10 @@ import type { ProofAiring } from '#lib/api.ts';
 export const proofFileUrl = (campaignId: string, format: 'pdf' | 'csv') =>
   `/api/campaigns/${campaignId}/proof/${format}`;
 
+/** Export d'une campagne close, ou de toutes sans identifiant. */
+export const closureFileUrl = (format: 'json' | 'csv', campaignId?: string) =>
+  campaignId ? `/api/campaigns/${campaignId}/closure/${format}` : `/api/closures/${format}`;
+
 export const extractUrl = (campaignId: string, airingId: string, download = false) =>
   `/api/campaigns/${campaignId}/proof/airings/${airingId}/audio${download ? '?download=true' : ''}`;
 
