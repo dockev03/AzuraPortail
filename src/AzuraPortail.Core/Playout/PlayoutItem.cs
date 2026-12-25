@@ -61,6 +61,12 @@ public sealed class PlayoutItem : StationEntity
     /// <summary>Commencé au studio : le H24 ne doit plus le jouer.</summary>
     public DateTimeOffset? StudioStartedAt { get; set; }
 
+    /// <summary>
+    /// Écran confié au studio (ADR-46) : retiré du H24, il n'y revient que si le studio rend l'antenne sans
+    /// l'avoir commencé.
+    /// </summary>
+    public DateTimeOffset? StudioHeldAt { get; set; }
+
     /// <summary>Date du dernier jugement, ou de l'annulation.</summary>
     public DateTimeOffset? SettledAt { get; set; }
 

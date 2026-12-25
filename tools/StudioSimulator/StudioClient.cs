@@ -27,7 +27,8 @@ public sealed record PlanItem(
     string Mode,
     bool Locked,
     string? Intro,
-    IReadOnlyList<PlanMedia> Media);
+    IReadOnlyList<PlanMedia> Media,
+    string? Air = null);
 
 public sealed record PlanMedia(
     Guid Id, int Position, string Role, string Title, string? Artist, int DurationMs, string Sha256,
@@ -166,6 +167,11 @@ public sealed class StudioClient(HttpClient http)
         _sounds[sha256] = bytes;
         return true;
     }
+
+    /// <summary>Un écran part entier, dans sa fenêtre, et seulement s'il est confié au studio dans le dernier plan reçu.</summary>
+    public bool MayStart(PlanItem screen, DateTimeOffset now) => screen.Air == "studio"
+        && now >= screen.DueAt && now <= screen.WindowEnd
+        && screen.Media.All(m => IsPlayable(m) && !(m.ExpiresAt <= now));
 
     public bool IsPlayable(PlanMedia sound) => _sounds.ContainsKey(sound.Sha256);
 

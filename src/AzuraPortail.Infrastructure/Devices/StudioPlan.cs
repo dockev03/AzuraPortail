@@ -21,8 +21,16 @@ public sealed record StudioPlanItem(
     DateTimeOffset WindowEnd,
     string Mode,
     bool Locked,
+    string? Air,
     string? Intro,
     IReadOnlyList<StudioPlanMedia> Media);
+
+/// <summary>Qui passe un écran : jamais les deux (ADR-46).</summary>
+public static class StudioAir
+{
+    public const string Studio = "studio";
+    public const string H24 = "h24";
+}
 
 public sealed record StudioPlanMedia(
     Guid Id, int Position, string Role, string Title, string? Artist, int DurationMs, string Sha256,
@@ -68,6 +76,7 @@ public sealed class StudioPlan(PortalDbContext db, AudioStorage storage, TimePro
                 i.WindowEnd,
                 i.Mode,
                 i.Source == PlayoutSource.AdBreak,
+                i.Source != PlayoutSource.AdBreak ? null : i.StudioHeldAt is null ? StudioAir.H24 : StudioAir.Studio,
                 intros.GetValueOrDefault(i.Id),
                 [.. i.Media.OrderBy(m => m.Position).Select(m =>
                 {

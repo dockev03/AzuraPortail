@@ -26,6 +26,7 @@ public static class PlayoutErrors
     public const string NotFound = "playout_not_found";
     public const string AlreadyStarted = "playout_already_started";
     public const string Unreachable = "playout_unreachable";
+    public const string StudioSilent = "playout_studio_silent";
 }
 
 public sealed class PlayoutException(string code, Exception? inner = null) : Exception(code, inner)

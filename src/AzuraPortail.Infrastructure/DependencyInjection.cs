@@ -145,6 +145,9 @@ public static class DependencyInjection
         services.AddSingleton(PeriodicJob.Every(PlanPusher.Type, PlanPusher.Interval));
         services.AddJobHandler<PlanSettler>(PlanSettler.Type);
         services.AddSingleton(PeriodicJob.Every(PlanSettler.Type, PlanSettler.Interval));
+        services.AddScoped<StudioHandover>();
+        services.AddJobHandler<StudioHandover>(StudioHandover.Type);
+        services.AddSingleton(PeriodicJob.Every(StudioHandover.Type, StudioHandover.Interval));
         services.AddScoped<LiveMonitor>();
         services.AddJobHandler<LiveMonitor>(LiveMonitor.Type);
         services.AddSingleton(PeriodicJob.Every(LiveMonitor.Type, LiveMonitor.Interval));

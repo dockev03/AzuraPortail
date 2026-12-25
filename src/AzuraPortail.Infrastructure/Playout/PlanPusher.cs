@@ -1,5 +1,6 @@
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Playout;
+using AzuraPortail.Core.Plays;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Notifications;
@@ -70,8 +71,14 @@ public sealed partial class PlanPusher(
 
         // La fenêtre du plan couvre aussi les éléments annulés ou pris par le studio : absents, ils sont retirés.
         var from = open.Select(i => i.DueAt).Append(now).Min();
-        List<PlayoutItem> items = [.. open.Where(i => i.StudioStartedAt is null
-            && i.Status is (PlayoutStatus.Planned or PlayoutStatus.Synced))];
+        // Un passage du studio peut être arrivé sans être encore jugé.
+        var ids = open.Select(i => (Guid?)i.Id).ToList();
+        var inStudio = await db.Plays
+            .Where(p => ids.Contains(p.PlanItemId) && p.Origin == PlayOrigin.Studio)
+            .Select(p => p.PlanItemId!.Value)
+            .ToHashSetAsync(cancellationToken);
+        List<PlayoutItem> items = [.. open.Where(i => i.StudioStartedAt is null && i.StudioHeldAt is null
+            && !inStudio.Contains(i.Id) && i.Status is (PlayoutStatus.Planned or PlayoutStatus.Synced))];
         HashSet<string> unknown = new(StringComparer.Ordinal);
 
         for (var tries = 1; ; tries++)

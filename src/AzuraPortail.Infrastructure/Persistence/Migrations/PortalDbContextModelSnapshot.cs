@@ -1928,6 +1928,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("status");
 
+                    b.Property<DateTimeOffset?>("StudioHeldAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("studio_held_at");
+
                     b.Property<DateTimeOffset?>("StudioStartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("studio_started_at");

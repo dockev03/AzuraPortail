@@ -65,6 +65,10 @@ public sealed class PlayoutPlan(
         item.Status = PlayoutStatus.Planned;
         item.Revision = null;
         item.Issue = null;
+        if (item.DueAt >= timeProvider.GetUtcNow() + StudioHandover.Ahead)
+        {
+            item.StudioHeldAt = null; // Reculé au-delà de ce qui est confié.
+        }
 
         // Avancé ou reculé : l'ancienne heure compte autant que la nouvelle.
         var urgent = StudioAlert.IsLastMinute(dueAt, windowEnd, timeProvider.GetUtcNow());
@@ -186,6 +190,12 @@ public sealed class PlayoutPlan(
             throw new PlayoutException(PlayoutErrors.AlreadyStarted);
         }
 
+        if (item.StudioHeldAt is not null)
+        {
+            await EnsureStudioFollowsAsync(item, cancellationToken);
+            return item; // Déjà retiré du plugin.
+        }
+
         // Jamais envoyé : rien à retirer. « planned » ne suffit pas, un envoi sans réponse a pu être reçu.
         if (item.Status == PlayoutStatus.Planned && item.DueAt > timeProvider.GetUtcNow() + Horizon)
         {
@@ -212,8 +222,30 @@ public sealed class PlayoutPlan(
         return item;
     }
 
+    /// <summary>
+    /// Écran confié au studio : modifiable seulement si le studio reçoit le changement avant l'heure. Sinon il peut
+    /// jouer l'ancien contenu, que sa preuve doit retrouver.
+    /// </summary>
+    private async Task EnsureStudioFollowsAsync(PlayoutItem item, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        if (now >= item.DueAt - StudioHandover.Notice)
+        {
+            throw new PlayoutException(PlayoutErrors.AlreadyStarted);
+        }
+
+        if (!await StudioHandover.HearsAsync(db, item.StationId, now, cancellationToken))
+        {
+            throw new PlayoutException(PlayoutErrors.StudioSilent);
+        }
+    }
+
     /// <summary>Code du plugin pour un élément inconnu, distinct du 404 d'AzuraCast.</summary>
     private const string PluginNotFound = "not_found";
+
+    /// <summary>Le plugin n'a pas cet élément, ou il n'y a pas de plugin : rien à retirer.</summary>
+    internal static bool IsAbsent(AzuraCastException exception) =>
+        exception.Code is AzuraCastErrors.NotFound or PluginNotFound or AzuraCastErrors.NotConfigured;
 
     private static DateTimeOffset WholeSecond(DateTimeOffset instant) =>
         new(instant.UtcTicks - (instant.UtcTicks % TimeSpan.TicksPerSecond), TimeSpan.Zero);
