@@ -96,6 +96,7 @@ public static partial class AdEndpoints
         var campaigns = routes.MapGroup("/api/campaigns");
         MapCampaigns(campaigns);
         MapSpots(campaigns.MapGroup("/{id:guid}/spots"));
+        MapReport(campaigns.MapGroup("/{id:guid}/report"));
         MapAdBreaks(routes.MapGroup("/api/ad-breaks"));
         MapJingles(routes.MapGroup("/api/jingles"));
         MapRules(routes.MapGroup("/api/ad-rules"));

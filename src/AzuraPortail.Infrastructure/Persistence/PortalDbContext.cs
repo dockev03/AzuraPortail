@@ -92,6 +92,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<LiveSignal> LiveSignals => Set<LiveSignal>();
 
+    public DbSet<ListenerSample> ListenerSamples => Set<ListenerSample>();
+
     public DbSet<StudioAlert> StudioAlerts => Set<StudioAlert>();
 
     public DbSet<AirEvent> AirEvents => Set<AirEvent>();
@@ -850,6 +852,13 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             hour.Ignore(h => h.EndedAt);
             hour.HasOne<Station>().WithMany().HasForeignKey(h => h.StationId).OnDelete(DeleteBehavior.Restrict);
             hour.HasIndex(h => new { h.StationId, h.StartedAt }).IsUnique();
+        });
+
+        modelBuilder.Entity<ListenerSample>(sample =>
+        {
+            sample.ToTable("listener_sample");
+            sample.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            sample.HasIndex(s => new { s.StationId, s.At }).IsUnique();
         });
 
         modelBuilder.Entity<ArchiveGap>(gap =>

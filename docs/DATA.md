@@ -108,7 +108,7 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 | `listener_message` | texte, canal, statut de modération, date d'effacement |
 | `archive_hour` | un fichier : `started_at` (instant UTC, aussi son nom), `duration_ms`, `sha256` (nul tant qu'il s'écrit). Coupé à chaque heure et à chaque reprise, donc plusieurs lignes pour une heure interrompue |
 | `archive_gap` | début, fin (nulle : en cours), cause (`stream`, `fallback`, `stopped`, `disk`, `format`), `alerted_at` |
-| `listener_sample` | auditeurs par minute |
+| `listener_sample` | un relevé par minute dans AzuraCast (PUB-09, ADR-49) : instant, auditeurs uniques, direct vu ou non, enregistreur de l’archive à l’écoute ou non (à déduire). Gardé sans limite, pour que les justificatifs ne changent pas |
 | `listener_stat_day` | agrégat quotidien d'AzuraCast (PIL-06) : jour de la station, dimension (`total`, `country`, `region`, `city`, `device`, `client`), valeur, auditeurs uniques, écoutes, durée d'écoute. Aucune IP. Gardé plusieurs années, trous de collecte marqués |
 
 - Archive : les fichiers font foi. Au démarrage, le worker recale les lignes d'après le dossier ; un fichier absent disparaît de la base.

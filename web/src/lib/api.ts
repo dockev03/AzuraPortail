@@ -945,6 +945,37 @@ export const campaigns = () => request<CampaignSummary[]>('GET', '/api/campaigns
 
 export const campaign = (id: string) => request<Campaign>('GET', `/api/campaigns/${id}`);
 
+export interface AdReportLine {
+  placementId: string;
+  /** À l’heure de la station, décalage compris. */
+  start: string;
+  end: string;
+  spot: string;
+  version: number | null;
+  playedMs: number;
+  origin: 'h24' | 'studio';
+  /** Connectés au moment du passage. Nul : non disponible. */
+  listeners: number | null;
+  hasExtract: boolean;
+}
+
+/** Justificatif d’une campagne : seuls les passages prouvés y figurent. */
+export interface AdReport {
+  campaignId: string;
+  advertiser: string;
+  campaign: string;
+  startDate: string;
+  endDate: string;
+  planned: number;
+  aired: number;
+  missed: number;
+  madeGood: number;
+  lines: AdReportLine[];
+}
+
+export const campaignReport = (id: string) =>
+  request<AdReport>('GET', `/api/campaigns/${id}/report`);
+
 export const createCampaign = (sheet: CampaignSheet) =>
   request<{ id: string }>('POST', '/api/campaigns', sheet);
 

@@ -88,6 +88,7 @@ public static class DependencyInjection
         services.AddScoped<AdNotifications>();
         services.AddScoped<AdRuleBook>();
         services.AddScoped<AdCapacity>();
+        services.AddScoped<AdReportReader>();
         services.AddScoped<PlaceAds>();
         services.AddScoped<ManualPlacements>();
         services.AddJobHandler<PlaceAds>(PlaceAds.Type);
