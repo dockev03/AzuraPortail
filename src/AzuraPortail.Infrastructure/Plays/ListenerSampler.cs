@@ -1,7 +1,9 @@
+using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Plays;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Infrastructure.Plays;
 
@@ -38,12 +40,18 @@ public sealed class ListenerSampler(
             return;
         }
 
+        var now = timeProvider.GetUtcNow();
+        var openGaps = await db.ArchiveGaps.AsNoTracking()
+            .Where(g => g.StationId == stationId && g.EndedAt == null)
+            .Select(g => new RecorderGap(g.StartedAt, g.EndedAt, g.Cause))
+            .ToListAsync(cancellationToken);
         db.ListenerSamples.Add(new()
         {
             StationId = stationId,
-            At = timeProvider.GetUtcNow(),
+            At = now,
             Listeners = playing.Listeners.Current,
             IsLive = playing.Live.IsLive,
+            IsRecorderListening = AdProofRules.IsRecorderListening(openGaps, now, now),
         });
         await db.SaveChangesAsync(cancellationToken);
     }

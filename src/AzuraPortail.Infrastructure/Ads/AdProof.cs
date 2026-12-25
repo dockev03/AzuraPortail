@@ -81,20 +81,32 @@ public sealed class AdProof(PortalDbContext db, TimeProvider timeProvider)
 
         var played = proven.Select(a => a.Play).OfType<Play>().ToList();
         var (gaps, sources) = await ArchiveOfAsync(played, cancellationToken);
-        var readings = await ReadingsOfAsync(
-            [.. played.Where(p => p.Origin == PlayOrigin.Studio)], cancellationToken);
-        var airings = proven.Select(a => new ProofAiring(
-            a.Placement.Id,
-            a.Play?.StartedAt,
-            titles.GetValueOrDefault(a.Placement.SpotId, string.Empty),
-            a.Play is null ? null : a.Play.Origin == PlayOrigin.Studio,
-            a.Play is null ? null : AdProofRules.Listeners(
-                a.Play.Origin == PlayOrigin.Studio
-                    ? AdProofRules.LiveCount(readings, a.Play.StartedAt, a.Play.EndedAt)
-                    : a.Play.Listeners,
-                AdProofRules.IsRecorderListening(gaps, a.Play.StartedAt, a.Play.EndedAt)),
-            a.Play is null ? null : ExtractOf(a.Play, a.Placement.DurationMs, sources)))
-            .ToList();
+        var readings = await ReadingsOfAsync(played, cancellationToken);
+        var airings = proven.Select(a =>
+        {
+            var title = titles.GetValueOrDefault(a.Placement.SpotId, string.Empty);
+            if (a.Play is not { } play)
+            {
+                return new ProofAiring(a.Placement.Id, null, title, null, null, null);
+            }
+
+            var isStudio = play.Origin == PlayOrigin.Studio;
+            var reading = AdProofRules.Nearest(readings, play.StartedAt, play.EndedAt);
+
+            // En direct sans direct vu sur le flux (studio coupé d'Internet), ni le compte ni l'archive n'en disent rien.
+            var isHeardOnStream = !isStudio || reading is { IsLive: true };
+            var counted = isStudio ? (isHeardOnStream ? reading!.Value.Listeners : (int?)null) : play.Listeners;
+            return new ProofAiring(
+                a.Placement.Id,
+                play.StartedAt,
+                title,
+                isStudio,
+                AdProofRules.Listeners(
+                    counted,
+                    reading?.IsRecorderListening
+                        ?? AdProofRules.IsRecorderListening(gaps, play.StartedAt, play.EndedAt)),
+                isHeardOnStream ? ExtractOf(play, a.Placement.DurationMs, sources) : null);
+        }).ToList();
 
         var today = clock.Today;
         var isOver = campaign.Status == CampaignStatus.Cancelled || campaign.EndDate < today;
@@ -121,7 +133,7 @@ public sealed class AdProof(PortalDbContext db, TimeProvider timeProvider)
         var to = plays.Max(p => p.EndedAt) + AdProofRules.SampleReach;
         return await db.ListenerSamples.AsNoTracking()
             .Where(s => s.At >= from && s.At <= to)
-            .Select(s => new ListenerReading(s.At, s.Listeners, s.IsLive))
+            .Select(s => new ListenerReading(s.At, s.Listeners, s.IsLive, s.IsRecorderListening))
             .ToListAsync(cancellationToken);
     }
 

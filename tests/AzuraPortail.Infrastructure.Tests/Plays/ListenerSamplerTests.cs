@@ -1,4 +1,5 @@
 using AzuraPortail.Core;
+using AzuraPortail.Core.Archive;
 using AzuraPortail.Core.Plays;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
@@ -31,6 +32,16 @@ public sealed class ListenerSamplerTests
         await SampleAsync();
         sim.Station.SetLive(true, "animateur");
         sim.Advance(30);
+        await host.WithDbAsync(async db =>
+        {
+            db.ArchiveGaps.Add(new()
+            {
+                StationId = await db.Stations.Select(s => s.Id).SingleAsync(Token),
+                StartedAt = sim.Time.GetUtcNow().AddSeconds(-20),
+                Cause = ArchiveGapCause.Stream,
+            });
+            await db.SaveChangesAsync(Token);
+        });
         await SampleAsync();
         sim.Failure.Status = 503;
         await SampleAsync(); // AzuraCast en panne : aucun relevé inventé, et le travail n’échoue pas.
@@ -40,5 +51,6 @@ public sealed class ListenerSamplerTests
             samples = await db.ListenerSamples.OrderBy(s => s.At).ToListAsync(Token));
         Assert.Equal([false, true], samples.Select(s => s.IsLive));
         Assert.All(samples, s => Assert.True(s.Listeners >= 0));
+        Assert.Equal([true, false], samples.Select(s => s.IsRecorderListening));
     }
 }
