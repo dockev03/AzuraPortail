@@ -505,6 +505,36 @@ export interface OnAirView {
 
 export const onAirView = () => request<OnAirView>('GET', '/api/on-air');
 
+export interface ArchiveSpan {
+  start: string;
+  end: string;
+}
+
+export type ArchiveCause = 'stream' | 'fallback' | 'stopped' | 'disk' | 'format';
+
+/** Une journée d'archive. Tous les instants portent le décalage de la station. */
+export interface ArchiveDay {
+  date: string;
+  today: string;
+  end: string;
+  retentionDays: number;
+  /** Début de chaque heure réelle : 23 ou 25 les jours de changement d'heure. */
+  hours: string[];
+  files: ArchiveSpan[];
+  gaps: { start: string; end: string | null; cause: ArchiveCause }[];
+  windows: ArchiveSpan[];
+  blocks: (ArchiveSpan & { show: string | null; kind: ScheduleKind })[];
+  plays: (ArchiveSpan & {
+    title: string | null;
+    artist: string | null;
+    kind: 'segment' | 'fallback' | 'ad_break' | 'clock' | null;
+  })[];
+  markers: { at: string; label: string | null }[];
+}
+
+export const archiveDay = (date: string) =>
+  request<ArchiveDay>('GET', `/api/archive/days/${encodeURIComponent(date)}`);
+
 export const dashboard = () => request<Dashboard>('GET', '/api/dashboard');
 
 export const onAir = () => request<OnAir>('GET', '/api/dashboard/on-air');

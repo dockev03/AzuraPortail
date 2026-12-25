@@ -9,6 +9,7 @@ export interface NavItem {
     | '/schedule'
     | '/rundowns'
     | '/on-air'
+    | '/archive'
     | '/campaigns'
     | '/advertisers'
     | '/ad-breaks'
@@ -33,6 +34,7 @@ const segments: NavItem = { path: '/segments', label: 'segments.heading' };
 const schedule: NavItem = { path: '/schedule', label: 'schedule.heading' };
 const rundowns: NavItem = { path: '/rundowns', label: 'rundown.heading' };
 const onAir: NavItem = { path: '/on-air', label: 'on_air.heading' };
+const archive: NavItem = { path: '/archive', label: 'archive.heading' };
 const ads: NavItem[] = [
   { path: '/campaigns', label: 'campaigns.heading' },
   { path: '/advertisers', label: 'advertisers.heading' },
@@ -69,6 +71,9 @@ const hasRundowns = (session: Session) =>
     ['contributor', 'host', 'music_programmer', 'station_manager', 'admin'].includes(grant.role)
   );
 
+/** Rôles qui écoutent l'archive, en tout ou en partie. */
+export const hasArchive = (session: Session) => !session.otpSetupRequired && hasSounds(session);
+
 /** Droits publicité : toujours pour toute la station. */
 export const adRights = (session: Session) => {
   const has = (roles: string[]) =>
@@ -89,6 +94,7 @@ export function navItems(session: Session): NavItem[] {
     schedule,
     ...(hasRundowns(session) ? [rundowns] : []),
     onAir,
+    ...(hasArchive(session) ? [archive] : []),
     ...(adRights(session).read ? ads : []),
     inbox,
     security,

@@ -1135,6 +1135,105 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Archive.ArchiveGap", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AlertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alerted_at");
+
+                    b.Property<string>("Cause")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("cause");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_archive_gap");
+
+                    b.HasIndex("StationId", "StartedAt")
+                        .HasDatabaseName("ix_archive_gap_station_id_started_at");
+
+                    b.ToTable("archive_gap", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_archive_gap_cause", "cause IN ('stream', 'fallback', 'stopped', 'disk', 'format')");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Archive.ArchiveHour", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long>("DurationMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_archive_hour");
+
+                    b.HasIndex("StationId", "StartedAt")
+                        .IsUnique()
+                        .HasDatabaseName("ix_archive_hour_station_id_started_at");
+
+                    b.ToTable("archive_hour", (string)null);
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Audio.AudioAsset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3271,6 +3370,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(95)
                         .HasColumnName("ad_min_aired_percent");
 
+                    b.Property<int>("ArchiveRetentionDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(90)
+                        .HasColumnName("archive_retention_days");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3797,6 +3902,26 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_spot_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Archive.ArchiveGap", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_archive_gap_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Archive.ArchiveHour", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_archive_hour_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Audio.AudioAsset", b =>

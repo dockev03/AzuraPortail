@@ -23,6 +23,7 @@ describe('menu selon le rôle', () => {
       '/schedule',
       '/rundowns',
       '/on-air',
+      '/archive',
       '/notifications',
       '/security'
     ]);
@@ -40,6 +41,13 @@ describe('menu selon le rôle', () => {
 
   it('les sons ne sont proposés qu’aux rôles qui en déposent ou en écoutent', () => {
     expect(paths(session([{ role: 'sales', showId: null }]))).not.toContain('/sounds');
+  });
+
+  it('l’archive suit les rôles qui peuvent l’écouter', () => {
+    for (const role of ['sales', 'editor', 'music_programmer'] as const) {
+      expect(paths(session([{ role, showId: null }]))).not.toContain('/archive');
+    }
+    expect(paths(session([{ role: 'host', showId: 's' }]))).toContain('/archive');
   });
 
   it('la publicité est réservée au commercial, au responsable d’antenne et à l’admin', () => {
@@ -64,6 +72,6 @@ describe('menu selon le rôle', () => {
   it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
     const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
     expect(bar).toHaveLength(3);
-    expect(more).toHaveLength(14);
+    expect(more).toHaveLength(15);
   });
 });

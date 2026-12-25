@@ -3,6 +3,7 @@ using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Ads;
+using AzuraPortail.Core.Archive;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Segments;
 using AzuraPortail.Core.Theming;
@@ -44,7 +45,10 @@ public static partial class StationEndpoints
         bool CustomIcon,
         LoudnessView Loudness,
         int EmptySlotAlertMinutes,
-        int AdMinAiredPercent);
+        int AdMinAiredPercent,
+        int ArchiveRetentionDays);
+
+    public sealed record ArchiveSettingsRequest(int RetentionDays);
 
     public sealed record AdSettingsRequest(int MinAiredPercent);
 
@@ -144,7 +148,8 @@ public static partial class StationEndpoints
                 assets.Any(a => a.Kind == AssetKind.Icon),
                 new(station.TargetLufs, station.TargetPeakDb),
                 station.EmptySlotAlertMinutes,
-                station.AdMinAiredPercent));
+                station.AdMinAiredPercent,
+                station.ArchiveRetentionDays));
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Read);
 
         settings.MapPut("/station", async (
@@ -190,6 +195,18 @@ public static partial class StationEndpoints
             }
 
             await service.SetAdMinAiredPercentAsync(request.MinAiredPercent, cancellationToken);
+            return Results.NoContent();
+        }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
+
+        settings.MapPut("/archive", async (
+            ArchiveSettingsRequest request, StationSettingsService service, CancellationToken cancellationToken) =>
+        {
+            if (request.RetentionDays is < ArchiveRules.MinRetentionDays or > ArchiveRules.MaxRetentionDays)
+            {
+                return Invalid(ApiErrors.InvalidRequest);
+            }
+
+            await service.SetArchiveRetentionAsync(request.RetentionDays, cancellationToken);
             return Results.NoContent();
         }).RequireAccess(PortalAction.ManageSettings, AccessLevel.Write);
 

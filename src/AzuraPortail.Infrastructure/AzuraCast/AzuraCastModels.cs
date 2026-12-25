@@ -9,7 +9,11 @@ public sealed record NowPlaying(
     NowPlayingListeners Listeners,
     NowPlayingLive Live,
     NowPlayingSong? NowPlayingTrack,
-    bool IsOnline);
+    bool IsOnline,
+    NowPlayingStation? Station = null);
+
+/// <param name="ListenUrl">Point de montage par défaut, à l'adresse publique d'AzuraCast.</param>
+public sealed record NowPlayingStation(string? ListenUrl);
 
 public sealed record NowPlayingListeners(int Total, int Unique, int Current);
 

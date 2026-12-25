@@ -2,6 +2,7 @@
 
 - **PIL-01** (N° 32, Cx 3) **Statistiques** : auditeurs moyens et maximum par émission, chronique et tranche ; comparaison à la même tranche des semaines précédentes ; export CSV.
   - ✅ Une petite audience est montrée avec ses valeurs réelles, pas seulement en pourcentage.
+  - ⚠️ L'enregistreur de l'archive (PIL-04) compte pour 1 auditeur dans AzuraCast : le déduire ici et dans PIL-06.
 - **PIL-06** (ajouté le 23/12/2026, Cx 3) **Statistiques d'audience sur plusieurs années** : auditeurs uniques, écoutes et durée d'écoute par jour, semaine, mois et année ; géographie (pays, région, ville), appareils, navigateurs et applications ; comparaison d'une année sur l'autre ; export CSV. Les données viennent d'AzuraCast (rapports d'écoute), le portail les **archive en agrégats** pour garder l'historique au-delà de la purge d'AzuraCast.
   - ✅ Aucune adresse IP n'est copiée dans le portail : seuls des totaux par jour, pays, région, ville, appareil et client sont gardés.
   - ✅ Un trou de collecte (portail ou AzuraCast indisponible) est signalé sur la courbe, jamais comblé par une valeur supposée. Reprise automatique au rattrapage suivant.
@@ -16,5 +17,8 @@
   - ✅ Coupure du flux : reprise automatique, trou visible à la seconde près.
   - ✅ Changement d'heure : aucun fichier écrasé.
   - Ordre de grandeur : environ 58 Mo par heure à 128 kbit/s, soit 125 Go pour 90 jours.
+  - Livré (08a, ADR-48) : enregistrement MP3 sans réencodage, trous datés avec leur cause, purge de nuit (90 jours, réglable de 31 à 365), alerte après 5 min d'interruption, page « Archive » (heures réelles du jour, repères, réécoute, extrait d'une heure au plus).
+  - Un trou `fallback` garde son son : c'est le message de repli d'AzuraCast. Les autres trous n'ont pas de son, et un extrait ne les traverse jamais.
+  - Un redémarrage ou une mise à jour du portail laisse un trou de quelques secondes, visible.
 - **PIL-05** (choix G, Cx 3) **Rapport d'émission** : titres, heures réelles, incidents, marqueurs, temps de parole, auditeurs. PDF envoyé après l'émission.
   - ✅ Généré même si le studio n'a pas tout renvoyé, en indiquant ce qui manque.

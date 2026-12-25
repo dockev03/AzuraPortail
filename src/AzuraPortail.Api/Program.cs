@@ -98,6 +98,7 @@ app.MapSchedule();
 app.MapRundowns();
 app.MapDashboard();
 app.MapOnAir();
+app.MapArchive();
 app.MapStation();
 app.MapAudit();
 app.MapNotifications();

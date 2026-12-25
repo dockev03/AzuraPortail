@@ -2,6 +2,7 @@ using AzuraPortail.Core;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Ads;
+using AzuraPortail.Infrastructure.Archive;
 using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Jobs;
@@ -77,6 +78,7 @@ public sealed class PeriodicJobTests
                 $"{PlaceAds.Type}@20260618T020500Z",
                 $"{PurgeFinishedJobs.Type}@20260618T014000Z",
                 $"{PurgeAuditLog.Type}@20260618T015000Z",
+                $"{PurgeArchive.Type}@20260618T020500Z",
                 $"{PurgeExpiredAccess.Type}@20260618T014500Z",
                 $"{AudioMaintenance.Type}@20260618T015500Z",
                 $"{SendDigests.Type}@20260618T050000Z",

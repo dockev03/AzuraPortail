@@ -114,6 +114,23 @@ public sealed class StationSettingsService(PortalDbContext db, AuditLog audit, T
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>La purge de la nuit suivante applique la nouvelle durée.</summary>
+    public async Task SetArchiveRetentionAsync(int days, CancellationToken cancellationToken)
+    {
+        var station = await db.Stations.SingleAsync(cancellationToken);
+        var before = station.ArchiveRetentionDays;
+        if (before == days)
+        {
+            return;
+        }
+
+        station.ArchiveRetentionDays = days;
+        audit.Add(
+            station.Id, AuditActions.StationArchiveChanged, "station", station.Id, station.Name,
+            new { Days = before }, new { Days = days });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task SetEmptySlotAlertAsync(int minutes, CancellationToken cancellationToken)
     {
         var station = await db.Stations.SingleAsync(cancellationToken);

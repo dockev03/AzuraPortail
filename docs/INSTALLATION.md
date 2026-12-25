@@ -53,6 +53,7 @@ Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast
    Si un `docker-compose.override.yml` existe : le fusionner après sauvegarde et accord, ne jamais l'écraser.
 6. **Portail** : secrets aléatoires, `compose.yml`, base, migrations, API, worker.
    - Volume `audio` monté sur `/data/audio` dans l'API **et** le worker (chemin réglable par `Audio__Path`), à inclure dans les sauvegardes. FFmpeg est déjà dans l'image.
+   - Volume `archive` monté sur `/data/archive` dans l'API **et** le worker (`Archive__Path`). `Archive__StreamUrl` remplace l'adresse du flux donnée par AzuraCast, par exemple pour passer par le réseau interne. À moins de 2 Go libres (`Archive__MinFreeBytes`), l'archive s'arrête et alerte plutôt que de remplir le disque.
    - Le reverse proxy doit accepter des requêtes de 6 Mo (morceaux d'envoi).
    - Réglages : `Portal__PublicUrl` (adresse publique, avec `https://`) et `Portal__TrustedProxies__0` (réseau Docker de Caddy, en CIDR). Sans le second, tous les visiteurs partagent la même limite de connexion.
    - `Portal__SecretKey` : 32 octets aléatoires en base64 (`openssl rand -base64 32`), la même pour l'API et le worker. À sauvegarder avec la base, mais dans un fichier à part : sans elle, les e-mails en attente sont perdus et les codes OTP ne sont plus vérifiables. Il reste alors les codes de secours, ou `reset-otp` compte par compte.

@@ -11,7 +11,7 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-7 : Facturation externe** · acceptée · Le portail prouve, l'outil externe facture. Références externes et clôture figée dès la V1.
 - **ADR-8 : Validation des chroniques au choix** · acceptée · Directe ou par un responsable, par émission, avec exception par personne.
 - **ADR-9 : Une station par installation** · acceptée · `station_id` présent partout, mais une seule station en V1. · Évite une migration lourde plus tard sans payer le multi-station maintenant.
-- **ADR-10 : Archive faite par le serveur** · proposée · Enregistrement du flux public. · L'encodeur n'enregistre que la sortie studio, donc pas le H24.
+- **ADR-10 : Archive faite par le serveur** · acceptée · Enregistrement du flux public. · L'encodeur n'enregistre que la sortie studio, donc pas le H24.
 - **ADR-11 : Thème à deux couleurs** · acceptée sur le principe · Nom, logo et couleurs réglables, nuances calculées, couleurs d'état fixes. · Demande du responsable produit ; lisibilité garantie.
 - **ADR-12 : OTP** · acceptée · Double authentification TOTP obligatoire pour les admins et les responsables d'antenne, facultative pour les autres (SOC-05). · Portail exposé sur Internet.
 - **ADR-13 : Conducteurs** · acceptée · AzuraPortail pour la préparation, OnAir-Desk pour les scripts et le prompteur, AntennaLive pour l'exécution du direct. · Un seul maître par usage.
@@ -49,13 +49,13 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 - **ADR-45 : Rattrapage d'un spot** · acceptée · Le rattrapage passe par le moteur de placement, après les passages normaux de sa campagne, sans priorité sur les autres. Même tranche d'abord, sinon une autre tranche de la campagne. Le lien va toujours au passage manqué d'origine. · Un passe-droit déplacerait des campagnes qui n'ont rien manqué ; chaîner les rattrapages compterait deux dettes pour un seul passage.
 - **ADR-46 : Écran en direct, un seul détenteur** · acceptée · Pendant un direct annoncé par AntennaLive, les écrans des 4 h à venir sont retirés du plugin, puis confiés au studio (`air`). Déjà chez Liquidsoap, ou plugin muet : l'écran reste au H24. Il n'y revient que si le studio rend l'antenne avec un journal complet, ou si l'appareil est révoqué. Un écran confié attend le journal du studio, 24 h au plus (ADR-37), et ne change pas tant que le studio est muet. Le passage au studio compte même Internet coupé, car le studio alimente aussi une diffusion hors Internet. · Aucun des deux ne peut savoir ce que fait l'autre pendant une coupure : seul un partage fait avant l'évite. Le doute donne un écran manqué puis rattrapé, jamais un doublon. Coût : pendant la coupure, le flux web n'a pas ces écrans, et un PC en panne en fait perdre 4 h au plus.
 - **ADR-47 : Spot placé à la main** · acceptée · Le responsable d'antenne et l'admin placent ou retirent un spot d'un écran non gelé. Le placement à la main passe avant l'automatique et suit les mêmes règles dures ; le calcul est rejoué dans la transaction de la saisie, et un refus n'écrit rien. Un retrait est gardé (`excluded`) : l'automate ne remet pas la campagne dans cet écran. · L'antenne ne doit jamais voir un écran invalide entre la saisie et le calcul, et sans mémoire du retrait un moteur sans hasard replacerait le même spot au passage suivant.
+- **ADR-48 : Enregistreur de l'archive** · acceptée · Le worker recopie les trames MP3 du flux public sans réencodage, avec un seul enregistreur actif. L'heure est celle de l'arrivée, moins l'avance envoyée par Icecast à la connexion. Le repli d'Icecast est gardé et marqué comme trou. Un extrait dure une heure au plus et n'est jamais fait à travers un trou sans son. Les fichiers font foi, la base se recale dessus. Conservation de 90 jours, réglable de 31 à 365. · Un montage présenté comme continu fausserait la preuve ; l'archive doit survivre à une base en panne ; et surveiller la seule connexion raterait un arrêt de Liquidsoap.
 
 ## Questions ouvertes
 | N° | Question | Avant l'étape | Proposition |
 |---|---|---|---|
 | QO-2 | Licence du portail | 12d | |
 | QO-6 | Formats de relevés SACEM, SCPP, SPPF | 11a | CSV générique |
-| QO-7 | Durée de conservation de l'archive | 08a | 90 jours, comme l'encodeur |
 | QO-8 | Outil de facturation visé | 08c | Export générique |
 | QO-9 | Installation neuve seulement, ou aussi à côté d'un AzuraCast existant ? | 12e | Les deux, le mode existant sans rien modifier d'office |
 | QO-10 | Noms de domaine du portail et d'AzuraCast | 12e | `portail.` et `radio.` |

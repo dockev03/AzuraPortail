@@ -3,6 +3,7 @@ using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
 using AzuraPortail.Core.Ads;
+using AzuraPortail.Core.Archive;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Devices;
@@ -95,6 +96,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<AirEvent> AirEvents => Set<AirEvent>();
 
+    public DbSet<ArchiveHour> ArchiveHours => Set<ArchiveHour>();
+
+    public DbSet<ArchiveGap> ArchiveGaps => Set<ArchiveGap>();
+
     public DbSet<Advertiser> Advertisers => Set<Advertiser>();
 
     public DbSet<Campaign> Campaigns => Set<Campaign>();
@@ -154,11 +159,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 .HasDefaultValue(SegmentRules.DefaultAlertMinutes).HasSentinel(SegmentRules.DefaultAlertMinutes);
             station.Property(s => s.AdMinAiredPercent)
                 .HasDefaultValue(AdAiring.DefaultMinPercent).HasSentinel(AdAiring.DefaultMinPercent);
+            station.Property(s => s.ArchiveRetentionDays)
+                .HasDefaultValue(ArchiveRules.DefaultRetentionDays).HasSentinel(ArchiveRules.DefaultRetentionDays);
             station.HasQueryFilter(s => s.DeletedAt == null);
         });
 
         ConfigureStationAssets(modelBuilder);
         ConfigureAds(modelBuilder);
+        ConfigureArchive(modelBuilder);
 
         modelBuilder.Entity<Job>(job =>
         {
@@ -830,6 +838,27 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             signal.Property(s => s.Source).HasMaxLength(16);
             signal.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
             signal.HasIndex(s => new { s.StationId, s.Source }).IsUnique();
+        });
+    }
+
+    private static void ConfigureArchive(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ArchiveHour>(hour =>
+        {
+            hour.ToTable("archive_hour");
+            hour.Property(h => h.Sha256).HasMaxLength(64);
+            hour.Ignore(h => h.EndedAt);
+            hour.HasOne<Station>().WithMany().HasForeignKey(h => h.StationId).OnDelete(DeleteBehavior.Restrict);
+            hour.HasIndex(h => new { h.StationId, h.StartedAt }).IsUnique();
+        });
+
+        modelBuilder.Entity<ArchiveGap>(gap =>
+        {
+            gap.ToTable("archive_gap", table => table.HasCheckConstraint(
+                "ck_archive_gap_cause", "cause IN ('stream', 'fallback', 'stopped', 'disk', 'format')"));
+            gap.Property(g => g.Cause).HasMaxLength(16);
+            gap.HasOne<Station>().WithMany().HasForeignKey(g => g.StationId).OnDelete(DeleteBehavior.Restrict);
+            gap.HasIndex(g => new { g.StationId, g.StartedAt });
         });
     }
 
