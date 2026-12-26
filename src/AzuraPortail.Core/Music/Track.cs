@@ -48,6 +48,12 @@ public sealed class Track : StationEntity
     /// <summary>Champs préremplissables saisis à la main : jamais repris d'AzuraCast ensuite.</summary>
     public List<string> EditedFields { get; set; } = [];
 
+    /// <summary>Playlists AzuraCast du titre, ajoutées une à une.</summary>
+    public List<int> PlaylistIds { get; set; } = [];
+
+    /// <summary>Playlists qu'il tient d'un dossier : le portail ne peut pas les retirer.</summary>
+    public List<int> FolderPlaylistIds { get; set; } = [];
+
     // Suivi.
 
     /// <summary>Absent au dernier passage : retiré si le suivant ne le voit toujours pas.</summary>
@@ -72,6 +78,9 @@ public sealed class MusicCategory : StationEntity
     public const int MaxNameLength = 60;
 
     public required string Name { get; set; }
+
+    /// <summary>Habillage, jingles : ses titres ne comptent pas dans la part francophone.</summary>
+    public bool ExcludedFromQuota { get; set; }
 }
 
 /// <summary>Résultat de la dernière synchronisation, montré sur la bibliothèque. Une ligne par station.</summary>

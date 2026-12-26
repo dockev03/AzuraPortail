@@ -26,6 +26,9 @@ public enum PortalAction
 
     /// <summary>Annuler la réservation d'autrui.</summary>
     ManageBookings,
+
+    /// <summary>Tranches et seuils de la part francophone.</summary>
+    QuotaRules,
 }
 
 public enum AccessLevel
@@ -108,6 +111,8 @@ public static class AccessMatrix
         (PortalAction.BookStudio, Role.Contributor or Role.Editor or Role.Host or Role.StationManager) => _yes,
 
         (PortalAction.ManageBookings, Role.StationManager) => _yes,
+
+        (PortalAction.QuotaRules, Role.StationManager) => _yes,
 
         _ => _no,
     };
