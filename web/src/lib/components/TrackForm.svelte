@@ -17,10 +17,12 @@
     canWrite: boolean;
     busy: boolean;
     onsave: (sheet: TrackSheet) => void;
+    /** Ouvre les points de repère. */
+    oncues: () => void;
     onclose: () => void;
   }
 
-  let { detail, categories, canWrite, busy, onsave, onclose }: Props = $props();
+  let { detail, categories, canWrite, busy, onsave, oncues, onclose }: Props = $props();
   const track = $derived(detail.track);
   // Copie de saisie, refaite à chaque fiche ouverte.
   const form = $derived.by(() => {
@@ -136,6 +138,11 @@
   <div class="row">
     {#if canWrite}
       <button disabled={busy}>{t('common.save')}</button>
+    {/if}
+    {#if !gone}
+      <button type="button" class="ghost" disabled={busy} onclick={oncues}>
+        {t('cues.open')}
+      </button>
     {/if}
     <button type="button" class="ghost" onclick={onclose}>{t('common.close')}</button>
   </div>

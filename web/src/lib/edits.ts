@@ -69,7 +69,7 @@ export function problemOf(edit: SoundEdit): EditProblem | undefined {
   if (edit.fadeInMs + edit.fadeOutMs > keptMs(edit)) return 'fades';
 }
 
-export const sameEdit = (a: SoundEdit, b: SoundEdit) => JSON.stringify(a) === JSON.stringify(b);
+export const sameEdit = <T>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Où continuer l'écoute : après la coupe s'il y en a une ici, `undefined` une fois la fin passée. */
 export function playableAt(edit: SoundEdit, ms: number): number | undefined {
@@ -92,25 +92,25 @@ export function fadeAt(edit: SoundEdit, ms: number): number {
 }
 
 /** Annuler et rétablir. Immuable : chaque changement rend un nouvel historique. */
-export interface History {
-  past: SoundEdit[];
-  now: SoundEdit;
-  future: SoundEdit[];
+export interface History<T> {
+  past: T[];
+  now: T;
+  future: T[];
 }
 
-export const startHistory = (now: SoundEdit): History => ({ past: [], now, future: [] });
+export const startHistory = <T>(now: T): History<T> => ({ past: [], now, future: [] });
 
-export const change = (history: History, next: SoundEdit): History =>
+export const change = <T>(history: History<T>, next: T): History<T> =>
   sameEdit(history.now, next)
     ? history
     : { past: [...history.past, history.now].slice(-100), now: next, future: [] };
 
-export const undo = ({ past, now, future }: History): History =>
+export const undo = <T>({ past, now, future }: History<T>): History<T> =>
   past.length === 0
     ? { past, now, future }
     : { past: past.slice(0, -1), now: past.at(-1)!, future: [now, ...future] };
 
-export const redo = ({ past, now, future }: History): History =>
+export const redo = <T>({ past, now, future }: History<T>): History<T> =>
   future.length === 0
     ? { past, now, future }
     : { past: [...past, now], now: future[0], future: future.slice(1) };

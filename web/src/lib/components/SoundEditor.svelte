@@ -22,13 +22,13 @@
     startHistory,
     tidy,
     undo,
-    visiblePeaks,
     wholeSound,
     zoom,
     type SoundEdit
   } from '#lib/edits.ts';
   import Notice from '#lib/components/Notice.svelte';
   import TimeField from '#lib/components/TimeField.svelte';
+  import Waveform, { type Dragged, type Marker } from '#lib/components/Waveform.svelte';
   import { t } from '#lib/i18n/index.ts';
 
   interface Props {
@@ -50,7 +50,6 @@
 
   let { base, title, original, saved, initial, disabled, onsave, onclose, hint }: Props = $props();
 
-  const barCount = 200;
   const length = untrack(() => original.durationMs ?? 0);
   const whole = wholeSound(length);
 
@@ -61,10 +60,8 @@
   let paused = $state(true);
   /** Début d'une coupe en cours de pose. */
   let mark = $state<number>();
-  /** Bord tenu par le doigt ou la souris : un seul changement dans l'historique, au lâcher. */
-  let dragged = $state<{ edge: 'startMs' | 'endMs'; ms: number }>();
+  let dragged = $state<Dragged>();
   let audio = $state<HTMLAudioElement>();
-  let wave = $state<HTMLDivElement>();
 
   // La forme d'onde ordinaire s'affiche tout de suite, la fine la remplace dès qu'elle est là.
   let peaks = $state.raw(
@@ -72,23 +69,22 @@
   );
   let peakMs = $state(untrack(() => length / Math.max(peaks.length, 1)));
 
-  const shown = $derived<SoundEdit>(dragged ? { ...edit, [dragged.edge]: dragged.ms } : edit);
-  // À l'échelle du son : un enregistrement faible reste lisible.
-  const loudest = $derived(peaks.reduce((max, peak) => Math.max(max, peak), 1) / 255);
-  const bars = $derived(visiblePeaks(peaks, peakMs, view, barCount).map((peak) => peak / loudest));
+  const shown = $derived<SoundEdit>(dragged ? { ...edit, [dragged.key]: dragged.ms } : edit);
   const problem = $derived(problemOf(edit));
-  const x = (ms: number) => ((ms - view.fromMs) / view.spanMs) * 100;
   const visible = (ms: number) => ms >= view.fromMs && ms <= view.fromMs + view.spanMs;
-  const removed = $derived(
-    [
-      { startMs: 0, endMs: shown.startMs },
-      ...shown.cuts,
-      { startMs: shown.endMs, endMs: length },
-      ...(mark === undefined
-        ? []
-        : [{ startMs: Math.min(mark, position), endMs: Math.max(mark, position) }])
-    ].filter((c) => c.endMs > view.fromMs && c.startMs < view.fromMs + view.spanMs)
-  );
+  const removed = $derived([
+    { startMs: 0, endMs: shown.startMs },
+    ...shown.cuts,
+    { startMs: shown.endMs, endMs: length },
+    ...(mark === undefined
+      ? []
+      : [{ startMs: Math.min(mark, position), endMs: Math.max(mark, position) }])
+  ]);
+  // Début en bas, fin en haut : jamais l'une sur l'autre.
+  const markers = $derived<Marker[]>([
+    { key: 'startMs', label: t('edit.start'), ms: edit.startMs, row: 1, max: edit.endMs },
+    { key: 'endMs', label: t('edit.end'), ms: edit.endMs, row: 0, min: edit.startMs }
+  ]);
 
   const apply = (next: Partial<SoundEdit>) =>
     (history = change(history, tidy({ ...edit, ...next }, length)));
@@ -105,12 +101,6 @@
     void audio.play().catch(() => (paused = true));
   }
 
-  const timeAt = (event: PointerEvent) => {
-    const box = wave!.getBoundingClientRect();
-    const ratio = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
-    return view.fromMs + ratio * view.spanMs;
-  };
-
   function finishCut() {
     if (mark === undefined) return;
     apply({ cuts: [...edit.cuts, { startMs: mark, endMs: position }] });
@@ -119,21 +109,6 @@
 
   const setCut = (index: number, cut: Partial<{ startMs: number; endMs: number }>) =>
     apply({ cuts: edit.cuts.map((c, i) => (i === index ? { ...c, ...cut } : c)) });
-
-  function edgeKey(event: KeyboardEvent, edge: 'startMs' | 'endMs') {
-    const steps: Record<string, number> = {
-      ArrowLeft: -100,
-      ArrowDown: -100,
-      ArrowRight: 100,
-      ArrowUp: 100,
-      PageDown: -1000,
-      PageUp: 1000
-    };
-    const step = steps[event.key];
-    if (step === undefined) return;
-    event.preventDefault();
-    apply({ [edge]: edit[edge] + (event.shiftKey ? step / 10 : step) });
-  }
 
   function shortcut(event: KeyboardEvent) {
     // Un champ garde son propre annuler.
@@ -245,84 +220,18 @@
     </span>
   </div>
 
-  <div class="wave" bind:this={wave}>
-    <svg viewBox="0 0 {barCount} 2" preserveAspectRatio="none" aria-hidden="true">
-      {#each bars as height, i (i)}
-        <rect
-          x={i + 0.1}
-          y={1 - Math.max(height, 0.02)}
-          width="0.8"
-          height={2 * Math.max(height, 0.02)}
-        />
-      {/each}
-    </svg>
-    {#each removed as cut, i (i)}
-      <span
-        class="removed"
-        style:left="{Math.max(x(cut.startMs), 0)}%"
-        style:right="{Math.max(100 - x(cut.endMs), 0)}%"
-      ></span>
-    {/each}
-    <input
-      type="range"
-      min={view.fromMs}
-      max={view.fromMs + view.spanMs}
-      step="10"
-      value={position}
-      aria-label={t('edit.position')}
-      aria-valuetext={preciseTime(position)}
-      oninput={(event) => seek(event.currentTarget.valueAsNumber)}
-    />
-    {#if visible(position)}
-      <span class="head" style:left="{x(position)}%"></span>
-    {/if}
-    {#each ['startMs', 'endMs'] as const as edge (edge)}
-      {#if visible(shown[edge])}
-        <div
-          class={['edge', edge]}
-          style:left="{x(shown[edge])}%"
-          role="slider"
-          tabindex="0"
-          aria-label={t(edge === 'startMs' ? 'edit.start' : 'edit.end')}
-          aria-valuemin={0}
-          aria-valuemax={length}
-          aria-valuenow={shown[edge]}
-          aria-valuetext={preciseTime(shown[edge])}
-          onkeydown={(event) => edgeKey(event, edge)}
-          onpointerdown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId);
-            dragged = { edge, ms: edit[edge] };
-          }}
-          onpointermove={(event) => {
-            if (!dragged) return;
-            const ms = timeAt(event);
-            dragged = {
-              edge,
-              ms: edge === 'startMs' ? Math.min(ms, edit.endMs) : Math.max(ms, edit.startMs)
-            };
-          }}
-          onpointerup={() => {
-            if (dragged) apply({ [edge]: dragged.ms });
-            dragged = undefined;
-          }}
-          onpointercancel={() => (dragged = undefined)}
-        ></div>
-      {/if}
-    {/each}
-  </div>
-  {#if view.spanMs < length}
-    <input
-      type="range"
-      min="0"
-      max={length - view.spanMs}
-      step="10"
-      value={view.fromMs}
-      aria-label={t('edit.scroll')}
-      aria-valuetext={preciseTime(view.fromMs)}
-      oninput={(event) =>
-        (view = scroll({ ...view, fromMs: event.currentTarget.valueAsNumber }, length))}
-    />
-  {/if}
+  <Waveform
+    {peaks}
+    {peakMs}
+    {length}
+    {position}
+    {removed}
+    {markers}
+    bind:view
+    bind:dragged
+    onseek={seek}
+    onmove={(edge, ms) => apply({ [edge]: ms })}
+  />
 
   <div class="row">
     <button type="button" class="ghost" onclick={() => apply({ startMs: position })}>
@@ -452,103 +361,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* La marge laisse la place aux poignées, qui débordent à chaque bout. */
-  .wave {
-    position: relative;
-    height: 120px;
-    margin-inline: 22px;
-  }
-
-  svg {
-    width: 100%;
-    height: 100%;
-    fill: var(--color-primary-strong);
-  }
-
-  .removed {
-    position: absolute;
-    inset-block: 0;
-    background: color-mix(in srgb, var(--surface-1) 75%, transparent);
-    background-image: repeating-linear-gradient(
-      45deg,
-      transparent 0 6px,
-      var(--text-muted) 6px 7px
-    );
-    pointer-events: none;
-  }
-
-  .head {
-    position: absolute;
-    inset-block: 0;
-    width: 2px;
-    margin-inline-start: -1px;
-    background: var(--text);
-    pointer-events: none;
-  }
-
-  .wave input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    opacity: 0;
-    cursor: text;
-  }
-
-  .wave:has(input:focus-visible) {
-    outline: 2px solid var(--color-accent-text);
-    outline-offset: 2px;
-  }
-
-  /* 44 px sous le doigt, un trait fin à l'œil. Début en bas, fin en haut : jamais l'une sur l'autre. */
-  .edge {
-    position: absolute;
-    width: 44px;
-    height: 50%;
-    margin-inline-start: -22px;
-    cursor: ew-resize;
-    touch-action: none;
-  }
-
-  .edge::before {
-    position: absolute;
-    left: 21px;
-    width: 2px;
-    height: 200%;
-    background: var(--color-accent-text);
-    content: '';
-  }
-
-  .edge::after {
-    position: absolute;
-    left: 14px;
-    width: 16px;
-    height: 24px;
-    border-radius: var(--radius-control);
-    background: var(--color-accent-text);
-    content: '';
-  }
-
-  .startMs {
-    bottom: 0;
-  }
-
-  .startMs::before,
-  .startMs::after {
-    bottom: 0;
-  }
-
-  .endMs {
-    top: 0;
-  }
-
-  .endMs::before,
-  .endMs::after {
-    top: 0;
-  }
-
   .fields {
     display: flex;
     flex-wrap: wrap;
@@ -558,11 +370,5 @@
 
   .fields input {
     width: 7em;
-  }
-
-  .editor > input {
-    width: 100%;
-    padding: 0;
-    accent-color: var(--color-primary-strong);
   }
 </style>
