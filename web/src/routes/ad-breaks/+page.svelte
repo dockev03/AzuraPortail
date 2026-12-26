@@ -7,6 +7,7 @@
   import {
     ApiError,
     chooseJingleVersion,
+    editSound,
     deleteAdBreak,
     deleteJingle,
     saveAdBreak,
@@ -73,7 +74,9 @@
 
   // La vérification et le placement se font en arrière-plan : on relit tant que ce n’est pas fini.
   $effect(() => {
-    const waiting = data.jingles.some((jingle) => jingle.status === 'processing');
+    const waiting = data.jingles.some(
+      (jingle) => jingle.status === 'processing' || jingle.editStatus === 'rendering'
+    );
     if (!waiting && !data.plan.isPending) return;
     const timer = setTimeout(() => void invalidateAll(), 3000);
     return () => clearTimeout(timer);
@@ -251,9 +254,10 @@
           {:else}
             <SoundVersions
               sound={{ ...jingle, canEdit: data.canEdit }}
-              source="/api/jingles/{jingle.id}/preview"
+              base="/api/jingles/{jingle.id}"
               disabled={actions.busy}
               onchoose={(versionId) => act(() => chooseJingleVersion(jingle.id, versionId))}
+              onedit={(edit) => act(() => editSound(`/api/jingles/${jingle.id}`, edit))}
             />
           {/if}
           {#if data.canEdit && !jingle.inUse}

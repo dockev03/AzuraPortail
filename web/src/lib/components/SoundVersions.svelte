@@ -1,25 +1,66 @@
 <script lang="ts">
-  import type { Sound } from '#lib/api.ts';
+  import Scissors from '@lucide/svelte/icons/scissors';
+  import type { Sound, SoundVersion } from '#lib/api.ts';
   import { decimal } from '#lib/audio.ts';
+  import type { SoundEdit } from '#lib/edits.ts';
   import Notice from '#lib/components/Notice.svelte';
+  import SoundEditor from '#lib/components/SoundEditor.svelte';
   import SoundPlayer from '#lib/components/SoundPlayer.svelte';
   import { t } from '#lib/i18n/index.ts';
 
   interface Props {
-    sound: Pick<Sound, 'id' | 'title' | 'versionId' | 'versions' | 'warnings' | 'canEdit'>;
-    source?: string;
+    sound: Pick<
+      Sound,
+      'id' | 'title' | 'versionId' | 'versions' | 'warnings' | 'canEdit' | 'editStatus'
+    >;
+    /** Route du son. Un spot ou un jingle a la sienne. */
+    base?: string;
     disabled: boolean;
     onchoose: (versionId: string) => void;
+    onedit: (edit: SoundEdit) => void;
   }
 
-  let { sound, source, disabled, onchoose }: Props = $props();
+  let { sound, base = `/api/sounds/${sound.id}`, disabled, onchoose, onedit }: Props = $props();
+
+  let editing = $state(false);
+  /** Derniers points envoyés : un échec ne les fait pas perdre. */
+  let sent = $state.raw<SoundEdit>();
+  const original = $derived(sound.versions[0]);
+  const saved = $derived(sound.versions.findLast((v) => v.edit)?.edit ?? null);
 
   // Rien de choisi : on écoute la version retenue.
   let heard = $state<string>();
   const version = $derived(
-    sound.versions.find((v) => v.id === (heard ?? sound.versionId)) ?? sound.versions[0]
+    sound.versions.find((v) => v.id === heard) ??
+      sound.versions.find((v) => v.id === sound.versionId) ??
+      sound.versions[0]
   );
-  const name = (origin: string) => t(origin === 'correction' ? 'sounds.after' : 'sounds.before');
+  // Deux découpes peuvent se suivre : celle qui a servi reste.
+  const edits = $derived(sound.versions.filter((v) => v.origin === 'edit'));
+  const name = (candidate: SoundVersion) =>
+    candidate.origin === 'edit'
+      ? edits.length > 1
+        ? `${t('sounds.edited')} ${edits.indexOf(candidate) + 1}`
+        : t('sounds.edited')
+      : t(candidate.origin === 'correction' ? 'sounds.after' : 'sounds.before');
+  const use = (origin: SoundVersion['origin']) =>
+    t(
+      origin === 'edit'
+        ? 'sounds.use_edit'
+        : origin === 'correction'
+          ? 'sounds.use_correction'
+          : 'sounds.use_original'
+    );
+
+  // L'éditeur se ferme quand la demande est acceptée, et le résultat est proposé à l'écoute dès qu'il est prêt.
+  let wasRendering = false;
+  $effect(() => {
+    const rendering = sound.editStatus === 'rendering';
+    if (rendering) editing = false;
+    else if (wasRendering && !sound.editStatus) heard = edits.at(-1)?.id;
+    wasRendering = rendering;
+  });
+
   const measures = $derived(
     t('sounds.measures')
       .replace('{lufs}', () => decimal(version.lufs))
@@ -39,7 +80,7 @@
             aria-pressed={candidate.id === version.id}
             onclick={() => (heard = candidate.id)}
           >
-            {name(candidate.origin)}
+            {name(candidate)}
           </button>
         {/each}
       </div>
@@ -47,7 +88,7 @@
         <span class="badge ok">{t('sounds.retained')}</span>
       {:else if sound.canEdit}
         <button type="button" class="ghost" {disabled} onclick={() => onchoose(version.id)}>
-          {t(version.origin === 'correction' ? 'sounds.use_correction' : 'sounds.use_original')}
+          {use(version.origin)}
         </button>
       {/if}
     </div>
@@ -55,7 +96,7 @@
 
   <!-- Une version, un lecteur : changer de version arrête l'écoute en cours. -->
   {#key version.id}
-    <SoundPlayer {sound} {version} {source} />
+    <SoundPlayer {sound} {version} source="{base}/preview" />
   {/key}
   <small class="muted">{measures}</small>
 
@@ -65,6 +106,36 @@
         <div>{t(`sounds.warning_${warning}`)}</div>
       {/each}
     </Notice>
+  {/if}
+
+  {#if sound.canEdit}
+    {#if sound.editStatus === 'failed'}
+      <Notice kind="error">{t('sounds.edit_failed')}</Notice>
+    {/if}
+    {#if sound.editStatus === 'rendering'}
+      <div><span class="badge wait" role="status">{t('sounds.edit_rendering')}</span></div>
+    {:else if editing}
+      <SoundEditor
+        {base}
+        title={sound.title}
+        {original}
+        {saved}
+        initial={sound.editStatus === 'failed' ? (sent ?? saved) : saved}
+        {disabled}
+        onsave={(edit) => {
+          sent = edit;
+          onedit(edit);
+        }}
+        onclose={() => (editing = false)}
+      />
+    {:else}
+      <div>
+        <button type="button" class="ghost" {disabled} onclick={() => (editing = true)}>
+          <Scissors size={18} strokeWidth={1.5} aria-hidden="true" />
+          {t('sounds.edit')}
+        </button>
+      </div>
+    {/if}
   {/if}
 </div>
 

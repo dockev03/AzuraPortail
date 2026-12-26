@@ -1,3 +1,4 @@
+import type { SoundEdit } from '#lib/edits.ts';
 import { errorMessage } from '#lib/i18n/index.ts';
 
 export type Role =
@@ -55,7 +56,8 @@ export async function request<T>(
     const problem = await response.json().catch(() => undefined);
     throw new ApiError(response.status, problem?.code);
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  // 202 et 204 n'ont pas de corps.
+  return response.status === 204 || response.status === 202 ? (undefined as T) : response.json();
 }
 
 /** Session en cours, ou `null` si personne n'est connecté. */
@@ -267,7 +269,12 @@ export interface SoundVersion {
   trailingSilenceMs: number | null;
   /** Crêtes de 0 à 255, en base64. */
   peaks: string | null;
+  /** Points d'une découpe (`edit`), sur l'original. */
+  edit: SoundEdit | null;
 }
+
+/** Découpe demandée et pas encore rendue, ou en échec. */
+export type EditStatus = 'rendering' | 'failed' | null;
 
 export type SoundWarning = 'silent' | 'clipped' | 'silent_channel' | 'off_target' | 'duration';
 
@@ -288,12 +295,24 @@ export interface Sound {
   /** Fin de validité, heure de la station. */
   expires: LocalTime | null;
   isExpired: boolean;
+  editStatus: EditStatus;
 }
 
 export const sounds = () => request<Sound[]>('GET', '/api/sounds');
 
 export const chooseVersion = (id: string, versionId: string) =>
   request<void>('PUT', `/api/sounds/${id}/version`, { versionId });
+
+/** `base` : route du son, du spot ou du jingle. La découpe devient une version de plus. */
+export const editSound = (base: string, edit: SoundEdit) =>
+  request<void>('POST', `${base}/edit`, edit);
+
+/** Forme d'onde fine de l'original. `null` : le serveur la prépare. */
+export async function finePeaks(base: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const response = await fetch(`${base}/peaks`);
+  if (!response.ok) throw new ApiError(response.status, undefined);
+  return response.status === 202 ? null : new Uint8Array(await response.arrayBuffer());
+}
 
 /** Sans valeur : le son ne périme pas. */
 export const setExpiry = (id: string, expiry: LocalTime | null) =>
@@ -832,6 +851,7 @@ export interface Spot {
   versions: SoundVersion[];
   warnings: SoundWarning[];
   canApprove: boolean;
+  editStatus: EditStatus;
 }
 
 export interface Campaign {
@@ -1078,6 +1098,7 @@ export interface Jingle {
   versions: SoundVersion[];
   warnings: SoundWarning[];
   inUse: boolean;
+  editStatus: EditStatus;
 }
 
 export interface ForbiddenWindow {
