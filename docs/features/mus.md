@@ -22,5 +22,7 @@
   - ⚠️ Obligations et tranches applicables à la station : à confirmer avec l'Arcom, ne rien coder en dur.
 - **MUS-06** (ajouté le 26/12/2026) **Points de repère** : saisie depuis le portail, sur la forme d'onde, de l'entrée, de la sortie, des fondus et du point d'enchaînement (natifs d'AzuraCast, `extra_metadata`), et de l'intro et de l'outro (conservés dans le portail).
   - ✅ Un point saisi au clavier ou à la souris est appliqué à l'antenne, ou l'écran dit qu'il ne l'est pas.
-  - ⚠️ À vérifier : lecture du son d'un titre par l'API d'AzuraCast, effet réel des points à l'antenne, cumul avec AutoCue.
-  - Transmettre l'intro et l'outro à AntennaLive modifie un autre dépôt : hors de cette étape.
+  - Vérifié sur la 0.24.3 : lecture du son, effet des points à l'antenne, AutoCue (`INTEGRATIONS.md`). Règles : ADR-58.
+  - Un titre déjà dans la file garde ses anciens points pour ce passage. L'enchaînement est limité si le titre suivant n'a aucun repère. Une heure déjà générée garde ses titres : ses deux réserves absorbent l'écart.
+  - Un point en désordre, hors du titre, ou qui laisserait moins d'une seconde à l'antenne est refusé.
+  - Transmettre l'intro et l'outro à AntennaLive modifie un autre dépôt : reste à faire, hors de cette étape.

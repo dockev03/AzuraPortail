@@ -37,11 +37,30 @@ public class AudioStorage(IOptions<AudioOptions> options)
     public string PeaksPath(Guid fileId) => PathOf("peaks", fileId.ToString("N"));
 
     /// <summary>Écrit à côté puis renommé : l'API ne lit jamais un fichier à moitié.</summary>
-    public async Task WritePeaksAsync(Guid fileId, byte[] peaks, CancellationToken cancellationToken)
+    public Task WritePeaksAsync(Guid fileId, byte[] peaks, CancellationToken cancellationToken) =>
+        WriteAsync(PeaksPath(fileId), peaks, cancellationToken);
+
+    internal static async Task WriteAsync(string path, byte[] content, CancellationToken cancellationToken)
     {
-        var path = PeaksPath(fileId);
-        await File.WriteAllBytesAsync(path + ".part", peaks, cancellationToken);
+        await File.WriteAllBytesAsync(path + ".part", content, cancellationToken);
         File.Move(path + ".part", path, overwrite: true);
+    }
+
+    /// <summary>Copie de travail d'un titre d'AzuraCast (MUS-06). La durée change si le fichier est remplacé.</summary>
+    public string LibraryPath(Guid trackId, int lengthMs, string extension) =>
+        PathOf("library", FormattableString.Invariant($"{trackId:N}-{lengthMs}{extension}"));
+
+    /// <summary>Se refont à la demande : rien n'est perdu.</summary>
+    public void PurgeLibrary(DateTimeOffset before)
+    {
+        var folder = Path.Combine(Root(), "library");
+        foreach (var file in Directory.Exists(folder) ? Directory.GetFiles(folder) : [])
+        {
+            if (File.GetLastWriteTimeUtc(file) < before.UtcDateTime)
+            {
+                File.Delete(file);
+            }
+        }
     }
 
     public void Delete(Guid fileId)

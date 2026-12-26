@@ -27,6 +27,34 @@ public sealed class Track : StationEntity
 
     public long Size { get; set; }
 
+    // Points de repère (MUS-06), en millisecondes. Les cinq premiers viennent d'AzuraCast.
+
+    public int? CueInMs { get; set; }
+
+    public int? CueOutMs { get; set; }
+
+    public int? FadeInMs { get; set; }
+
+    public int? FadeOutMs { get; set; }
+
+    public int? StartNextMs { get; set; }
+
+    /// <summary>Conservé dans le portail, comme <see cref="OutroStartMs"/>.</summary>
+    public int? IntroEndMs { get; set; }
+
+    public int? OutroStartMs { get; set; }
+
+    public CuePoints Cues
+    {
+        get => new(CueInMs, CueOutMs, FadeInMs, FadeOutMs, StartNextMs, IntroEndMs, OutroStartMs);
+        set => (CueInMs, CueOutMs, FadeInMs, FadeOutMs, StartNextMs, IntroEndMs, OutroStartMs) = (
+            value.CueInMs, value.CueOutMs, value.FadeInMs, value.FadeOutMs, value.StartNextMs, value.IntroEndMs,
+            value.OutroStartMs);
+    }
+
+    /// <summary>Durée à l'antenne, repères compris : celle des horloges et de leurs preuves.</summary>
+    public int AiredMs => Cues.AiredMs(LengthMs);
+
     // Propres au portail : la synchronisation ne les écrase jamais.
 
     public string? Label { get; set; }

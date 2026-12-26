@@ -12,7 +12,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `GET /queue` | File de l'AutoDJ, en lecture seule (plugin 0.4.0) |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "0.6.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "voice_track"] }`. La capacité `voice_track` est annoncée pour une station AutoDJ sur une version AzuraCast vérifiée.
+- `GET /health` : `{ "pluginVersion": "0.7.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "voice_track"], "autoCue": false }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. La capacité `voice_track` est annoncée pour une station AutoDJ sur une version AzuraCast vérifiée.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.

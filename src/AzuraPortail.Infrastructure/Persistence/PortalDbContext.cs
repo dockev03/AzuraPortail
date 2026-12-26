@@ -404,6 +404,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 table.HasCheckConstraint("ck_track_energy",
                     $"energy BETWEEN {MusicRules.MinEnergy} AND {MusicRules.MaxEnergy}");
             });
+            track.Ignore(t => t.Cues);
             track.Property(t => t.AzuraCastId).HasColumnName("azuracast_id");
             track.Property(t => t.MediaRef).HasMaxLength(64);
             track.Property(t => t.Path).HasMaxLength(500);

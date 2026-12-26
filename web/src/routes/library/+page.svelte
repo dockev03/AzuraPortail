@@ -4,6 +4,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
+  import CueEditor from '#lib/components/CueEditor.svelte';
   import Empty from '#lib/components/Empty.svelte';
   import Messages from '#lib/components/Messages.svelte';
   import MusicTabs from '#lib/components/MusicTabs.svelte';
@@ -30,6 +31,7 @@
     type TrackDetail,
     type TrackSheet
   } from '#lib/library.ts';
+  import { cueSheet, saveCues, type CuePoints, type CueSheet } from '#lib/cues.ts';
   import { forbidden, saveForbidden, type ForbiddenWindow } from '#lib/clocks.ts';
   import { formatDuration } from '#lib/rundown.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
@@ -49,6 +51,9 @@
     return ids;
   });
   let detail = $state.raw<TrackDetail>();
+  /** Heure de la fiche lue. Écrire les points la change sans toucher à la saisie en cours. */
+  let seenAt = $state('');
+  let cues = $state.raw<CueSheet>();
   let windows = $state.raw<ForbiddenWindow[]>([]);
   let bulk = $state(emptyBulk());
   let failures = $state.raw<{ id: string; label: string; code: string }[]>([]);
@@ -62,6 +67,8 @@
   const open = (id: string) =>
     actions.run(async () => {
       [detail, windows] = await Promise.all([trackDetail(id), forbidden(id)]);
+      seenAt = detail.track.updatedAt;
+      cues = undefined;
     });
 
   const forbid = (next: ForbiddenWindow[]) =>
@@ -72,10 +79,27 @@
 
   const save = (sheet: TrackSheet) =>
     actions.run(async () => {
-      await saveTrack(detail!.track.id, sheet, detail!.track.updatedAt);
-      detail = undefined;
+      await saveTrack(detail!.track.id, sheet, seenAt);
+      detail = cues = undefined;
       await invalidateAll();
     }, t('library.saved'));
+
+  const openCues = () =>
+    actions.run(async () => {
+      cues = await cueSheet(detail!.track.id);
+    });
+
+  const saveTrackCues = (points: CuePoints, seen: CuePoints) =>
+    actions.run(async () => {
+      const { id } = detail!.track;
+      await saveCues(id, points, seen);
+      const [fresh, sheet] = await Promise.all([trackDetail(id), cueSheet(id)]);
+      cues = sheet;
+      seenAt = fresh.track.updatedAt;
+      // Un autre a modifié la fiche entre-temps : la montrer, plutôt que de l'écraser au prochain envoi.
+      const same = { ...fresh.track, updatedAt: detail!.track.updatedAt };
+      if (JSON.stringify(same) !== JSON.stringify(detail!.track)) detail = fresh;
+    }, t('cues.saved'));
 
   const apply = async () => {
     let done = '';
@@ -231,8 +255,23 @@
       canWrite={library.canWrite}
       busy={actions.busy}
       onsave={save}
-      onclose={() => (detail = undefined)}
+      oncues={openCues}
+      onclose={() => (detail = cues = undefined)}
     />
+    {#if cues}
+      <!-- Refait à chaque lecture : l'historique repart des points enregistrés. -->
+      {#key cues}
+        <CueEditor
+          id={detail.track.id}
+          title={detail.track.title}
+          initial={cues}
+          canWrite={library.canWrite}
+          busy={actions.busy}
+          onsave={saveTrackCues}
+          onclose={() => (cues = undefined)}
+        />
+      {/key}
+    {/if}
     <ForbiddenWindows {windows} canWrite={library.canWrite} busy={actions.busy} onsave={forbid} />
   {/if}
 

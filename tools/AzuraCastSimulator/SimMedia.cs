@@ -1,3 +1,5 @@
+using AzuraPortail.Infrastructure.AzuraCast;
+
 namespace AzuraCastSimulator;
 
 /// <summary>Son de la bibliothèque simulée. Aucun contenu audio n'est conservé.</summary>
@@ -13,6 +15,12 @@ public sealed record SimMedia(int Id, string UniqueId, string Path, double Lengt
 
     /// <summary>Champs personnalisés d'AzuraCast, par nom court. Nul : aucun.</summary>
     public IReadOnlyDictionary<string, string?>? CustomFields { get; init; }
+
+    /// <summary><c>extra_metadata</c>.</summary>
+    public AzuraCastCues Cues { get; init; } = new();
+
+    /// <summary>Secondes à l'antenne : de l'entrée au départ du titre suivant (constaté sur la 0.24.3).</summary>
+    public double AiredSeconds => Cues.ToPoints().AiredMs((int)Math.Round(Length * 1000)) / 1000.0;
 
     /// <summary>Playlists ajoutées une à une.</summary>
     public IReadOnlyList<int> Playlists { get; init; } = [];

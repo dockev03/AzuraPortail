@@ -114,6 +114,7 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 | Studio | Formulaire de réservation, réservations à venir avec conflit signalé, adresse d'agenda |
 | Conducteur | Lignes colorées par type, durée totale, avance / retard |
 | Bibliothèque | Table de 100 titres par page, recherche sans accents, filtres (doublons, retirés, catégorie, langue, étiquette), fiche, édition en masse, catégories, tranches interdites d'un titre |
+| Points de repère | Ouverts depuis la fiche d'un titre : même forme d'onde que la découpe, une poignée nommée par point (44 px), champ, « Ici », effacer, annuler / rétablir. Chaque point dit s'il est appliqué à l'antenne, au passage suivant, limité, ou conservé dans le portail. Son illisible : saisie en chiffres |
 | Horloges | Heures types (suite de catégories), essai d'une heure sans rien enregistrer, écarts de la station et par catégorie |
 | Titres prévus | 48 h, une carte par heure : heure estimée, titre, raison du choix, règle levée ou emplacement sauté marqués « à regarder », remplacement à la main, alerte de part francophone |
 | Campagne | Avancement prévu / diffusé / manqué, passages sans place et pourquoi, spots |

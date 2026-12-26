@@ -140,6 +140,9 @@ public sealed partial class LibrarySync(
                     Record(stationId, "track.file_replaced", track,
                         new { track.Title, track.Artist, track.LengthMs },
                         new { file.Title, file.Artist, LengthMs = LengthMs(file) });
+
+                    // Mesurés sur l'ancien son.
+                    (track.IntroEndMs, track.OutroStartMs) = (null, null);
                 }
 
                 if (track.RetiredAt is not null)
@@ -218,6 +221,11 @@ public sealed partial class LibrarySync(
         track.Isrc = Text(file.Isrc, Core.Plays.Play.MaxIsrcLength);
         track.LengthMs = LengthMs(file);
         track.Size = file.Size;
+        track.Cues = (file.ExtraMetadata ?? new()).ToPoints() with
+        {
+            IntroEndMs = track.IntroEndMs,
+            OutroStartMs = track.OutroStartMs,
+        };
         if (!track.PlaylistIds.SequenceEqual(file.DirectPlaylists))
         {
             track.PlaylistIds = [.. file.DirectPlaylists];

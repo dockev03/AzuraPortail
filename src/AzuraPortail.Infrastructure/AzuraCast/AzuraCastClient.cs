@@ -36,6 +36,46 @@ public sealed class AzuraCastClient(HttpClient http, IOptions<AzuraCastOptions> 
         CancellationToken cancellationToken) =>
         PutAsync(File(id), tags, cancellationToken);
 
+    public Task UpdateCuesAsync(
+        int id, IReadOnlyDictionary<string, double?> cues, CancellationToken cancellationToken) =>
+        PutAsync(File(id), new { extra_metadata = cues }, cancellationToken);
+
+    public async Task<bool> DownloadAsync(
+        int id, Stream target, long maxBytes, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{File(id)}/play");
+        using var response = await AzuraCastHttp.SendAsync(
+            http, request, cancellationToken, HttpCompletionOption.ResponseHeadersRead);
+        if (response.Content.Headers.ContentLength > maxBytes)
+        {
+            return false;
+        }
+
+        try
+        {
+            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
+            var buffer = new byte[128 * 1024];
+            long total = 0;
+            int read;
+            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                if ((total += read) > maxBytes)
+                {
+                    return false;
+                }
+
+                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            }
+        }
+        catch (HttpIOException exception)
+        {
+            throw new AzuraCastException(
+                AzuraCastErrors.Unreachable, "Lecture du son interrompue.", inner: exception);
+        }
+
+        return true;
+    }
+
     public async Task<IReadOnlyList<AzuraCastPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken) =>
         await GetAsync<List<AzuraCastPlaylist>>($"api/station/{Station}/playlists", cancellationToken);
 

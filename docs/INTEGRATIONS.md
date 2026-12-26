@@ -38,6 +38,7 @@ Constats sur la 0.24.3 (définition OpenAPI et sources publiques), pris en compt
 |---|---|---|
 | `GET /_sim/state` | | heure simulée, titre en cours, révision, direct |
 | `POST /_sim/clock` | `{"speed":60,"advanceSeconds":3600}` | accélère ou avance l'horloge |
+| `POST /_sim/autocue` | `{"enabled":true}` | annonce AutoCue actif, sans effet sur l'antenne simulée |
 | `POST /_sim/live` | `{"live":true,"streamer":"Studio"}` | ouvre ou ferme un direct |
 | `POST /_sim/media` | `{"path":"portail/a.mp3","lengthSeconds":20}` | ajoute un son ou change sa durée (30 s par défaut à l'envoi) |
 | `POST /_sim/media/remove` | `{"path":"musique/titre-1.mp3"}` | retire un son |
@@ -60,11 +61,43 @@ Mesuré sur une vraie 0.24.3 le 26/12/2026 (station neuve, sons d'essai balisés
 | Fichier déplacé sur le disque, ou supprimé puis remis | Nouveaux `id` et `unique_id` |
 | `PUT` du titre | `song_id` ne change pas avant une relecture du fichier |
 
-- En écrivant des tags, le portail n'envoie que ceux modifiés, jamais `custom_fields`, `path` ni `extra_metadata`. `playlists` n'est envoyé que seul, par l'alimentation d'une playlist (ci-dessous).
+- En écrivant des tags, le portail n'envoie que ceux modifiés, jamais `custom_fields` ni `path`. `extra_metadata` n'est envoyé que par les points de repère (MUS-06). `playlists` n'est envoyé que seul, par l'alimentation d'une playlist (ci-dessous).
 - Pour préremplir label, compositeur, tempo et langue : créer dans AzuraCast (Administration, champs personnalisés) `label`, `composer`, `bpm`, `language` avec le même nom court et l'attribution automatique de la balise (éditeur, compositeur, BPM, langue), puis lancer `azuracast:media:reprocess`.
 - Rattachement d'un fichier dont l'identifiant a changé : même ISRC à 2 s près, sinon mêmes artiste, titre et taille à 1 s près, et seulement si la correspondance est unique.
 - Retrait : absent à deux passages espacés d'au moins 10 min. Une panne ou une liste vide ne change rien.
 - ⚠️ Non mesuré : durée de `GET /files` sur une grande bibliothèque (délai du client : 30 s).
+
+## Points de repère d'un titre (MUS-06)
+Mesuré sur une vraie 0.24.3 (Liquidsoap 2.4.7) le 26/12/2026 : sons de 30 s dont la hauteur dit la seconde, flux enregistré puis analysé, compte limité au droit Media.
+
+**Lire le son.** `GET /file/{id}/play` rend le fichier d'origine à l'octet près, avec lecture par morceaux (`Range`), droit Media suffisant. Sans clé : 403. Le portail le copie, en tire une forme d'onde et une pré-écoute à 128 kbit/s, puis efface la copie.
+
+**Écrire** (`PUT /file/{id}`, `{"extra_metadata": {…}}`, en secondes) :
+
+| Envoi | Constat |
+|---|---|
+| `cue_in`, `cue_out`, `fade_in`, `fade_out`, `cross_start_next`, `amplify` | Écriture partielle : un champ absent reste. `null` ou `""` efface |
+| Valeur négative (sauf `amplify`) | Effacée |
+| `cue_out: 0`, sortie avant l'entrée, enchaînement après la fin | **Acceptés sans erreur**, puis ignorés ou faux à l'antenne : le portail contrôle avant d'envoyer |
+| Clé inconnue | Ignorée, avec `success: true` |
+| Après l'écriture | Points aussi écrits dans les balises du fichier ; ils survivent à `azuracast:media:reprocess`, un point effacé reste effacé |
+
+**À l'antenne** :
+
+| Cas | Constat |
+|---|---|
+| Entrée 5 s, sortie 25 s, enchaînement 20 s | Entendu de 5 à 25 s, le suivant commence 15 s après le début. Fondus appliqués |
+| Titre d'horloge (plugin 0.5.0 et suivants) | Comme dans l'AutoDJ |
+| **Titre suivant sans aucun repère** | Chevauchement plafonné au réglage de la station (3 s par défaut) : l'enchaînement est limité. Dès que le suivant porte un repère, il est tenu |
+| Titre déjà dans la file (deux titres d'avance environ) | Garde ses anciens points pour ce passage. Écrire pendant la lecture ne coupe rien |
+| Fondu enchaîné désactivé | Entrée, sortie et enchaînement restent appliqués ; fondus nuls |
+| **AutoCue actif, un seul point saisi** | AutoCue est coupé **en entier** pour ce titre : ni fondus ni gain calculés. Mesuré entre 5 et 9 dB d'écart avec les autres titres |
+| AutoCue actif, `amplify` seul | Gain gardé, AutoCue calcule toujours les points |
+| Historique | La durée réelle va de l'entrée au départ du suivant (15 s pour l'exemple du haut), pas à la sortie |
+
+- Sous AutoCue, le portail écrit donc avec les points un gain vers -14 LUFS, sauf si un gain est déjà saisi. Il le retire avec le dernier point. L'écran l'annonce avant l'enregistrement. Vérifié sur le flux avec le plugin 0.7.0 : +9,2 dB calculés par le portail (9,206 par AutoCue pour le même son), et 9,2 dB d'écart entendus avec un titre à repère sans gain.
+- AutoCue n'est pas lisible avec le droit Media : le plugin 0.7.0 le dit dans `health`.
+- AntennaLive ne reçoit aucun de ces points : ils ne valent qu'en H24.
 
 ## Playlists et rotation (MUS-02)
 Mesuré sur une vraie 0.24.3 le 26/12/2026. Droit nécessaire : Media.

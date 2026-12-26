@@ -50,6 +50,12 @@ public static class LibraryErrors
     public const string NotFound = "not_found";
     public const string TooMany = "bulk_too_large";
     public const string UnknownCategory = "category_unknown";
+    public const string InvalidCues = "cues_invalid";
+    public const string CuesNotApplied = "cues_not_applied";
+
+    /// <summary>AutoCue actif : le volume du titre doit être mesuré avant d'écrire un repère.</summary>
+    public const string SoundPending = "sound_pending";
+    public const string SoundUnreadable = "sound_unreadable";
 }
 
 public sealed record TrackFailure(Guid Id, string Label, string Code);

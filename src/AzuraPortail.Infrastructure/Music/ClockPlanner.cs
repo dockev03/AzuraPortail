@@ -392,9 +392,9 @@ public sealed class ClockPlanner(
         var windows = (await db.TrackForbiddenWindows.AsNoTracking().Where(w => w.StationId == stationId)
             .ToListAsync(cancellationToken)).ToLookup(w => w.TrackId, w => w.Window);
         var candidates = tracks
-            .Where(t => t is { RetiredAt: null, MissingSince: null, LengthMs: > 0 })
+            .Where(t => t is { RetiredAt: null, MissingSince: null, AiredMs: > 0 })
             .Select(t => new ClockCandidate(
-                t.Id, t.MediaRef, t.CategoryId ?? Guid.Empty, KeysOf(t), TimeSpan.FromMilliseconds(t.LengthMs),
+                t.Id, t.MediaRef, t.CategoryId ?? Guid.Empty, KeysOf(t), TimeSpan.FromMilliseconds(t.AiredMs),
                 [.. windows[t.Id]]))
             .ToList();
         var until = now + PlayoutPlan.Horizon + TimeSpan.FromHours(1);

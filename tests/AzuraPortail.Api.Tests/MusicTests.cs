@@ -6,6 +6,7 @@ using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Plays;
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Music;
 using Microsoft.EntityFrameworkCore;
@@ -78,6 +79,73 @@ public sealed class MusicTests
         var slot = new { name = "Jour", days = 127, start = "06:30", end = "22:30", threshold = 40 };
         var create = await client.PostAsync("/api/music/quota/slots", slot);
         Assert.Equal(rules ? HttpStatusCode.OK : HttpStatusCode.Forbidden, create.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(Role.Host, true, false)]
+    [InlineData(Role.StationManager, true, false)]
+    [InlineData(Role.MusicProgrammer, true, true)]
+    [InlineData(Role.Contributor, false, false)]
+    [InlineData(Role.Editor, false, false)]
+    [InlineData(Role.Sales, false, false)]
+    public async Task Cue_rights_follow_the_matrix(Role role, bool reads, bool writes)
+    {
+        await using var host = await PortalHost.StartAsync();
+        await host.AddUserAsync("u@example.test", AccessMatrix.RequiresOtp(role), new Grant(role, null));
+        var client = await host.SignInAsync("u@example.test");
+        var id = Guid.CreateVersion7();
+
+        // Un titre inconnu : la réponse dit seulement si le droit est passé.
+        foreach (var route in new[] { "cues", "peaks", "preview" })
+        {
+            Assert.Equal(reads ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden,
+                (await client.GetAsync($"/api/music/tracks/{id}/{route}")).StatusCode);
+        }
+
+        Assert.Equal(writes ? HttpStatusCode.NotFound : HttpStatusCode.Forbidden,
+            (await client.PutAsync($"/api/music/tracks/{id}/cues", new { points = new { }, seen = new { } })).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_sound_of_a_title_is_prepared_then_served_in_parts()
+    {
+        await using var host = await PortalHost.StartAsync(
+            configure: services => services.AddSingleton<IAzuraCastClient>(new FakeLibrary()));
+        var (admin, _) = await host.AdminAsync();
+        await admin.PostAsync("/api/music/sync");
+        await host.RunJobsAsync();
+        var id = (await admin.JsonAsync("/api/music/tracks")).GetProperty("items")[0].GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.GetAsync($"/api/music/tracks/{id}/peaks")).StatusCode);
+
+        // AzuraCast ne répond pas : l'écran reste utilisable, en chiffres.
+        await host.WithDbAsync(db => db.Jobs.Where(j => j.Type == PrepareLibrarySound.Type)
+            .ExecuteUpdateAsync(set => set.SetProperty(j => j.MaxAttempts, 1), Token));
+        await host.RunJobsAsync();
+        var failed = await admin.GetAsync($"/api/music/tracks/{id}/peaks");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, failed.StatusCode);
+        var sheet = await admin.JsonAsync($"/api/music/tracks/{id}/cues");
+        Assert.Equal(("unreadable", "azuracast_unreachable"),
+            (sheet.GetProperty("sound").GetString(), sheet.GetProperty("error").GetString()));
+
+        // Préparé.
+        await host.WithDbAsync(async db =>
+        {
+            var track = await db.Tracks.AsNoTracking().SingleAsync(t => t.Id == id, Token);
+            var storage = host.Services.GetRequiredService<AudioStorage>();
+            await File.WriteAllBytesAsync(storage.LibraryPath(id, track.LengthMs, ".mp3"), new byte[1000], Token);
+            await File.WriteAllBytesAsync(storage.LibraryPath(id, track.LengthMs, ".peaks"), new byte[50], Token);
+            await File.WriteAllTextAsync(
+                storage.LibraryPath(id, track.LengthMs, ".json"), """{"status":1,"lufs":-12.5}""", Token);
+        });
+        var peaks = await admin.GetAsync($"/api/music/tracks/{id}/peaks");
+        Assert.Equal((HttpStatusCode.OK, 50),
+            (peaks.StatusCode, (await peaks.Content.ReadAsByteArrayAsync(Token)).Length));
+        var preview = await admin.GetAsync($"/api/music/tracks/{id}/preview");
+        Assert.Equal("audio/mpeg", preview.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("nosniff", preview.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("bytes", preview.Headers.AcceptRanges.Single());
+        Assert.Equal(-1.5,
+            (await admin.JsonAsync($"/api/music/tracks/{id}/cues")).GetProperty("gainDb").GetDouble());
     }
 
     [Fact]
@@ -213,6 +281,12 @@ public sealed class MusicTests
         public Task UpdateTagsAsync(
             int id, IReadOnlyDictionary<string, string> tags, CancellationToken cancellationToken) =>
             throw Down();
+
+        public Task UpdateCuesAsync(
+            int id, IReadOnlyDictionary<string, double?> cues, CancellationToken cancellationToken) => throw Down();
+
+        public Task<bool> DownloadAsync(
+            int id, Stream target, long maxBytes, CancellationToken cancellationToken) => throw Down();
 
         public Task<IReadOnlyList<AzuraCastEntry>> ListDirectoryAsync(
             string directory, CancellationToken cancellationToken) => throw Down();

@@ -96,7 +96,7 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
             .Where(i => ids.Contains(i.Id) && i.Mode == PlayoutMode.Strict)
             .Select(i => i.Id)
             .ToHashSetAsync(cancellationToken);
-        var proof = PlayoutProof.Judge(item, journal, strict);
+        var proof = PlayoutProof.Judge(item, journal, strict, await AiredMsAsync(item, cancellationToken));
 
         var isOpen = item.Status is PlayoutStatus.Planned or PlayoutStatus.Synced;
         var closesAt = item.WindowEnd + item.Duration + Grace;
@@ -125,6 +125,21 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
         }
 
         return isTaken;
+    }
+
+    /// <summary>Durée d'un titre d'horloge selon ses repères actuels (MUS-06). Nul : autre élément, ou titre inconnu.</summary>
+    private async Task<int?> AiredMsAsync(PlayoutItem item, CancellationToken cancellationToken)
+    {
+        if (item.Source != PlayoutSource.Clock || item.Media is not [var media])
+        {
+            return null;
+        }
+
+        var track = await db.Tracks.AsNoTracking().SingleOrDefaultAsync(
+            t => t.StationId == item.StationId && db.TrackMedia.Any(m =>
+                m.StationId == t.StationId && m.TrackId == t.Id && m.MediaRef == media.MediaRef),
+            cancellationToken);
+        return track?.AiredMs;
     }
 
     /// <summary>

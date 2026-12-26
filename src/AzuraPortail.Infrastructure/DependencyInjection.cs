@@ -149,6 +149,9 @@ public static class DependencyInjection
     private static void AddMusic(this IServiceCollection services)
     {
         services.AddScoped<LibraryEditor>();
+        services.AddScoped<CueEditor>();
+        services.AddScoped<LibrarySounds>();
+        services.AddJobHandler<PrepareLibrarySound>(PrepareLibrarySound.Type);
         services.AddJobHandler<LibrarySync>(LibrarySync.Type);
         services.AddSingleton(PeriodicJob.Every(LibrarySync.Type, LibrarySync.Interval));
         services.AddScoped<PlaylistEditor>();

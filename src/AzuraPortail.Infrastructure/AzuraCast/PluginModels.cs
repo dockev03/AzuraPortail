@@ -49,11 +49,13 @@ public sealed record BroadcastPlan(
     DateTimeOffset To,
     IReadOnlyList<PlanItem> Items);
 
+/// <param name="AutoCue">AutoCue actif sur la station. Nul : plugin d'avant la 0.7.0.</param>
 public sealed record PluginHealth(
     string PluginVersion,
     string AzuracastVersion,
     long PlanRevision,
-    IReadOnlyList<string> Capabilities);
+    IReadOnlyList<string> Capabilities,
+    bool? AutoCue = null);
 
 /// <summary>
 /// Passage terminé. <paramref name="MediaPosition"/> commence à 0. <paramref name="MediaId"/> est nul pour un
