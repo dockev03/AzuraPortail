@@ -108,7 +108,7 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 | Dépôt | Fichier ou micro, contrôle, texte de lancement, créneau, envoi : une seule page |
 | Découpe | Dans la carte du son : forme d'onde avec zoom, poignées de début et de fin (44 px), coupes, fondus, annuler / rétablir ; chaque point aussi au clavier et en champ |
 | Validation | Lecture, forme d'onde, valider / refuser avec motif, au clavier |
-| Montage | Brut et rendu côte à côte, commentaires sur la forme d'onde |
+| Montage | Une carte par tâche : consignes, brut et rendu côte à côte (l'un sous l'autre au téléphone), repères des commentaires sur la forme d'onde, envoi ou découpe, décision. La demande se crée depuis la carte du son |
 | Grille | Semaine en glisser-déposer, trous hachurés, conflits en rouge, brouillon / publiée |
 | Conducteur | Lignes colorées par type, durée totale, avance / retard |
 | Bibliothèque | Table rapide, filtres, édition en masse |

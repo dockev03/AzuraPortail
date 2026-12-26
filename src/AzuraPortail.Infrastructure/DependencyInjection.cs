@@ -9,6 +9,7 @@ using AzuraPortail.Infrastructure.Branding;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Mail;
+using AzuraPortail.Infrastructure.Montage;
 using AzuraPortail.Infrastructure.Notifications;
 using AzuraPortail.Infrastructure.OnAir;
 using AzuraPortail.Infrastructure.Persistence;
@@ -108,6 +109,20 @@ public static class DependencyInjection
         services.AddScoped<ScheduleService>();
         services.AddScoped<RundownService>();
         services.AddScoped<SegmentService>();
+        services.AddScoped<MontageService>();
+        foreach (var type in new[]
+        {
+            NotificationType.MontageAssigned, NotificationType.MontageOffered, NotificationType.MontageDelivered,
+            NotificationType.MontageReturned, NotificationType.MontageAccepted, NotificationType.MontageWithdrawn,
+            NotificationType.MontageOverdue,
+        })
+        {
+            services.AddSingleton(NotificationType.FromTexts(type));
+        }
+
+        services.AddJobHandler<MontageRender>(MontageRender.Type);
+        services.AddJobHandler<MontageWatcher>(MontageWatcher.Type);
+        services.AddSingleton(PeriodicJob.Every(MontageWatcher.Type, MontageWatcher.Interval));
         foreach (var type in new[]
         {
             NotificationType.SegmentSubmitted, NotificationType.SegmentApproved, NotificationType.SegmentRejected,

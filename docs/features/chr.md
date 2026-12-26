@@ -31,3 +31,9 @@ Une **chronique** (flash info, météo, info littéraire ou diététique...) est
   - 🚫 Pas de multipiste, d'effets ni de mixage. Toute demande allant au-delà fait l'objet d'une nouvelle décision.
 - **CHR-09** (N° 15, Cx 4) **Circuit de montage** : brut, consignes, monteur, échéance, commentaires placés dans le son, versions, retour pour correction.
   - ✅ Le monteur ne voit que les tâches qui lui sont confiées ou ouvertes à tous.
+  - La tâche porte sur un son de chronique, placé ou non, une seule en cours par son. Le brut est toujours l'original. Elle est créée, acceptée, renvoyée (motif obligatoire), réattribuée ou annulée par qui peut choisir la version du son.
+  - Statuts : ouverte à tous, confiée, rendue, à corriger, acceptée, annulée. Une tâche ouverte va au premier qui la prend, et peut être relâchée. Échéance dépassée : un seul avis au monteur et au demandeur, rien n'est bloqué.
+  - Commentaires placés sur le brut ou sur un rendu, jamais recalés d'une version à l'autre. Pas de réponses.
+  - Rendu par envoi d'un fichier ou par la découpe du portail, écouté en brouillon puis rendu ; volume corrigé, blancs intacts. Retenu à l'acceptation seulement (ADR-53).
+  - 🚫 Pas de messagerie ni de multipiste.
+  - ⚠️ Vérifié dans Chromium seulement.

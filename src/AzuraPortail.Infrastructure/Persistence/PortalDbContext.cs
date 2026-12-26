@@ -8,6 +8,7 @@ using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Billing;
 using AzuraPortail.Core.Devices;
+using AzuraPortail.Core.Montage;
 using AzuraPortail.Core.Notifications;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
@@ -40,6 +41,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<AudioVersion> AudioVersions => Set<AudioVersion>();
 
     public DbSet<AudioUpload> AudioUploads => Set<AudioUpload>();
+
+    public DbSet<MontageTask> MontageTasks => Set<MontageTask>();
+
+    public DbSet<MontageComment> MontageComments => Set<MontageComment>();
 
     public DbSet<Segment> Segments => Set<Segment>();
 
@@ -450,6 +455,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             version.Property(v => v.Edits).HasColumnType("jsonb");
             version.Property(v => v.AzuracastMediaId).HasMaxLength(64);
             version.HasIndex(v => new { v.AssetId, v.Number }).IsUnique();
+            version.HasOne<MontageTask>().WithMany().HasForeignKey(v => v.MontageTaskId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AudioUpload>(upload =>
@@ -462,8 +469,49 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             upload.HasOne<Show>().WithMany().HasForeignKey(u => u.ShowId).OnDelete(DeleteBehavior.Cascade);
             upload.HasOne<Campaign>().WithMany().HasForeignKey(u => u.CampaignId).OnDelete(DeleteBehavior.Cascade);
             upload.HasIndex(u => new { u.OwnerId, u.ShowId, u.Fingerprint });
+            upload.HasOne<MontageTask>().WithMany().HasForeignKey(u => u.MontageTaskId)
+                .OnDelete(DeleteBehavior.Cascade);
             upload.ToTable(table => table.HasCheckConstraint(
-                "ck_audio_upload_target", "num_nonnulls(show_id, campaign_id, NULLIF(is_jingle, false)) = 1"));
+                "ck_audio_upload_target",
+                "num_nonnulls(show_id, campaign_id, NULLIF(is_jingle, false), montage_task_id) = 1"));
+        });
+
+        modelBuilder.Entity<MontageTask>(task =>
+        {
+            task.ToTable("montage_task", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_montage_task_status",
+                    "status IN ('open', 'assigned', 'delivered', 'returned', 'accepted', 'cancelled')");
+                table.HasCheckConstraint("ck_montage_task_render", "render_status IN ('processing', 'failed')");
+            });
+            task.Property(t => t.Status).HasMaxLength(16);
+            task.Property(t => t.RenderStatus).HasMaxLength(16);
+            task.Property(t => t.RenderError).HasMaxLength(32);
+            task.Property(t => t.Instructions).HasMaxLength(MontageRules.MaxInstructionsLength);
+            task.Property(t => t.ReturnReason).HasMaxLength(MontageRules.MaxReasonLength);
+            task.HasOne<Station>().WithMany().HasForeignKey(t => t.StationId).OnDelete(DeleteBehavior.Restrict);
+            task.HasOne<Show>().WithMany().HasForeignKey(t => t.ShowId).OnDelete(DeleteBehavior.Restrict);
+            task.HasOne<AudioAsset>().WithMany().HasForeignKey(t => t.AssetId).OnDelete(DeleteBehavior.Restrict);
+            task.HasOne<AppUser>().WithMany().HasForeignKey(t => t.RequestedById).OnDelete(DeleteBehavior.Restrict);
+            task.HasOne<AppUser>().WithMany().HasForeignKey(t => t.EditorId).OnDelete(DeleteBehavior.Restrict);
+
+            // Une seule tâche en cours par son, même créée depuis deux écrans.
+            task.HasIndex(t => t.AssetId).IsUnique()
+                .HasFilter("status IN ('open', 'assigned', 'delivered', 'returned') AND deleted_at IS NULL");
+            task.HasIndex(t => new { t.StationId, t.CreatedAt });
+            task.HasQueryFilter(t => t.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<MontageComment>(comment =>
+        {
+            comment.ToTable("montage_comment");
+            comment.Property(c => c.Text).HasMaxLength(MontageRules.MaxCommentLength);
+            comment.HasOne<Station>().WithMany().HasForeignKey(c => c.StationId).OnDelete(DeleteBehavior.Restrict);
+            comment.HasOne<MontageTask>().WithMany().HasForeignKey(c => c.TaskId).OnDelete(DeleteBehavior.Cascade);
+            comment.HasOne<AppUser>().WithMany().HasForeignKey(c => c.AuthorId).OnDelete(DeleteBehavior.Restrict);
+            comment.HasIndex(c => c.TaskId);
+            comment.HasQueryFilter(c => c.DeletedAt == null);
         });
     }
 

@@ -43,6 +43,10 @@ public sealed class EffectiveRights
             };
         });
 
+    /// <summary>Le rôle est attribué pour cette émission, ou pour toute la station.</summary>
+    public bool HasRole(Role role, Guid showId) =>
+        _grants.Any(grant => grant.Role == role && Covers(grant, showId));
+
     /// <summary>L'émission est visible dès qu'un rôle la couvre.</summary>
     public bool CanSeeShow(Guid showId) => _grants.Any(grant => Covers(grant, showId));
 

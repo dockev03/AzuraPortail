@@ -1156,3 +1156,86 @@ export const saveAdRule = (
 
 export const confirmAdRule = (sector: AdSector) =>
   request<void>('POST', `/api/ad-rules/${sector}/confirm`);
+
+export type MontageStatus =
+  'open' | 'assigned' | 'delivered' | 'returned' | 'accepted' | 'cancelled';
+
+export interface MontageComment {
+  id: string;
+  versionId: string;
+  positionMs: number | null;
+  text: string;
+  author: string;
+  created: LocalTime;
+  mine: boolean;
+}
+
+export interface MontageTask {
+  id: string;
+  soundId: string;
+  showId: string;
+  show: string;
+  title: string;
+  status: MontageStatus;
+  /** Ma place : `offered` à prendre, `past` acceptée, sans son. */
+  seat: 'manager' | 'editor' | 'offered' | 'past';
+  due: LocalTime;
+  isOverdue: boolean;
+  requester: string;
+  editorId: string | null;
+  editor: string | null;
+  instructions: string | null;
+  returnReason: string | null;
+  renderStatus: 'processing' | 'failed' | null;
+  renderError: Sound['rejection'];
+  source: SoundVersion | null;
+  draft: SoundVersion | null;
+  delivered: SoundVersion[];
+  comments: MontageComment[];
+  canWork: boolean;
+  canTake: boolean;
+  canRelease: boolean;
+  canManage: boolean;
+}
+
+export interface MontageEditor {
+  id: string;
+  name: string;
+}
+
+export interface MontageOrder extends LocalTime {
+  /** `null` : ouverte à tous les monteurs. */
+  editorId: string | null;
+  instructions: string;
+}
+
+export const montageTasks = () => request<MontageTask[]>('GET', '/api/montage');
+
+export const montageEditors = (showId: string) =>
+  request<MontageEditor[]>('GET', `/api/montage/editors?showId=${showId}`);
+
+export const requestMontage = (soundId: string, order: MontageOrder) =>
+  request<{ id: string }>('POST', '/api/montage', { soundId, ...order });
+
+export const updateMontage = (id: string, order: MontageOrder) =>
+  request<void>('PUT', `/api/montage/${id}`, order);
+
+export const montageAction = (id: string, action: 'take' | 'release' | 'cancel') =>
+  request<void>('POST', `/api/montage/${id}/${action}`);
+
+export const deliverMontage = (id: string, versionId: string) =>
+  request<void>('POST', `/api/montage/${id}/deliver`, { versionId });
+
+export const acceptMontage = (id: string, versionId: string) =>
+  request<void>('POST', `/api/montage/${id}/accept`, { versionId });
+
+export const returnMontage = (id: string, versionId: string, reason: string) =>
+  request<void>('POST', `/api/montage/${id}/return`, { versionId, reason });
+
+export const addMontageComment = (
+  id: string,
+  comment: { versionId: string; positionMs: number | null; text: string }
+) => request<{ id: string }>('POST', `/api/montage/${id}/comments`, comment);
+
+export const removeMontageComment = (id: string, commentId: string) =>
+  request<void>('DELETE', `/api/montage/${id}/comments/${commentId}`);

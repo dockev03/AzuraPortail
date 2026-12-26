@@ -83,7 +83,8 @@ public sealed class EditAudio(PortalDbContext db, AudioStorage storage, AudioPro
         // Une découpe jamais retenue n'a pu servir nulle part : la suivante la remplace.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var replaced = await db.AudioVersions
-            .Where(v => v.AssetId == asset.Id && v.Origin == AudioOrigin.Edit && !v.WasRetained)
+            .Where(v => v.AssetId == asset.Id && v.Origin == AudioOrigin.Edit && !v.WasRetained
+                && v.MontageTaskId == null)
             .Select(v => new { v.Id, v.FileId })
             .ToListAsync(cancellationToken);
         var erased = new List<Guid>();

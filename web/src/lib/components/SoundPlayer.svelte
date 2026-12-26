@@ -8,15 +8,20 @@
   let {
     sound,
     version,
-    source = `/api/sounds/${sound.id}/preview`
+    source = `/api/sounds/${sound.id}/preview`,
+    markers = [],
+    time = $bindable(0)
   }: {
     sound: Pick<Sound, 'id' | 'title'>;
     version: Pick<SoundVersion, 'id' | 'peaks' | 'durationMs'>;
     /** Route d'écoute : un spot a la sienne, réservée à qui voit les campagnes. */
     source?: string;
+    /** Remarques à repérer sur la forme d'onde, en pour cent. */
+    markers?: number[];
+    /** Position d'écoute, en secondes. */
+    time?: number;
   } = $props();
 
-  let time = $state(0);
   let paused = $state(true);
   let audio = $state<HTMLAudioElement>();
 
@@ -25,6 +30,14 @@
   const label = (key: 'sounds.play' | 'sounds.pause' | 'sounds.position') =>
     t(key).replace('{title}', () => sound.title);
   const toggle = () => (paused ? void audio?.play() : audio?.pause());
+
+  /** Écoute à partir d'un instant donné. */
+  export function play(seconds: number) {
+    if (!audio) return;
+    audio.currentTime = seconds;
+    time = seconds;
+    void audio.play();
+  }
 </script>
 
 <div class="player">
@@ -52,6 +65,9 @@
         />
       {/each}
     </svg>
+    {#each markers as marker, i (i)}
+      <span class="marker" style:left="{marker}%" aria-hidden="true"></span>
+    {/each}
     <!-- Invisible mais actif : la position se règle au doigt, à la souris ou au clavier. -->
     <input
       type="range"
@@ -123,7 +139,15 @@
     outline-offset: 2px;
   }
 
-  span {
+  .marker {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--state-soon);
+  }
+
+  .player > span {
     flex: none;
     font-variant-numeric: tabular-nums;
   }

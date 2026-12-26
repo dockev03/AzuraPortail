@@ -20,6 +20,7 @@ describe('menu selon le rôle', () => {
       '/',
       '/sounds',
       '/segments',
+      '/montage',
       '/schedule',
       '/rundowns',
       '/on-air',
@@ -41,6 +42,12 @@ describe('menu selon le rôle', () => {
 
   it('les sons ne sont proposés qu’aux rôles qui en déposent ou en écoutent', () => {
     expect(paths(session([{ role: 'sales', showId: null }]))).not.toContain('/sounds');
+  });
+
+  it('le monteur a le montage, sans les sons', () => {
+    const menu = paths(session([{ role: 'editor', showId: null }]));
+    expect(menu).toContain('/montage');
+    expect(menu).not.toContain('/sounds');
   });
 
   it('l’archive suit les rôles qui peuvent l’écouter', () => {
@@ -72,6 +79,6 @@ describe('menu selon le rôle', () => {
   it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
     const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
     expect(bar).toHaveLength(3);
-    expect(more).toHaveLength(16);
+    expect(more).toHaveLength(17);
   });
 });
