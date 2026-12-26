@@ -1,19 +1,24 @@
 <script lang="ts">
   import type { ScheduleKind, Show } from '#lib/api.ts';
+  import type { Clock } from '#lib/clocks.ts';
   import { t } from '#lib/i18n/index.ts';
 
   interface Props {
     shows: Show[];
+    clocks: Clock[];
     kind: ScheduleKind;
     showId: string;
+    clockId: string;
     start: string;
     end: string;
   }
 
   let {
     shows,
+    clocks,
     kind = $bindable(),
     showId = $bindable(),
+    clockId = $bindable(),
     start = $bindable(),
     end = $bindable()
   }: Props = $props();
@@ -45,6 +50,17 @@
       {/each}
     </select>
   </label>
+  {#if kind === 'music'}
+    <label>
+      {t('schedule.clock')}
+      <select bind:value={clockId}>
+        <option value="">{t('schedule.no_clock')}</option>
+        {#each clocks as clock (clock.id)}
+          <option value={clock.id}>{clock.name}</option>
+        {/each}
+      </select>
+    </label>
+  {/if}
 </div>
 <p class="muted">{t('schedule.end_hint')}</p>
 {#if shows.length === 0}

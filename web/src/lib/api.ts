@@ -585,6 +585,8 @@ export interface ScheduleBlock {
   kind: ScheduleKind;
   /** Facultative pour la musique. */
   showId: string | null;
+  /** Heure type, pour la musique seulement. Absente ou nulle : l'AutoDJ. */
+  clockId?: string | null;
 }
 
 export interface ScheduleSlot extends ScheduleBlock {
@@ -604,6 +606,7 @@ export interface ScheduleException {
   durationMinutes: number | null;
   kind: ScheduleKind | null;
   showId: string | null;
+  clockId?: string | null;
 }
 
 export interface ScheduleContent {

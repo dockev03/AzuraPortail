@@ -6,6 +6,8 @@
   const tabs = [
     { path: '/library', label: 'music.tracks' },
     { path: '/library/playlists', label: 'playlists.heading' },
+    { path: '/library/clocks', label: 'clocks.heading' },
+    { path: '/library/plan', label: 'clocks.plan' },
     { path: '/library/quota', label: 'quota.heading' }
   ] as const;
 </script>
