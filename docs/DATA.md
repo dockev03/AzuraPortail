@@ -113,7 +113,7 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 ## Musique, auditeurs, archive
 | Table | Champs clés |
 |---|---|
-| `track` | copie de la bibliothèque d'AzuraCast, sans `portail/` (ADR-55) : numéro et identifiant unique AzuraCast, chemin, titre, artiste, album, genre, ISRC, durée, taille ; au portail : label, compositeur, langue (`zxx` : instrumental ; nul : inconnue), tempo, énergie (1 à 5), catégorie, étiquettes, champs saisis à la main ; playlists directes et par dossier (copie d'AzuraCast) ; `missing_since`, `retired_at` |
+| `track` | copie de la bibliothèque d'AzuraCast, sans `portail/` (ADR-55) : numéro et identifiant unique AzuraCast, chemin, titre, artiste, album, genre, ISRC, durée, taille ; au portail : label, compositeur, langue (`zxx` : instrumental ; nul : inconnue), tempo, énergie (1 à 5), catégorie, étiquettes, champs saisis à la main ; points de repère en millisecondes, tous facultatifs (MUS-06) : `cue_in_ms`, `cue_out_ms`, `fade_in_ms`, `fade_out_ms`, `start_next_ms` (copie d'AzuraCast), `intro_end_ms`, `outro_start_ms` (au portail, effacés si le fichier est remplacé) ; playlists directes et par dossier (copie d'AzuraCast) ; `missing_since`, `retired_at` |
 | `track_media` | chaque identifiant unique AzuraCast qu'un titre a porté : relie ses passages (`play.media_ref`) |
 | `library_state` | dernière synchronisation : essai, réussite, motif d'échec |
 | `music_category` | nom, « habillage » (hors part francophone, sans écart d'artiste ni d'album), écart titre propre en minutes (nul : celui de la station) |

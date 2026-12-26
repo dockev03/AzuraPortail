@@ -95,7 +95,7 @@ Mesuré sur une vraie 0.24.3 (Liquidsoap 2.4.7) le 26/12/2026 : sons de 30 s don
 | AutoCue actif, `amplify` seul | Gain gardé, AutoCue calcule toujours les points |
 | Historique | La durée réelle va de l'entrée au départ du suivant (15 s pour l'exemple du haut), pas à la sortie |
 
-- Sous AutoCue, le portail écrit donc avec les points un gain vers -14 LUFS, sauf si un gain est déjà saisi. Il le retire avec le dernier point. L'écran l'annonce avant l'enregistrement.
+- Sous AutoCue, le portail écrit donc avec les points un gain vers -14 LUFS, sauf si un gain est déjà saisi. Il le retire avec le dernier point. L'écran l'annonce avant l'enregistrement. Vérifié sur le flux avec le plugin 0.7.0 : +9,2 dB calculés par le portail (9,206 par AutoCue pour le même son), et 9,2 dB d'écart entendus avec un titre à repère sans gain.
 - AutoCue n'est pas lisible avec le droit Media : le plugin 0.7.0 le dit dans `health`.
 - AntennaLive ne reçoit aucun de ces points : ils ne valent qu'en H24.
 
