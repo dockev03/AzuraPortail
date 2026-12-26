@@ -27,12 +27,14 @@ Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à 
 ## Sons et chroniques
 | Table | Champs clés |
 |---|---|
-| `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), version retenue (`current_version_id`) dont il reprend durée, `sha256`, LUFS et crête, `expires_at` (fin de validité, nul : jamais) |
-| `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`, `correction`), mesures (LUFS, crête, blancs, saturation, canal muet, cible du moment), points de coupe et fondus, `azuracast_media_id` (rempli à l'envoi de la version validée) |
+| `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), version retenue (`current_version_id`) dont il reprend durée, `sha256`, LUFS et crête, suivi de la découpe (`edit_status` : `rendering`, `failed`, nul), `expires_at` (fin de validité, nul : jamais) |
+| `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`, `correction`), mesures (LUFS, crête, blancs, saturation, canal muet, cible du moment), points de coupe et fondus d'une découpe (`edits`, JSON, en ms de l'original), déjà retenue ou non (`was_retained`), `azuracast_media_id` (rempli à l'envoi de la version validée) |
 | `audio_upload` | envoi en cours : propriétaire, émission ou campagne (l'une des deux), prise au micro ou non, nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
 | `segment` | un passage de chronique : émission, auteur et personne qui l'a soumis, son, titre, texte de lancement, `due_at` UTC, `window_end`, `mode`, rendez-vous d'origine, statut, version validée, qui a décidé et quand, motif de refus, élément du plan |
 | `segment_comment` | commentaire horodaté dans le son |
 | `montage_task` | brut, consignes, monteur, échéance, rendu |
+
+Une découpe jamais retenue est effacée, fichier compris, quand la suivante est rendue. Retenue une fois, elle a pu partir à l'antenne : elle reste.
 
 Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : `rejected` (motif obligatoire), `withdrawn`, `expired` (son périmé avant de passer). En validation directe, elle naît `approved`. « Diffusée », « en partie » et « non diffusée » ne sont pas des statuts : ils sont lus sur la preuve de l'élément du plan.
 

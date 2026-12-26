@@ -106,6 +106,7 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 |---|---|
 | Mes chroniques | À rendre, en attente, programmées, diffusées |
 | Dépôt | Fichier ou micro, contrôle, texte de lancement, créneau, envoi : une seule page |
+| Découpe | Dans la carte du son : forme d'onde avec zoom, poignées de début et de fin (44 px), coupes, fondus, annuler / rétablir ; chaque point aussi au clavier et en champ |
 | Validation | Lecture, forme d'onde, valider / refuser avec motif, au clavier |
 | Montage | Brut et rendu côte à côte, commentaires sur la forme d'onde |
 | Grille | Semaine en glisser-déposer, trous hachurés, conflits en rouge, brouillon / publiée |
