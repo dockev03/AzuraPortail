@@ -141,7 +141,7 @@ Voix de synthèse corrigée par le portail (-16,0 LUFS, -1,3 dBTP), envoyée en 
 - **AutoCue ne mesure pas les sons du plan** : le plugin les annote `azuracast_autocue` (ADR-25), et Liquidsoap ne calcule alors rien. Depuis le plugin 0.3.1, il pose lui-même `liq_amplify` = +2 dB quand AutoCue est actif, pour les seuls fichiers sous `portail/` sans gain saisi dans AzuraCast.
 - Vérifié sur la même instance avec le plugin 0.3.1, sans gain saisi : écart voix / musique nul sous AutoCue (-14,3, crête -0,2 dBTP) et sous AutoCue et Master_me (-16,2, crête -1,2 dBTP). Sans AutoCue, rien ne change.
 - Limites ⚠️ : ces +2 dB supposent la cible du portail à -16 LUFS. Une autre cible dans les réglages décale d'autant le volume sous AutoCue. Un son dont la crête est à -1 dBTP peut atteindre +1 dBTP sans Master_me.
-- Les titres de la bibliothèque joués par une horloge du plan sont annotés de la même façon : sans valeur AutoCue déjà calculée par AzuraCast, ils passent à leur niveau d'origine.
+- Les titres joués par une horloge (`clock`) gardent l'annotation d'AzuraCast depuis le plugin 0.5.0 : fondus et points de repère comme dans l'AutoDJ.
 - Musique et voix de synthèse : les écarts sont indicatifs, l'écoute sur la station reste à faire.
 - Envoi vérifié sur la même instance : le dépôt sous `portail/` crée le dossier, `PUT /api/station/{id}/file/{id}` pose titre et artiste. Un gain manuel se règle par `extra_metadata.amplify`, pas par `amplify`.
 

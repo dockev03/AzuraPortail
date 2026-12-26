@@ -1,5 +1,6 @@
 using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Plays;
+using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -38,8 +39,8 @@ public sealed record QuotaData(
     bool Incomplete);
 
 /// <summary>
-/// Part francophone (MUS-05), en nombre de titres : réalité d'après le journal unique, prévision d'après la
-/// rotation. La langue est celle du titre aujourd'hui : une correction vaut aussi pour le passé.
+/// Part francophone (MUS-05), en nombre de titres : réalité d'après le journal unique, prévision d'après les
+/// horloges, puis la rotation. La langue est celle du titre aujourd'hui : une correction vaut aussi pour le passé.
 /// </summary>
 public sealed class QuotaReport(PortalDbContext db, TimeProvider timeProvider)
 {
@@ -52,7 +53,6 @@ public sealed class QuotaReport(PortalDbContext db, TimeProvider timeProvider)
         Music,
         Excluded,
         Unidentified,
-        Ignored,
     }
 
     private readonly record struct Aired(DateTime Local, Kind Kind, Track? Track);
@@ -109,12 +109,13 @@ public sealed class QuotaReport(PortalDbContext db, TimeProvider timeProvider)
             .Select(s => (Id: (Guid?)s.Id, Name: (string?)s.Name, s.Window, Threshold: (int?)s.Threshold))
             .Prepend((Id: null, Name: null, Window: QuotaWindow.Always, Threshold: null));
 
+        var planned = await ClocksAsync(stationId, clock, from, to, tracks, IsDressing, cancellationToken);
         var rows = windows.Select(w =>
         {
             var inside = aired.Where(a => w.Window.DayOf(a.Local) is { } day && day >= from && day <= to).ToList();
             var mix = inside.Where(a => a.Kind == Kind.Music)
                 .Aggregate(default(LanguageMix), (sum, a) => sum + LanguageMix.Of(a.Track!.Language));
-            var forecast = Rotation.Forecast(entries, w.Window.Moments(from, to));
+            var forecast = Rotation.Forecast(entries, w.Window.Moments(from, to), planned);
             return new QuotaRow(
                 w.Id,
                 w.Name,
@@ -164,74 +165,93 @@ public sealed class QuotaReport(PortalDbContext db, TimeProvider timeProvider)
         Func<Track, bool> isDressing,
         CancellationToken cancellationToken)
     {
-        var plays = await db.Plays.AsNoTracking()
-            .Where(p => p.StationId == stationId && p.StartedAt >= start && p.StartedAt < end)
-            .OrderBy(p => p.StartedAt)
-            .ToListAsync(cancellationToken);
-        var byId = tracks.ToDictionary(t => t.Id);
-        var byRef = (await db.TrackMedia.AsNoTracking().Where(m => m.StationId == stationId)
-            .ToListAsync(cancellationToken))
-            .ToDictionary(m => m.MediaRef, m => byId[m.TrackId], StringComparer.Ordinal);
-        var portal = (await db.AudioVersions.AsNoTracking()
-            .Where(v => v.AzuracastMediaId != null)
-            .Select(v => v.AzuracastMediaId!)
-            .ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);
-
-        // Passage du studio sans fichier : ISRC, puis artiste et titre, seulement si un seul titre répond.
-        var byIsrc = Unique(tracks, t => MusicRules.NormalizeIsrc(t.Isrc));
-        var byName = Unique(tracks, t => NameKey(t.Artist, t.Title));
-        var studio = plays.Where(p => p.Origin == PlayOrigin.Studio).ToList();
-
-        return [.. plays.Select(play =>
-        {
-            var (kind, track) = Classify(play);
-            return new Aired(clock.ToLocal(play.StartedAt).DateTime, kind, track);
-        })];
-
-        (Kind, Track?) Classify(Play play)
-        {
-            Track? found = null;
-            if (play.MediaRef is { } media)
+        var heard = await PlayHistory.LoadAsync(db, stationId, start, end, tracks, cancellationToken);
+        return [.. heard.Where(h => h.Kind != HeardKind.Ignored).Select(h => new Aired(
+            clock.ToLocal(h.Play.StartedAt).DateTime,
+            h.Kind switch
             {
-                if (!byRef.TryGetValue(media, out found))
-                {
-                    return (portal.Contains(media) || play.PlanItemId is not null || play.AudioVersionId is not null
-                        ? Kind.Excluded
-                        : Kind.Unidentified, null);
-                }
-            }
-            else if (play.AudioVersionId is not null)
-            {
-                return (Kind.Excluded, null);
-            }
-            else if (play.Origin == PlayOrigin.Studio)
-            {
-                found = (MusicRules.NormalizeIsrc(play.Isrc) is { } isrc ? byIsrc.GetValueOrDefault(isrc) : null)
-                    ?? (NameKey(play.Artist, play.Title) is { } name ? byName.GetValueOrDefault(name) : null);
-            }
-            else if (play.Live && studio.Any(s => s.StartedAt < play.EndedAt && s.EndedAt > play.StartedAt))
-            {
-                // Le direct vu par AzuraCast : le studio en donne déjà le détail.
-                return (Kind.Ignored, null);
-            }
-
-            return found is null ? (Kind.Unidentified, null)
-                : isDressing(found) ? (Kind.Excluded, found)
-                : (Kind.Music, found);
-        }
+                HeardKind.Portal => Kind.Excluded,
+                HeardKind.Track => isDressing(h.Track!) ? Kind.Excluded : Kind.Music,
+                _ => Kind.Unidentified,
+            },
+            h.Track))];
     }
 
-    private static string? NameKey(string? artist, string? title)
+    /// <summary>
+    /// Ce que les horloges prévoient (MUS-04) : titres choisis pour une heure générée, sinon moyenne des
+    /// catégories de l'heure type. Nul : l'AutoDJ d'AzuraCast.
+    /// </summary>
+    private async Task<Func<DateTime, LanguageMix?>> ClocksAsync(
+        Guid stationId,
+        StationClock clock,
+        DateOnly from,
+        DateOnly to,
+        List<Track> tracks,
+        Func<Track, bool> isDressing,
+        CancellationToken cancellationToken)
     {
-        var (first, second) = (MusicRules.Fold(artist), MusicRules.Fold(title));
-        return first.Length == 0 || second.Length == 0 ? null : $"{first}\n{second}";
+        var version = await db.ScheduleVersions.AsNoTracking()
+            .Include(v => v.Slots).Include(v => v.Exceptions).AsSplitQuery()
+            .Where(v => v.StationId == stationId && v.Status == ScheduleStatus.Published)
+            .OrderByDescending(v => v.Number)
+            .FirstOrDefaultAsync(cancellationToken);
+        var (start, end) = (clock.DayOf(from).StartUtc, clock.DayOf(to.AddDays(1)).EndUtc);
+        var byId = tracks.ToDictionary(t => t.Id);
+        LanguageMix Mix(Track t) => LanguageMix.Of(isDressing(t) ? MusicRules.Instrumental : t.Language);
+
+        var hours = (await db.ClockHours.AsNoTracking().Include(h => h.Picks)
+                .Where(h => h.StationId == stationId && h.EndsAt > start && h.StartsAt < end)
+                .ToListAsync(cancellationToken))
+            .Select(h => (h.StartsAt, h.EndsAt, Mix: h.Picks
+                .Where(p => !p.Reserve && p.TrackId is { } id && byId.ContainsKey(id))
+                .Aggregate(default(LanguageMix), (sum, p) => sum + Mix(byId[p.TrackId!.Value]))))
+            .Where(h => h.Mix.Total > 0)
+            .OrderBy(h => h.StartsAt)
+            .ToList();
+        var blocks = version is null ? [] : ScheduleRules.Airings(version.ToContent(), clock, from, to.AddDays(1))
+            .Where(b => b.Planned.ClockId is not null)
+            .ToList();
+        if (hours.Count == 0 && blocks.Count == 0)
+        {
+            return _ => null;
+        }
+
+        var categories = tracks.Where(t => t.RetiredAt == null && t.CategoryId != null)
+            .GroupBy(t => t.CategoryId!.Value)
+            .ToDictionary(g => g.Key, g => g.Aggregate(default(LanguageMix), (sum, t) => sum + Mix(t)) is var mix
+                ? mix.Scale(1 / mix.Total)
+                : default);
+        var clocks = (await db.MusicClocks.AsNoTracking().Include(c => c.Slots)
+                .Where(c => c.StationId == stationId).ToListAsync(cancellationToken))
+            .ToDictionary(c => c.Id, c => c.Slots
+                .Where(s => s.CategoryId is { } id && categories.ContainsKey(id))
+                .Aggregate(default(LanguageMix), (sum, s) => sum + categories[s.CategoryId!.Value]));
+
+        return local =>
+        {
+            var at = clock.Resolve(DateOnly.FromDateTime(local), TimeOnly.FromDateTime(local)).Utc;
+            var hour = LastBefore(hours, h => h.StartsAt, at);
+            var mix = hour >= 0 && at < hours[hour].EndsAt ? hours[hour].Mix : default;
+            var block = LastBefore(blocks, b => b.StartUtc, at);
+            if (mix.Total <= 0 && block >= 0 && at < blocks[block].EndUtc)
+            {
+                mix = clocks.GetValueOrDefault(blocks[block].Planned.ClockId!.Value);
+            }
+
+            return mix.Total > 0 ? mix.Scale(1 / mix.Total) : null;
+        };
     }
 
-    private static Dictionary<string, Track> Unique(List<Track> tracks, Func<Track, string?> key) =>
-        tracks.Where(t => t.RetiredAt == null)
-            .Select(t => (Key: key(t), Track: t))
-            .Where(p => p.Key is not null)
-            .GroupBy(p => p.Key!, StringComparer.Ordinal)
-            .Where(g => g.Count() == 1)
-            .ToDictionary(g => g.Key, g => g.Single().Track, StringComparer.Ordinal);
+    /// <summary>Rang du dernier élément commencé à cet instant, ou -1. La liste est triée.</summary>
+    private static int LastBefore<T>(List<T> sorted, Func<T, DateTimeOffset> start, DateTimeOffset at)
+    {
+        var (low, high) = (0, sorted.Count);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            (low, high) = start(sorted[middle]) <= at ? (middle + 1, high) : (low, middle);
+        }
+
+        return low - 1;
+    }
 }

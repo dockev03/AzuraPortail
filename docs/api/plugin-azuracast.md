@@ -12,7 +12,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `GET /queue` | File de l'AutoDJ, en lecture seule (plugin 0.4.0) |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "0.4.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue"] }`.
+- `GET /health` : `{ "pluginVersion": "0.5.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue"] }`.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.
@@ -116,7 +116,7 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 - **Direct** : AzuraCast ne referme la ligne en cours qu'au retour de l'AutoDJ. Un spot coupé après 6 s y dure tout le direct, et sans `streamer_id` s'il a commencé avant la connexion. D'où la correction de `endedAt` par `station_streamer_broadcasts`.
 - **Reste d'un élément coupé** : il n'est pas perdu, il passe après le direct. Le plugin retire chaque minute les sons dont la fenêtre est passée, sauf ceux déjà remis à Liquidsoap (trois constatés).
 - **Doublon** : AzuraCast compare **titre et artiste**, pas le fichier. Le second de deux passages consécutifs n'est pas dans l'historique. Le plugin repousse d'un tour un élément qui commence par le titre précédent ; à l'intérieur d'un élément, c'est au portail de l'éviter et de donner un titre propre à chaque son.
-- **Fondu** : trois secondes de recouvrement par défaut entre deux sons. Les sons du plan sont annotés sans fondu et joués en entier, points de repère d'AzuraCast ignorés. La musique qui précède garde le sien.
+- **Fondu** : trois secondes de recouvrement par défaut entre deux sons. Les sons du plan sont annotés sans fondu et joués en entier, points de repère d'AzuraCast ignorés, sauf ceux de type `clock` depuis le plugin 0.5.0 (voir plus bas). La musique qui précède garde le sien.
 - **Délai** : le choix se fait environ quatre titres à l'avance avec une file de 3. Avec des titres de 3 min 30, compter 10 à 15 min (extrapolé) : un élément envoyé plus tard passe en retard, ou jamais si sa fenêtre est trop courte.
 
 ### Constats sur l'heure stricte (0.24.3, étape 03b)
@@ -139,6 +139,17 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 ### Constats sur les écrans pendant un direct (0.24.3, étape 07e)
 - `DELETE /plan/items/{id}` pendant un direct : 204 pour un élément prévu, et pour un élément en file mais pas encore remis à Liquidsoap (ses lignes de file partent aussi). 409 `item_started` s'il est remis à Liquidsoap, même si aucun de ses sons n'a été entendu.
 - Cet élément est bien passé après le direct, ses deux sons prouvés : le studio ne doit pas le jouer.
+
+### Constats sur les horloges (0.24.3, étape 10c)
+Mesurés avec des titres de 20 s et une file de 3.
+- **Un élément par titre, tous dus dès le début de l'heure**, à une seconde d'écart pour fixer l'ordre : ils s'enchaînent sans titre étranger. Dus chacun à leur heure estimée, un titre de l'AutoDJ se glisse entre deux.
+- **Écran ou chronique au milieu** : plus prioritaire, il passe à la fin du titre en cours, puis l'horloge reprend où elle en était. Une heure envoyée en un seul élément retardait l'écran jusqu'à la fin du bloc.
+- **Changement d'heure** : `windowEnd` passé, les titres restants expirent et l'heure suivante commence à la fin du titre en cours. Rien n'est coupé.
+- **Direct** : l'horloge reprend juste après.
+- **Plan épuisé, ou plan illisible dans le plugin** : l'AutoDJ prend le titre suivant, sans blanc.
+- **Heure envoyée en retard** : elle commence après les titres déjà en file, quatre environ.
+- **Fondus** : avec le plugin 0.4.0, les titres `clock` étaient joués sans fondu (20 s entre deux débuts, contre 17 s pour l'AutoDJ). Depuis la 0.5.0, ils gardent les fondus et les points de repère d'AzuraCast ; les autres types restent joués en entier.
+- **Volume** : un plan de 9 719 éléments (48 h de titres de 20 s) est accepté en un `PUT`. Une station ordinaire en compte environ 900.
 
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.

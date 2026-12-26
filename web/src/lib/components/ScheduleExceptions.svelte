@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ScheduleException, ScheduleKind, ScheduleSlot, Show } from '#lib/api.ts';
+  import type { Clock } from '#lib/clocks.ts';
   import BlockFields from '#lib/components/BlockFields.svelte';
   import { t } from '#lib/i18n/index.ts';
   import {
@@ -18,11 +19,12 @@
     slots: ScheduleSlot[];
     names: Record<string, string>;
     shows?: Show[];
+    clocks?: Clock[];
     /** Absent : liste en lecture seule. */
     onchange?: (exceptions: ScheduleException[]) => void;
   }
 
-  let { exceptions, slots, names, shows = [], onchange }: Props = $props();
+  let { exceptions, slots, names, shows = [], clocks = [], onchange }: Props = $props();
 
   /** Clé de l'exception ouverte. Nouvelle si elle n'est pas dans la liste. */
   let editing = $state<string>();
@@ -33,6 +35,7 @@
   let end = $state('');
   let kind = $state<ScheduleKind>('live');
   let showId = $state('');
+  let clockId = $state('');
 
   const isNew = $derived(!exceptions.some((e) => e.key === editing));
   // Un créneau n'a qu'une exception par date.
@@ -69,6 +72,7 @@
         : '';
     kind = exception?.kind ?? 'live';
     showId = exception?.showId ?? '';
+    clockId = exception?.clockId ?? '';
   }
 
   /** Un remplacement part de l'horaire du créneau visé. */
@@ -80,6 +84,7 @@
     end = endOf(slot);
     kind = slot.kind;
     showId = slot.showId ?? '';
+    clockId = slot.clockId ?? '';
   }
 
   function save() {
@@ -92,7 +97,8 @@
       time: cancelled ? null : start,
       durationMinutes: cancelled ? null : durationBetween(start, end),
       kind: cancelled ? null : kind,
-      showId: cancelled ? null : showId || null
+      showId: cancelled ? null : showId || null,
+      clockId: (!cancelled && kind === 'music' && clockId) || null
     };
     onchange?.(
       [...exceptions.filter((e) => e.key !== saved.key), saved].sort((a, b) =>
@@ -153,7 +159,7 @@
         {/if}
       </div>
       {#if action !== 'cancel'}
-        <BlockFields {shows} bind:start bind:end bind:kind bind:showId />
+        <BlockFields {shows} {clocks} bind:start bind:end bind:kind bind:showId bind:clockId />
       {/if}
       <div class="row">
         <button disabled={!valid}>{t('common.save')}</button>

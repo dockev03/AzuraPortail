@@ -9,6 +9,8 @@ final class PlanItem
 {
     public const SOFT = 'soft';
     public const STRICT = 'strict';
+    /** Titre d'une horloge musicale. */
+    public const CLOCK = 'clock';
 
     /** @param non-empty-list<string> $media identifiants uniques AzuraCast, dans l'ordre */
     public function __construct(

@@ -7,6 +7,7 @@ import {
   shows,
   slots
 } from '#lib/api.ts';
+import { clocks } from '#lib/clocks.ts';
 import { canPublishSchedule } from '#lib/nav.ts';
 
 export async function load() {
@@ -14,12 +15,20 @@ export async function load() {
   if (!session || session.otpPending) redirect(307, '/login');
   if (session.otpSetupRequired) redirect(307, '/');
   const canEdit = canPublishSchedule(session);
-  const [published, appointments, programmes, draft, versions] = await Promise.all([
+  const [published, appointments, programmes, draft, versions, music] = await Promise.all([
     publishedSchedule(),
     slots(),
     shows(),
     canEdit ? scheduleDraft() : null,
-    canEdit ? scheduleVersions() : []
+    canEdit ? scheduleVersions() : [],
+    canEdit ? clocks() : null
   ]);
-  return { published, appointments, shows: programmes, draft, versions };
+  return {
+    published,
+    appointments,
+    shows: programmes,
+    draft,
+    versions,
+    clocks: music?.clocks ?? []
+  };
 }

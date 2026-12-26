@@ -1,9 +1,9 @@
 namespace AzuraPortail.Core.Schedules;
 
 public sealed record SlotContent(
-    Guid Key, DayOfWeek Day, TimeOnly Time, int DurationMinutes, string Kind, Guid? ShowId = null);
+    Guid Key, DayOfWeek Day, TimeOnly Time, int DurationMinutes, string Kind, Guid? ShowId = null, Guid? ClockId = null);
 
-/// <summary>Les quatre derniers champs décrivent ce qui passe : absents pour une annulation.</summary>
+/// <summary>Les cinq derniers champs décrivent ce qui passe : absents pour une annulation.</summary>
 public sealed record ExceptionContent(
     Guid Key,
     DateOnly Date,
@@ -12,7 +12,8 @@ public sealed record ExceptionContent(
     TimeOnly? Time = null,
     int? DurationMinutes = null,
     string? Kind = null,
-    Guid? ShowId = null);
+    Guid? ShowId = null,
+    Guid? ClockId = null);
 
 /// <summary>Contenu d'une version, sans la base.</summary>
 public sealed record ScheduleContent(IReadOnlyList<SlotContent> Slots, IReadOnlyList<ExceptionContent> Exceptions)
@@ -48,7 +49,8 @@ public sealed record ScheduleIssue(
 /// <param name="Key">Clé du créneau, ou de l'exception qui le remplace ou l'ajoute.</param>
 /// <param name="Date">Date locale où le bloc commence, même s'il finit le lendemain.</param>
 public sealed record PlannedBlock(
-    Guid Key, DateOnly Date, TimeOnly Time, int DurationMinutes, string Kind, Guid? ShowId, bool IsException);
+    Guid Key, DateOnly Date, TimeOnly Time, int DurationMinutes, string Kind, Guid? ShowId, bool IsException,
+    Guid? ClockId = null);
 
 /// <summary>Un bloc placé sur la ligne du temps réelle. Fin exclue.</summary>
 public sealed record AiringBlock(PlannedBlock Planned, DateTimeOffset StartUtc, DateTimeOffset EndUtc);

@@ -113,8 +113,9 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 | Planning | Demandes reçues, remplacements à approuver, mes créneaux, absences, disponibilités, adresse d'agenda |
 | Studio | Formulaire de réservation, réservations à venir avec conflit signalé, adresse d'agenda |
 | Conducteur | Lignes colorées par type, durée totale, avance / retard |
-| Bibliothèque | Table de 100 titres par page, recherche sans accents, filtres (doublons, retirés, catégorie, langue, étiquette), fiche, édition en masse, catégories |
-| Horloge | Roue ou liste d'une heure type, simulation d'une journée |
+| Bibliothèque | Table de 100 titres par page, recherche sans accents, filtres (doublons, retirés, catégorie, langue, étiquette), fiche, édition en masse, catégories, tranches interdites d'un titre |
+| Horloges | Heures types (suite de catégories), essai d'une heure sans rien enregistrer, écarts de la station et par catégorie |
+| Titres prévus | 48 h, une carte par heure : heure estimée, titre, raison du choix, règle levée ou emplacement sauté marqués « à regarder », remplacement à la main, alerte de part francophone |
 | Campagne | Avancement prévu / diffusé / manqué, passages sans place et pourquoi, spots |
 | Écrans publicitaires | Écrans types, journée placée (contenu, remplissage, écran vide « non diffusé »), jingles |
 | À l'antenne | En cours, 10 à venir, auditeurs, supervision |

@@ -66,7 +66,7 @@ public static class MusicEndpoints
 
     public sealed record BulkRequest(Guid[] Ids, TrackChanges Changes);
 
-    public sealed record CategoryView(Guid Id, string Name, int Tracks, bool ExcludedFromQuota);
+    public sealed record CategoryView(Guid Id, string Name, int Tracks, bool ExcludedFromQuota, int? TitleRestMinutes);
 
     public sealed record CategoryQuotaRequest(bool Excluded);
 
@@ -258,7 +258,8 @@ public static class MusicEndpoints
                     c.Id,
                     c.Name,
                     db.Tracks.Count(t => t.CategoryId == c.Id && t.RetiredAt == null),
-                    c.ExcludedFromQuota))
+                    c.ExcludedFromQuota,
+                    c.TitleRestMinutes))
                 .ToListAsync(cancellationToken))
             .RequireReadSomewhere(PortalAction.MusicLibrary);
 
@@ -283,7 +284,7 @@ public static class MusicEndpoints
             db.MusicCategories.Add(category);
             audit.Add(stationId, "music_category.created", "music_category", category.Id, name);
             await db.SaveChangesAsync(cancellationToken);
-            return Results.Ok(new CategoryView(category.Id, name, 0, false));
+            return Results.Ok(new CategoryView(category.Id, name, 0, false, null));
         }).RequireAccess(PortalAction.MusicLibrary, AccessLevel.Write);
 
         categories.MapPut("/{id:guid}", async (
@@ -357,6 +358,10 @@ public static class MusicEndpoints
             // La playlist garde son contenu, mais plus rien ne la dicte.
             await db.Playlists.Where(p => p.CategoryId == id).ExecuteUpdateAsync(
                 set => set.SetProperty(p => p.CategoryId, (Guid?)null).SetProperty(p => p.UpdatedAt, now),
+                cancellationToken);
+            // Emplacements d'heure type : sautés jusqu'au choix d'une autre catégorie.
+            await db.Set<MusicClockSlot>().Where(s => s.CategoryId == id).ExecuteUpdateAsync(
+                set => set.SetProperty(s => s.CategoryId, (Guid?)null).SetProperty(s => s.UpdatedAt, now),
                 cancellationToken);
             category.DeletedAt = now;
             audit.Add(category.StationId, "music_category.deleted", "music_category", id, category.Name);

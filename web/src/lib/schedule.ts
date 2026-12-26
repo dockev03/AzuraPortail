@@ -121,12 +121,18 @@ export const isBlocking = (issue: ScheduleIssue) =>
 
 /** Nom affiché : l'émission, sinon le type. */
 export const blockName = (
-  block: { kind: ScheduleBlock['kind'] | null; showId: string | null },
+  block: { kind: ScheduleBlock['kind'] | null; showId: string | null; clockId?: string | null },
   names: Names
-) => (block.showId ? (names[block.showId] ?? '?') : t(`schedule.kind_${block.kind ?? 'music'}`));
+) => {
+  if (block.showId) return names[block.showId] ?? '?';
+  const kind = t(`schedule.kind_${block.kind ?? 'music'}`);
+  // Sans droit sur la grille, le nom de l'heure type n'est pas connu.
+  const clock = block.clockId ? names[block.clockId] : undefined;
+  return clock ? `${kind} (${clock})` : kind;
+};
 
 export const describeBlock = (
-  block: Pick<ScheduleBlock, 'time' | 'durationMinutes' | 'kind' | 'showId'>,
+  block: Pick<ScheduleBlock, 'time' | 'durationMinutes' | 'kind' | 'showId' | 'clockId'>,
   names: Names
 ) => `${block.time.slice(0, 5)}-${endOf(block)} ${blockName(block, names)}`;
 

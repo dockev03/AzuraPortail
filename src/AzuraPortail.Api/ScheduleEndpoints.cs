@@ -5,6 +5,7 @@ using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
+using AzuraPortail.Infrastructure.Music;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Planning;
 using AzuraPortail.Infrastructure.Schedules;
@@ -133,7 +134,7 @@ public static class ScheduleEndpoints
 
         schedule.MapPost("/draft/publish", async (
             PublishRequest request, HttpContext context, ScheduleService service, PlanningService planning,
-            BookingService bookings, CancellationToken cancellationToken) =>
+            BookingService bookings, ClockPlanner clocks, PortalDbContext db, CancellationToken cancellationToken) =>
         {
             var error = await service.PublishAsync(
                 UserId(context), new(request.VersionId, request.Revision), request.ConfirmGaps, cancellationToken);
@@ -142,6 +143,10 @@ public static class ScheduleEndpoints
                 // Sans attendre le travail périodique : les personnes touchées sont prévenues tout de suite.
                 await planning.ReconcileAsync(cancellationToken);
                 await bookings.WatchAsync(cancellationToken);
+                if (await db.FirstStationIdAsync(cancellationToken) is { } stationId)
+                {
+                    await clocks.RequestAsync(stationId, cancellationToken);
+                }
             }
 
             return Done(error);

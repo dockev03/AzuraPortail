@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
+  import DaysField from '#lib/components/DaysField.svelte';
   import Messages from '#lib/components/Messages.svelte';
   import MusicTabs from '#lib/components/MusicTabs.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
@@ -16,7 +17,6 @@
     saveSlot,
     slotFrom,
     status,
-    weekdays,
     type QuotaRow
   } from '#lib/quota.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
@@ -220,19 +220,7 @@
         <label>
           {t('quota.slot_name')} <input required maxlength="60" bind:value={form.name} />
         </label>
-        <fieldset class="row">
-          <legend>{t('slots.days')}</legend>
-          {#each weekdays as key, index (key)}
-            <label>
-              <input
-                type="checkbox"
-                checked={(form.days & (1 << index)) !== 0}
-                onchange={() => (form.days ^= 1 << index)}
-              />
-              {t(key)}
-            </label>
-          {/each}
-        </fieldset>
+        <DaysField bind:days={form.days} />
         <label>{t('quota.start')} <input type="time" required bind:value={form.start} /></label>
         <label>{t('quota.end')} <input type="time" required bind:value={form.end} /></label>
         <label>
