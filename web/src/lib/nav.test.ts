@@ -81,7 +81,7 @@ describe('menu selon le rôle', () => {
   it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
     const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
     expect(bar).toHaveLength(3);
-    expect(more).toHaveLength(21);
+    expect(more).toHaveLength(23);
   });
 });
 
@@ -91,5 +91,17 @@ describe('bibliothèque', () => {
     expect(paths(session([{ role: 'music_programmer', showId: null }]))).toContain('/library');
     expect(paths(session([{ role: 'sales', showId: null }]))).not.toContain('/library');
     expect(paths(session([{ role: 'host', showId: null }], true))).not.toContain('/library');
+  });
+});
+
+describe('statistiques et relevé', () => {
+  it('l’animateur a les statistiques, le programmateur le relevé', () => {
+    const host = paths(session([{ role: 'host', showId: 's' }]));
+    const programmer = paths(session([{ role: 'music_programmer', showId: null }]));
+
+    expect(host).toContain('/statistics');
+    expect(host).not.toContain('/air-log');
+    expect(programmer).toContain('/air-log');
+    expect(programmer).not.toContain('/statistics');
   });
 });

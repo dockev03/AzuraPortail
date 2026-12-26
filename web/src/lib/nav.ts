@@ -16,6 +16,8 @@ export interface NavItem {
     | '/library'
     | '/on-air'
     | '/archive'
+    | '/statistics'
+    | '/air-log'
     | '/campaigns'
     | '/advertisers'
     | '/ad-breaks'
@@ -33,6 +35,12 @@ export interface NavItem {
   short?: MessageKey;
 }
 
+/**
+ * Pour `resolve`, dont le typage ne suit plus au-delà de 25 adresses réunies : on lui en présente une
+ * seule. Les adresses restent contrôlées par `NavItem`.
+ */
+export const route = (path: NavItem['path']) => path as '/';
+
 const home: NavItem = { path: '/', label: 'nav.home' };
 const inbox: NavItem = { path: '/notifications', label: 'home.notifications' };
 const security: NavItem = { path: '/security', label: 'home.security', short: 'nav.security' };
@@ -47,6 +55,8 @@ const rundowns: NavItem = { path: '/rundowns', label: 'rundown.heading' };
 const library: NavItem = { path: '/library', label: 'library.heading' };
 const onAir: NavItem = { path: '/on-air', label: 'on_air.heading' };
 const archive: NavItem = { path: '/archive', label: 'archive.heading' };
+const statistics: NavItem = { path: '/statistics', label: 'statistics.heading' };
+const airLog: NavItem = { path: '/air-log', label: 'airlog.heading' };
 const ads: NavItem[] = [
   { path: '/campaigns', label: 'campaigns.heading' },
   { path: '/advertisers', label: 'advertisers.heading' },
@@ -100,6 +110,19 @@ export const libraryRights = (session: Session) => ({
 /** Rôles qui écoutent l'archive, en tout ou en partie. */
 export const hasArchive = (session: Session) => !session.otpSetupRequired && hasSounds(session);
 
+/** Statistiques : l'animateur pour ses émissions, le responsable et l'admin pour tout. */
+export const hasStatistics = (session: Session) =>
+  !session.otpSetupRequired &&
+  session.roles.some((grant) => ['host', 'station_manager', 'admin'].includes(grant.role));
+
+/** Relevé des titres : droit sur toute la station seulement. */
+export const hasAirLog = (session: Session) =>
+  !session.otpSetupRequired &&
+  session.roles.some(
+    (grant) =>
+      grant.showId === null && ['music_programmer', 'station_manager', 'admin'].includes(grant.role)
+  );
+
 /** Droits publicité : toujours pour toute la station. */
 export const adRights = (session: Session) => {
   const has = (roles: string[]) =>
@@ -125,6 +148,8 @@ export function navItems(session: Session): NavItem[] {
     ...(libraryRights(session).read ? [library] : []),
     onAir,
     ...(hasArchive(session) ? [archive] : []),
+    ...(hasStatistics(session) ? [statistics] : []),
+    ...(hasAirLog(session) ? [airLog] : []),
     ...(adRights(session).read ? ads : []),
     inbox,
     security,

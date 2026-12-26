@@ -1,5 +1,7 @@
 <script lang="ts">
   import Archive from '@lucide/svelte/icons/archive';
+  import ChartLine from '@lucide/svelte/icons/chart-line';
+  import FileMusic from '@lucide/svelte/icons/file-music';
   import Music from '@lucide/svelte/icons/music';
   import Megaphone from '@lucide/svelte/icons/megaphone';
   import Store from '@lucide/svelte/icons/store';
@@ -37,7 +39,7 @@
   import Brand from '#lib/components/Brand.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import { errorMessage, t } from '#lib/i18n/index.ts';
-  import { isAdmin, mobileNav, navItems, type NavItem } from '#lib/nav.ts';
+  import { isAdmin, mobileNav, navItems, type NavItem, route } from '#lib/nav.ts';
   import type { Branding } from '#lib/station.ts';
 
   interface Props {
@@ -61,6 +63,8 @@
     '/rundowns': ListOrdered,
     '/on-air': Radio,
     '/archive': Archive,
+    '/statistics': ChartLine,
+    '/air-log': FileMusic,
     '/library': Music,
     '/campaigns': Megaphone,
     '/advertisers': Store,
@@ -95,7 +99,7 @@
   // Une page sous une rubrique (playlists de la bibliothèque) garde la rubrique allumée.
   const active = $derived(
     items.findIndex((item) => {
-      const path = resolve(item.path);
+      const path = resolve(route(item.path));
       return page.url.pathname === path || page.url.pathname.startsWith(`${path}/`);
     })
   );
@@ -142,7 +146,7 @@
 
 {#snippet link(item: NavItem, short = false)}
   {const Icon = $derived(icons[item.path])}
-  <a href={resolve(item.path)} aria-current={items[active] === item ? 'page' : undefined}>
+  <a href={resolve(route(item.path))} aria-current={items[active] === item ? 'page' : undefined}>
     <Icon size={22} strokeWidth={1.5} aria-hidden="true" />
     <span class="label">{t((short && item.short) || item.label)}</span>
   </a>
