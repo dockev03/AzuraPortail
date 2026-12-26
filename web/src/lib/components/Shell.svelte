@@ -53,6 +53,7 @@
     '/': House,
     '/sounds': AudioLines,
     '/segments': CalendarClock,
+    '/voice-tracks': MicVocal,
     '/montage': SlidersHorizontal,
     '/schedule': CalendarDays,
     '/planning': CalendarCheck,

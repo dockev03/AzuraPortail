@@ -81,6 +81,8 @@
   "audit.action.segment.withdrawn": "Chronique retirée",
   "audit.action.segment.invalidated": "Validation annulée",
   "audit.action.segment.expired": "Chronique périmée",
+  "audit.action.voice_track.scheduled": "Intervention programmée",
+  "audit.action.voice_track.cancelled": "Programmation d’intervention annulée",
   "audit.action.audio.expiry_changed": "Expiration d’un son modifiée",
   "audit.action.slot.fallback_changed": "Son de secours modifié",
   "audit.action.schedule.published": "Grille publiée",

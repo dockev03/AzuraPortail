@@ -12,7 +12,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `GET /queue` | File de l'AutoDJ, en lecture seule (plugin 0.4.0) |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "0.5.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue"] }`.
+- `GET /health` : `{ "pluginVersion": "0.6.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "voice_track"] }`. La capacité `voice_track` est annoncée pour une station AutoDJ sur une version AzuraCast vérifiée.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.
@@ -150,6 +150,27 @@ Mesurés avec des titres de 20 s et une file de 3.
 - **Heure envoyée en retard** : elle commence après les titres déjà en file, quatre environ.
 - **Fondus** : avec le plugin 0.4.0, les titres `clock` étaient joués sans fondu (20 s entre deux débuts, contre 17 s pour l'AutoDJ). Depuis la 0.5.0, ils gardent les fondus et les points de repère d'AzuraCast ; les autres types restent joués en entier.
 - **Volume** : un plan de 9 719 éléments (48 h de titres de 20 s) est accepté en un `PUT`. Une station ordinaire en compte environ 900.
+
+### Essai préalable sur les interventions H24 (0.24.3, Liquidsoap 2.4.7, étape 13a)
+
+Station de test isolée avec deux sons H24 de 24 s et une intervention de 7 s. Pendant un titre H24, placer l'intervention dans la file `requests` de Liquidsoap, puis connecter un animateur. Relever l'identifiant de la requête avant et pendant le direct, puis vérifier le titre courant et l'historique AzuraCast au retour en H24.
+
+| Action pendant le direct | Observation |
+|---|---|
+| Aucune | L'intervention est visible dans la file pendant le direct et apparaît dans l'historique après le retour en H24. |
+| `requests.remove <rid>` | La requête a déjà disparu de la file. La commande répond `Done.` et l'intervention apparaît dans l'historique au retour. |
+| `requests.flush_and_skip` | La file est déjà vide. La commande répond `Done.` et l'intervention devient le titre courant au retour. |
+
+Une file vide ou une réponse `Done.` ne suffit donc pas à établir qu'une intervention prête à jouer a été annulée.
+
+### Interventions H24 (VT-01, VT-02)
+
+- Un élément `kind: "voice_track"` contient un seul média en mode `soft`. Le portail transmet ces éléments lorsque le plugin annonce la capacité `voice_track`. Ils sont absents du plan et des alertes du studio.
+- La programmation crée les occurrences en heure locale et les prépare dans le plan des 48 heures. Une occurrence se joue à une transition H24, dans les cinq minutes après l'heure prévue et avant la fin de validité.
+- Une heure stricte a la priorité sur les interventions. Si elle coupe une intervention en cours, celle-ci reste interrompue. Vérifié sur Liquidsoap 2.4.7 : titre H24, intervention, heure stricte, reprise du H24 sans rejouer la voix.
+- Le plugin exclut les occurrences dont l'heure prévue chevauche un direct AzuraCast. Après l'armement, une prise d'antenne invalide définitivement la source associée, même si le son est déjà prêt. Une réponse Liquidsoap incertaine consomme l'occurrence pour éviter un doublon. Le journal de passages reste la preuve.
+- Vérifié sur AzuraCast 0.24.3 et Liquidsoap 2.4.7 avec deux titres H24 de test. L'intervention prévue en H24 est passée et son historique est rattaché à l'identifiant du plan. Une intervention armée avant le direct et une intervention prévue pendant le direct sont absentes du flux et des preuves au retour en H24.
+- Après installation du plugin 0.6.0, redémarrer les stations concernées pour générer la source dédiée dans leur configuration Liquidsoap.
 
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.

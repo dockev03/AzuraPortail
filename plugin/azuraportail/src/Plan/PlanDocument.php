@@ -12,7 +12,7 @@ use Throwable;
 /** Corps de `PUT /plan`, contrôlé. Pur : aucune dépendance à AzuraCast. */
 final class PlanDocument
 {
-    private const KINDS = ['ad_break', 'segment', 'fallback', 'clock'];
+    private const KINDS = ['ad_break', 'segment', 'fallback', 'clock', PlanItem::VOICE_TRACK];
     private const UUID = '/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D';
     private const INSTANT = '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,9})?(Z|[+-]\d\d:\d\d)$/D';
 
@@ -124,6 +124,9 @@ final class PlanDocument
         $media = $raw['media'] ?? null;
         if (!is_array($media) || $media === [] || !array_is_list($media)) {
             throw self::invalid("Élément $id : aucun média.");
+        }
+        if ($raw['kind'] === PlanItem::VOICE_TRACK && ($mode !== PlanItem::SOFT || count($media) !== 1)) {
+            throw self::invalid("Élément $id : une intervention contient un seul média en mode souple.");
         }
         foreach ($media as $unique) {
             if (!is_string($unique) || $unique === '') {

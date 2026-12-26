@@ -109,7 +109,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 ## Lot 13 : voice track (avant le lot 12)
 | | Étape | Contenu | IDs |
 |---|---|---|---|
-| [ ] | 13a 🧠 ⚠️ | Interventions en H24 : dépôt, programmation, silence pendant les directs | VT-01 VT-02 |
+| [x] | 13a 🧠 ⚠️ | Interventions en H24 : dépôt, programmation, silence pendant les directs | VT-01 VT-02 |
 | [ ] | 13b 🧠 ⚠️ | Essai de superposition dans Liquidsoap (QO-12), puis enchaînement choisi | VT-03 |
 | [ ] | 13c | Repères des titres et écoute de l'enchaînement | VT-04 |
 | [ ] | 13d 🧠 ⚠️ | Diffusion superposée, si l'essai de 13b est concluant | VT-05 |

@@ -502,7 +502,7 @@ export interface OnAirView {
     at: string;
     title: string | null;
     artist: string | null;
-    kind: 'ad_break' | 'segment' | 'fallback' | 'clock' | null;
+    kind: 'ad_break' | 'segment' | 'fallback' | 'clock' | 'voice_track' | null;
     show: string | null;
   }[];
   queueAgeSeconds: number | null;
@@ -546,7 +546,7 @@ export interface ArchiveDay {
   plays: (ArchiveSpan & {
     title: string | null;
     artist: string | null;
-    kind: 'segment' | 'fallback' | 'ad_break' | 'clock' | null;
+    kind: 'segment' | 'fallback' | 'ad_break' | 'clock' | 'voice_track' | null;
   })[];
   markers: { at: string; label: string | null }[];
 }
@@ -1375,3 +1375,30 @@ export const calendarFeed = () => request<{ issuedAt: string | null }>('GET', '/
 export const issueCalendarFeed = () => request<{ url: string }>('POST', '/api/calendar-feed');
 
 export const revokeCalendarFeed = () => request<void>('DELETE', '/api/calendar-feed');
+
+export interface VoiceTrackPlacement {
+  soundId: string;
+  date: string;
+  time: string;
+  validTo: string;
+  days: Weekday[];
+}
+
+export interface VoiceTrack extends VoiceTrackPlacement {
+  id: string;
+  versionId: string;
+  title: string;
+  cancelledAt: string | null;
+  lastOutcome: string | null;
+  canCancel: boolean;
+}
+
+export const checkVoiceTrack = (placement: VoiceTrackPlacement) =>
+  request<{ scheduledLive: boolean }>('POST', '/api/voice-tracks/check', placement);
+
+export const scheduleVoiceTrack = (placement: VoiceTrackPlacement) =>
+  request<void>('POST', '/api/voice-tracks', placement);
+
+export const cancelVoiceTrack = (id: string) => request<void>('DELETE', `/api/voice-tracks/${id}`);
+
+export const voiceTracks = () => request<VoiceTrack[]>('GET', '/api/voice-tracks');

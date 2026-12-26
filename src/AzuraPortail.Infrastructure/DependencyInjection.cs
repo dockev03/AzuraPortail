@@ -139,6 +139,9 @@ public static class DependencyInjection
 
         services.AddJobHandler<SlotWatcher>(SlotWatcher.Type);
         services.AddSingleton(PeriodicJob.Every(SlotWatcher.Type, SlotWatcher.Interval));
+        services.AddScoped<VoiceTrackService>();
+        services.AddJobHandler<SendVoiceTracks>(SendVoiceTracks.Type);
+        services.AddSingleton(PeriodicJob.Every(SendVoiceTracks.Type, SendVoiceTracks.Interval));
         services.AddJobHandler<SendSegments>(SendSegments.Type);
         services.AddSingleton(PeriodicJob.Every(SendSegments.Type, SendSegments.Interval));
     }

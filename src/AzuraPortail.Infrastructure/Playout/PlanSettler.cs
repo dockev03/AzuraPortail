@@ -80,6 +80,10 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
         CancellationToken cancellationToken)
     {
         var journal = await JournalAsync(item, cancellationToken);
+        if (item.Source == PlayoutSource.VoiceTrack)
+        {
+            journal = [.. journal.Where(p => p.Origin == PlayOrigin.H24)];
+        }
         var studioStart = journal
             .Where(p => p.PlanItemId == item.Id && p.Origin == PlayOrigin.Studio)
             .Select(p => (DateTimeOffset?)p.StartedAt)
@@ -97,7 +101,8 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
         var isOpen = item.Status is PlayoutStatus.Planned or PlayoutStatus.Synced;
         var closesAt = item.WindowEnd + item.Duration + Grace;
         if (isOpen && proof.Status != PlayoutStatus.Aired
-            && (!(journalUntil >= closesAt) || await AwaitsStudioAsync(item, closesAt, now, cancellationToken)))
+            && (!(journalUntil >= closesAt)
+                || (item.Source != PlayoutSource.VoiceTrack && await AwaitsStudioAsync(item, closesAt, now, cancellationToken))))
         {
             return isTaken;
         }

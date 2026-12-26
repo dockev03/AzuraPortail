@@ -14,7 +14,7 @@ use Slim\Routing\RouteCollectorProxy;
  */
 final class Plugin
 {
-    public const VERSION = '0.5.0';
+    public const VERSION = '0.6.0';
     public const PERMISSION = 'manage portail playout';
     /** Versions d'AzuraCast sur lesquelles le plugin est testé. */
     public const TESTED_AZURACAST = ['0.24.3'];
@@ -64,5 +64,6 @@ final class Plugin
     {
         $event->addTask(Plan\StrictTask::class);
         $event->addTask(Plan\PlanTask::class);
+        $event->addTask(Plan\VoiceTrackTask::class);
     }
 }
