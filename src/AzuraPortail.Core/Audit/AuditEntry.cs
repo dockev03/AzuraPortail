@@ -79,6 +79,8 @@ public static class AuditActions
     public const string SegmentWithdrawn = "segment.withdrawn";
     public const string SegmentInvalidated = "segment.invalidated";
     public const string SegmentExpired = "segment.expired";
+    public const string VoiceTrackScheduled = "voice_track.scheduled";
+    public const string VoiceTrackCancelled = "voice_track.cancelled";
     public const string AudioExpiryChanged = "audio.expiry_changed";
     public const string SlotFallbackChanged = "slot.fallback_changed";
     public const string StationSlotAlertChanged = "station.slot_alert_changed";
@@ -145,7 +147,7 @@ public static class AuditActions
         DeviceCreated, DevicePaired, DeviceRevoked, AudioUploaded, AudioDeleted,
         AudioVersionChosen, AudioEdited, StationLoudnessChanged, ShowPolicyChanged, SlotCreated, SlotRemoved,
         SegmentSubmitted, SegmentUpdated, SegmentApproved, SegmentRejected, SegmentWithdrawn, SegmentInvalidated,
-        SegmentExpired, AudioExpiryChanged, SlotFallbackChanged, StationSlotAlertChanged,
+        SegmentExpired, VoiceTrackScheduled, VoiceTrackCancelled, AudioExpiryChanged, SlotFallbackChanged, StationSlotAlertChanged,
         StationAdThresholdChanged, StationArchiveChanged, ArchiveExtracted,
         SchedulePublished, ScheduleRestored, ScheduleDraftDiscarded,
         AdvertiserCreated, AdvertiserUpdated, AdvertiserDeleted, CampaignCreated, CampaignUpdated, CampaignApproved,

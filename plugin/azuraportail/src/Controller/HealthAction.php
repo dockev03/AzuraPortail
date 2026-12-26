@@ -24,11 +24,17 @@ final class HealthAction implements SingleActionInterface
 
     public function __invoke(ServerRequest $request, Response $response, array $params): ResponseInterface
     {
+        $station = $request->getStation();
+        $version = $this->version->getVersion();
+        $capabilities = Plugin::CAPABILITIES;
+        if (in_array($version, Plugin::TESTED_AZURACAST, true) && $station->supportsAutoDjQueue()) {
+            $capabilities[] = 'voice_track';
+        }
         return $response->withJson([
             'pluginVersion' => Plugin::VERSION,
-            'azuracastVersion' => $this->version->getVersion(),
-            'planRevision' => $this->planRevision($request->getStation()->id),
-            'capabilities' => Plugin::CAPABILITIES,
+            'azuracastVersion' => $version,
+            'planRevision' => $this->planRevision($station->id),
+            'capabilities' => $capabilities,
         ]);
     }
 

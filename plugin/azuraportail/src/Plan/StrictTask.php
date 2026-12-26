@@ -77,7 +77,7 @@ final class StrictTask extends AbstractTask
             $at,
             PlanItem::STRICT,
             $store->currentSongId($stationId),
-            static function (StationQueue $row): void {
+            static function (StationQueue $row, PlanItem $item): void {
                 // Hors de la file normale. Pas d'heure de jeu estimée : elle ne vient que du passage réel.
                 $row->is_played = true;
                 $row->timestamp_played = null;

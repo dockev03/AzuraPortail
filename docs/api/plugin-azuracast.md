@@ -12,7 +12,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `GET /queue` | File de l'AutoDJ, en lecture seule (plugin 0.4.0) |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "0.4.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue"] }`.
+- `GET /health` : `{ "pluginVersion": "0.5.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "voice_track"] }`. La capacité `voice_track` est annoncée pour une station AutoDJ sur une version AzuraCast vérifiée.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.
@@ -139,6 +139,26 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 ### Constats sur les écrans pendant un direct (0.24.3, étape 07e)
 - `DELETE /plan/items/{id}` pendant un direct : 204 pour un élément prévu, et pour un élément en file mais pas encore remis à Liquidsoap (ses lignes de file partent aussi). 409 `item_started` s'il est remis à Liquidsoap, même si aucun de ses sons n'a été entendu.
 - Cet élément est bien passé après le direct, ses deux sons prouvés : le studio ne doit pas le jouer.
+
+### Essai préalable sur les interventions H24 (0.24.3, Liquidsoap 2.4.7, étape 13a)
+
+Station de test isolée avec deux sons H24 de 24 s et une intervention de 7 s. Pendant un titre H24, placer l'intervention dans la file `requests` de Liquidsoap, puis connecter un animateur. Relever l'identifiant de la requête avant et pendant le direct, puis vérifier le titre courant et l'historique AzuraCast au retour en H24.
+
+| Action pendant le direct | Observation |
+|---|---|
+| Aucune | L'intervention est visible dans la file pendant le direct et apparaît dans l'historique après le retour en H24. |
+| `requests.remove <rid>` | La requête a déjà disparu de la file. La commande répond `Done.` et l'intervention apparaît dans l'historique au retour. |
+| `requests.flush_and_skip` | La file est déjà vide. La commande répond `Done.` et l'intervention devient le titre courant au retour. |
+
+Une file vide ou une réponse `Done.` ne suffit donc pas à établir qu'une intervention prête à jouer a été annulée.
+
+### Interventions H24 (VT-01, VT-02)
+
+- Un élément `kind: "voice_track"` contient un seul média en mode `soft`. Le portail transmet ces éléments lorsque le plugin annonce la capacité `voice_track`. Ils sont absents du plan et des alertes du studio.
+- La programmation crée les occurrences en heure locale et les prépare dans le plan des 48 heures. Une occurrence se joue à une transition H24, dans les cinq minutes après l'heure prévue et avant la fin de validité.
+- Le plugin exclut les occurrences dont l'heure prévue chevauche un direct AzuraCast. Après l'armement, une prise d'antenne invalide définitivement la source associée, même si le son est déjà prêt. Une réponse Liquidsoap incertaine consomme l'occurrence pour éviter un doublon. Le journal de passages reste la preuve.
+- Vérifié sur AzuraCast 0.24.3 et Liquidsoap 2.4.7 avec deux titres H24 de test. L'intervention prévue en H24 est passée et son historique est rattaché à l'identifiant du plan. Une intervention armée avant le direct et une intervention prévue pendant le direct sont absentes du flux et des preuves au retour en H24.
+- Après installation du plugin 0.5.0, redémarrer les stations concernées pour générer la source dédiée dans leur configuration Liquidsoap.
 
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.

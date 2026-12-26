@@ -20,6 +20,7 @@ describe('menu selon le rôle', () => {
       '/',
       '/sounds',
       '/segments',
+      '/voice-tracks',
       '/montage',
       '/schedule',
       '/studio',
@@ -80,7 +81,7 @@ describe('menu selon le rôle', () => {
   it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
     const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
     expect(bar).toHaveLength(3);
-    expect(more).toHaveLength(20);
+    expect(more).toHaveLength(21);
   });
 });
 

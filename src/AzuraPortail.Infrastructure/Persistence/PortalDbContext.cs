@@ -105,6 +105,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<PlayoutItem> PlayoutItems => Set<PlayoutItem>();
 
+    public DbSet<VoiceTrack> VoiceTracks => Set<VoiceTrack>();
+
     public DbSet<PlayoutItemMedia> PlayoutItemMedia => Set<PlayoutItemMedia>();
 
     public DbSet<PlayoutState> PlayoutStates => Set<PlayoutState>();
@@ -1031,12 +1033,20 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     private static void ConfigurePlayout(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<VoiceTrack>(voice =>
+        {
+            voice.ToTable("voice_track");
+            voice.Property(v => v.Title).HasMaxLength(PlayoutRules.MaxLabelLength);
+            voice.HasIndex(v => new { v.StationId, v.ValidTo });
+            voice.HasIndex(v => v.AudioAssetId);
+        });
+
         modelBuilder.Entity<PlayoutItem>(item =>
         {
             item.ToTable("playout_item", table =>
             {
                 table.HasCheckConstraint(
-                    "ck_playout_item_source", "source IN ('segment', 'ad_break', 'clock', 'fallback')");
+                    "ck_playout_item_source", "source IN ('segment', 'ad_break', 'clock', 'fallback', 'voice_track')");
                 table.HasCheckConstraint("ck_playout_item_mode", "mode IN ('soft', 'strict')");
                 table.HasCheckConstraint(
                     "ck_playout_item_status",
@@ -1051,6 +1061,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             item.Ignore(i => i.Duration);
             item.HasOne<Station>().WithMany().HasForeignKey(i => i.StationId).OnDelete(DeleteBehavior.Restrict);
             item.HasMany(i => i.Media).WithOne().HasForeignKey(m => m.ItemId).OnDelete(DeleteBehavior.Cascade);
+            item.HasOne<VoiceTrack>().WithMany().HasForeignKey(i => i.VoiceTrackId).OnDelete(DeleteBehavior.Restrict);
+            item.HasIndex(i => new { i.VoiceTrackId, i.DueAt }).IsUnique();
             item.HasIndex(i => new { i.StationId, i.DueAt });
             item.HasIndex(i => new { i.StationId, i.Status });
         });

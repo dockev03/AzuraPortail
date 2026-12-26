@@ -77,6 +77,15 @@ final class PlanDocumentTest extends TestCase
         PlanDocument::parseItem($json, str_replace('0194', '0195', self::ID));
     }
 
+    public function testUneInterventionSoupleContientUnMedia(): void
+    {
+        $item = self::item(['kind' => 'voice_track', 'media' => ['a']]);
+        $plan = PlanDocument::parse(self::plan([$item]));
+
+        self::assertSame('voice_track', $plan->items[self::ID]->kind);
+        self::assertSame(['a'], $plan->mediaIds());
+    }
+
     public static function invalid(): iterable
     {
         yield 'json' => ['{', 400, 'invalid_plan'];
@@ -91,6 +100,10 @@ final class PlanDocumentTest extends TestCase
         yield 'mode' => [self::plan([self::item(['mode' => 'x'])]), 400, 'invalid_plan'];
         yield 'fin avant début' => [self::plan([self::item(['windowEnd' => '2027-01-11T06:19:00Z'])]), 400, 'invalid_plan'];
         yield 'sans média' => [self::plan([self::item(['media' => []])]), 400, 'invalid_plan'];
+        yield 'intervention multiple' => [self::plan([self::item(['kind' => 'voice_track'])]), 400, 'invalid_plan'];
+        yield 'intervention stricte' => [self::plan([self::item([
+            'kind' => 'voice_track', 'mode' => 'strict', 'media' => ['a'],
+        ])]), 400, 'invalid_plan'];
         yield 'média' => [self::plan([self::item(['media' => [1]])]), 400, 'invalid_plan'];
     }
 

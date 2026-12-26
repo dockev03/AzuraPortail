@@ -3230,6 +3230,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<Guid?>("VoiceTrackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voice_track_id");
+
                     b.Property<DateTimeOffset>("WindowEnd")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("window_end");
@@ -3243,11 +3247,15 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("StationId", "Status")
                         .HasDatabaseName("ix_playout_item_station_id_status");
 
+                    b.HasIndex("VoiceTrackId", "DueAt")
+                        .IsUnique()
+                        .HasDatabaseName("ix_playout_item_voice_track_id_due_at");
+
                     b.ToTable("playout_item", null, t =>
                         {
                             t.HasCheckConstraint("ck_playout_item_mode", "mode IN ('soft', 'strict')");
 
-                            t.HasCheckConstraint("ck_playout_item_source", "source IN ('segment', 'ad_break', 'clock', 'fallback')");
+                            t.HasCheckConstraint("ck_playout_item_source", "source IN ('segment', 'ad_break', 'clock', 'fallback', 'voice_track')");
 
                             t.HasCheckConstraint("ck_playout_item_status", "status IN ('planned', 'synced', 'aired', 'partial', 'missed', 'cancelled')");
 
@@ -3476,6 +3484,80 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_studio_alert_change", "change IN ('added', 'replaced', 'withdrawn')");
                         });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Playout.VoiceTrack", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AudioAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_asset_id");
+
+                    b.Property<Guid>("AudioVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_version_id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.PrimitiveCollection<int[]>("Days")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("days");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<TimeOnly>("Time")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("time");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateOnly>("ValidTo")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_to");
+
+                    b.HasKey("Id")
+                        .HasName("pk_voice_track");
+
+                    b.HasIndex("AudioAssetId")
+                        .HasDatabaseName("ix_voice_track_audio_asset_id");
+
+                    b.HasIndex("StationId", "ValidTo")
+                        .HasDatabaseName("ix_voice_track_station_id_valid_to");
+
+                    b.ToTable("voice_track", (string)null);
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Plays.ListenerSample", b =>
@@ -5620,6 +5702,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_playout_item_station_station_id");
+
+                    b.HasOne("AzuraPortail.Core.Playout.VoiceTrack", null)
+                        .WithMany()
+                        .HasForeignKey("VoiceTrackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_playout_item_voice_track_voice_track_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Playout.PlayoutItemMedia", b =>

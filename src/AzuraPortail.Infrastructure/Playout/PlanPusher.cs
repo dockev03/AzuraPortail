@@ -29,6 +29,8 @@ public sealed partial class PlanPusher(
     public static readonly TimeSpan Refresh = TimeSpan.FromMinutes(5);
 
     private const int MaxTries = 4;
+    private const string VoiceTrackCapability = "voice_track";
+    private const string VoiceTrackUnavailable = "voice_track_unavailable";
 
     public async Task HandleAsync(Job job, CancellationToken cancellationToken)
     {
@@ -80,16 +82,19 @@ public sealed partial class PlanPusher(
         List<PlayoutItem> items = [.. open.Where(i => i.StudioStartedAt is null && i.StudioHeldAt is null
             && !inStudio.Contains(i.Id) && i.Status is (PlayoutStatus.Planned or PlayoutStatus.Synced))];
         HashSet<string> unknown = new(StringComparer.Ordinal);
+        var supportsVoice = !items.Any(i => i.Source == PlayoutSource.VoiceTrack)
+            || (await plugin.GetHealthAsync(cancellationToken)).Capabilities.Contains(VoiceTrackCapability);
 
         for (var tries = 1; ; tries++)
         {
-            List<PlayoutItem> sent = [.. items.Where(i => !i.Media.Any(m => unknown.Contains(m.MediaRef)))];
+            List<PlayoutItem> sent = [.. items.Where(i => (supportsVoice || i.Source != PlayoutSource.VoiceTrack)
+                && !i.Media.Any(m => unknown.Contains(m.MediaRef)))];
             state.Revision++;
             try
             {
                 await plugin.PutPlanAsync(
                     new BroadcastPlan(1, state.Revision, from, to, [.. sent.Select(ToContract)]), cancellationToken);
-                await RecordAsync(state, items, sent, cancellationToken);
+                await RecordAsync(state, items, sent, supportsVoice, cancellationToken);
                 return;
             }
             catch (AzuraCastException exception) when (tries < MaxTries)
@@ -131,6 +136,7 @@ public sealed partial class PlanPusher(
         PlayoutState state,
         List<PlayoutItem> items,
         List<PlayoutItem> sent,
+        bool supportsVoice,
         CancellationToken cancellationToken)
     {
         foreach (var item in sent)
@@ -142,10 +148,11 @@ public sealed partial class PlanPusher(
 
         foreach (var item in items.Except(sent))
         {
-            var isNew = item.Issue is null;
+            var before = item.Issue;
             item.Status = PlayoutStatus.Planned;
-            item.Issue = AzuraCastErrors.UnknownMedia;
-            if (isNew)
+            item.Issue = !supportsVoice && item.Source == PlayoutSource.VoiceTrack
+                ? VoiceTrackUnavailable : AzuraCastErrors.UnknownMedia;
+            if (item.Issue == AzuraCastErrors.UnknownMedia && before != item.Issue)
             {
                 await NotifyAsync(item, cancellationToken);
             }
@@ -176,6 +183,7 @@ public sealed partial class PlanPusher(
             PlayoutSource.AdBreak => PlanItemKind.AdBreak,
             PlayoutSource.Segment => PlanItemKind.Segment,
             PlayoutSource.Fallback => PlanItemKind.Fallback,
+            PlayoutSource.VoiceTrack => PlanItemKind.VoiceTrack,
             _ => PlanItemKind.Clock,
         },
         item.DueAt,

@@ -9,6 +9,7 @@ final class PlanItem
 {
     public const SOFT = 'soft';
     public const STRICT = 'strict';
+    public const VOICE_TRACK = 'voice_track';
 
     /** @param non-empty-list<string> $media identifiants uniques AzuraCast, dans l'ordre */
     public function __construct(

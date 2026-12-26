@@ -61,6 +61,33 @@ public sealed partial class SegmentRouteTests
     }
 
     [Fact]
+    public async Task Voice_track_is_scheduled_and_cancelled_by_its_author_without_review()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var show = await host.AddShowAsync("Interventions");
+        var other = await host.AddShowAsync("Nocturne");
+        var author = await host.AddUserAsync("voix@example.test", otp: false, new Grant(Role.Contributor, show));
+        await host.AddUserAsync("ailleurs@example.test", otp: false, new Grant(Role.Contributor, other));
+        var sound = await SoundAsync(host, show, author);
+        var client = await host.SignInAsync("voix@example.test");
+        var stranger = await host.SignInAsync("ailleurs@example.test");
+        var request = new { soundId = sound, date = "2026-06-11", time = "07:30:00", validTo = "2026-06-18", days = new[] { "thursday" } };
+
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync("/api/voice-tracks", request)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/voice-tracks", request)).StatusCode);
+        Assert.Empty((await client.JsonAsync("/api/segments")).EnumerateArray());
+        Assert.Empty((await stranger.JsonAsync("/api/voice-tracks")).EnumerateArray());
+
+        var voice = Assert.Single((await client.JsonAsync("/api/voice-tracks")).EnumerateArray());
+        Assert.Equal("thursday", voice.GetProperty("days")[0].GetString());
+        Assert.True(voice.GetProperty("canCancel").GetBoolean());
+        var id = voice.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/voice-tracks/{id}")).StatusCode);
+        voice = Assert.Single((await client.JsonAsync("/api/voice-tracks")).EnumerateArray());
+        Assert.NotEqual(JsonValueKind.Null, voice.GetProperty("cancelledAt").ValueKind);
+    }
+
+    [Fact]
     public async Task Slots_belong_to_managers_and_policies_to_admins()
     {
         await using var host = await PortalHost.StartAsync();
