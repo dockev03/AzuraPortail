@@ -16,6 +16,7 @@ public sealed class RouteAccessTests
     [
         "/api/branding",
         "/api/branding/{kind}",
+        "/api/calendar/{token}.ics",
         "/api/invitations/accept",
         "/api/public/schedule",
         "/api/session",

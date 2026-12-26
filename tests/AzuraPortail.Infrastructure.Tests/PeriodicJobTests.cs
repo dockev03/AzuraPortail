@@ -7,6 +7,7 @@ using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Notifications;
+using AzuraPortail.Infrastructure.Planning;
 using Xunit;
 
 namespace AzuraPortail.Infrastructure.Tests;
@@ -80,6 +81,7 @@ public sealed class PeriodicJobTests
                 $"{PurgeAuditLog.Type}@20260618T015000Z",
                 $"{PurgeArchive.Type}@20260618T020500Z",
                 $"{PurgeExpiredAccess.Type}@20260618T014500Z",
+                $"{PurgePlanning.Type}@20260618T020000Z",
                 $"{AudioMaintenance.Type}@20260618T015500Z",
                 $"{SendDigests.Type}@20260618T050000Z",
             ],

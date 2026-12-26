@@ -19,6 +19,10 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 | Écrans publicitaires et jingles | non | non | non | non | oui | lecture | oui |
 | Écouter l'archive | ses passages | non | ses émissions | non | oui | extraits de campagne | oui |
 | Modérer les messages | non | non | ses émissions | non | oui | non | oui |
+| Planning : ses disponibilités, absences, remplacements | non | non | ses émissions | non | oui | non | oui |
+| Planning de l'équipe, approbation | non | non | non | non | oui | non | oui |
+| Réserver le studio | oui | oui | oui | non | oui | non | oui |
+| Annuler la réservation d'autrui | non | non | non | non | oui | non | oui |
 | Réglages, comptes, appareils | non | non | non | non | non | non | oui |
 
 La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des cases :
@@ -30,6 +34,10 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - « À l'antenne » est ouverte à tout compte actif. Sa supervision est réservée à qui publie la grille. Les éléments pas encore à l'antenne y sont sans titre.
 - Montage (CHR-09) : le monteur passe par `/api/montage` seulement, les routes des sons lui restent fermées. Sur une tâche ouverte à tous (rôle Monteur couvrant l'émission), il lit les consignes et écoute le brut. Sur la sienne : brut écoutable et téléchargeable (chaque téléchargement au journal, `montage.source_downloaded`), rendus, commentaires. Acceptée : titre, émission et dates seulement. Réattribuée ou annulée : « introuvable ». Décider (accepter, renvoyer, réattribuer, annuler) suit le droit de choisir la version du son.
 - Personne ne valide une chronique dont il a monté la version retenue, admin excepté.
+- Planning et réservation : ce qui est à soi ne dépend pas de la portée du rôle (un animateur d'une seule émission gère son planning, un chroniqueur réserve). Voir l'équipe, approuver et annuler chez autrui exigent le rôle sur toute la station.
+- Absences : la personne et les responsables les voient ; les co-animateurs en voient les dates. La liste des collègues sollicitables dit seulement « disponible » : elle ne distingue pas un absent.
+- Remplacement : seul le collègue sollicité répond, et personne n'approuve un remplacement qui le concerne, admin excepté. Approuvé, il ouvre au remplaçant le conducteur de ce créneau seulement, en écriture.
+- Réservations (nom, horaire, motif) : visibles de tout compte actif.
 - La portée du rôle s'applique toujours : « oui » pour un rôle limité à une émission vaut pour cette émission seulement.
 - « Ses émissions » : l'action vise une émission précise. Un rôle donné pour toute la station couvre toutes les émissions.
 - Case conditionnelle (tâche confiée, délégation, ses passages, extraits) : refusée tant que la route n'a pas vérifié la condition.
@@ -80,6 +88,13 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - En-tête `Authorization: Bearer`, seules routes ouvertes : `/api/billing/v1/`, en lecture, campagnes closes. Ces routes ignorent les sessions.
 - Pas de limite d'essais : 256 bits ne se devinent pas.
 
+## Flux iCal personnel
+- `GET /api/calendar/<jeton>.ics`, sans session : le jeton de 256 bits est la seule preuve. La base n'en garde que l'empreinte, il est montré une fois.
+- Remplacer l'adresse ou la révoquer coupe l'ancienne. Un compte désactivé ou supprimé répond « introuvable ». Un nouveau mot de passe ne la révoque pas.
+- Contenu : ses créneaux, ses absences et ses réservations. Aucun nom d'autrui.
+- Limitation sur 15 min : 10 lectures par adresse secrète, 50 par adresse réseau.
+- Le jeton est dans le chemin : ne pas activer les journaux d'accès de Caddy, ou y masquer `/api/calendar/`.
+
 ## Fichiers envoyés
 - Type vérifié par décodage, pas par extension. 500 Mo et 3 h au plus par défaut.
 - Nom d'origine conservé en base seulement ; fichiers nommés par UUID, hors de la racine web.
@@ -108,6 +123,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 |---|---|
 | Messages d'auditeurs | 30 jours, puis effacement |
 | Journal des actions | 12 mois |
+| Absences, remplacements, réservations | 12 mois après leur fin, sans motif d'absence |
 | Archive d'antenne | 90 jours, réglable de 31 à 365 ⚠️ |
 | Adresses IP des auditeurs | Jamais copiées depuis AzuraCast |
 

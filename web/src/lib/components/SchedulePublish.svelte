@@ -2,6 +2,7 @@
   import type { Change, SchedulePreview } from '#lib/api.ts';
   import Notice from '#lib/components/Notice.svelte';
   import { t } from '#lib/i18n/index.ts';
+  import { period, replacementText } from '#lib/planning.ts';
   import {
     blockName,
     describeException,
@@ -94,6 +95,27 @@
         </li>
       {/each}
     </ul>
+  {/if}
+
+  {#if preview.replacements.length > 0}
+    <Notice kind="warning">
+      {t('planning.publish_replacements')}
+      <ul>
+        {#each preview.replacements as replacement (replacement.id)}
+          <li>{replacementText(replacement)}</li>
+        {/each}
+      </ul>
+    </Notice>
+  {/if}
+  {#if preview.bookings.length > 0}
+    <Notice kind="warning">
+      {t('studio.publish_conflicts')}
+      <ul>
+        {#each preview.bookings as booking (booking.id)}
+          <li>{booking.name} : {period(booking.start, booking.end)}, {booking.reason}</li>
+        {/each}
+      </ul>
+    </Notice>
   {/if}
 
   {#if blocking.length > 0}

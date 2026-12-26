@@ -110,6 +110,8 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 | Validation | Lecture, forme d'onde, valider / refuser avec motif, au clavier |
 | Montage | Une carte par tâche : consignes, brut et rendu côte à côte (l'un sous l'autre au téléphone), repères des commentaires sur la forme d'onde, envoi ou découpe, décision. La demande se crée depuis la carte du son |
 | Grille | Semaine en glisser-déposer, trous hachurés, conflits en rouge, brouillon / publiée |
+| Planning | Demandes reçues, remplacements à approuver, mes créneaux, absences, disponibilités, adresse d'agenda |
+| Studio | Formulaire de réservation, réservations à venir avec conflit signalé, adresse d'agenda |
 | Conducteur | Lignes colorées par type, durée totale, avance / retard |
 | Bibliothèque | Table rapide, filtres, édition en masse |
 | Horloge | Roue ou liste d'une heure type, simulation d'une journée |

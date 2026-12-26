@@ -61,8 +61,15 @@ Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : 
 | `slot_occurrence` | une date d’un rendez-vous : alertes envoyées aux auteurs puis aux responsables, élément de secours au plan. Unique par rendez-vous et heure |
 | `rundown` | conducteur d'une émission à une date : clé du bloc de la grille publiée, dernier horaire connu (ADR-36). Unique par station, date et clé |
 | `rundown_item` | ligne : ordre, type (`sound`, `mic`, `title`, `ad_break`, `note`), libellé, artiste, durée, heure locale imposée, « à couper », son, écran du plan et place figée, version, verrou (qui, jusqu'à quand). Retrait en corbeille, annulable |
-| `shift`, `absence` | planning, absences, remplacements |
-| `studio_booking` | réservation, sans chevauchement (contrainte d'exclusion) |
+| `availability` | GRI-05 : personne, jours (un bit par jour), plage en heure locale (00:00 en fin : minuit). Indicative |
+| `absence` | personne, jours entiers de la station, bornes comprises. Aucun motif. Effacée pour de bon au retrait |
+| `replacement` | créneau désigné par émission, date et clé (comme le conducteur), horaire accepté, personne remplacée, remplaçant, statut, réponse, décision, rappel |
+| `studio_booking` | GRI-06 : personne, `starts_at` et `ends_at` UTC, motif. Annulation en corbeille. Contrainte d'exclusion `ex_studio_booking_overlap` sur la station et la plage (extension `btree_gist`) |
+| `calendar_feed` | adresse iCal : une par personne, empreinte du jeton seule, créée le |
+
+Un créneau à tenir (« shift ») n'a pas de table : c'est un bloc « direct » ou « enregistré » de la grille publiée, pour les animateurs attitrés de son émission.
+
+Statuts d'un remplacement : `proposed` → `accepted` → `approved`. Sorties : `declined` (collègue), `rejected` (responsable), `cancelled`, `expired` (créneau commencé sans approbation), `lapsed` (créneau disparu ou changé d'émission, personne hors service ou retirée de la fiche). Un changement d'horaire ramène à `proposed`.
 
 ## Plan et preuves
 | Table | Champs clés |
@@ -122,6 +129,7 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 - Stockage en UTC. Une récurrence est stockée en heure locale et convertie à chaque occurrence.
 - **Passage à l'heure d'été** : un créneau entre 2h et 3h inexistant est décalé à 3h (2h30 devient 3h00, pas 3h30), avec un avertissement. S'il rejoint un créneau déjà prévu à 3h, les deux sont renvoyés et le plan (03c) traite le conflit.
 - **Passage à l'heure d'hiver** : l'heure répétée n'est jouée qu'une fois, à la première occurrence.
+- **Studio** : saisie en heure de la station, convertie comme la grille (début et fin séparément, une fin avant le début désigne le lendemain). La durée limite de 4 h compte en temps réel. Le flux iCal donne des instants UTC ; les absences sont des dates.
 - **Grille** : le début et la fin d'un créneau sont convertis séparément depuis l'heure locale, donc deux voisins restent jointifs. Un créneau entièrement dans l'heure supprimée ne passe pas et l'éditeur le signale ; celui qui couvre l'heure répétée dure une heure de plus.
 - Les bornes viennent du fuseau de la station, jamais de « 2h-3h » en dur : certains fuseaux changent à minuit ou de 30 minutes.
 - Une journée de diffusion va de 0h à 24h, heure de la station, soit 23, 24 ou 25 h réelles. Une règle publicitaire se vérifie sur l'heure **réelle** de passage.

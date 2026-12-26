@@ -43,6 +43,12 @@ public sealed class EffectiveRights
             };
         });
 
+    /// <summary>
+    /// Droit d'écrire pour au moins une portée : pour ce qui est à soi (son planning, sa réservation).
+    /// </summary>
+    public bool AllowsSomewhere(PortalAction action) =>
+        _grants.Any(grant => AccessMatrix.For(action, grant.Role).Level == AccessLevel.Write);
+
     /// <summary>Le rôle est attribué pour cette émission, ou pour toute la station.</summary>
     public bool HasRole(Role role, Guid showId) =>
         _grants.Any(grant => grant.Role == role && Covers(grant, showId));

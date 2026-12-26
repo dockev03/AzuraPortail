@@ -10,8 +10,14 @@ const montageErrors = readFileSync(
   new URL('../../../../src/AzuraPortail.Infrastructure/Montage/MontageService.cs', import.meta.url),
   'utf8'
 );
+const planningErrors = readFileSync(
+  new URL('../../../../src/AzuraPortail.Core/Planning/Planning.cs', import.meta.url),
+  'utf8'
+).split('class PlanningErrors')[1];
 const codes = [
-  ...(apiErrors + montageErrors).matchAll(/const string (?!CodeKey|Entity)\w+ = "(\w+)"/g)
+  ...(apiErrors + montageErrors + planningErrors).matchAll(
+    /const string (?!CodeKey|Entity)\w+ = "(\w+)"/g
+  )
 ].map((m) => m[1]);
 
 describe('traductions', () => {

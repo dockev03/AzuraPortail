@@ -10,6 +10,7 @@ using AzuraPortail.Core.Billing;
 using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Montage;
 using AzuraPortail.Core.Notifications;
+using AzuraPortail.Core.Planning;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
 using AzuraPortail.Core.Rundowns;
@@ -57,6 +58,16 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<ScheduleVersion> ScheduleVersions => Set<ScheduleVersion>();
 
     public DbSet<Rundown> Rundowns => Set<Rundown>();
+
+    public DbSet<Availability> Availabilities => Set<Availability>();
+
+    public DbSet<Absence> Absences => Set<Absence>();
+
+    public DbSet<Replacement> Replacements => Set<Replacement>();
+
+    public DbSet<StudioBooking> StudioBookings => Set<StudioBooking>();
+
+    public DbSet<CalendarFeed> CalendarFeeds => Set<CalendarFeed>();
 
     public DbSet<RundownItem> RundownItems => Set<RundownItem>();
 
@@ -181,6 +192,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         ConfigureStationAssets(modelBuilder);
         ConfigureAds(modelBuilder);
         ConfigureArchive(modelBuilder);
+        ConfigurePlanning(modelBuilder);
 
         modelBuilder.Entity<Job>(job =>
         {
@@ -512,6 +524,74 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             comment.HasOne<AppUser>().WithMany().HasForeignKey(c => c.AuthorId).OnDelete(DeleteBehavior.Restrict);
             comment.HasIndex(c => c.TaskId);
             comment.HasQueryFilter(c => c.DeletedAt == null);
+        });
+    }
+
+    private static void ConfigurePlanning(ModelBuilder modelBuilder)
+    {
+        // Sans extension, PostgreSQL ne sait pas exclure à la fois une station et une plage horaire.
+        modelBuilder.HasPostgresExtension("btree_gist");
+
+        modelBuilder.Entity<Availability>(availability =>
+        {
+            availability.ToTable("availability", table => table.HasCheckConstraint(
+                "ck_availability_days", "days BETWEEN 1 AND 127"));
+            availability.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            availability.HasOne<AppUser>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
+            availability.HasQueryFilter(a => a.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<Absence>(absence =>
+        {
+            absence.ToTable("absence", table => table.HasCheckConstraint("ck_absence_order", "\"to\" >= \"from\""));
+            absence.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId).OnDelete(DeleteBehavior.Restrict);
+            absence.HasOne<AppUser>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
+            absence.HasIndex(a => new { a.StationId, a.To });
+            absence.HasQueryFilter(a => a.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<Replacement>(replacement =>
+        {
+            replacement.ToTable("replacement", table => table.HasCheckConstraint(
+                "ck_replacement_status",
+                "status IN ('proposed', 'accepted', 'approved', 'declined', 'rejected', 'cancelled', 'expired', 'lapsed')"));
+            replacement.Property(r => r.Status).HasMaxLength(16);
+            replacement.HasOne<Station>().WithMany().HasForeignKey(r => r.StationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            replacement.HasOne<Show>().WithMany().HasForeignKey(r => r.ShowId).OnDelete(DeleteBehavior.Restrict);
+            replacement.HasOne<AppUser>().WithMany().HasForeignKey(r => r.AbsentId).OnDelete(DeleteBehavior.Cascade);
+            replacement.HasOne<AppUser>().WithMany().HasForeignKey(r => r.SubstituteId)
+                .OnDelete(DeleteBehavior.Cascade);
+            replacement.HasOne<AppUser>().WithMany().HasForeignKey(r => r.DecidedById)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // Une seule demande en cours par personne et par créneau.
+            replacement.HasIndex(r => new { r.ShowId, r.Date, r.SlotKey, r.AbsentId }).IsUnique()
+                .HasFilter("status IN ('proposed', 'accepted', 'approved') AND deleted_at IS NULL");
+            replacement.HasIndex(r => new { r.StationId, r.Date });
+            replacement.HasQueryFilter(r => r.DeletedAt == null);
+        });
+
+        // La contrainte d'exclusion est écrite dans la migration : EF Core ne sait pas la décrire.
+        modelBuilder.Entity<StudioBooking>(booking =>
+        {
+            booking.ToTable("studio_booking", table => table.HasCheckConstraint(
+                "ck_studio_booking_order", "ends_at > starts_at"));
+            booking.Property(b => b.Reason).HasMaxLength(PlanningRules.MaxReasonLength);
+            booking.HasOne<Station>().WithMany().HasForeignKey(b => b.StationId).OnDelete(DeleteBehavior.Restrict);
+            booking.HasOne<AppUser>().WithMany().HasForeignKey(b => b.UserId).OnDelete(DeleteBehavior.Cascade);
+            booking.HasIndex(b => new { b.StationId, b.EndsAt });
+            booking.HasQueryFilter(b => b.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<CalendarFeed>(feed =>
+        {
+            feed.ToTable("calendar_feed");
+            feed.HasOne<Station>().WithMany().HasForeignKey(f => f.StationId).OnDelete(DeleteBehavior.Restrict);
+            feed.HasOne<AppUser>().WithMany().HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.Cascade);
+            feed.HasIndex(f => f.UserId).IsUnique();
+            feed.HasIndex(f => f.TokenHash).IsUnique();
         });
     }
 

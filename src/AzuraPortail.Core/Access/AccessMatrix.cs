@@ -15,6 +15,17 @@ public enum PortalAction
     ManageSettings,
     ApproveCampaigns,
     AdBreaks,
+
+    /// <summary>Ses disponibilités, ses absences, ses remplacements.</summary>
+    Planning,
+
+    /// <summary>Voir toute l'équipe, saisir pour autrui, approuver un remplacement.</summary>
+    ManagePlanning,
+
+    BookStudio,
+
+    /// <summary>Annuler la réservation d'autrui.</summary>
+    ManageBookings,
 }
 
 public enum AccessLevel
@@ -88,6 +99,15 @@ public static class AccessMatrix
 
         (PortalAction.ModerateMessages, Role.Host) => _ownShows,
         (PortalAction.ModerateMessages, Role.StationManager) => _yes,
+
+        (PortalAction.Planning, Role.Host) => _ownShows,
+        (PortalAction.Planning, Role.StationManager) => _yes,
+
+        (PortalAction.ManagePlanning, Role.StationManager) => _yes,
+
+        (PortalAction.BookStudio, Role.Contributor or Role.Editor or Role.Host or Role.StationManager) => _yes,
+
+        (PortalAction.ManageBookings, Role.StationManager) => _yes,
 
         _ => _no,
     };

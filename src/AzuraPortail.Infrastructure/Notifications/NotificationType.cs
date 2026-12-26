@@ -59,6 +59,32 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string AdForbiddenAiring = "ad.forbidden_airing";
 
+    public const string PlanningAbsence = "planning.absence";
+
+    public const string PlanningProposed = "planning.proposed";
+
+    public const string PlanningAccepted = "planning.accepted";
+
+    public const string PlanningDeclined = "planning.declined";
+
+    public const string PlanningApproved = "planning.approved";
+
+    public const string PlanningRejected = "planning.rejected";
+
+    public const string PlanningCancelled = "planning.cancelled";
+
+    public const string PlanningChanged = "planning.changed";
+
+    public const string PlanningLapsed = "planning.lapsed";
+
+    public const string PlanningReminder = "planning.reminder";
+
+    public const string PlanningExpired = "planning.expired";
+
+    public const string BookingConflict = "booking.conflict";
+
+    public const string BookingCancelled = "booking.cancelled";
+
     public static NotificationType FromTexts(string code, bool alwaysImmediate = false) => new(
         code,
         ServerTexts.Get($"notification.{code}.title"),

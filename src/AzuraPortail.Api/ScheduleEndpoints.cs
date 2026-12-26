@@ -6,6 +6,7 @@ using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Planning;
 using AzuraPortail.Infrastructure.Schedules;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.Json;
@@ -54,7 +55,9 @@ public static class ScheduleEndpoints
         IReadOnlyList<Change<SlotContent>> Slots,
         IReadOnlyList<Change<ExceptionContent>> Exceptions,
         IReadOnlyList<ScheduleImpact> Impacts,
-        IReadOnlyDictionary<Guid, string> Shows);
+        IReadOnlyDictionary<Guid, string> Shows,
+        IReadOnlyList<ReplacementView> Replacements,
+        IReadOnlyList<BookingView> Bookings);
 
     public sealed record VersionView(Guid Id, int Number, DateTimeOffset PublishedAt, string Author, bool IsCurrent);
 
@@ -114,7 +117,8 @@ public static class ScheduleEndpoints
             .RequireAccess(PortalAction.PublishSchedule, AccessLevel.Write);
 
         schedule.MapGet("/draft/preview", async (
-            ScheduleService service, PortalDbContext db, CancellationToken cancellationToken) =>
+            ScheduleService service, PlanningService planning, BookingService bookings, PortalDbContext db,
+            CancellationToken cancellationToken) =>
         {
             var preview = await service.PreviewAsync(cancellationToken);
             var published = (await service.PublishedAsync(cancellationToken))?.ToContent() ?? ScheduleContent.Empty;
@@ -122,14 +126,26 @@ public static class ScheduleEndpoints
                 await ToViewAsync(preview.State, db, cancellationToken),
                 preview.Diff.Slots, preview.Diff.Exceptions, preview.Impacts,
                 await NamesAsync(
-                    db, cancellationToken, [published, preview.State.Content], preview.Impacts.Select(i => i.ShowId)));
+                    db, cancellationToken, [published, preview.State.Content], preview.Impacts.Select(i => i.ShowId)),
+                await planning.AffectedAsync(preview.State.Content, cancellationToken),
+                await bookings.ConflictsAsync(preview.State.Content, cancellationToken));
         }).RequireAccess(PortalAction.PublishSchedule, AccessLevel.Write);
 
         schedule.MapPost("/draft/publish", async (
-            PublishRequest request, HttpContext context, ScheduleService service,
-            CancellationToken cancellationToken) =>
-            Done(await service.PublishAsync(
-                UserId(context), new(request.VersionId, request.Revision), request.ConfirmGaps, cancellationToken)))
+            PublishRequest request, HttpContext context, ScheduleService service, PlanningService planning,
+            BookingService bookings, CancellationToken cancellationToken) =>
+        {
+            var error = await service.PublishAsync(
+                UserId(context), new(request.VersionId, request.Revision), request.ConfirmGaps, cancellationToken);
+            if (error is null)
+            {
+                // Sans attendre le travail périodique : les personnes touchées sont prévenues tout de suite.
+                await planning.ReconcileAsync(cancellationToken);
+                await bookings.WatchAsync(cancellationToken);
+            }
+
+            return Done(error);
+        })
             .RequireAccess(PortalAction.PublishSchedule, AccessLevel.Write);
 
         schedule.MapGet("/versions", async (
