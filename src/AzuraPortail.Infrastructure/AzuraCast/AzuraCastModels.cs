@@ -34,7 +34,39 @@ public sealed record AzuraCastMedia(
     string? Genre = null,
     string? Isrc = null,
     long Size = 0,
-    IReadOnlyDictionary<string, string?>? CustomFields = null);
+    IReadOnlyDictionary<string, string?>? CustomFields = null,
+    IReadOnlyList<AzuraCastMediaPlaylist>? Playlists = null)
+{
+    /// <summary>Playlists ajoutées une à une : les seules qu'une écriture remplace.</summary>
+    public IReadOnlyList<int> DirectPlaylists =>
+        [.. (Playlists ?? []).Where(p => p.Folder is null).Select(p => p.Id).Distinct().Order()];
+
+    public IReadOnlyList<int> FolderPlaylists =>
+        [.. (Playlists ?? []).Where(p => p.Folder is not null).Select(p => p.Id).Distinct().Order()];
+}
+
+/// <param name="Folder">Dossier qui rattache le fichier, nul s'il l'a été directement.</param>
+public sealed record AzuraCastMediaPlaylist(int Id, string? Folder = null);
+
+public sealed record AzuraCastPlaylist(
+    int Id,
+    string Name,
+    string Type,
+    string Source,
+    int Weight,
+    bool IsEnabled,
+    bool IsJingle = false,
+    IReadOnlyList<string?>? BackendOptions = null,
+    IReadOnlyList<AzuraCastSchedule>? ScheduleItems = null);
+
+/// <param name="StartTime">Format HHMM, heure de la station.</param>
+public sealed record AzuraCastSchedule(
+    int StartTime,
+    int EndTime,
+    IReadOnlyList<int>? Days = null,
+    string? StartDate = null,
+    string? EndDate = null,
+    bool LoopOnce = false);
 
 /// <summary>Entrée de <c>files/list</c>.</summary>
 public sealed record AzuraCastEntry(string Path, string Type, AzuraCastMedia? Media);

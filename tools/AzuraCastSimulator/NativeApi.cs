@@ -11,20 +11,44 @@ public static class NativeApi
         var group = routes.MapGroup($"/api/station/{stationId}");
 
         group.MapGet("/files", (SimStation station) =>
-            station.Read(s => s.Library.All.Select(Media).ToList()));
+            station.Read(s => s.Library.All.Select(media => Media(s.Library, media)).ToList()));
 
         group.MapGet("/file/{id:int}", (int id, SimStation station) => station.Read(s =>
             s.Library.All.FirstOrDefault(media => media.Id == id) is { } found
-                ? Results.Json(Media(found))
+                ? Results.Json(Media(s.Library, found))
                 : Results.Json(Error(404, "Record not found"), statusCode: 404)));
 
         group.MapPut("/file/{id:int}", (int id, Tags body, SimStation station) =>
         {
             var found = false;
-            station.Write(s => found = s.Library.SetTags(
-                id, body.Title, body.Artist, body.Album, body.Genre, body.Isrc));
+            station.Write(s =>
+            {
+                found = s.Library.SetTags(id, body.Title, body.Artist, body.Album, body.Genre, body.Isrc);
+                if (found && body.Playlists is not null)
+                {
+                    s.Library.SetPlaylists(id, body.Playlists);
+                }
+            });
             return found ? Results.Json(Created) : Results.Json(Error(404, "Record not found"), statusCode: 404);
         });
+
+        group.MapGet("/playlists", (SimStation station) =>
+            station.Read(s => s.Library.Playlists.Select(Playlist).ToList()));
+
+        group.MapPost("/playlists", (PlaylistBody body, SimStation station) => station.Read(s =>
+            string.IsNullOrEmpty(body.Name)
+                ? Results.Json(Error(400, "name: This value should not be blank."), statusCode: 400)
+                : Results.Json(Playlist(s.Library.AddPlaylist(body.Name, body.Weight ?? 3)))));
+
+        group.MapPut("/playlist/{id:int}", (int id, PlaylistBody body, SimStation station) => station.Read(s =>
+            s.Library.ChangePlaylist(id, playlist => playlist with
+            {
+                Name = body.Name ?? playlist.Name,
+                Weight = body.Weight is { } weight ? (weight < 1 ? 3 : weight) : playlist.Weight,
+                IsEnabled = body.IsEnabled ?? playlist.IsEnabled,
+            })
+                ? Results.Json(Created)
+                : Results.Json(Error(404, "Record not found"), statusCode: 404)));
 
         group.MapGet("/files/list", (string currentDirectory, SimStation station) => station.Read(s =>
             s.Library.List(currentDirectory)
@@ -32,7 +56,7 @@ public static class NativeApi
                 {
                     path = entry.Path,
                     type = entry.Media is null ? "directory" : "media",
-                    media = entry.Media is null ? null : Media(entry.Media),
+                    media = entry.Media is null ? null : Media(s.Library, entry.Media),
                 })
                 .ToList()));
 
@@ -85,8 +109,25 @@ public static class NativeApi
 
     private static readonly object Created = new { success = true, message = "Record created successfully." };
 
-    private static object Media(SimMedia media) => new
+    private static object Playlist(SimPlaylist playlist) => new
     {
+        id = playlist.Id,
+        name = playlist.Name,
+        type = playlist.Type,
+        source = playlist.Source,
+        weight = playlist.Weight,
+        is_enabled = playlist.IsEnabled,
+        is_jingle = playlist.IsJingle,
+        backend_options = new[] { "" },
+        schedule_items = Array.Empty<object>(),
+    };
+
+    private static object Media(SimLibrary library, SimMedia media) => new
+    {
+        playlists = media.Playlists.Select(id => (Id: id, Folder: (string?)null))
+            .Concat(media.FolderPlaylists.Select(id => (Id: id, Folder: (string?)"musique")))
+            .Select(p => new { id = p.Id, name = library.Playlists.Find(x => x.Id == p.Id)?.Name, folder = p.Folder })
+            .ToList(),
         id = media.Id,
         unique_id = media.UniqueId,
         path = media.Path,
@@ -131,7 +172,13 @@ public static class NativeApi
         };
     }
 
-    private sealed record Tags(string? Title, string? Artist, string? Album, string? Genre, string? Isrc);
+    private sealed record Tags(
+        string? Title, string? Artist, string? Album, string? Genre, string? Isrc, int[]? Playlists);
+
+    private sealed record PlaylistBody(
+        string? Name,
+        int? Weight,
+        [property: System.Text.Json.Serialization.JsonPropertyName("is_enabled")] bool? IsEnabled);
 
     private sealed record MakeDirectory(string? CurrentDirectory, string? Name);
 }

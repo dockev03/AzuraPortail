@@ -36,8 +36,11 @@ public sealed class NativeClientTests
         var media = await host.Native.UploadAsync("portail/chroniques", "meteo été.mp3", content, Token);
 
         Assert.Equal("portail/chroniques/meteo été.mp3", media.Path);
-        Assert.Equal(media, await host.Native.GetFileAsync(media.Id, Token));
-        Assert.Contains(media, await host.Native.GetFilesAsync(Token));
+        // Une liste n'a pas d'égalité par valeur : elle est contrôlée à part.
+        Assert.Empty(media.Playlists!);
+        var expected = media with { Playlists = null };
+        Assert.Equal(expected, await host.Native.GetFileAsync(media.Id, Token) with { Playlists = null });
+        Assert.Contains(expected, (await host.Native.GetFilesAsync(Token)).Select(m => m with { Playlists = null }));
     }
 
     [Theory]

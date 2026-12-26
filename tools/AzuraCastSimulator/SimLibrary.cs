@@ -25,6 +25,59 @@ public sealed class SimLibrary
 
     public IReadOnlyList<SimMedia> All => _media;
 
+    /// <summary>Comme sur une station neuve : une seule playlist, « default ».</summary>
+    public List<SimPlaylist> Playlists { get; } = [new(1, "default")];
+
+    private int _lastPlaylistId = 1;
+
+    /// <summary>Ni noms uniques ni poids bornés, comme l'API 0.24.3.</summary>
+    public SimPlaylist AddPlaylist(string name, int weight = 3, string source = "songs")
+    {
+        var added = new SimPlaylist(++_lastPlaylistId, name) { Weight = weight < 1 ? 3 : weight, Source = source };
+        Playlists.Add(added);
+        return added;
+    }
+
+    public bool ChangePlaylist(int id, Func<SimPlaylist, SimPlaylist> change)
+    {
+        var index = Playlists.FindIndex(p => p.Id == id);
+        if (index >= 0)
+        {
+            Playlists[index] = change(Playlists[index]);
+        }
+
+        return index >= 0;
+    }
+
+    public bool RemovePlaylist(int id)
+    {
+        for (var i = 0; i < _media.Count; i++)
+        {
+            _media[i] = _media[i] with
+            {
+                Playlists = [.. _media[i].Playlists.Where(p => p != id)],
+                FolderPlaylists = [.. _media[i].FolderPlaylists.Where(p => p != id)],
+            };
+        }
+
+        return Playlists.RemoveAll(p => p.Id == id) > 0;
+    }
+
+    /// <summary>
+    /// Remplace les playlists directes. Un identifiant inconnu est ignoré avec « success » : les autres sont
+    /// alors retirés (vérifié sur la 0.24.3).
+    /// </summary>
+    public bool SetPlaylists(int mediaId, IEnumerable<int> playlists) => Change(
+        media => media.Id == mediaId,
+        media => media with
+        {
+            Playlists =
+            [
+                .. playlists.Distinct().Where(id => Playlists.Exists(p => p.Id == id)
+                    && !media.FolderPlaylists.Contains(id)),
+            ],
+        });
+
     public IReadOnlyList<SimMedia> Rotation =>
         [.. _media.Where(media => media.Path.StartsWith("musique/", StringComparison.Ordinal))];
 

@@ -64,9 +64,11 @@ public sealed partial class LibrarySync(
     private async Task<string?> ApplyAsync(Guid stationId, CancellationToken cancellationToken)
     {
         IReadOnlyList<AzuraCastMedia> files;
+        IReadOnlyList<AzuraCastPlaylist> playlists;
         try
         {
             files = await azuraCast.GetFilesAsync(cancellationToken);
+            playlists = await azuraCast.GetPlaylistsAsync(cancellationToken);
         }
         catch (AzuraCastException exception)
         {
@@ -84,6 +86,7 @@ public sealed partial class LibrarySync(
         }
 
         var now = timeProvider.GetUtcNow();
+        await CopyPlaylistsAsync(stationId, playlists, now, cancellationToken);
         var byRef = (await db.TrackMedia.Where(m => m.StationId == stationId).ToListAsync(cancellationToken))
             .ToDictionary(m => m.MediaRef, m => m.TrackId, StringComparer.Ordinal);
         var byId = tracks.ToDictionary(t => t.Id);
@@ -165,6 +168,36 @@ public sealed partial class LibrarySync(
         return null;
     }
 
+    private async Task CopyPlaylistsAsync(
+        Guid stationId,
+        IReadOnlyList<AzuraCastPlaylist> playlists,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var known = await db.Playlists.Where(p => p.StationId == stationId).ToListAsync(cancellationToken);
+        foreach (var remote in playlists)
+        {
+            if (known.Find(p => p.AzuraCastId == remote.Id) is { } playlist)
+            {
+                PlaylistCopy.Apply(playlist, remote);
+            }
+            else
+            {
+                db.Playlists.Add(PlaylistCopy.New(stationId, remote));
+            }
+        }
+
+        foreach (var gone in known.Where(p => playlists.All(remote => remote.Id != p.AzuraCastId)))
+        {
+            if (gone.Attached)
+            {
+                audit.Add(stationId, "playlist.removed", "playlist", gone.Id, gone.Name);
+            }
+
+            gone.DeletedAt = now;
+        }
+    }
+
     private void Remember(Guid stationId, Guid trackId, string mediaRef, Dictionary<string, Guid> byRef)
     {
         if (byRef.TryAdd(mediaRef, trackId))
@@ -185,6 +218,16 @@ public sealed partial class LibrarySync(
         track.Isrc = Text(file.Isrc, Core.Plays.Play.MaxIsrcLength);
         track.LengthMs = LengthMs(file);
         track.Size = file.Size;
+        if (!track.PlaylistIds.SequenceEqual(file.DirectPlaylists))
+        {
+            track.PlaylistIds = [.. file.DirectPlaylists];
+        }
+
+        if (!track.FolderPlaylistIds.SequenceEqual(file.FolderPlaylists))
+        {
+            track.FolderPlaylistIds = [.. file.FolderPlaylists];
+        }
+
         Prefill(track, file);
         track.SearchText = LibraryText.Search(track);
     }
