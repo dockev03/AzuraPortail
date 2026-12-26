@@ -91,7 +91,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 ## Lot 10 : musique
 | | Étape | Contenu | IDs |
 |---|---|---|---|
-| [ ] | 10a | Bibliothèque synchronisée | MUS-01 |
+| [x] | 10a | Bibliothèque synchronisée | MUS-01 |
 | [ ] | 10b | Playlists, poids, part francophone | MUS-02 MUS-05 |
 | [ ] | 10c 🧠 | Règles d'écart et génération d'une heure | MUS-03 MUS-04 |
 | [ ] | 10d 🧠 | Horloges dans la grille, simulation, corrections | MUS-04 |

@@ -12,6 +12,7 @@ export interface NavItem {
     | '/planning'
     | '/studio'
     | '/rundowns'
+    | '/library'
     | '/on-air'
     | '/archive'
     | '/campaigns'
@@ -41,6 +42,7 @@ const schedule: NavItem = { path: '/schedule', label: 'schedule.heading' };
 const planning: NavItem = { path: '/planning', label: 'planning.heading' };
 const studio: NavItem = { path: '/studio', label: 'studio.heading' };
 const rundowns: NavItem = { path: '/rundowns', label: 'rundown.heading' };
+const library: NavItem = { path: '/library', label: 'library.heading' };
 const onAir: NavItem = { path: '/on-air', label: 'on_air.heading' };
 const archive: NavItem = { path: '/archive', label: 'archive.heading' };
 const ads: NavItem[] = [
@@ -84,6 +86,15 @@ const hasRundowns = (session: Session) =>
     ['contributor', 'host', 'music_programmer', 'station_manager', 'admin'].includes(grant.role)
   );
 
+/** Bibliothèque : lue quelle que soit la portée du rôle, modifiée pour toute la station seulement. */
+export const libraryRights = (session: Session) => ({
+  read:
+    !session.otpSetupRequired &&
+    session.roles.some((grant) =>
+      ['host', 'music_programmer', 'station_manager', 'admin'].includes(grant.role)
+    )
+});
+
 /** Rôles qui écoutent l'archive, en tout ou en partie. */
 export const hasArchive = (session: Session) => !session.otpSetupRequired && hasSounds(session);
 
@@ -109,6 +120,7 @@ export function navItems(session: Session): NavItem[] {
     ...(hasPlanning(session) ? [planning] : []),
     studio,
     ...(hasRundowns(session) ? [rundowns] : []),
+    ...(libraryRights(session).read ? [library] : []),
     onAir,
     ...(hasArchive(session) ? [archive] : []),
     ...(adRights(session).read ? ads : []),

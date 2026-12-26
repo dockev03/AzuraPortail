@@ -80,6 +80,15 @@ describe('menu selon le rôle', () => {
   it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
     const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
     expect(bar).toHaveLength(3);
-    expect(more).toHaveLength(19);
+    expect(more).toHaveLength(20);
+  });
+});
+
+describe('bibliothèque', () => {
+  it('s’ouvre à l’animateur limité à une émission, pas au commercial', () => {
+    expect(paths(session([{ role: 'host', showId: 's' }]))).toContain('/library');
+    expect(paths(session([{ role: 'music_programmer', showId: null }]))).toContain('/library');
+    expect(paths(session([{ role: 'sales', showId: null }]))).not.toContain('/library');
+    expect(paths(session([{ role: 'host', showId: null }], true))).not.toContain('/library');
   });
 });

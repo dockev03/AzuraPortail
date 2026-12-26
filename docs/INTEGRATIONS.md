@@ -21,7 +21,7 @@ Authentification `X-API-Key`, avec la clé d'un compte dédié au portail, limit
 
 Constats sur la 0.24.3 (définition OpenAPI et sources publiques), pris en compte par le client :
 - noms JSON en `snake_case`, instants en secondes Unix ;
-- `GET /files` rend un tableau complet, sans pagination ;
+- `GET /files` rend un tableau complet ; avec `per_page` et `page`, il pagine (`rows`, `total`). Le portail lit le tableau entier ;
 - `POST /files/upload` suit Flow.js (champs `flow*`, fichier `file`, dossier `currentDirectory`) et ne décrit pas le média créé : le client le relit par `GET /files/list?flushCache=true&currentDirectory=` ;
 - `POST /files/mkdir` attend `currentDirectory` et `name` ;
 - un refus peut arriver avec un statut 2xx et `success: false`.
@@ -40,10 +40,31 @@ Constats sur la 0.24.3 (définition OpenAPI et sources publiques), pris en compt
 | `POST /_sim/clock` | `{"speed":60,"advanceSeconds":3600}` | accélère ou avance l'horloge |
 | `POST /_sim/live` | `{"live":true,"streamer":"Studio"}` | ouvre ou ferme un direct |
 | `POST /_sim/media` | `{"path":"portail/a.mp3","lengthSeconds":20}` | ajoute un son ou change sa durée (30 s par défaut à l'envoi) |
+| `POST /_sim/media/remove` | `{"path":"musique/titre-1.mp3"}` | retire un son |
+| `POST /_sim/media/move` | `{"from":"…","to":"…"}` | déplace un son sur le disque : nouvel identifiant |
 | `POST /_sim/failure` | `{"status":503,"delaySeconds":0}` | panne ou lenteur ; `{}` rétablit |
 | `POST /_sim/stream` | `{"state":"fallback"}` | flux public `/listen/radio.mp3` (silence) : `ok`, `fallback` (titre vide) ou `down` |
 
 Confirmé sur une vraie instance : une heure stricte n'interrompt pas un autre élément strict. Simplifications connues : aucun passage n'est relevé pendant un direct ; la file de l'AutoDJ n'est pas construite à l'avance.
+
+## Bibliothèque (MUS-01)
+Mesuré sur une vraie 0.24.3 le 26/12/2026 (station neuve, sons d'essai balisés).
+
+| Essai | Constat |
+|---|---|
+| `PUT /file/{id}` : `title`, `artist`, `album`, `genre`, `isrc` | Modifiés et **réécrits dans les balises du fichier** ; les autres balises restent. `""` efface |
+| `PUT` avec `label`, `composer`, `bpm`, `language` | Ignorés, avec `success: true` |
+| `PUT` avec `custom_fields` | Écrits (et balisés si `auto_assign`), mais **tout le bloc est remplacé** |
+| Champs personnalisés créés après l'envoi des fichiers | Vides tant que `azuracast:media:reprocess` n'a pas relu les fichiers |
+| Renommage par l'API, ou contenu remplacé au même chemin | Même `id`, même `unique_id` |
+| Fichier déplacé sur le disque, ou supprimé puis remis | Nouveaux `id` et `unique_id` |
+| `PUT` du titre | `song_id` ne change pas avant une relecture du fichier |
+
+- Le portail n'envoie que les tags modifiés, jamais `custom_fields`, `playlists`, `path` ni `extra_metadata`.
+- Pour préremplir label, compositeur, tempo et langue : créer dans AzuraCast (Administration, champs personnalisés) `label`, `composer`, `bpm`, `language` avec le même nom court et l'attribution automatique de la balise (éditeur, compositeur, BPM, langue), puis lancer `azuracast:media:reprocess`.
+- Rattachement d'un fichier dont l'identifiant a changé : même ISRC à 2 s près, sinon mêmes artiste, titre et taille à 1 s près, et seulement si la correspondance est unique.
+- Retrait : absent à deux passages espacés d'au moins 10 min. Une panne ou une liste vide ne change rien.
+- ⚠️ Non mesuré : durée de `GET /files` sur une grande bibliothèque (délai du client : 30 s).
 
 ## À l'antenne (GRI-03)
 | Donnée | Source |

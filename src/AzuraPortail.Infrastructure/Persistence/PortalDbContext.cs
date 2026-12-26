@@ -9,6 +9,7 @@ using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Billing;
 using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Montage;
+using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Notifications;
 using AzuraPortail.Core.Planning;
 using AzuraPortail.Core.Playout;
@@ -145,6 +146,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
+    public DbSet<Track> Tracks => Set<Track>();
+
+    public DbSet<TrackMedia> TrackMedia => Set<TrackMedia>();
+
+    public DbSet<MusicCategory> MusicCategories => Set<MusicCategory>();
+
+    public DbSet<LibraryState> LibraryStates => Set<LibraryState>();
+
     /// <summary>La station de l'installation (ADR-9), ou null avant sa création.</summary>
     public Task<Guid?> FirstStationIdAsync(CancellationToken cancellationToken) =>
         Stations.OrderBy(s => s.CreatedAt).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(cancellationToken);
@@ -229,6 +238,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         ConfigureDevices(modelBuilder);
         ConfigurePlays(modelBuilder);
         ConfigurePlayout(modelBuilder);
+        ConfigureMusic(modelBuilder);
 
         modelBuilder.Entity<AuditEntry>(entry =>
         {
@@ -363,6 +373,62 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             device.HasOne<Station>().WithMany().HasForeignKey(d => d.StationId).OnDelete(DeleteBehavior.Restrict);
             device.HasOne<AppUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
             device.HasIndex(d => new { d.UserId, d.TokenHash }).IsUnique();
+        });
+    }
+
+    private static void ConfigureMusic(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Track>(track =>
+        {
+            track.ToTable("track", table =>
+            {
+                table.HasCheckConstraint("ck_track_bpm",
+                    $"bpm BETWEEN {MusicRules.MinBpm} AND {MusicRules.MaxBpm}");
+                table.HasCheckConstraint("ck_track_energy",
+                    $"energy BETWEEN {MusicRules.MinEnergy} AND {MusicRules.MaxEnergy}");
+            });
+            track.Property(t => t.AzuraCastId).HasColumnName("azuracast_id");
+            track.Property(t => t.MediaRef).HasMaxLength(64);
+            track.Property(t => t.Path).HasMaxLength(500);
+            track.Property(t => t.Title).HasMaxLength(MusicRules.MaxTextLength);
+            track.Property(t => t.Artist).HasMaxLength(MusicRules.MaxTextLength);
+            track.Property(t => t.Album).HasMaxLength(MusicRules.MaxAlbumLength);
+            track.Property(t => t.Genre).HasMaxLength(MusicRules.MaxTextLength);
+            track.Property(t => t.Isrc).HasMaxLength(Play.MaxIsrcLength);
+            track.Property(t => t.Label).HasMaxLength(MusicRules.MaxCreditLength);
+            track.Property(t => t.Composer).HasMaxLength(MusicRules.MaxCreditLength);
+            track.Property(t => t.Language).HasMaxLength(8);
+            track.HasOne<Station>().WithMany().HasForeignKey(t => t.StationId).OnDelete(DeleteBehavior.Restrict);
+            track.HasOne<MusicCategory>().WithMany().HasForeignKey(t => t.CategoryId)
+                .OnDelete(DeleteBehavior.SetNull);
+            track.HasIndex(t => new { t.StationId, t.MediaRef }).IsUnique();
+        });
+
+        modelBuilder.Entity<TrackMedia>(media =>
+        {
+            media.ToTable("track_media");
+            media.Property(m => m.MediaRef).HasMaxLength(64);
+            media.HasOne<Station>().WithMany().HasForeignKey(m => m.StationId).OnDelete(DeleteBehavior.Restrict);
+            media.HasOne<Track>().WithMany().HasForeignKey(m => m.TrackId).OnDelete(DeleteBehavior.Cascade);
+            media.HasIndex(m => new { m.StationId, m.MediaRef }).IsUnique();
+        });
+
+        modelBuilder.Entity<MusicCategory>(category =>
+        {
+            category.ToTable("music_category");
+            category.Property(c => c.Name).HasMaxLength(MusicCategory.MaxNameLength);
+            category.HasOne<Station>().WithMany().HasForeignKey(c => c.StationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            category.HasIndex(c => new { c.StationId, c.Name }).IsUnique().HasFilter("deleted_at IS NULL");
+            category.HasQueryFilter(c => c.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<LibraryState>(state =>
+        {
+            state.ToTable("library_state");
+            state.Property(s => s.Error).HasMaxLength(64);
+            state.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            state.HasIndex(s => s.StationId).IsUnique();
         });
     }
 

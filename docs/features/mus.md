@@ -2,7 +2,7 @@
 
 - **MUS-01** (N° 24, Cx 3) **Bibliothèque** : copie synchronisée d'AzuraCast, catégories, étiquettes, langue, tempo, énergie, ISRC, label, compositeur. Édition en masse, doublons signalés.
   - ✅ Un titre retiré d'AzuraCast est marqué retiré, son historique reste.
-  - ⚠️ Champs réellement modifiables par l'API à vérifier ; le reste est conservé dans le portail.
+  - Vérifié sur la 0.24.3 : titre, artiste, album, genre et ISRC sont écrits dans AzuraCast ; le reste est conservé dans le portail (ADR-55, `INTEGRATIONS.md`).
 - **MUS-02** (N° 25, Cx 3) **Playlists et poids de rotation** : pilotage des playlists d'AzuraCast depuis le portail. C'est le mode simple, suffisant sans horloge.
   - ✅ Une playlist créée à la main dans AzuraCast n'est jamais modifiée sans rattachement explicite.
 - **MUS-03** (N° 26, Cx 3) **Règles d'écart** : titre, artiste, album, plus tranches interdites par titre. S'appliquent aux horloges ; en mode simple, les réglages d'AzuraCast restent la référence.

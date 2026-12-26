@@ -109,6 +109,7 @@ app.MapAudit();
 app.MapNotifications();
 app.MapDevices();
 app.MapStudio();
+app.MapMusic();
 app.MapBilling();
 app.MapApiKeys();
 app.Map("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound)).AllowAnonymous();

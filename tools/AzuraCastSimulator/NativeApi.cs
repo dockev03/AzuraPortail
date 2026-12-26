@@ -21,7 +21,8 @@ public static class NativeApi
         group.MapPut("/file/{id:int}", (int id, Tags body, SimStation station) =>
         {
             var found = false;
-            station.Write(s => found = s.Library.SetTags(id, body.Title, body.Artist));
+            station.Write(s => found = s.Library.SetTags(
+                id, body.Title, body.Artist, body.Album, body.Genre, body.Isrc));
             return found ? Results.Json(Created) : Results.Json(Error(404, "Record not found"), statusCode: 404);
         });
 
@@ -92,6 +93,11 @@ public static class NativeApi
         length = media.Length,
         title = media.Title,
         artist = media.Artist,
+        album = media.Album,
+        genre = media.Genre,
+        isrc = media.Isrc,
+        size = media.Size,
+        custom_fields = media.CustomFields,
     };
 
     private static object NowPlaying(SimStation station, string listenUrl)
@@ -125,7 +131,7 @@ public static class NativeApi
         };
     }
 
-    private sealed record Tags(string Title, string Artist);
+    private sealed record Tags(string? Title, string? Artist, string? Album, string? Genre, string? Isrc);
 
     private sealed record MakeDirectory(string? CurrentDirectory, string? Name);
 }

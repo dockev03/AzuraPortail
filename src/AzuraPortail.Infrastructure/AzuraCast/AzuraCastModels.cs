@@ -29,7 +29,12 @@ public sealed record AzuraCastMedia(
     string Path,
     double Length,
     string? Title,
-    string? Artist);
+    string? Artist,
+    string? Album = null,
+    string? Genre = null,
+    string? Isrc = null,
+    long Size = 0,
+    IReadOnlyDictionary<string, string?>? CustomFields = null);
 
 /// <summary>Entrée de <c>files/list</c>.</summary>
 public sealed record AzuraCastEntry(string Path, string Type, AzuraCastMedia? Media);
