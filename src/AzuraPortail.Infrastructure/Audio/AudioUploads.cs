@@ -25,7 +25,8 @@ public enum UploadError
 }
 
 /// <summary>Où va le son envoyé : une émission ou une campagne, jamais les deux.</summary>
-public readonly record struct UploadTarget(Guid? ShowId, Guid? CampaignId, bool IsJingle = false);
+public readonly record struct UploadTarget(
+    Guid? ShowId, Guid? CampaignId, bool IsJingle = false, bool IsRecording = false);
 
 /// <summary>Envoi par morceaux avec reprise. Les droits de l'appelant sont contrôlés par la route.</summary>
 public sealed class AudioUploads(
@@ -59,7 +60,7 @@ public sealed class AudioUploads(
         fingerprint = fingerprint.ToLowerInvariant();
         var existing = await db.AudioUploads.FirstOrDefaultAsync(
             u => u.OwnerId == ownerId && u.ShowId == target.ShowId && u.CampaignId == target.CampaignId
-                && u.IsJingle == target.IsJingle
+                && u.IsJingle == target.IsJingle && u.IsRecording == target.IsRecording
                 && u.Fingerprint == fingerprint && u.SizeBytes == size,
             cancellationToken);
         if (existing is not null)
@@ -82,6 +83,7 @@ public sealed class AudioUploads(
             ShowId = target.ShowId,
             CampaignId = target.CampaignId,
             IsJingle = target.IsJingle,
+            IsRecording = target.IsRecording,
             FileName = fileName,
             SizeBytes = size,
             Fingerprint = fingerprint,
@@ -171,7 +173,7 @@ public sealed class AudioUploads(
         {
             AssetId = asset.Id,
             Number = 1,
-            Origin = AudioOrigin.Upload,
+            Origin = upload.IsRecording ? AudioOrigin.Recording : AudioOrigin.Upload,
             FileId = upload.Id,
             OriginalName = upload.FileName,
             SizeBytes = upload.SizeBytes,

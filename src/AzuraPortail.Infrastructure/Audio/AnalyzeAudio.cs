@@ -48,9 +48,13 @@ public sealed class AnalyzeAudio(
         try
         {
             var source = storage.OriginalPath(version.FileId);
-            var analysis = await probe.AnalyzeAsync(source, storage.PreviewPath(version.FileId), cancellationToken);
+            var analysis = version.Origin == AudioOrigin.Recording
+                && !await probe.ConvertTakeAsync(source, cancellationToken)
+                    ? AudioAnalysis.Refused(AudioRejection.NotAudio)
+                    : await probe.AnalyzeAsync(source, storage.PreviewPath(version.FileId), cancellationToken);
             if (analysis.Measure is { } measure)
             {
+                version.SizeBytes = new FileInfo(source).Length;
                 version.Sha256 = await HashAsync(source, cancellationToken);
                 version.Format = analysis.Format;
                 version.Apply(measure, target.Lufs);
