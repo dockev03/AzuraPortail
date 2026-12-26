@@ -73,25 +73,16 @@ public sealed class QuotaReport(PortalDbContext db, TimeProvider timeProvider)
             .ToListAsync(cancellationToken);
         var playlists = await db.Playlists.AsNoTracking().Where(p => p.StationId == stationId)
             .ToListAsync(cancellationToken);
-        var excludedCategories = (await db.MusicCategories.AsNoTracking()
-            .Where(c => c.StationId == stationId && c.ExcludedFromQuota)
-            .Select(c => c.Id)
-            .ToListAsync(cancellationToken)).ToHashSet();
-        var jingles = playlists.Where(p => p.Jingle).Select(p => p.AzuraCastId).ToHashSet();
+        var isDressing = await PlayHistory.DressingAsync(db, stationId, cancellationToken);
 
-        bool IsDressing(Track track) =>
-            (track.CategoryId is { } category && excludedCategories.Contains(category))
-            || (track.PlaylistIds.Count + track.FolderPlaylistIds.Count > 0
-                && track.PlaylistIds.Concat(track.FolderPlaylistIds).All(jingles.Contains));
-
-        var aired = await AiredAsync(stationId, clock, start, end, tracks, IsDressing, cancellationToken);
+        var aired = await AiredAsync(stationId, clock, start, end, tracks, isDressing, cancellationToken);
 
         var songs = playlists.ToDictionary(p => p.AzuraCastId, _ => default(LanguageMix));
         var active = tracks.Where(t => t.RetiredAt == null).ToList();
         foreach (var track in active)
         {
             // Un titre d'habillage occupe l'antenne sans être une chanson : il sort du calcul.
-            var mix = LanguageMix.Of(IsDressing(track) ? MusicRules.Instrumental : track.Language);
+            var mix = LanguageMix.Of(isDressing(track) ? MusicRules.Instrumental : track.Language);
             foreach (var id in track.PlaylistIds.Union(track.FolderPlaylistIds))
             {
                 if (songs.TryGetValue(id, out var sum))
@@ -109,7 +100,7 @@ public sealed class QuotaReport(PortalDbContext db, TimeProvider timeProvider)
             .Select(s => (Id: (Guid?)s.Id, Name: (string?)s.Name, s.Window, Threshold: (int?)s.Threshold))
             .Prepend((Id: null, Name: null, Window: QuotaWindow.Always, Threshold: null));
 
-        var planned = await ClocksAsync(stationId, clock, from, to, tracks, IsDressing, cancellationToken);
+        var planned = await ClocksAsync(stationId, clock, from, to, tracks, isDressing, cancellationToken);
         var rows = windows.Select(w =>
         {
             var inside = aired.Where(a => w.Window.DayOf(a.Local) is { } day && day >= from && day <= to).ToList();
@@ -147,7 +138,7 @@ public sealed class QuotaReport(PortalDbContext db, TimeProvider timeProvider)
         return new(
             rows,
             unknown,
-            active.Count(t => t.Language is null && !IsDressing(t)
+            active.Count(t => t.Language is null && !isDressing(t)
                 && t.PlaylistIds.Concat(t.FolderPlaylistIds).Any(inRotation.Contains)),
             [.. enabled.Where(p => !Rotation.IsForecast(p)).Select(p => p.Name).Order()],
             await db.PlayGaps.AnyAsync(

@@ -22,6 +22,7 @@ using AzuraPortail.Infrastructure.Schedules;
 using AzuraPortail.Infrastructure.Security;
 using AzuraPortail.Infrastructure.Segments;
 using AzuraPortail.Infrastructure.Shows;
+using AzuraPortail.Infrastructure.Statistics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -156,6 +157,8 @@ public static class DependencyInjection
         services.AddSingleton(PeriodicJob.Every(LibrarySync.Type, LibrarySync.Interval));
         services.AddScoped<PlaylistEditor>();
         services.AddScoped<QuotaReport>();
+        services.AddScoped<AudienceReport>();
+        services.AddScoped<AirLogReport>();
         services.AddScoped<ClockEditor>();
         services.AddScoped<ClockPlanner>();
         services.AddJobHandler<ClockPlanner>(ClockPlanner.Type);

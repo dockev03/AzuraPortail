@@ -29,6 +29,12 @@ public enum PortalAction
 
     /// <summary>Tranches et seuils de la part francophone.</summary>
     QuotaRules,
+
+    /// <summary>Statistiques d'audience (PIL-01).</summary>
+    Statistics,
+
+    /// <summary>Relevé des titres diffusés et ses formats d'export (PIL-03).</summary>
+    AirLog,
 }
 
 public enum AccessLevel
@@ -113,6 +119,11 @@ public static class AccessMatrix
         (PortalAction.ManageBookings, Role.StationManager) => _yes,
 
         (PortalAction.QuotaRules, Role.StationManager) => _yes,
+
+        (PortalAction.Statistics, Role.Host) => _ownShows,
+        (PortalAction.Statistics, Role.StationManager) => _yes,
+
+        (PortalAction.AirLog, Role.MusicProgrammer or Role.StationManager) => _yes,
 
         _ => _no,
     };
