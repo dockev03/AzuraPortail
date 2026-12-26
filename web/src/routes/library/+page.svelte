@@ -6,6 +6,7 @@
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
   import Empty from '#lib/components/Empty.svelte';
   import Messages from '#lib/components/Messages.svelte';
+  import MusicTabs from '#lib/components/MusicTabs.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import TrackForm from '#lib/components/TrackForm.svelte';
   import { stationTime } from '#lib/date.ts';
@@ -20,6 +21,7 @@
     none,
     query,
     saveTrack,
+    setCategoryQuota,
     syncLibrary,
     trackDetail,
     unknownLanguage,
@@ -89,6 +91,12 @@
       await invalidateAll();
     });
 
+  const markDressing = (id: string, excluded: boolean) =>
+    actions.run(async () => {
+      await setCategoryQuota(id, excluded);
+      await invalidateAll();
+    });
+
   const removeCategory = (id: string) =>
     actions.run(async () => {
       await deleteCategory(id);
@@ -115,6 +123,7 @@
       </button>
     {/if}
   </PageHeader>
+  <MusicTabs />
 
   <p class="muted">
     {library.sync.lastSuccessAt
@@ -388,6 +397,15 @@
             <span class="muted">
               {t('library.category_count').replace('{count}', () => String(category.tracks))}
             </span>
+            <label>
+              <input
+                type="checkbox"
+                checked={category.excludedFromQuota}
+                disabled={actions.busy}
+                onchange={(event) => markDressing(category.id, event.currentTarget.checked)}
+              />
+              {t('library.category_dressing')}
+            </label>
             <ConfirmButton
               label={t('library.category_delete')}
               warning={t('library.category_delete_confirm')}

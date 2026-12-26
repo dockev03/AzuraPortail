@@ -44,6 +44,7 @@ export interface Category {
   id: string;
   name: string;
   tracks: number;
+  excludedFromQuota: boolean;
 }
 
 export interface Filters {
@@ -173,6 +174,9 @@ export const categories = () => request<Category[]>('GET', '/api/music/categorie
 
 export const addCategory = (name: string) =>
   request<Category>('POST', '/api/music/categories', { name });
+
+export const setCategoryQuota = (id: string, excluded: boolean) =>
+  request<void>('PUT', `/api/music/categories/${id}/quota`, { excluded });
 
 export const deleteCategory = (id: string) =>
   request<void>('DELETE', `/api/music/categories/${id}`);

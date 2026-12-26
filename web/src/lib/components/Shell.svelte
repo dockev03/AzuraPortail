@@ -91,7 +91,13 @@
 
   const items = $derived(navItems(session));
   const mobile = $derived(mobileNav(items));
-  const active = $derived(items.findIndex((item) => resolve(item.path) === page.url.pathname));
+  // Une page sous une rubrique (playlists de la bibliothèque) garde la rubrique allumée.
+  const active = $derived(
+    items.findIndex((item) => {
+      const path = resolve(item.path);
+      return page.url.pathname === path || page.url.pathname.startsWith(`${path}/`);
+    })
+  );
   const clock = $derived(stationClock(now, branding.timeZone));
 
   $effect(() => {
