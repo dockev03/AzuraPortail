@@ -24,14 +24,25 @@ def portail_voice_add(argument) =
         "expired_or_live"
       else
         started = ref(false)
+        interrupted = ref(false)
         voice = request.once(r)
         voice.on_track(synchronous=true, fun (_) -> begin
           portail_voice_occupied_until := time() + length
           started := true
         end)
-        eligible_voice = switch(id="portail_voice_gate", track_sensitive=false, [
-          ({generation == portail_voice_generation() and not portail_voice_live() and not azuracast.live_enabled() and (started() or time() < deadline)}, voice)
-        ])
+        def eligible() =
+          strict_ready = interrupting_queue.is_ready()
+          if strict_ready and started() then
+            interrupted := true
+          end
+          generation == portail_voice_generation()
+          and not portail_voice_live()
+          and not azuracast.live_enabled()
+          and not strict_ready
+          and not interrupted()
+          and (started() or time() < deadline)
+        end
+        eligible_voice = switch(id="portail_voice_gate", track_sensitive=false, [(eligible, voice)])
         portail_voice_current := portail_voice.prepare(eligible_voice)
         portail_voice_occupied_until := deadline
         "accepted"

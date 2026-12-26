@@ -167,6 +167,7 @@ Une file vide ou une réponse `Done.` ne suffit donc pas à établir qu'une inte
 
 - Un élément `kind: "voice_track"` contient un seul média en mode `soft`. Le portail transmet ces éléments lorsque le plugin annonce la capacité `voice_track`. Ils sont absents du plan et des alertes du studio.
 - La programmation crée les occurrences en heure locale et les prépare dans le plan des 48 heures. Une occurrence se joue à une transition H24, dans les cinq minutes après l'heure prévue et avant la fin de validité.
+- Une heure stricte a la priorité sur les interventions. Si elle coupe une intervention en cours, celle-ci reste interrompue. Vérifié sur Liquidsoap 2.4.7 : titre H24, intervention, heure stricte, reprise du H24 sans rejouer la voix.
 - Le plugin exclut les occurrences dont l'heure prévue chevauche un direct AzuraCast. Après l'armement, une prise d'antenne invalide définitivement la source associée, même si le son est déjà prêt. Une réponse Liquidsoap incertaine consomme l'occurrence pour éviter un doublon. Le journal de passages reste la preuve.
 - Vérifié sur AzuraCast 0.24.3 et Liquidsoap 2.4.7 avec deux titres H24 de test. L'intervention prévue en H24 est passée et son historique est rattaché à l'identifiant du plan. Une intervention armée avant le direct et une intervention prévue pendant le direct sont absentes du flux et des preuves au retour en H24.
 - Après installation du plugin 0.6.0, redémarrer les stations concernées pour générer la source dédiée dans leur configuration Liquidsoap.
