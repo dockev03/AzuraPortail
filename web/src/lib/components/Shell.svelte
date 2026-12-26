@@ -7,6 +7,7 @@
   import CalendarClock from '@lucide/svelte/icons/calendar-clock';
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
   import Clapperboard from '@lucide/svelte/icons/clapperboard';
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import Scale from '@lucide/svelte/icons/scale';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import KeyRound from '@lucide/svelte/icons/key-round';
@@ -49,6 +50,7 @@
     '/': House,
     '/sounds': AudioLines,
     '/segments': CalendarClock,
+    '/montage': SlidersHorizontal,
     '/schedule': CalendarDays,
     '/rundowns': ListOrdered,
     '/on-air': Radio,

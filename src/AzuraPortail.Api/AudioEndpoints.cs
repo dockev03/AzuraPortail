@@ -491,6 +491,8 @@ public static class AudioEndpoints
             }
 
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            // La tâche de montage d'abord, comme à l'acceptation : sinon les deux verrous se croisent.
+            await montage.SoundRemovedAsync(Actor(context), asset, cancellationToken);
             try
             {
                 await segments.SoundRemovedAsync(Actor(context), asset.Id, cancellationToken);
@@ -500,7 +502,6 @@ public static class AudioEndpoints
                 return SegmentEndpoints.ToProblem(exception.Code);
             }
 
-            await montage.SoundRemovedAsync(Actor(context), asset, cancellationToken);
             await service.DeleteAsync(asset, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return Results.NoContent();

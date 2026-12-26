@@ -37,15 +37,18 @@
   );
   // Deux découpes peuvent se suivre : celle qui a servi reste.
   const edits = $derived(sound.versions.filter((v) => v.origin === 'edit'));
+  const montages = $derived(sound.versions.filter((v) => v.origin === 'montage'));
+  const numbered = (label: string, all: SoundVersion[], candidate: SoundVersion) =>
+    all.length > 1 ? `${label} ${all.indexOf(candidate) + 1}` : label;
   const name = (candidate: SoundVersion) =>
-    candidate.origin === 'edit'
-      ? edits.length > 1
-        ? `${t('sounds.edited')} ${edits.indexOf(candidate) + 1}`
-        : t('sounds.edited')
-      : t(candidate.origin === 'correction' ? 'sounds.after' : 'sounds.before');
+    candidate.origin === 'montage'
+      ? numbered(t('montage.heading'), montages, candidate)
+      : candidate.origin === 'edit'
+        ? numbered(t('sounds.edited'), edits, candidate)
+        : t(candidate.origin === 'correction' ? 'sounds.after' : 'sounds.before');
   const use = (origin: SoundVersion['origin']) =>
     t(
-      origin === 'edit'
+      origin === 'edit' || origin === 'montage'
         ? 'sounds.use_edit'
         : origin === 'correction'
           ? 'sounds.use_correction'

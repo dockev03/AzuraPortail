@@ -96,6 +96,10 @@ public sealed class MontageService(
         };
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // Deux demandes sur le même son se suivent : la seconde voit la première.
+        await db.AudioAssets.Where(a => a.Id == asset.Id).ExecuteUpdateAsync(
+            set => set.SetProperty(a => a.UpdatedAt, timeProvider.GetUtcNow()), cancellationToken);
         if (await db.MontageTasks.AnyAsync(
             t => t.AssetId == asset.Id && MontageStatus.Active.Contains(t.Status), cancellationToken))
         {
@@ -359,6 +363,9 @@ public sealed class MontageService(
     /// <summary>Le son part à la corbeille : sa tâche n'a plus d'objet. Les droits sont contrôlés par la route.</summary>
     public async Task SoundRemovedAsync(SegmentActor actor, AudioAsset asset, CancellationToken cancellationToken)
     {
+        // Verrouillées avant la lecture : une acceptation en cours se termine d'abord.
+        await db.MontageTasks.Where(t => t.AssetId == asset.Id).ExecuteUpdateAsync(
+            set => set.SetProperty(t => t.UpdatedAt, timeProvider.GetUtcNow()), cancellationToken);
         var tasks = await db.MontageTasks
             .Where(t => t.AssetId == asset.Id && MontageStatus.Active.Contains(t.Status))
             .ToListAsync(cancellationToken);

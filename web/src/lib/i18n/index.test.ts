@@ -6,7 +6,13 @@ const apiErrors = readFileSync(
   new URL('../../../../src/AzuraPortail.Api/ApiErrors.cs', import.meta.url),
   'utf8'
 );
-const codes = [...apiErrors.matchAll(/const string (?!CodeKey)\w+ = "(\w+)"/g)].map((m) => m[1]);
+const montageErrors = readFileSync(
+  new URL('../../../../src/AzuraPortail.Infrastructure/Montage/MontageService.cs', import.meta.url),
+  'utf8'
+);
+const codes = [
+  ...(apiErrors + montageErrors).matchAll(/const string (?!CodeKey|Entity)\w+ = "(\w+)"/g)
+].map((m) => m[1]);
 
 describe('traductions', () => {
   it('couvre chaque code d’erreur de l’API', () => {

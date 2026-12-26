@@ -44,9 +44,11 @@
     disabled: boolean;
     onsave: (edit: SoundEdit) => void;
     onclose: () => void;
+    /** Ce que devient le résultat. Par défaut : une version à choisir. */
+    hint?: string;
   }
 
-  let { base, title, original, saved, initial, disabled, onsave, onclose }: Props = $props();
+  let { base, title, original, saved, initial, disabled, onsave, onclose, hint }: Props = $props();
 
   const barCount = 200;
   const length = untrack(() => original.durationMs ?? 0);
@@ -397,7 +399,7 @@
   {#if problem}
     <Notice kind="warning">{t(`edit.problem_${problem}`)}</Notice>
   {/if}
-  <small class="muted">{t('edit.hint')}</small>
+  <small class="muted">{hint ?? t('edit.hint')}</small>
   <div class="row">
     <button
       type="button"

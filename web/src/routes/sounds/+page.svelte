@@ -7,14 +7,17 @@
     chooseVersion,
     deleteSound,
     editSound,
+    requestMontage,
     setExpiry,
     type LocalTime,
+    type MontageOrder,
     type Sound
   } from '#lib/api.ts';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
   import ExpiryEditor from '#lib/components/ExpiryEditor.svelte';
   import Empty from '#lib/components/Empty.svelte';
   import Messages from '#lib/components/Messages.svelte';
+  import MontageOrderForm from '#lib/components/MontageOrderForm.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import Recorder from '#lib/components/Recorder.svelte';
@@ -97,6 +100,14 @@
       await editSound(`/api/sounds/${sound.id}`, edit);
       await invalidateAll();
     });
+
+  /** Son dont on remplit la demande de montage. */
+  let confiding = $state<string>();
+  const confide = (sound: Sound, order: MontageOrder) =>
+    actions.run(async () => {
+      await requestMontage(sound.id, order);
+      confiding = undefined;
+    }, t('montage.confided'));
 
   const expire = (sound: Sound, expiry: LocalTime | null) =>
     actions.run(async () => {
@@ -241,6 +252,20 @@
               onchoose={(versionId) => choose(sound, versionId)}
               onedit={(edit) => cut(sound, edit)}
             />
+            {#if sound.canEdit && sound.showId}
+              {#if confiding === sound.id}
+                <MontageOrderForm
+                  showId={sound.showId}
+                  disabled={actions.busy}
+                  onsave={(order) => confide(sound, order)}
+                  onclose={() => (confiding = undefined)}
+                />
+              {:else}
+                <button type="button" class="ghost" onclick={() => (confiding = sound.id)}>
+                  {t('montage.confide')}
+                </button>
+              {/if}
+            {/if}
           {:else if sound.status === 'rejected'}
             <Notice kind="error">{t(`sounds.rejected_${sound.rejection ?? 'not_audio'}`)}</Notice>
           {/if}

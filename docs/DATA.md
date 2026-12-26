@@ -28,11 +28,11 @@ Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à 
 | Table | Champs clés |
 |---|---|
 | `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), version retenue (`current_version_id`) dont il reprend durée, `sha256`, LUFS et crête, suivi de la découpe (`edit_status` : `rendering`, `failed`, nul), `expires_at` (fin de validité, nul : jamais) |
-| `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`, `correction`), mesures (LUFS, crête, blancs, saturation, canal muet, cible du moment), points de coupe et fondus d'une découpe (`edits`, JSON, en ms de l'original), déjà retenue ou non (`was_retained`), `azuracast_media_id` (rempli à l'envoi de la version validée) |
-| `audio_upload` | envoi en cours : propriétaire, émission ou campagne (l'une des deux), prise au micro ou non, nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
+| `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`, `correction`), tâche de montage et date de rendu, mesures (LUFS, crête, blancs, saturation, canal muet, cible du moment), points de coupe et fondus d'une découpe (`edits`, JSON, en ms de l'original), déjà retenue ou non (`was_retained`), `azuracast_media_id` (rempli à l'envoi de la version validée) |
+| `audio_upload` | envoi en cours : propriétaire, émission, campagne, jingle ou tâche de montage (un seul des quatre), prise au micro ou non, nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
 | `segment` | un passage de chronique : émission, auteur et personne qui l'a soumis, son, titre, texte de lancement, `due_at` UTC, `window_end`, `mode`, rendez-vous d'origine, statut, version validée, qui a décidé et quand, motif de refus, élément du plan |
-| `segment_comment` | commentaire horodaté dans le son |
-| `montage_task` | brut, consignes, monteur, échéance, rendu |
+| `montage_task` | CHR-09 : émission, son, brut (version n° 1), demandeur, monteur (nul : ouverte), ouverte à tous ou non, consignes, échéance (instant UTC, saisie en heure de la station), statut (`open`, `assigned`, `delivered`, `returned`, `accepted`, `cancelled`), motif du renvoi, suivi du rendu (`render_status` : `processing`, `failed`), brouillon, version rendue, clôture, alerte d'échéance. Une seule tâche en cours par son |
+| `montage_comment` | tâche, auteur, version visée (brut ou rendu), position en ms (nulle : remarque générale), texte |
 
 Une découpe jamais retenue est effacée, fichier compris, quand la suivante est rendue. Retenue une fois, elle a pu partir à l'antenne : elle reste.
 
@@ -100,7 +100,7 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 
 - Changer l'annonceur, la période, les passages, la priorité, les tranches ou le secteur de l'annonceur remet la campagne en brouillon et augmente sa révision. La validation porte sur la révision lue.
 - Un spot est envoyé comme un son de chronique (`audio_upload.campaign_id` à la place de `show_id`) : type `spot`, sans émission ni péremption. Choisir une autre version annule sa validation.
-- Un jingle de station est envoyé de même (`audio_upload.is_jingle`) : type `jingle`, sans émission ni péremption. La cible d'un envoi est exactement l'une des trois.
+- Un jingle de station est envoyé de même (`audio_upload.is_jingle`) : type `jingle`, sans émission ni péremption. La cible d'un envoi est exactement l'une des quatre (avec le rendu d'un montage).
 - Seul un brouillon jamais validé s'efface. Un annonceur qui a des campagnes ne s'efface pas.
 
 ## Musique, auditeurs, archive

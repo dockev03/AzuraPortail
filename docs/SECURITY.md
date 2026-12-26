@@ -28,6 +28,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Placer ou retirer un spot d'un écran à la main suit le droit d'écriture des écrans, et va au journal.
 - Les règles par secteur se lisent avec les écrans ; seul l'admin les modifie ou les confirme, avec un code récent. Valider un spot à mention obligatoire est refusé sans confirmation de la mention.
 - « À l'antenne » est ouverte à tout compte actif. Sa supervision est réservée à qui publie la grille. Les éléments pas encore à l'antenne y sont sans titre.
+- Montage (CHR-09) : le monteur passe par `/api/montage` seulement, les routes des sons lui restent fermées. Sur une tâche ouverte à tous (rôle Monteur couvrant l'émission), il lit les consignes et écoute le brut. Sur la sienne : brut écoutable et téléchargeable (chaque téléchargement au journal, `montage.source_downloaded`), rendus, commentaires. Acceptée : titre, émission et dates seulement. Réattribuée ou annulée : « introuvable ». Décider (accepter, renvoyer, réattribuer, annuler) suit le droit de choisir la version du son.
+- Personne ne valide une chronique dont il a monté la version retenue, admin excepté.
 - La portée du rôle s'applique toujours : « oui » pour un rôle limité à une émission vaut pour cette émission seulement.
 - « Ses émissions » : l'action vise une émission précise. Un rôle donné pour toute la station couvre toutes les émissions.
 - Case conditionnelle (tâche confiée, délégation, ses passages, extraits) : refusée tant que la route n'a pas vérifié la condition.
