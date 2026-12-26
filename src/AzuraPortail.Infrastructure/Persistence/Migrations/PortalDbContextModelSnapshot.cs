@@ -1518,6 +1518,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_recording");
 
+                    b.Property<Guid?>("MontageTaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("montage_task_id");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
@@ -1548,6 +1552,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("CampaignId")
                         .HasDatabaseName("ix_audio_upload_campaign_id");
 
+                    b.HasIndex("MontageTaskId")
+                        .HasDatabaseName("ix_audio_upload_montage_task_id");
+
                     b.HasIndex("ShowId")
                         .HasDatabaseName("ix_audio_upload_show_id");
 
@@ -1559,7 +1566,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("audio_upload", null, t =>
                         {
-                            t.HasCheckConstraint("ck_audio_upload_target", "num_nonnulls(show_id, campaign_id, NULLIF(is_jingle, false)) = 1");
+                            t.HasCheckConstraint("ck_audio_upload_target", "num_nonnulls(show_id, campaign_id, NULLIF(is_jingle, false), montage_task_id) = 1");
                         });
                 });
 
@@ -1586,6 +1593,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delivered_at");
 
                     b.Property<int?>("DurationMs")
                         .HasColumnType("integer")
@@ -1615,6 +1626,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<double?>("Lufs")
                         .HasColumnType("double precision")
                         .HasColumnName("lufs");
+
+                    b.Property<Guid?>("MontageTaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("montage_task_id");
 
                     b.Property<int>("Number")
                         .HasColumnType("integer")
@@ -1672,6 +1687,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_audio_version");
+
+                    b.HasIndex("MontageTaskId")
+                        .HasDatabaseName("ix_audio_version_montage_task_id");
 
                     b.HasIndex("AssetId", "Number")
                         .IsUnique()
@@ -1884,6 +1902,196 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("device", null, t =>
                         {
                             t.HasCheckConstraint("ck_device_kind", "kind IN ('antenna_live', 'encoder')");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Montage.MontageComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int?>("PositionMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("position_ms");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("task_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("VersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("version_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_montage_comment");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_montage_comment_author_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_montage_comment_station_id");
+
+                    b.HasIndex("TaskId")
+                        .HasDatabaseName("ix_montage_comment_task_id");
+
+                    b.ToTable("montage_comment", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Montage.MontageTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeliveredVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delivered_version_id");
+
+                    b.Property<Guid?>("DraftFileVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("draft_file_version_id");
+
+                    b.Property<Guid?>("DraftVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("draft_version_id");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<Guid?>("EditorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("editor_id");
+
+                    b.Property<string>("Instructions")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("instructions");
+
+                    b.Property<bool>("OpenToAll")
+                        .HasColumnType("boolean")
+                        .HasColumnName("open_to_all");
+
+                    b.Property<DateTimeOffset?>("OverdueAlertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("overdue_alerted_at");
+
+                    b.Property<string>("RenderError")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("render_error");
+
+                    b.Property<Guid?>("RenderFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("render_file_id");
+
+                    b.Property<string>("RenderStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("render_status");
+
+                    b.Property<Guid>("RequestedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_id");
+
+                    b.Property<string>("ReturnReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("return_reason");
+
+                    b.Property<Guid>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<Guid>("SourceVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_version_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_montage_task");
+
+                    b.HasIndex("AssetId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_montage_task_asset_id")
+                        .HasFilter("status IN ('open', 'assigned', 'delivered', 'returned') AND deleted_at IS NULL");
+
+                    b.HasIndex("EditorId")
+                        .HasDatabaseName("ix_montage_task_editor_id");
+
+                    b.HasIndex("RequestedById")
+                        .HasDatabaseName("ix_montage_task_requested_by_id");
+
+                    b.HasIndex("ShowId")
+                        .HasDatabaseName("ix_montage_task_show_id");
+
+                    b.HasIndex("StationId", "CreatedAt")
+                        .HasDatabaseName("ix_montage_task_station_id_created_at");
+
+                    b.ToTable("montage_task", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_montage_task_render", "render_status IN ('processing', 'failed')");
+
+                            t.HasCheckConstraint("ck_montage_task_status", "status IN ('open', 'assigned', 'delivered', 'returned', 'accepted', 'cancelled')");
                         });
                 });
 
@@ -4248,6 +4456,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_audio_upload_campaign_campaign_id");
 
+                    b.HasOne("AzuraPortail.Core.Montage.MontageTask", null)
+                        .WithMany()
+                        .HasForeignKey("MontageTaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_audio_upload_montage_tasks_montage_task_id");
+
                     b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
@@ -4277,6 +4491,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_audio_version_audio_asset_asset_id");
+
+                    b.HasOne("AzuraPortail.Core.Montage.MontageTask", null)
+                        .WithMany()
+                        .HasForeignKey("MontageTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_audio_version_montage_tasks_montage_task_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Audit.AuditEntry", b =>
@@ -4307,6 +4527,67 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_device_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Montage.MontageComment", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_montage_comment_users_author_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_montage_comment_station_station_id");
+
+                    b.HasOne("AzuraPortail.Core.Montage.MontageTask", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_montage_comment_montage_task_task_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Montage.MontageTask", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Audio.AudioAsset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_montage_task_audio_asset_asset_id");
+
+                    b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("EditorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_montage_task_users_editor_id");
+
+                    b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_montage_task_users_requested_by_id");
+
+                    b.HasOne("AzuraPortail.Core.Show", null)
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_montage_task_show_show_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_montage_task_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Notifications.KnownDevice", b =>

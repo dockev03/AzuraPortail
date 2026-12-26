@@ -226,7 +226,12 @@ public sealed class SegmentService(
         }
 
         var isOwn = segment.AuthorId == actor.UserId || segment.SubmittedById == actor.UserId
-            || sound!.OwnerId == actor.UserId;
+            || sound!.OwnerId == actor.UserId
+            // Qui a monté la version écoutée ne la valide pas non plus (CHR-09).
+            || await db.AudioVersions.AnyAsync(
+                v => v.Id == sound.CurrentVersionId
+                    && db.MontageTasks.Any(t => t.Id == v.MontageTaskId && t.EditorId == actor.UserId),
+                cancellationToken);
         if (isOwn && !actor.Rights.IsAdmin)
         {
             return SegmentErrors.SelfApproval;

@@ -4,10 +4,12 @@ using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
+using AzuraPortail.Core.Montage;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
+using AzuraPortail.Infrastructure.Montage;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Segments;
 using Microsoft.AspNetCore.Http.Features;
@@ -22,11 +24,12 @@ public static class AudioEndpoints
     private const int MaxListed = 200;
 
     /// <summary>
-    /// Un son d'émission (<paramref name="ShowId"/>), un spot (<paramref name="CampaignId"/>) ou un jingle de station.
+    /// Un son d'émission (<paramref name="ShowId"/>), un spot (<paramref name="CampaignId"/>), un jingle de station ou
+    /// le rendu d'un montage (<paramref name="MontageTaskId"/>).
     /// </summary>
     public sealed record StartRequest(
         string FileName, long Size, string Fingerprint, Guid? ShowId = null, Guid? CampaignId = null,
-        bool Jingle = false, bool Recording = false);
+        bool Jingle = false, bool Recording = false, Guid? MontageTaskId = null);
 
     public sealed record UploadView(Guid Id, long Size, long Received, int ChunkSize);
 
@@ -87,7 +90,21 @@ public static class AudioEndpoints
                 return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
             }
 
-            if (request is { Jingle: true, ShowId: null, CampaignId: null })
+            if (request.MontageTaskId is { } taskId)
+            {
+                if (request is not { Jingle: false, Recording: false, ShowId: null, CampaignId: null })
+                {
+                    return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
+                }
+
+                if (await MontageWorkAsync(taskId, user, db, cancellationToken) is not { } task)
+                {
+                    return NotFound();
+                }
+
+                stationId = task.StationId;
+            }
+            else if (request is { Jingle: true, ShowId: null, CampaignId: null })
             {
                 if (!user.Rights.Allows(PortalAction.AdBreaks, AccessLevel.Write))
                 {
@@ -148,7 +165,8 @@ public static class AudioEndpoints
             }
 
             var (error, upload) = await service.StartAsync(
-                stationId, user.UserId, new(request.ShowId, request.CampaignId, request.Jingle, request.Recording),
+                stationId, user.UserId,
+                new(request.ShowId, request.CampaignId, request.Jingle, request.Recording, request.MontageTaskId),
                 request.FileName, request.Size, request.Fingerprint,
                 cancellationToken);
             return error is null ? Results.Ok(View(upload!)) : ToProblem(error.Value);
@@ -190,11 +208,20 @@ public static class AudioEndpoints
             HttpContext context,
             PortalDbContext db,
             AudioUploads service,
+            MontageService montage,
             CancellationToken cancellationToken) =>
         {
             if (await OwnUploadAsync(id, context, db, cancellationToken) is not { } upload)
             {
                 return NotFound();
+            }
+
+            if (upload.MontageTaskId is not null)
+            {
+                var (refused, assetId) = await montage.UploadedAsync(Actor(context), upload, cancellationToken);
+                return refused is null
+                    ? Results.Json(new { id = assetId }, statusCode: StatusCodes.Status201Created)
+                    : MontageEndpoints.ToProblem(refused);
             }
 
             var (error, asset) = await service.CompleteAsync(upload, cancellationToken);
@@ -235,7 +262,8 @@ public static class AudioEndpoints
                         || (a.OwnerId == user.UserId && own.Contains(a.ShowId.Value))))
                 .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
                 .Take(MaxListed)
-                .Include(a => a.Versions.OrderBy(v => v.Number))
+                // Un montage pas encore accepté se suit depuis la tâche, pas depuis le son.
+                .Include(a => a.Versions.Where(v => v.MontageTaskId == null || v.WasRetained).OrderBy(v => v.Number))
                 .ToListAsync(cancellationToken);
             var expected = await db.Shows.IgnoreQueryFilters()
                 .Where(s => s.ExpectedSeconds != null)
@@ -283,7 +311,8 @@ public static class AudioEndpoints
 
             // Sans version demandée : celle qui est retenue. Celle d'un autre son n'existe pas ici.
             var wanted = version ?? asset.CurrentVersionId;
-            var fileId = await db.AudioVersions.Where(v => v.AssetId == asset.Id && v.Id == wanted)
+            var fileId = await db.AudioVersions.Where(v => v.AssetId == asset.Id && v.Id == wanted
+                    && (v.MontageTaskId == null || v.WasRetained))
                 .Select(v => (Guid?)v.FileId).SingleOrDefaultAsync(cancellationToken);
             var path = fileId is { } file ? storage.PreviewPath(file) : null;
             if (!File.Exists(path))
@@ -316,7 +345,9 @@ public static class AudioEndpoints
                 return ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
             }
 
-            var versions = await db.AudioVersions.Where(v => v.AssetId == asset.Id).ToListAsync(cancellationToken);
+            var versions = await db.AudioVersions
+                .Where(v => v.AssetId == asset.Id && (v.MontageTaskId == null || v.WasRetained))
+                .ToListAsync(cancellationToken);
             if (versions.Find(v => v.Id == request.VersionId) is not { } chosen)
             {
                 return NotFound();
@@ -446,6 +477,7 @@ public static class AudioEndpoints
             PortalDbContext db,
             AudioUploads service,
             SegmentService segments,
+            MontageService montage,
             CancellationToken cancellationToken) =>
         {
             if (await VisibleAsync(id, context, db, cancellationToken) is not { } asset)
@@ -468,6 +500,7 @@ public static class AudioEndpoints
                 return SegmentEndpoints.ToProblem(exception.Code);
             }
 
+            await montage.SoundRemovedAsync(Actor(context), asset, cancellationToken);
             await service.DeleteAsync(asset, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return Results.NoContent();
@@ -499,6 +532,16 @@ public static class AudioEndpoints
                 : null;
     }
 
+    /// <summary>La tâche que cette personne monte en ce moment, sinon rien.</summary>
+    private static async Task<MontageTask?> MontageWorkAsync(
+        Guid taskId, SignedInUser user, PortalDbContext db, CancellationToken cancellationToken) =>
+        await db.MontageTasks.AsNoTracking().SingleOrDefaultAsync(t => t.Id == taskId, cancellationToken)
+            is { } task
+        && MontageStatus.IsWorkable(task.Status)
+        && MontageAccess.IsEditorOf(user.UserId, user.Rights, task)
+            ? task
+            : null;
+
     /// <summary>L'envoi d'un autre, ou d'une émission perdue depuis : comme s'il n'existait pas.</summary>
     private static async Task<AudioUpload?> OwnUploadAsync(
         Guid id, HttpContext context, PortalDbContext db, CancellationToken cancellationToken)
@@ -519,6 +562,11 @@ public static class AudioEndpoints
                     : null;
         }
 
+        if (upload.MontageTaskId is { } taskId)
+        {
+            return await MontageWorkAsync(taskId, user, db, cancellationToken) is null ? null : upload;
+        }
+
         if (upload.IsJingle)
         {
             return user.Rights.Allows(PortalAction.AdBreaks, AccessLevel.Write) ? upload : null;
@@ -533,7 +581,7 @@ public static class AudioEndpoints
     }
 
     internal static VersionView View(AudioVersion version) =>
-        new(version.Id, version.Origin, version.DurationMs, version.Lufs, version.PeakDb,
+        new(version.Id, version.MontageTaskId is null ? version.Origin : AudioOrigin.Montage, version.DurationMs, version.Lufs, version.PeakDb,
             version.LeadingSilenceMs, version.TrailingSilenceMs, version.Peaks,
             version.Edits is { } edits ? JsonSerializer.Deserialize<AudioEdit>(edits, JsonSerializerOptions.Web) : null);
 

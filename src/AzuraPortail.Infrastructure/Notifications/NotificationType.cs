@@ -37,6 +37,20 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string SlotEmpty = "slot.empty";
 
+    public const string MontageAssigned = "montage.assigned";
+
+    public const string MontageOffered = "montage.offered";
+
+    public const string MontageDelivered = "montage.delivered";
+
+    public const string MontageReturned = "montage.returned";
+
+    public const string MontageAccepted = "montage.accepted";
+
+    public const string MontageWithdrawn = "montage.withdrawn";
+
+    public const string MontageOverdue = "montage.overdue";
+
     public const string AdCampaignSubmitted = "ad.campaign_submitted";
 
     public const string AdSpotSubmitted = "ad.spot_submitted";

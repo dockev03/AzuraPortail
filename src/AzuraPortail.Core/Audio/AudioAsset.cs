@@ -146,6 +146,12 @@ public sealed class AudioVersion : Entity
     /// <summary><see cref="AudioEdit"/> en JSON, pour une découpe.</summary>
     public string? Edits { get; set; }
 
+    /// <summary>Tâche de montage qui l'a produite. Elle n'est proposée au choix qu'une fois acceptée.</summary>
+    public Guid? MontageTaskId { get; init; }
+
+    /// <summary>Rendue par le monteur : elle ne s'efface plus, ses commentaires la visent.</summary>
+    public DateTimeOffset? DeliveredAt { get; set; }
+
     /// <summary>Identifiant unique AzuraCast, une fois ce fichier envoyé.</summary>
     public string? AzuracastMediaId { get; set; }
 
@@ -186,6 +192,9 @@ public sealed class AudioUpload : StationEntity
 
     /// <summary>Prise faite dans le navigateur (CHR-07) : WebM et MP4 admis, convertis avant l'analyse.</summary>
     public bool IsRecording { get; init; }
+
+    /// <summary>Rendu d'un montage (CHR-09) : ni émission, ni campagne, ni jingle.</summary>
+    public Guid? MontageTaskId { get; init; }
 
     public required string FileName { get; set; }
 

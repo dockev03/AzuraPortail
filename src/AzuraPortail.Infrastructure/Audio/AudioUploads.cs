@@ -26,7 +26,7 @@ public enum UploadError
 
 /// <summary>Où va le son envoyé : une émission ou une campagne, jamais les deux.</summary>
 public readonly record struct UploadTarget(
-    Guid? ShowId, Guid? CampaignId, bool IsJingle = false, bool IsRecording = false);
+    Guid? ShowId, Guid? CampaignId, bool IsJingle = false, bool IsRecording = false, Guid? MontageTaskId = null);
 
 /// <summary>Envoi par morceaux avec reprise. Les droits de l'appelant sont contrôlés par la route.</summary>
 public sealed class AudioUploads(
@@ -61,6 +61,7 @@ public sealed class AudioUploads(
         var existing = await db.AudioUploads.FirstOrDefaultAsync(
             u => u.OwnerId == ownerId && u.ShowId == target.ShowId && u.CampaignId == target.CampaignId
                 && u.IsJingle == target.IsJingle && u.IsRecording == target.IsRecording
+                && u.MontageTaskId == target.MontageTaskId
                 && u.Fingerprint == fingerprint && u.SizeBytes == size,
             cancellationToken);
         if (existing is not null)
@@ -84,6 +85,7 @@ public sealed class AudioUploads(
             CampaignId = target.CampaignId,
             IsJingle = target.IsJingle,
             IsRecording = target.IsRecording,
+            MontageTaskId = target.MontageTaskId,
             FileName = fileName,
             SizeBytes = size,
             Fingerprint = fingerprint,

@@ -60,6 +60,15 @@ public static class AuditActions
     public const string AudioDeleted = "audio.deleted";
     public const string AudioVersionChosen = "audio.version_chosen";
     public const string AudioEdited = "audio.edited";
+    public const string MontageRequested = "montage.requested";
+    public const string MontageUpdated = "montage.updated";
+    public const string MontageTaken = "montage.taken";
+    public const string MontageReleased = "montage.released";
+    public const string MontageSourceDownloaded = "montage.source_downloaded";
+    public const string MontageDelivered = "montage.delivered";
+    public const string MontageReturned = "montage.returned";
+    public const string MontageAccepted = "montage.accepted";
+    public const string MontageCancelled = "montage.cancelled";
     public const string ShowPolicyChanged = "show.policy_changed";
     public const string SlotCreated = "slot.created";
     public const string SlotRemoved = "slot.removed";
@@ -111,6 +120,8 @@ public static class AuditActions
 
     public static readonly IReadOnlyList<string> All =
     [
+        MontageRequested, MontageUpdated, MontageTaken, MontageReleased, MontageSourceDownloaded,
+        MontageDelivered, MontageReturned, MontageAccepted, MontageCancelled,
         AccountInvited, AccountUpdated, AccountRolesChanged, AccountDeleted, AccountLinkRenewed,
         AccountSessionsRevoked, AccountPasswordSet, OtpEnabled, OtpDisabled, OtpReset,
         RecoveryCodesRenewed, RecoveryCodeUsed, FirstAdminLink, StationCreated, ShowCreated, ShowUpdated,

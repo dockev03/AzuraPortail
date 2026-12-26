@@ -94,6 +94,7 @@ app.MapOtp();
 app.MapAccounts();
 app.MapShows();
 app.MapAudio();
+app.MapMontage();
 app.MapAds();
 app.MapSegments();
 app.MapSchedule();

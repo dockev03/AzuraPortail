@@ -57,6 +57,13 @@ public class AudioStorage(IOptions<AudioOptions> options)
         File.Delete(PreviewPath(fileId));
     }
 
+    /// <summary>Brouillon de montage écarté : envoyé ou fabriqué, ses fichiers partent.</summary>
+    public void DeleteDraft(Guid fileId)
+    {
+        Delete(fileId);
+        DeleteCorrected(fileId);
+    }
+
     public virtual DiskSpace Space()
     {
         var drive = new DriveInfo(Root());
