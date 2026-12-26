@@ -22,6 +22,7 @@ using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Notifications;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace AzuraPortail.Infrastructure.Persistence;
 
@@ -151,6 +152,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<TrackMedia> TrackMedia => Set<TrackMedia>();
 
     public DbSet<MusicCategory> MusicCategories => Set<MusicCategory>();
+
+    public DbSet<Playlist> Playlists => Set<Playlist>();
+
+    public DbSet<QuotaSlot> QuotaSlots => Set<QuotaSlot>();
 
     public DbSet<LibraryState> LibraryStates => Set<LibraryState>();
 
@@ -421,6 +426,46 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 .OnDelete(DeleteBehavior.Restrict);
             category.HasIndex(c => new { c.StationId, c.Name }).IsUnique().HasFilter("deleted_at IS NULL");
             category.HasQueryFilter(c => c.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<Playlist>(playlist =>
+        {
+            playlist.ToTable("playlist", table => table.HasCheckConstraint(
+                "ck_playlist_feed", "category_id IS NULL OR attached"));
+            playlist.Property(p => p.AzuraCastId).HasColumnName("azuracast_id");
+            playlist.Property(p => p.Name).HasMaxLength(Playlist.MaxNameLength);
+            playlist.Property(p => p.Type).HasMaxLength(32);
+            playlist.Property(p => p.Source).HasMaxLength(32);
+            playlist.Property(p => p.FeedError).HasMaxLength(64);
+            playlist.Property(p => p.Schedule).HasColumnType("jsonb").HasConversion(
+                value => JsonSerializer.Serialize(value, JsonSerializerOptions.Web),
+                text => JsonSerializer.Deserialize<List<PlaylistSchedule>>(text, JsonSerializerOptions.Web)!,
+                new ValueComparer<List<PlaylistSchedule>>(
+                    (left, right) => JsonSerializer.Serialize(left, JsonSerializerOptions.Web)
+                        == JsonSerializer.Serialize(right, JsonSerializerOptions.Web),
+                    value => JsonSerializer.Serialize(value, JsonSerializerOptions.Web).GetHashCode(StringComparison.Ordinal),
+                    value => value.ToList()));
+            playlist.HasOne<Station>().WithMany().HasForeignKey(p => p.StationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            playlist.HasOne<MusicCategory>().WithMany().HasForeignKey(p => p.CategoryId)
+                .OnDelete(DeleteBehavior.SetNull);
+            playlist.HasIndex(p => new { p.StationId, p.AzuraCastId }).IsUnique().HasFilter("deleted_at IS NULL");
+            playlist.HasIndex(p => new { p.StationId, p.CategoryId }).IsUnique()
+                .HasFilter("category_id IS NOT NULL AND deleted_at IS NULL");
+            playlist.HasQueryFilter(p => p.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<QuotaSlot>(slot =>
+        {
+            slot.ToTable("quota_slot", table =>
+            {
+                table.HasCheckConstraint("ck_quota_slot_days", $"days BETWEEN 1 AND {QuotaSlot.AllDays}");
+                table.HasCheckConstraint("ck_quota_slot_threshold", "threshold BETWEEN 1 AND 100");
+            });
+            slot.Ignore(s => s.Window);
+            slot.Property(s => s.Name).HasMaxLength(QuotaSlot.MaxNameLength);
+            slot.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            slot.HasQueryFilter(s => s.DeletedAt == null);
         });
 
         modelBuilder.Entity<LibraryState>(state =>

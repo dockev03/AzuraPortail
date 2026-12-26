@@ -148,6 +148,10 @@ public static class DependencyInjection
         services.AddScoped<LibraryEditor>();
         services.AddJobHandler<LibrarySync>(LibrarySync.Type);
         services.AddSingleton(PeriodicJob.Every(LibrarySync.Type, LibrarySync.Interval));
+        services.AddScoped<PlaylistEditor>();
+        services.AddScoped<QuotaReport>();
+        services.AddJobHandler<PlaylistFeed>(PlaylistFeed.Type);
+        services.AddSingleton(PeriodicJob.Every(PlaylistFeed.Type, PlaylistFeed.Interval));
     }
 
     private static void AddPlanning(this IServiceCollection services)

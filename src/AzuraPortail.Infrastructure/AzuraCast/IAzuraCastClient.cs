@@ -18,6 +18,20 @@ public interface IAzuraCastClient
     /// </summary>
     Task UpdateTagsAsync(int id, IReadOnlyDictionary<string, string> tags, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<AzuraCastPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken);
+
+    Task<AzuraCastPlaylist> CreatePlaylistAsync(string name, int weight, CancellationToken cancellationToken);
+
+    /// <summary>Écriture partielle : <c>name</c>, <c>weight</c>, <c>is_enabled</c>.</summary>
+    Task UpdatePlaylistAsync(
+        int id, IReadOnlyDictionary<string, object> changes, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Remplace les playlists ajoutées une à une à un fichier. Un identifiant inconnu est ignoré sans erreur
+    /// par AzuraCast : la liste complète doit venir d'une lecture récente.
+    /// </summary>
+    Task SetFilePlaylistsAsync(int id, IReadOnlyList<int> playlists, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<AzuraCastEntry>> ListDirectoryAsync(string directory, CancellationToken cancellationToken);
 
     /// <summary>Crée <paramref name="name"/> dans <paramref name="parent"/> (vide : la racine).</summary>

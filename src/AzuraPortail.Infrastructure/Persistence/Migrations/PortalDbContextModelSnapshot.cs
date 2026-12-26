@@ -2158,6 +2158,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<bool>("ExcludedFromQuota")
+                        .HasColumnType("boolean")
+                        .HasColumnName("excluded_from_quota");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -2181,6 +2185,171 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("music_category", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.Playlist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Attached")
+                        .HasColumnType("boolean")
+                        .HasColumnName("attached");
+
+                    b.Property<int>("AzuraCastId")
+                        .HasColumnType("integer")
+                        .HasColumnName("azuracast_id");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<DateTimeOffset?>("FedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fed_at");
+
+                    b.Property<string>("FeedError")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("feed_error");
+
+                    b.Property<bool>("Jingle")
+                        .HasColumnType("boolean")
+                        .HasColumnName("jingle");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.PrimitiveCollection<List<string>>("Options")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("options");
+
+                    b.Property<string>("Schedule")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("schedule");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("source");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer")
+                        .HasColumnName("weight");
+
+                    b.HasKey("Id")
+                        .HasName("pk_playlist");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_playlist_category_id");
+
+                    b.HasIndex("StationId", "AzuraCastId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_playlist_station_id_azuracast_id")
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.HasIndex("StationId", "CategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_playlist_station_id_category_id")
+                        .HasFilter("category_id IS NOT NULL AND deleted_at IS NULL");
+
+                    b.ToTable("playlist", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_playlist_feed", "category_id IS NULL OR attached");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.QuotaSlot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("integer")
+                        .HasColumnName("days");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("integer")
+                        .HasColumnName("threshold");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quota_slot");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_quota_slot_station_id");
+
+                    b.ToTable("quota_slot", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_quota_slot_days", "days BETWEEN 1 AND 127");
+
+                            t.HasCheckConstraint("ck_quota_slot_threshold", "threshold BETWEEN 1 AND 100");
+                        });
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Music.Track", b =>
@@ -2236,6 +2405,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("energy");
 
+                    b.PrimitiveCollection<List<int>>("FolderPlaylistIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("folder_playlist_ids");
+
                     b.Property<string>("Genre")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -2277,6 +2451,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("path");
+
+                    b.PrimitiveCollection<List<int>>("PlaylistIds")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("playlist_ids");
 
                     b.Property<DateTimeOffset?>("RetiredAt")
                         .HasColumnType("timestamp with time zone")
@@ -5203,6 +5382,32 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_music_category_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.Playlist", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Music.MusicCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_playlist_music_category_category_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_playlist_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.QuotaSlot", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_quota_slot_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Music.Track", b =>

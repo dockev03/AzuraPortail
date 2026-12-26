@@ -30,16 +30,43 @@ public sealed class AzuraCastClient(HttpClient http, IOptions<AzuraCastOptions> 
             new Dictionary<string, string> { ["title"] = title, ["artist"] = artist },
             cancellationToken);
 
-    public async Task UpdateTagsAsync(
+    public Task UpdateTagsAsync(
         int id,
         IReadOnlyDictionary<string, string> tags,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        PutAsync(File(id), tags, cancellationToken);
+
+    public async Task<IReadOnlyList<AzuraCastPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken) =>
+        await GetAsync<List<AzuraCastPlaylist>>($"api/station/{Station}/playlists", cancellationToken);
+
+    public async Task<AzuraCastPlaylist> CreatePlaylistAsync(
+        string name, int weight, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(
-            HttpMethod.Put, string.Create(CultureInfo.InvariantCulture, $"api/station/{Station}/file/{id}"))
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/station/{Station}/playlists")
         {
-            Content = JsonContent.Create(tags),
+            Content = JsonContent.Create(new { name, weight }),
         };
+        using var response = await AzuraCastHttp.SendAsync(http, request, cancellationToken);
+        return await AzuraCastHttp.ReadAsync<AzuraCastPlaylist>(response, Json, cancellationToken);
+    }
+
+    public Task UpdatePlaylistAsync(
+        int id, IReadOnlyDictionary<string, object> changes, CancellationToken cancellationToken) =>
+        PutAsync(
+            string.Create(CultureInfo.InvariantCulture, $"api/station/{Station}/playlist/{id}"),
+            changes,
+            cancellationToken);
+
+    public Task SetFilePlaylistsAsync(
+        int id, IReadOnlyList<int> playlists, CancellationToken cancellationToken) =>
+        PutAsync(File(id), new { playlists }, cancellationToken);
+
+    private string File(int id) =>
+        string.Create(CultureInfo.InvariantCulture, $"api/station/{Station}/file/{id}");
+
+    private async Task PutAsync<T>(string path, T body, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, path) { Content = JsonContent.Create(body) };
         using var response = await AzuraCastHttp.SendAsync(http, request, cancellationToken);
         await EnsureAcceptedAsync(response, cancellationToken);
     }

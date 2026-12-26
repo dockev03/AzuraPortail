@@ -31,6 +31,7 @@ public sealed class AccessMatrixTests
         (PortalAction.ManagePlanning, ["non", "non", "non", "non", "oui", "non", "oui"]),
         (PortalAction.BookStudio, ["oui", "oui", "oui", "non", "oui", "non", "oui"]),
         (PortalAction.ManageBookings, ["non", "non", "non", "non", "oui", "non", "oui"]),
+        (PortalAction.QuotaRules, ["non", "non", "non", "non", "oui", "non", "oui"]),
     ];
 
     public static TheoryData<PortalAction, Role, string> Cells()
