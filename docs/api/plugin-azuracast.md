@@ -108,6 +108,7 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 - Un passage se referme quand le suivant commence : `endedAt` n'est pas `startedAt` plus la durée du son.
 - **Ligne jamais refermée** : après un redémarrage de la station, une ligne est restée sans fin alors que d'autres ont suivi. Seule la dernière ligne de la station peut être « en cours » ; une ligne plus ancienne sans fin est écartée (jamais livrée, jamais devinée) et ne bloque pas le curseur.
 - `listeners` : `unique_listeners`, à défaut `listeners_start`, à défaut nul. `live` : `streamer_id` non nul.
+- Constat du 26/12/2026 (points de repère, ADR-58) : un titre de 40 s avec entrée 5, sortie 35 et enchaînement 30 reste 25 s dans l'historique (d'une ligne à la suivante) ; sans enchaînement (entrée 5, sortie 30), 23 s, le fondu en retirant 2 ; sans repère, 36 à 37 s. La durée réelle se lit donc sur les lignes, jamais dans le champ `duration`.
 - Constat du 26/12/2026 : `unique_listeners` ne compte que les connexions **terminées** pendant le titre (un auditeur resté connecté n'y est pas). Le portail n'affiche donc plus `listeners` et s'appuie sur ses relevés (ADR-59). `listeners.current` de « now playing » compte les connexions, enregistreur compris pour 1.
 - `limit` : 500 par défaut et au plus ; `after` illisible : 400 `invalid_cursor`.
 - Direct vérifié à l'étape 03a : voir ci-dessous.

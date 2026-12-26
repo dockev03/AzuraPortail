@@ -100,7 +100,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 ## Lot 11 : pilotage
 | | Étape | Contenu | IDs |
 |---|---|---|---|
-| [ ] | 11a | Statistiques, relevé des titres (QO-6) | PIL-01 PIL-03 |
+| [x] | 11a | Statistiques, relevé des titres (QO-6) | PIL-01 PIL-03 |
 | [ ] | 11b 🔗 | Messages des auditeurs, jusqu'au studio | PIL-02 |
 | [ ] | 11c 🔗 | Supervision, état de l'encodeur | STU-07 STU-08 |
 | [ ] | 11d | Rapport d'émission | PIL-05 |
