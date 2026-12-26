@@ -38,6 +38,7 @@ public sealed class Play : StationEntity
 
     public string? Artist { get; init; }
 
+    /// <summary>Chiffre de l'historique d'AzuraCast, gardé tel quel et jamais affiché (ADR-59).</summary>
     public int? Listeners { get; init; }
 
     public bool Live { get; init; }
