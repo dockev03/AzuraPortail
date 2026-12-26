@@ -66,7 +66,9 @@ public static class MusicEndpoints
 
     public sealed record BulkRequest(Guid[] Ids, TrackChanges Changes);
 
-    public sealed record CategoryView(Guid Id, string Name, int Tracks);
+    public sealed record CategoryView(Guid Id, string Name, int Tracks, bool ExcludedFromQuota);
+
+    public sealed record CategoryQuotaRequest(bool Excluded);
 
     public sealed record CategoryRequest(string Name);
 
@@ -253,7 +255,10 @@ public static class MusicEndpoints
             await db.MusicCategories.AsNoTracking()
                 .OrderBy(c => c.Name)
                 .Select(c => new CategoryView(
-                    c.Id, c.Name, db.Tracks.Count(t => t.CategoryId == c.Id && t.RetiredAt == null)))
+                    c.Id,
+                    c.Name,
+                    db.Tracks.Count(t => t.CategoryId == c.Id && t.RetiredAt == null),
+                    c.ExcludedFromQuota))
                 .ToListAsync(cancellationToken))
             .RequireReadSomewhere(PortalAction.MusicLibrary);
 
@@ -278,7 +283,7 @@ public static class MusicEndpoints
             db.MusicCategories.Add(category);
             audit.Add(stationId, "music_category.created", "music_category", category.Id, name);
             await db.SaveChangesAsync(cancellationToken);
-            return Results.Ok(new CategoryView(category.Id, name, 0));
+            return Results.Ok(new CategoryView(category.Id, name, 0, false));
         }).RequireAccess(PortalAction.MusicLibrary, AccessLevel.Write);
 
         categories.MapPut("/{id:guid}", async (
@@ -311,6 +316,26 @@ public static class MusicEndpoints
             return Results.NoContent();
         }).RequireAccess(PortalAction.MusicLibrary, AccessLevel.Write);
 
+        categories.MapPut("/{id:guid}/quota", async (
+            Guid id,
+            CategoryQuotaRequest request,
+            PortalDbContext db,
+            AuditLog audit,
+            CancellationToken cancellationToken) =>
+        {
+            if (await db.MusicCategories.SingleOrDefaultAsync(c => c.Id == id, cancellationToken)
+                is not { } category)
+            {
+                return NotFound();
+            }
+
+            audit.Add(category.StationId, "music_category.quota_changed", "music_category", id, category.Name,
+                new { category.ExcludedFromQuota }, new { ExcludedFromQuota = request.Excluded });
+            category.ExcludedFromQuota = request.Excluded;
+            await db.SaveChangesAsync(cancellationToken);
+            return Results.NoContent();
+        }).RequireAccess(PortalAction.MusicLibrary, AccessLevel.Write);
+
         categories.MapDelete("/{id:guid}", async (
             Guid id,
             PortalDbContext db,
@@ -328,6 +353,10 @@ public static class MusicEndpoints
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             await db.Tracks.Where(t => t.CategoryId == id).ExecuteUpdateAsync(
                 set => set.SetProperty(t => t.CategoryId, (Guid?)null).SetProperty(t => t.UpdatedAt, now),
+                cancellationToken);
+            // La playlist garde son contenu, mais plus rien ne la dicte.
+            await db.Playlists.Where(p => p.CategoryId == id).ExecuteUpdateAsync(
+                set => set.SetProperty(p => p.CategoryId, (Guid?)null).SetProperty(p => p.UpdatedAt, now),
                 cancellationToken);
             category.DeletedAt = now;
             audit.Add(category.StationId, "music_category.deleted", "music_category", id, category.Name);
