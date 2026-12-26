@@ -149,7 +149,9 @@ public sealed class AdProof(PortalDbContext db, ClosureReader closures, TimeProv
 
             // En direct sans direct vu sur le flux (studio coupé d'Internet), ni le compte ni l'archive n'en disent rien.
             var isHeardOnStream = !isStudio || reading is { IsLive: true };
-            var counted = isStudio ? (isHeardOnStream ? reading!.Value.Listeners : (int?)null) : play.Listeners;
+            // H24 comme direct : le relevé seul. Le chiffre de l'historique d'AzuraCast ne compte que les
+            // connexions terminées pendant le titre (ADR-59).
+            var counted = isHeardOnStream ? reading?.Listeners : null;
             return new ProofAiring(
                 a.Placement.Id,
                 play.StartedAt,

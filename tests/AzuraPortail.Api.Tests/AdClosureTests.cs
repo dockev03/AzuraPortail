@@ -20,7 +20,8 @@ public sealed partial class AdProofTests
     {
         await using var host = await PortalHost.StartAsync();
         var (manager, creator, campaign) = await SeedAsync(host);
-        await AirAsync(host, campaign, 0, listeners: 12);
+        await AirAsync(host, campaign, 0);
+        await SampleAsync(host, 10, 12, isLive: false);
         await AirAsync(host, campaign, 600, status: AdPlacementStatus.Missed);
         (manager, creator) = await EndPeriodAsync(host);
         var url = $"/api/campaigns/{campaign.Id}/closure";

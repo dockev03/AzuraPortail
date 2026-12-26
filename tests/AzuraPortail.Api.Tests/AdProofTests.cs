@@ -32,7 +32,8 @@ public sealed partial class AdProofTests
     {
         await using var host = await PortalHost.StartAsync();
         var (manager, _, campaign) = await SeedAsync(host);
-        await AirAsync(host, campaign, 0, listeners: 12);
+        await AirAsync(host, campaign, 0);
+        await SampleAsync(host, 10, 12, isLive: false);
         await AirAsync(host, campaign, 600, studio: true);
         await SampleAsync(host, 610, 8);
         await AirAsync(host, campaign, 1200, status: AdPlacementStatus.Missed);
@@ -64,6 +65,22 @@ public sealed partial class AdProofTests
         Assert.Contains("(Annonceur : Fournil)", text, StringComparison.Ordinal);
         Assert.Contains("10 / 2 / 1 / 0", text, StringComparison.Ordinal);
         Assert.Contains("Document provisoire", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_history_figure_of_azuracast_never_reaches_the_proof()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (manager, _, campaign) = await SeedAsync(host);
+        // L'historique ne compte que les connexions terminées pendant le titre : souvent 0.
+        await AirAsync(host, campaign, 0, listeners: 0);
+        await SampleAsync(host, 10, 4, isLive: false);
+        await AirAsync(host, campaign, 600, listeners: 9);
+
+        var airings = (await manager.JsonAsync($"/api/campaigns/{campaign.Id}/proof")).GetProperty("airings");
+
+        Assert.Equal(3, airings[0].GetProperty("listeners").GetInt32());
+        Assert.Equal(JsonValueKind.Null, airings[1].GetProperty("listeners").ValueKind);
     }
 
     [Fact]
