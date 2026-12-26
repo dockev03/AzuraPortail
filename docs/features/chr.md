@@ -22,6 +22,7 @@ Une **chronique** (flash info, météo, info littéraire ou diététique...) est
 - **CHR-07** (N° 13, Cx 3) **Enregistrement dans le navigateur** : choix du micro, vumètre, pause, reprise après un appel. Copie locale jusqu'à l'envoi confirmé.
   - ✅ Onglet fermé par erreur : la prise est proposée à la réouverture.
   - ⚠️ Formats différents selon Safari, Chrome et Firefox : conversion côté serveur.
+  - Prise en WebM, Ogg ou MP4, convertie en FLAC par le serveur ; 2 h 55 au plus (ADR-51). Vérifiée dans Chromium seulement : à essayer sur iPhone, Android et Firefox.
 - **CHR-08** (N° 14, Cx 4) **Découpe simple** : début, fin, coupes internes, fondus, annuler / rétablir. Non destructif, rendu par le serveur.
   - 🚫 Pas de multipiste, d'effets ni de mixage. Toute demande allant au-delà fait l'objet d'une nouvelle décision.
 - **CHR-09** (N° 15, Cx 4) **Circuit de montage** : brut, consignes, monteur, échéance, commentaires placés dans le son, versions, retour pour correction.

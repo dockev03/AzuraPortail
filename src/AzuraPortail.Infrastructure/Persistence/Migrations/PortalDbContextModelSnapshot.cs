@@ -1507,6 +1507,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_jingle");
 
+                    b.Property<bool>("IsRecording")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_recording");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");

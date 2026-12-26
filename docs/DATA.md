@@ -29,7 +29,7 @@ Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à 
 |---|---|
 | `audio_asset` | propriétaire, `show_id` (porte les droits, nul pour les sons de station), type (`segment`, `spot`, `jingle`, `music`, `fallback`), titre, état (`processing`, `ready`, `rejected` avec motif), version retenue (`current_version_id`) dont il reprend durée, `sha256`, LUFS et crête, `expires_at` (fin de validité, nul : jamais) |
 | `audio_version` | asset, n°, identifiant du fichier, nom d'origine, taille, format, durée, `sha256`, forme d'onde (800 crêtes), origine (`upload`, `recording`, `edit`, `montage`, `correction`), mesures (LUFS, crête, blancs, saturation, canal muet, cible du moment), points de coupe et fondus, `azuracast_media_id` (rempli à l'envoi de la version validée) |
-| `audio_upload` | envoi en cours : propriétaire, émission ou campagne (l'une des deux), nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
+| `audio_upload` | envoi en cours : propriétaire, émission ou campagne (l'une des deux), prise au micro ou non, nom, taille, empreinte du premier morceau, octets reçus. Effacé à la fin, ou après 24 h sans morceau |
 | `segment` | un passage de chronique : émission, auteur et personne qui l'a soumis, son, titre, texte de lancement, `due_at` UTC, `window_end`, `mode`, rendez-vous d'origine, statut, version validée, qui a décidé et quand, motif de refus, élément du plan |
 | `segment_comment` | commentaire horodaté dans le son |
 | `montage_task` | brut, consignes, monteur, échéance, rendu |

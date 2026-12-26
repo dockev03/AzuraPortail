@@ -25,7 +25,7 @@ public static class AudioEndpoints
     /// </summary>
     public sealed record StartRequest(
         string FileName, long Size, string Fingerprint, Guid? ShowId = null, Guid? CampaignId = null,
-        bool Jingle = false);
+        bool Jingle = false, bool Recording = false);
 
     public sealed record UploadView(Guid Id, long Size, long Received, int ChunkSize);
 
@@ -78,6 +78,12 @@ public static class AudioEndpoints
         {
             var user = context.Features.GetRequiredFeature<SignedInUser>();
             Guid stationId;
+            // Seule une chronique s'enregistre au micro : un spot et un jingle arrivent en fichier.
+            if (request.Recording && request.ShowId is null)
+            {
+                return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
+            }
+
             if (request is { Jingle: true, ShowId: null, CampaignId: null })
             {
                 if (!user.Rights.Allows(PortalAction.AdBreaks, AccessLevel.Write))
@@ -139,7 +145,8 @@ public static class AudioEndpoints
             }
 
             var (error, upload) = await service.StartAsync(
-                stationId, user.UserId, new(request.ShowId, request.CampaignId, request.Jingle), request.FileName, request.Size, request.Fingerprint,
+                stationId, user.UserId, new(request.ShowId, request.CampaignId, request.Jingle, request.Recording),
+                request.FileName, request.Size, request.Fingerprint,
                 cancellationToken);
             return error is null ? Results.Ok(View(upload!)) : ToProblem(error.Value);
         }).RequireActiveAccount();

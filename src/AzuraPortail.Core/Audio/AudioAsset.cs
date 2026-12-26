@@ -101,7 +101,8 @@ public sealed class AudioVersion : Entity
     /// <summary>Nom d'origine, gardé en base seulement.</summary>
     public required string OriginalName { get; init; }
 
-    public required long SizeBytes { get; init; }
+    /// <summary>Change une fois pour une prise, à sa conversion en FLAC.</summary>
+    public required long SizeBytes { get; set; }
 
     /// <summary>Format établi par le décodage.</summary>
     public string? Format { get; set; }
@@ -172,6 +173,9 @@ public sealed class AudioUpload : StationEntity
 
     /// <summary>Jingle de station : ni émission ni campagne.</summary>
     public bool IsJingle { get; init; }
+
+    /// <summary>Prise faite dans le navigateur (CHR-07) : WebM et MP4 admis, convertis avant l'analyse.</summary>
+    public bool IsRecording { get; init; }
 
     public required string FileName { get; set; }
 

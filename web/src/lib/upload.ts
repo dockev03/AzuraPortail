@@ -34,7 +34,7 @@ export interface UploadOptions {
  * fichier repart de là. Renvoie l'identifiant du son.
  */
 export async function uploadSound(
-  target: { showId: string } | { campaignId: string } | { jingle: true },
+  target: { showId: string; recording?: boolean } | { campaignId: string } | { jingle: true },
   file: File,
   { progress, signal, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }: UploadOptions
 ): Promise<string> {

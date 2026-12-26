@@ -124,6 +124,7 @@ Chaque tâche est idempotente et reprend après un redémarrage.
 
 ## Traitement audio
 - **Dépôt (CHR-01)** : morceaux de 5 Mo avec empreinte SHA-256. `POST /api/uploads` ouvre ou retrouve un envoi (même personne, même fiche, même taille, même premier morceau), `PUT /api/uploads/{id}?offset=` ajoute, `POST .../complete` crée le son. Le fichier garde son UUID du début à la fin.
+- **Prise au micro (CHR-07)** : `MediaRecorder` dans le navigateur, un morceau par seconde gardé dans IndexedDB jusqu'à la fin confirmée de l'envoi. L'envoi est un dépôt ordinaire avec `recording: true`, réservé aux sons d'émission. Avant l'analyse, le worker convertit la prise en FLAC, qui devient l'original de la version (origine `recording`).
 - **Vérification** (`audio.analyze`, worker, 2 en parallèle) : `ffprobe`, puis décodage complet pour la durée réelle et la forme d'onde, puis une copie MP3 128 kbit/s de pré-écoute. Ce n'est pas la version de diffusion. Un fichier refusé est effacé.
 - Volume : `originals/`, `corrected/` et `previews/`, chemin réglé par `Audio:Path` (`/data/audio` par défaut), le même pour l'API et le worker.
 - **Mesures (CHR-06)**, pendant l'analyse : volume intégré et crête vraie (`ebur128`), blancs sous -50 dB, saturation (au moins 10 plateaux de 3 échantillons à pleine échelle), canal muet (20 dB sous l'autre).

@@ -24,6 +24,9 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
 {
     private const string Formats = "mp3,wav,flac,aac,ogg";
 
+    /// <summary>Conteneurs d'une prise du navigateur (CHR-07), tels que ffprobe les nomme.</summary>
+    private static readonly string[] _takeContainers = ["matroska,webm", "mov,mp4,m4a,3gp,3g2,mj2", "ogg"];
+
     /// <summary>Fréquence du fichier corrigé.</summary>
     private const int OutputRate = 44100;
 
@@ -46,8 +49,13 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
     private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(30);
 
     /// <summary>Communs aux deux outils : ils précèdent le fichier.</summary>
-    private static readonly string[] _guards =
-        ["-max_alloc", "268435456", "-protocol_whitelist", "file,pipe", "-format_whitelist", Formats];
+    private static readonly string[] _guards = Guards(Formats);
+
+    /// <summary>WebM et MP4 ne sont ouverts que pour une prise. Aucune référence externe n'est suivie.</summary>
+    private static readonly string[] _takeGuards = Guards("matroska,webm,mov,ogg,flac");
+
+    private static string[] Guards(string formats) =>
+        ["-max_alloc", "268435456", "-protocol_whitelist", "file,pipe", "-format_whitelist", formats];
 
     public async Task<AudioAnalysis> AnalyzeAsync(string source, string preview, CancellationToken cancellationToken)
     {
@@ -69,6 +77,67 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
         }
 
         return new(null, found.Format, measure);
+    }
+
+    /// <summary>
+    /// Remplace une prise du navigateur (WebM, MP4 ou Ogg) par le même son en FLAC, le seul que la suite connaît.
+    /// Faux : ce n'est pas une prise lisible. Une prise déjà convertie par une tentative précédente est gardée.
+    /// </summary>
+    public async Task<bool> ConvertTakeAsync(string source, CancellationToken cancellationToken)
+    {
+        var (code, output, _) = await RunAsync(
+            options.Value.FFprobe,
+            ["-v", "error", .. _takeGuards, "-show_entries", "format=format_name:stream=codec_type,codec_name",
+                "-of", "json", source],
+            cancellationToken);
+        if (code != 0)
+        {
+            return false;
+        }
+
+        using var json = JsonDocument.Parse(output);
+        if (!json.RootElement.TryGetProperty("format", out var format)
+            || !json.RootElement.TryGetProperty("streams", out var streams))
+        {
+            return false;
+        }
+
+        var name = format.GetProperty("format_name").GetString()!;
+        if (name == "flac")
+        {
+            return true;
+        }
+
+        // Un seul flux, et du son : une vidéo renommée n'est pas une prise.
+        if (!_takeContainers.Contains(name) || streams.GetArrayLength() != 1
+            || !streams[0].TryGetProperty("codec_name", out var codec)
+            || codec.GetString() is not ("opus" or "vorbis" or "aac"))
+        {
+            return false;
+        }
+
+        var partial = source + ".part";
+        try
+        {
+            var limit = ((int)AudioRules.MaxDuration.TotalSeconds + 1).ToString(CultureInfo.InvariantCulture);
+            var (converted, _, _) = await RunAsync(
+                options.Value.FFmpeg,
+                ["-v", "error", "-nostdin", "-y", .. _takeGuards, "-i", source, "-map", "0:a:0", "-vn",
+                    "-map_metadata", "-1", "-threads", "1", "-t", limit, "-sample_fmt", "s16", "-f", "flac",
+                    partial],
+                cancellationToken);
+            if (converted != 0)
+            {
+                return false;
+            }
+
+            File.Move(partial, source, overwrite: true);
+            return true;
+        }
+        finally
+        {
+            File.Delete(partial);
+        }
     }
 
     /// <summary>Écrit la version corrigée et sa pré-écoute, puis la mesure. L'original n'est que lu.</summary>

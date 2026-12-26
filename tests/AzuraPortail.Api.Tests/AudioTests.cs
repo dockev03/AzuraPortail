@@ -47,6 +47,79 @@ public sealed class AudioTests
         await host.WithDbAsync(async db => Assert.Equal(format, (await db.AudioVersions.SingleAsync(v => v.Number == 1, Token)).Format));
     }
 
+    [Theory]
+    [InlineData("webm", "libopus", false)]
+    [InlineData("ogg", "libopus", false)]
+    [InlineData("mp4", "aac", false)]
+    // Onglet fermé en cours de prise : la fin du fichier manque.
+    [InlineData("webm", "libopus", true)]
+    [InlineData("mp4", "aac", true)]
+    public async Task Browser_take_is_converted_to_flac(string extension, string codec, bool cut)
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (client, show) = await ContributorAsync(host);
+        var take = await TakeAsync(extension, codec, seconds: 4);
+        if (cut)
+        {
+            take = take[..(take.Length * 3 / 4)];
+        }
+
+        var id = await DepositAsync(client, show, $"Prise.{extension}", take, recording: true);
+        await host.RunJobsAsync();
+
+        var sound = await SoundAsync(client, id);
+        Assert.Equal("ready", sound.GetProperty("status").GetString());
+        Assert.InRange(sound.GetProperty("durationMs").GetInt32(), cut ? 1500 : 3900, 4200);
+        await host.WithDbAsync(async db =>
+        {
+            var version = await db.AudioVersions.SingleAsync(v => v.Number == 1, Token);
+            Assert.Equal("flac", version.Format);
+            Assert.Equal(AudioOrigin.Recording, version.Origin);
+            var stored = await File.ReadAllBytesAsync(
+                host.Services.GetRequiredService<AudioStorage>().OriginalPath(version.FileId), Token);
+            Assert.Equal("fLaC"u8.ToArray(), stored[..4]);
+            Assert.Equal(stored.Length, version.SizeBytes);
+            Assert.Equal(Hash(stored), version.Sha256);
+        });
+    }
+
+    [Theory]
+    // Hors d'une prise, ces conteneurs restent refusés (CHR-01).
+    [InlineData("webm", "libopus", false, false)]
+    // Une vidéo n'est pas une prise.
+    [InlineData("mp4", "aac", true, true)]
+    public async Task Take_containers_are_only_opened_for_a_take(string extension, string codec, bool video, bool recording)
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (client, show) = await ContributorAsync(host);
+        var file = await TakeAsync(extension, codec, seconds: 2, video);
+
+        var id = await DepositAsync(client, show, $"faux.{extension}", file, recording);
+        await host.RunJobsAsync();
+
+        var sound = await SoundAsync(client, id);
+        Assert.Equal("rejected", sound.GetProperty("status").GetString());
+        Assert.Equal("not_audio", sound.GetProperty("rejection").GetString());
+    }
+
+    [Fact]
+    public async Task Only_a_show_sound_can_be_a_take()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (client, _) = await ContributorAsync(host);
+
+        var response = await client.PostAsync("/api/uploads", new
+        {
+            jingle = true,
+            recording = true,
+            fileName = "a.webm",
+            size = 10,
+            fingerprint = Hash([1]),
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task Interrupted_upload_resumes_where_it_stopped()
     {
@@ -251,11 +324,13 @@ public sealed class AudioTests
 
     private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
 
-    private static async Task<JsonElement> StartAsync(PortalClient client, Guid show, string name, byte[] file)
+    private static async Task<JsonElement> StartAsync(
+        PortalClient client, Guid show, string name, byte[] file, bool recording = false)
     {
         var response = await client.PostAsync("/api/uploads", new
         {
             showId = show,
+            recording,
             fileName = name,
             size = file.Length,
             fingerprint = Hash(file[..Math.Min(Chunk, file.Length)]),
@@ -277,9 +352,10 @@ public sealed class AudioTests
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("id").GetGuid();
     }
 
-    internal static async Task<Guid> DepositAsync(PortalClient client, Guid show, string name, byte[] file)
+    internal static async Task<Guid> DepositAsync(
+        PortalClient client, Guid show, string name, byte[] file, bool recording = false)
     {
-        var uploadId = (await StartAsync(client, show, name, file)).GetProperty("id").GetGuid();
+        var uploadId = (await StartAsync(client, show, name, file, recording)).GetProperty("id").GetGuid();
         for (var offset = 0; offset < file.Length; offset += Chunk)
         {
             Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, uploadId, file, offset)).StatusCode);
@@ -300,6 +376,37 @@ public sealed class AudioTests
             "-v", "error", "-f", "lavfi", "-i", $"sine=frequency=440:duration={seconds}", "-ac", "2", "-ar", "44100",
             "-strict", "-2", path,
         ]);
+        await process.WaitForExitAsync(Token);
+        Assert.Equal(0, process.ExitCode);
+        try
+        {
+            return await File.ReadAllBytesAsync(path, Token);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>Une prise comme en font les navigateurs : fragmentée en MP4, pour survivre à une coupure.</summary>
+    private static async Task<byte[]> TakeAsync(string extension, string codec, int seconds, bool video = false)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.{extension}");
+        List<string> arguments = ["-v", "error"];
+        if (video)
+        {
+            arguments.AddRange(["-f", "lavfi", "-i", $"testsrc=duration={seconds}:size=64x64:rate=5"]);
+        }
+
+        arguments.AddRange(["-f", "lavfi", "-i", $"sine=frequency=440:duration={seconds}", "-ac", "1", "-ar", "48000",
+            "-c:a", codec]);
+        if (extension == "mp4")
+        {
+            arguments.AddRange(["-movflags", "frag_keyframe+empty_moov", "-frag_duration", "500000"]);
+        }
+
+        arguments.Add(path);
+        using var process = Process.Start("ffmpeg", arguments);
         await process.WaitForExitAsync(Token);
         Assert.Equal(0, process.ExitCode);
         try

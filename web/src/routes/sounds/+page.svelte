@@ -16,6 +16,7 @@
   import Messages from '#lib/components/Messages.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
+  import Recorder from '#lib/components/Recorder.svelte';
   import SoundVersions from '#lib/components/SoundVersions.svelte';
   import { errorMessage, t } from '#lib/i18n/index.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
@@ -164,6 +165,7 @@
         <small class="muted">{t('sounds.formats')}</small>
       </label>
     </div>
+    <Recorder accountId={data.accountId} {showId} shows={targets} onsent={invalidateAll} />
   {/if}
 
   {#if queue.length > 0}

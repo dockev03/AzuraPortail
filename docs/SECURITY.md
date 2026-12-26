@@ -86,6 +86,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Le nom, le slogan, le fuseau, le logo et la feuille du thème sont publics : la page de connexion les affiche.
 - Fichier de thème importé : 4 Ko au plus, champs connus seulement, couleurs `#RRGGBB`, rien n'est enregistré avant validation.
 - Aucun quota par personne (ADR-29). Un envoi qui laisserait moins de 1 Go libre est refusé, et les admins sont prévenus chaque nuit au-delà de 80 % d'occupation.
+- Prise au micro : WebM, MP4 et Ogg (Opus, Vorbis ou AAC, un seul flux audio) ne sont ouverts que pour un envoi déclaré comme prise, puis convertis en FLAC. Ce drapeau vient du navigateur : il évite les fichiers hors liste, pas un envoi forgé, qui passe par les mêmes brides.
+- Copie locale d'une prise : dans le navigateur, sans chiffrement, proposée au seul compte qui l'a faite, effacée à l'envoi confirmé ou à l'abandon.
 - FFmpeg : formats et codecs d'une liste fermée, protocoles `file` et `pipe` seulement, mémoire bridée (`-max_alloc`), 10 min au plus, arguments en liste. Ses messages ne sont pas journalisés.
 - Image d'une fiche : PNG, JPEG ou WebP, 2 Mo et 4096 px au plus, réencodée en WebP sans métadonnées, visible des seules personnes qui voient la fiche.
 - Ajouter une personne à une fiche lui donne un rôle : admin et code récent exigés, comme pour les comptes.
