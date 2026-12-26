@@ -35,6 +35,8 @@ final class HealthAction implements SingleActionInterface
             'azuracastVersion' => $version,
             'planRevision' => $this->planRevision($station->id),
             'capabilities' => $capabilities,
+            // Un repère saisi coupe AutoCue pour ce titre : le portail doit le savoir (MUS-06).
+            'autoCue' => $station->backend_config->enable_auto_cue,
         ]);
     }
 
