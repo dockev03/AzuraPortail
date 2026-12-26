@@ -91,6 +91,8 @@ AzuraCast exige la création de son administrateur et de sa station dans son int
 - `update` refusé pendant un direct ou dans les 10 min avant un direct prévu. `--force` demande une confirmation.
 - AzuraCast garde sa propre commande de mise à jour ; le script prévient si la version n'a pas été testée avec le plugin.
 
+La base doit pouvoir créer l'extension `btree_gist` (migration de l'étape 09d). Elle est fournie avec l'image officielle de PostgreSQL et le propriétaire de la base peut la créer, sans être superutilisateur.
+
 ## Sauvegarde
 - Portail : base, sons originaux, réglages. Chiffrée, 7 quotidiennes et 4 hebdomadaires, copie distante conseillée.
 - AzuraCast : sa propre commande de sauvegarde, médias compris ou non selon le choix.

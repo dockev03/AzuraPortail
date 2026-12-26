@@ -18,5 +18,7 @@
   - Écrans pub : lus dans le plan de diffusion (`ad_break`). Aucun n'existe avant le lot 7. Un déplacement dans le conducteur ne change pas le plan.
   - Livré (06c) : lecture par le studio (`GET /rundowns/{date}`, ADR-38). Le chargement est à faire dans AntennaLive.
 - **GRI-05** (N° 21, Cx 3) **Planning** : disponibilités, absences, demande de remplacement acceptée par un collègue puis par le responsable. Flux iCal personnel, adresse secrète et révocable.
+  - Livré (09d, ADR-54) : créneaux des 60 jours à venir, demande à un collègue à la fois (animateur d'une autre émission, responsable ou admin), rappel 72 h avant. L'agenda couvre de 7 jours en arrière à 60 jours en avant. Les passés sont lus sur la grille publiée du moment.
 - **GRI-06** (N° 22, Cx 2) **Réservation du studio** : créneaux, motif, priorité aux directs de la grille.
   - ✅ Deux réservations simultanées du même créneau : une seule réussit (contrainte en base).
+  - Livré (09d) : un studio, quarts d'heure, 4 h au plus, 60 jours à l'avance, motif obligatoire. Un direct publié refuse la réservation ; publié après coup, il la signale sans l'effacer.

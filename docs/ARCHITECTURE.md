@@ -108,7 +108,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Envoi des écrans (`ad.send`) : sons vers AzuraCast, puis un élément du plan par écran des 48 h, seulement s'il diffère | 15 s |
 | Preuve des spots (`ad.settle`) : jugement de l'élément reporté sur chaque spot, nouveau placement demandé si un passage est manqué | 30 s |
 | Archive | Continu, un seul enregistreur à la fois (verrou dans le volume), base mise à jour toutes les 5 s |
-| Purges, sauvegardes | Nuit (travaux terminés : 3h40, après 7 jours ; accès expirés : 3h45 ; journal : 3h50, après 12 mois ; archive : 4h05, selon la durée réglée) |
+| Purges, sauvegardes | Nuit (travaux terminés : 3h40, après 7 jours ; accès expirés : 3h45 ; journal : 3h50, après 12 mois ; planning : 4h00, après 12 mois ; archive : 4h05, selon la durée réglée) |
 | E-mails | À la demande, 28 tentatives (environ un jour) |
 | Résumé des notifications | Chaque jour à 7h, heure de la station |
 | État des composants (vue « à l'antenne ») | Lu à la demande par l'API, au plus toutes les 10 s |
@@ -134,6 +134,7 @@ Chaque tâche est idempotente et reprend après un redémarrage.
 - **Forme d'onde fine** : une crête toutes les 20 ms, écrite à l'analyse. `GET /api/sounds/{id}/peaks` répond 202 pour un son plus ancien et la fait préparer (`audio.peaks`).
 - **Montage (CHR-09)** (`audio.montage`, worker, 2 essais) : fichier envoyé par le monteur vérifié comme un dépôt, puis volume corrigé comme une découpe (sans toucher aux blancs) ; ou découpe du brut. Le résultat est un brouillon (`montage_task.draft_version_id`), remplacé par le suivant tant qu'il n'est pas rendu. Un fichier envoyé donne deux versions : le sien (`originals/`, origine `montage`) et la corrigée (`corrected/`). Aucune n'est proposée au choix du son avant l'acceptation.
 - **Échéances de montage** (`montage.watch`, toutes les 5 min) : un avis unique, et un rendu resté « en préparation » sans travail est libéré.
+- **Planning et studio** (`planning.watch`, toutes les 5 min, et juste après une publication de la grille) : demandes de remplacement caduques, à réaccepter, expirées ou à rappeler ; direct tombé sur une réservation. `planning.purge` efface à 4h00 ce qui a plus de 12 mois.
 - L'original est conservé, jamais modifié.
 - Cible de volume réglable par station, -16 LUFS et crête -1 dBTP par défaut, à aligner avec AzuraCast : voir « Volume » dans `INTEGRATIONS.md`. Un changement vaut pour les prochains sons.
 - Processus FFmpeg bridés : durée, mémoire, aucun protocole réseau, arguments en liste, jamais par un shell.

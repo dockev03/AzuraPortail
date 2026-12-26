@@ -19,8 +19,7 @@ public static class PlanningEndpoints
     /// <summary><paramref name="UserId"/> nul : pour soi.</summary>
     public sealed record AbsenceRequest(DateOnly From, DateOnly To, Guid? UserId = null);
 
-    public sealed record ReplacementRequest(
-        Guid ShowId, DateOnly Date, Guid SlotKey, Guid SubstituteId, Guid? AbsentId = null);
+    public sealed record ReplacementRequest(Guid ShowId, DateOnly Date, Guid SlotKey, Guid SubstituteId);
 
     public sealed record AnswerRequest(bool Accept);
 
@@ -69,11 +68,11 @@ public static class PlanningEndpoints
             Answer(await service.RemoveAbsenceAsync(Actor(context), id, cancellationToken)));
 
         planning.MapGet("/candidates", async (
-            Guid showId, DateOnly date, Guid slotKey, Guid? absentId, HttpContext context, PlanningService service,
+            Guid showId, DateOnly date, Guid slotKey, HttpContext context, PlanningService service,
             CancellationToken cancellationToken) =>
         {
             var (error, people) = await service.CandidatesAsync(
-                Actor(context), new(showId, date, slotKey), absentId ?? User(context).UserId, cancellationToken);
+                User(context).UserId, new(showId, date, slotKey), cancellationToken);
             return error is null ? Results.Ok(people) : Answer(error);
         });
 
@@ -81,8 +80,8 @@ public static class PlanningEndpoints
             ReplacementRequest request, HttpContext context, PlanningService service,
             CancellationToken cancellationToken) =>
             Answer(await service.ProposeAsync(
-                Actor(context), new(request.ShowId, request.Date, request.SlotKey),
-                request.AbsentId ?? User(context).UserId, request.SubstituteId, cancellationToken)));
+                User(context).UserId, new(request.ShowId, request.Date, request.SlotKey), request.SubstituteId,
+                cancellationToken)));
 
         planning.MapPost("/replacements/{id:guid}/answer", async (
             Guid id, AnswerRequest request, HttpContext context, PlanningService service,

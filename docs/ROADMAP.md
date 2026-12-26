@@ -86,7 +86,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [x] | 09a | Enregistrement dans le navigateur | CHR-07 |
 | [x] | 09b 🧠 | Découpe simple | CHR-08 |
 | [x] | 09c | Circuit de montage | CHR-09 |
-| [ ] | 09d | Planning, absences, réservation du studio | GRI-05 GRI-06 |
+| [x] | 09d | Planning, absences, réservation du studio | GRI-05 GRI-06 |
 
 ## Lot 10 : musique
 | | Étape | Contenu | IDs |

@@ -661,6 +661,8 @@ export interface SchedulePreview {
   exceptions: Change<ScheduleException>[];
   impacts: ScheduleImpact[];
   shows: Record<string, string>;
+  replacements: Replacement[];
+  bookings: Booking[];
 }
 
 export interface ScheduleVersion {
@@ -1239,3 +1241,134 @@ export const addMontageComment = (
 
 export const removeMontageComment = (id: string, commentId: string) =>
   request<void>('DELETE', `/api/montage/${id}/comments/${commentId}`);
+
+export type ReplacementStatus =
+  | 'proposed'
+  | 'accepted'
+  | 'approved'
+  | 'declined'
+  | 'rejected'
+  | 'cancelled'
+  | 'expired'
+  | 'lapsed';
+
+/** `start` et `end` sont à l'heure de la station. */
+export interface Replacement {
+  id: string;
+  showId: string;
+  show: string;
+  date: string;
+  slotKey: string;
+  start: string;
+  end: string;
+  absentId: string;
+  absent: string;
+  substituteId: string;
+  substitute: string;
+  status: ReplacementStatus;
+}
+
+export interface Shift {
+  showId: string;
+  show: string;
+  date: string;
+  slotKey: string;
+  start: string;
+  end: string;
+  absent: boolean;
+  replacement: Replacement | null;
+}
+
+export interface Absence {
+  id: string;
+  userId: string;
+  name: string;
+  from: string;
+  to: string;
+}
+
+export interface Availability {
+  id: string;
+  days: Weekday[];
+  from: string;
+  to: string;
+}
+
+export interface Planning {
+  manages: boolean;
+  availabilities: Availability[];
+  absences: Absence[];
+  team: Absence[];
+  shifts: Shift[];
+  requests: Replacement[];
+  followed: Replacement[];
+  people: { id: string; name: string }[];
+}
+
+export interface Candidate {
+  id: string;
+  name: string;
+  available: boolean;
+}
+
+export interface Booking {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  reason: string;
+  conflict: boolean;
+  canCancel: boolean;
+}
+
+export interface Studio {
+  canBook: boolean;
+  bookings: Booking[];
+}
+
+type ShiftRef = Pick<Shift, 'showId' | 'date' | 'slotKey'>;
+
+export const planning = () => request<Planning>('GET', '/api/planning');
+
+export const addAvailability = (days: Weekday[], from: string, to: string) =>
+  request<void>('POST', '/api/planning/availabilities', { days, from, to });
+
+export const removeAvailability = (id: string) =>
+  request<void>('DELETE', `/api/planning/availabilities/${id}`);
+
+export const addAbsence = (from: string, to: string, userId: string | null) =>
+  request<void>('POST', '/api/planning/absences', { from, to, userId });
+
+export const removeAbsence = (id: string) =>
+  request<void>('DELETE', `/api/planning/absences/${id}`);
+
+export const candidates = ({ showId, date, slotKey }: ShiftRef) =>
+  request<Candidate[]>(
+    'GET',
+    `/api/planning/candidates?showId=${showId}&date=${date}&slotKey=${slotKey}`
+  );
+
+export const requestReplacement = ({ showId, date, slotKey }: ShiftRef, substituteId: string) =>
+  request<void>('POST', '/api/planning/replacements', { showId, date, slotKey, substituteId });
+
+export const answerReplacement = (id: string, accept: boolean) =>
+  request<void>('POST', `/api/planning/replacements/${id}/answer`, { accept });
+
+export const decideReplacement = (id: string, approve: boolean) =>
+  request<void>('POST', `/api/planning/replacements/${id}/decision`, { approve });
+
+export const cancelReplacement = (id: string) =>
+  request<void>('DELETE', `/api/planning/replacements/${id}`);
+
+export const studio = () => request<Studio>('GET', '/api/studio-bookings');
+
+export const bookStudio = (date: string, from: string, to: string, reason: string) =>
+  request<void>('POST', '/api/studio-bookings', { date, from, to, reason });
+
+export const cancelBooking = (id: string) => request<void>('DELETE', `/api/studio-bookings/${id}`);
+
+export const calendarFeed = () => request<{ issuedAt: string | null }>('GET', '/api/calendar-feed');
+
+export const issueCalendarFeed = () => request<{ url: string }>('POST', '/api/calendar-feed');
+
+export const revokeCalendarFeed = () => request<void>('DELETE', '/api/calendar-feed');

@@ -5,7 +5,9 @@
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import Bell from '@lucide/svelte/icons/bell';
   import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+  import CalendarCheck from '@lucide/svelte/icons/calendar-check';
   import CalendarDays from '@lucide/svelte/icons/calendar-days';
+  import DoorOpen from '@lucide/svelte/icons/door-open';
   import Clapperboard from '@lucide/svelte/icons/clapperboard';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import Scale from '@lucide/svelte/icons/scale';
@@ -52,6 +54,8 @@
     '/segments': CalendarClock,
     '/montage': SlidersHorizontal,
     '/schedule': CalendarDays,
+    '/planning': CalendarCheck,
+    '/studio': DoorOpen,
     '/rundowns': ListOrdered,
     '/on-air': Radio,
     '/archive': Archive,

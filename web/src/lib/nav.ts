@@ -1,5 +1,6 @@
 import type { Session } from '#lib/api.ts';
 import type { MessageKey } from '#lib/i18n/index.ts';
+import { hasPlanning } from '#lib/planning.ts';
 
 export interface NavItem {
   path:
@@ -8,6 +9,8 @@ export interface NavItem {
     | '/segments'
     | '/montage'
     | '/schedule'
+    | '/planning'
+    | '/studio'
     | '/rundowns'
     | '/on-air'
     | '/archive'
@@ -35,6 +38,8 @@ const sounds: NavItem = { path: '/sounds', label: 'sounds.heading' };
 const segments: NavItem = { path: '/segments', label: 'segments.heading' };
 const montage: NavItem = { path: '/montage', label: 'montage.heading' };
 const schedule: NavItem = { path: '/schedule', label: 'schedule.heading' };
+const planning: NavItem = { path: '/planning', label: 'planning.heading' };
+const studio: NavItem = { path: '/studio', label: 'studio.heading' };
 const rundowns: NavItem = { path: '/rundowns', label: 'rundown.heading' };
 const onAir: NavItem = { path: '/on-air', label: 'on_air.heading' };
 const archive: NavItem = { path: '/archive', label: 'archive.heading' };
@@ -101,6 +106,8 @@ export function navItems(session: Session): NavItem[] {
     ...(hasSounds(session) ? [sounds, segments] : []),
     ...(hasMontage(session) ? [montage] : []),
     schedule,
+    ...(hasPlanning(session) ? [planning] : []),
+    studio,
     ...(hasRundowns(session) ? [rundowns] : []),
     onAir,
     ...(hasArchive(session) ? [archive] : []),

@@ -248,9 +248,9 @@ public sealed class PlanningService(
 
     /// <summary>Collègues qui peuvent être sollicités pour ce créneau.</summary>
     public async Task<(string? Error, IReadOnlyList<CandidateView> People)> CandidatesAsync(
-        PlanningActor actor, ShiftRef wanted, Guid absentId, CancellationToken cancellationToken)
+        Guid absentId, ShiftRef wanted, CancellationToken cancellationToken)
     {
-        var (error, shift) = await RequestableAsync(actor, wanted, absentId, cancellationToken);
+        var (error, shift) = await RequestableAsync(absentId, wanted, cancellationToken);
         if (shift is null)
         {
             return (error, []);
@@ -270,15 +270,15 @@ public sealed class PlanningService(
             .OrderByDescending(c => c.Available).ThenBy(c => c.Name)]);
     }
 
+    /// <summary>La personne demande pour elle-même.</summary>
     public async Task<string?> ProposeAsync(
-        PlanningActor actor,
-        ShiftRef wanted,
         Guid absentId,
+        ShiftRef wanted,
         Guid substituteId,
         CancellationToken cancellationToken)
     {
         await using var transaction = await LockAsync(cancellationToken);
-        var (error, shift) = await RequestableAsync(actor, wanted, absentId, cancellationToken);
+        var (error, shift) = await RequestableAsync(absentId, wanted, cancellationToken);
         if (shift is null)
         {
             return error;
@@ -312,7 +312,7 @@ public sealed class PlanningService(
         db.Replacements.Add(replacement);
         await LogAsync(replacement, AuditActions.ReplacementProposed, cancellationToken);
         await NotifyAsync(
-            replacement, NotificationType.PlanningProposed, [substituteId], actor.UserId, cancellationToken);
+            replacement, NotificationType.PlanningProposed, [substituteId], absentId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return null;
     }
@@ -539,13 +539,8 @@ public sealed class PlanningService(
 
     /// <summary>Le créneau visé, si la demande peut être faite pour cette personne.</summary>
     private async Task<(string? Error, Shift? Shift)> RequestableAsync(
-        PlanningActor actor, ShiftRef wanted, Guid absentId, CancellationToken cancellationToken)
+        Guid absentId, ShiftRef wanted, CancellationToken cancellationToken)
     {
-        if (absentId != actor.UserId && !actor.Manages)
-        {
-            return (PlanningErrors.Forbidden, null);
-        }
-
         var clock = await ClockAsync(cancellationToken);
         if (wanted.Date < clock.Today || wanted.Date > clock.Today.AddDays(PlanningRules.ShiftHorizonDays)
             || !(await HostedShowsAsync(absentId, cancellationToken)).Contains(wanted.ShowId))
