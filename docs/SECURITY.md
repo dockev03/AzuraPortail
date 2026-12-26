@@ -13,6 +13,7 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 | Conducteur | lecture | non | ses émissions | lecture | oui | non | oui |
 | Publier la grille | non | non | non | non | oui | non | oui |
 | Bibliothèque, rotations | non | non | lecture | oui | lecture | non | oui |
+| Tranches et seuils de la part francophone | non | non | non | non | oui | non | oui |
 | Campagnes, justificatifs | non | non | non | non | lecture | oui | oui |
 | Valider campagnes et spots | non | non | non | non | oui | non | oui |
 | Clore et ajuster une campagne | non | non | non | non | oui | non | oui |
@@ -28,6 +29,7 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des cases :
 - Archive : l'animateur écoute les créneaux de ses émissions selon la grille en vigueur **ce jour-là**, le chroniqueur ses passages **prouvés**, avec 10 s de marge de chaque côté. Le commercial n'a que les extraits des passages prouvés des campagnes qu'il a créées, choisis passage par passage (jamais par heures), avec la même marge ; le reste de l'archive lui est fermé. Chaque téléchargement est inscrit au journal (`archive.extracted`), l'écoute ne l'est pas.
 - Bibliothèque : elle n'appartient à aucune émission, sa lecture est donc ouverte à un rôle limité à une émission. La modifier exige le rôle sur toute la station. Écrire un tag réécrit le fichier dans AzuraCast : chaque changement va au journal avec l'avant et l'après.
+- Playlists : une playlist non rattachée est en lecture seule, quel que soit le rôle. Rattachement, réglages et contenu dicté vont au journal. La part francophone se lit avec la bibliothèque.
 - Conducteur : sans droit de lecture sur l'émission, il répond « introuvable ».
 - Personne ne valide la campagne ou le spot qu'il a saisi, admin excepté. Les spots ne s'écoutent que par les routes des campagnes.
 - Placer ou retirer un spot d'un écran à la main suit le droit d'écriture des écrans, et va au journal.

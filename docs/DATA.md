@@ -113,10 +113,13 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 ## Musique, auditeurs, archive
 | Table | Champs clés |
 |---|---|
-| `track` | copie de la bibliothèque d'AzuraCast, sans `portail/` (ADR-55) : numéro et identifiant unique AzuraCast, chemin, titre, artiste, album, genre, ISRC, durée, taille ; au portail : label, compositeur, langue (`zxx` : instrumental ; nul : inconnue), tempo, énergie (1 à 5), catégorie, étiquettes, champs saisis à la main ; `missing_since`, `retired_at` |
+| `track` | copie de la bibliothèque d'AzuraCast, sans `portail/` (ADR-55) : numéro et identifiant unique AzuraCast, chemin, titre, artiste, album, genre, ISRC, durée, taille ; au portail : label, compositeur, langue (`zxx` : instrumental ; nul : inconnue), tempo, énergie (1 à 5), catégorie, étiquettes, champs saisis à la main ; playlists directes et par dossier (copie d'AzuraCast) ; `missing_since`, `retired_at` |
 | `track_media` | chaque identifiant unique AzuraCast qu'un titre a porté : relie ses passages (`play.media_ref`) |
 | `library_state` | dernière synchronisation : essai, réussite, motif d'échec |
-| `music_category`, `rotation_rule` | poids, écarts titre / artiste / album |
+| `music_category` | nom, « habillage » (hors part francophone) |
+| `playlist` | copie d'AzuraCast, qui fait foi (ADR-56) : numéro, nom, type, source, poids, active, jingles, options, horaires ; au portail : rattachée, catégorie qui dicte le contenu (une playlist au plus par catégorie), dernier motif d'échec |
+| `quota_slot` | tranche de la part francophone : nom, jours (un bit par jour), début et fin en heure de la station, seuil en pourcentage. Aucune n'est livrée |
+| `rotation_rule` | écarts titre / artiste / album (10c) |
 | `clock`, `clock_slot` | heure type |
 | `listener_message` | texte, canal, statut de modération, date d'effacement |
 | `archive_hour` | un fichier : `started_at` (instant UTC, aussi son nom), `duration_ms`, `sha256` (nul tant qu'il s'écrit). Coupé à chaque heure et à chaque reprise, donc plusieurs lignes pour une heure interrompue |

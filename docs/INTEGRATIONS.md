@@ -60,11 +60,30 @@ Mesuré sur une vraie 0.24.3 le 26/12/2026 (station neuve, sons d'essai balisés
 | Fichier déplacé sur le disque, ou supprimé puis remis | Nouveaux `id` et `unique_id` |
 | `PUT` du titre | `song_id` ne change pas avant une relecture du fichier |
 
-- Le portail n'envoie que les tags modifiés, jamais `custom_fields`, `playlists`, `path` ni `extra_metadata`.
+- En écrivant des tags, le portail n'envoie que ceux modifiés, jamais `custom_fields`, `path` ni `extra_metadata`. `playlists` n'est envoyé que seul, par l'alimentation d'une playlist (ci-dessous).
 - Pour préremplir label, compositeur, tempo et langue : créer dans AzuraCast (Administration, champs personnalisés) `label`, `composer`, `bpm`, `language` avec le même nom court et l'attribution automatique de la balise (éditeur, compositeur, BPM, langue), puis lancer `azuracast:media:reprocess`.
 - Rattachement d'un fichier dont l'identifiant a changé : même ISRC à 2 s près, sinon mêmes artiste, titre et taille à 1 s près, et seulement si la correspondance est unique.
 - Retrait : absent à deux passages espacés d'au moins 10 min. Une panne ou une liste vide ne change rien.
 - ⚠️ Non mesuré : durée de `GET /files` sur une grande bibliothèque (délai du client : 30 s).
+
+## Playlists et rotation (MUS-02)
+Mesuré sur une vraie 0.24.3 le 26/12/2026. Droit nécessaire : Media.
+
+| Essai | Constat |
+|---|---|
+| `GET /playlists` | Tableau complet ; `source` (`songs`, `playlists`, `remote_url`), `type` (`default` : rotation au poids), `weight`, `is_enabled`, `is_jingle`, `backend_options` (`[""]` : aucune), `schedule_items` (heures HHMM, jours 1 à 7) |
+| `POST /playlists` `{name, weight}` | Crée une playlist de titres active. **Deux playlists peuvent porter le même nom** |
+| Poids hors bornes | 26 et 99 acceptés, 0 et négatif deviennent 3 |
+| `PUT /playlist/{id}` partiel | Seuls les champs envoyés changent, les horaires restent |
+| `PUT /file/{id}` `{playlists}` | **Remplace** les playlists directes. Ne réécrit pas le fichier musical |
+| `PUT /file/{id}` avec un identifiant inconnu | ⚠️ `success: true`, identifiant ignoré : **le titre sort des autres playlists** |
+| Rattachement par dossier (`folder` renseigné dans `playlists`) | Non retiré par ce `PUT` |
+| Titre ajouté à un groupe de playlists (`source: playlists`) | Accepté sans erreur, à ne pas faire |
+| Poids ou état changés, station démarrée | Pas de redémarrage demandé. Les titres déjà en file passent, les suivants suivent le réglage |
+| Choix de l'AutoDJ | Parmi les playlists actives, programmées d'abord, tirage proportionnel au poids |
+
+- Avant chaque écriture, le portail relit les playlists et le fichier, et ne renvoie que des identifiants existants.
+- Le portail ne supprime aucune playlist et ne modifie que celles rattachées.
 
 ## À l'antenne (GRI-03)
 | Donnée | Source |

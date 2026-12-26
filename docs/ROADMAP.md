@@ -92,7 +92,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | | Étape | Contenu | IDs |
 |---|---|---|---|
 | [x] | 10a | Bibliothèque synchronisée | MUS-01 |
-| [ ] | 10b | Playlists, poids, part francophone | MUS-02 MUS-05 |
+| [x] | 10b | Playlists, poids, part francophone | MUS-02 MUS-05 |
 | [ ] | 10c 🧠 | Règles d'écart et génération d'une heure | MUS-03 MUS-04 |
 | [ ] | 10d 🧠 | Horloges dans la grille, simulation, corrections | MUS-04 |
 | [ ] | 10e ⚠️ | Points de repère d'un titre : entrée, sortie, fondus, enchaînement, intro, outro | MUS-06 |
