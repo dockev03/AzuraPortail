@@ -196,10 +196,12 @@ public sealed class VoiceTrackService(
         var live = false;
         if (schedule is not null)
         {
+            // Borne l'examen : la fin de validité est libre et peut être très lointaine.
+            var checkedUntil = now.AddYears(1);
             do
             {
                 live = ScheduleRules.BlockAt(schedule, clock, dates.Current)?.Kind == ScheduleKind.Live;
-            } while (!live && dates.MoveNext());
+            } while (!live && dates.MoveNext() && dates.Current < checkedUntil);
         }
         return SegmentResult<VoiceTrackCheck>.Ok(new(live, first));
     }

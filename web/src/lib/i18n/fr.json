@@ -678,6 +678,7 @@
   "on_air.kind_fallback": "Son de secours",
   "on_air.kind_ad_break": "Écran publicitaire",
   "on_air.kind_clock": "Horloge musicale",
+  "on_air.kind_voice_track": "Intervention H24",
   "on_air.supervision": "Supervision",
   "on_air.azuracast": "AzuraCast",
   "on_air.plugin": "Plugin",
