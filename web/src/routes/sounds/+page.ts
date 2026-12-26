@@ -6,5 +6,5 @@ export async function load() {
   if (!session || session.otpPending) redirect(307, '/login');
   if (session.otpSetupRequired) redirect(307, '/');
   const [list, programmes] = await Promise.all([sounds(), shows()]);
-  return { sounds: list, shows: programmes };
+  return { accountId: session.userId, sounds: list, shows: programmes };
 }
