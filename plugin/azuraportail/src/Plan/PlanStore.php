@@ -132,11 +132,18 @@ final class PlanStore
     }
 
     /** @return list<PlanItem> éléments de ce mode dus à cette heure et jamais mis en file, le prioritaire d'abord */
-    public function due(int $stationId, string $at, string $mode): array
+    public function due(int $stationId, string $at, string $mode, bool $voice = false): array
     {
+        $kind = $voice ? "i.kind = 'voice_track'
+             AND NOT EXISTS (SELECT 1 FROM station_streamer_broadcasts b
+                 WHERE b.station_id = i.station_id AND b.timestamp_start <= UNIX_TIMESTAMP(:at)
+                 AND (b.timestamp_end IS NULL OR b.timestamp_end > UNIX_TIMESTAMP(i.due_at)))"
+            : "i.kind <> 'voice_track'";
+
         return array_map(PlanItem::fromRow(...), $this->db->fetchAllAssociative(
             "SELECT i.* FROM portail_plan_item i
              WHERE i.station_id = :station AND i.mode = :mode AND i.due_at <= :at AND i.window_end >= :at
+             AND $kind
              AND NOT EXISTS (SELECT 1 FROM portail_plan_queue l WHERE l.station_id = i.station_id AND l.item_id = i.id)
              ORDER BY i.priority DESC, i.due_at, i.id",
             ['station' => $stationId, 'at' => $at, 'mode' => $mode]

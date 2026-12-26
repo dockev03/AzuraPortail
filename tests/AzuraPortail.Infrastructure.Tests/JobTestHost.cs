@@ -65,7 +65,7 @@ internal sealed class JobTestHost : IAsyncDisposable
         services.RemoveAll<PeriodicJob>();
         foreach (var job in registered.Where(job => job.Type is not (
             PlayCollector.Type or PlanPusher.Type or PlanSettler.Type or LiveMonitor.Type or SendSegments.Type
-            or StudioHandover.Type or MontageWatcher.Type or PlanningWatcher.Type
+            or SendVoiceTracks.Type or StudioHandover.Type or MontageWatcher.Type or PlanningWatcher.Type
             or SlotWatcher.Type or SendAdBreaks.Type or SettleAds.Type or ListenerSampler.Type
             or AzuraPortail.Infrastructure.Music.LibrarySync.Type or AzuraPortail.Infrastructure.Music.PlaylistFeed.Type
             or AzuraPortail.Infrastructure.Music.ClockPlanner.Type)))

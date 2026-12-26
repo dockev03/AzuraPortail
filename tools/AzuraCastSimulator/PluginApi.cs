@@ -11,7 +11,7 @@ public static class PluginApi
         var group = routes.MapGroup($"/api/station/{stationId}/portail");
 
         group.MapGet("/health", (SimStation station) => station.Read(s =>
-            new PluginHealth("simulateur", "0.24.3", s.Revision, ["plan", "plays", "strict", "items", "queue"])));
+            new PluginHealth("simulateur", "0.24.3", s.Revision, ["plan", "plays", "strict", "items", "queue", "voice_track"])));
 
         group.MapPut("/plan", (BroadcastPlan plan, SimStation station) =>
         {

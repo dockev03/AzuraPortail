@@ -93,7 +93,7 @@ public sealed class PlayoutPlan(
         List<PlayoutItemMedia> removed,
         CancellationToken cancellationToken)
     {
-        if (!StudioAlert.IsLastMinute(dueAt, windowEnd, timeProvider.GetUtcNow()))
+        if (item.Source == PlayoutSource.VoiceTrack || !StudioAlert.IsLastMinute(dueAt, windowEnd, timeProvider.GetUtcNow()))
         {
             return;
         }
@@ -153,6 +153,7 @@ public sealed class PlayoutPlan(
     private static void Fill(PlayoutItem item, PlayoutRequest request)
     {
         item.Source = request.Source;
+        item.VoiceTrackId = request.VoiceTrackId;
         item.Label = Cut(request.Label, PlayoutRules.MaxLabelLength);
         item.DueAt = WholeSecond(request.DueAt);
         item.WindowEnd = WholeSecond(request.WindowEnd);

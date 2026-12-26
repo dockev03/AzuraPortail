@@ -18,6 +18,9 @@ public enum PlanItemKind
 
     [JsonStringEnumMemberName("clock")]
     Clock,
+
+    [JsonStringEnumMemberName("voice_track")]
+    VoiceTrack,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<PlanItemMode>))]

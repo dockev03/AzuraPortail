@@ -17,6 +17,7 @@ public sealed class SimStation
     private readonly Queue<Track> _queue = new();
     private readonly Queue<Track> _strictQueue = new();
     private readonly List<PluginPlay> _plays = [];
+    private readonly List<(DateTimeOffset Start, DateTimeOffset End)> _liveHistory = [];
     private Track? _current;
     private Track? _interrupted;
     private DateTimeOffset _idleSince;
@@ -117,6 +118,10 @@ public sealed class SimStation
         else if (!live && IsLive)
         {
             _idleSince = Clock.Now;
+            if (LiveSince is { } began)
+            {
+                _liveHistory.Add((began, Clock.Now));
+            }
             LiveSince = null;
             var kept = _queue.Where(track => track.WindowEnd >= Clock.Now).ToList();
             _queue.Clear();
@@ -295,6 +300,8 @@ public sealed class SimStation
             var due = _items.Values
                 .Where(entry => !entry.Started && entry.Item.Mode == PlanItemMode.Soft
                     && entry.Item.DueAt <= at && at <= entry.Item.WindowEnd)
+                .Where(entry => entry.Item.Kind != PlanItemKind.VoiceTrack
+                    || !_liveHistory.Any(live => live.Start <= at && live.End > entry.Item.DueAt))
                 .OrderByDescending(entry => entry.Item.Priority)
                 .ThenBy(entry => entry.Item.DueAt)
                 .FirstOrDefault();

@@ -23,7 +23,7 @@ final class ItemQueuer
 
     /**
      * @param ?string $previousSongId titre qui précède ; le même titre deux fois de suite ne laisse aucune preuve
-     * @param null|Closure(StationQueue): void $prepare appelé sur chaque ligne avant l'enregistrement
+     * @param null|Closure(StationQueue, PlanItem): void $prepare appelé sur chaque ligne avant l'enregistrement
      * @return list<StationQueue> vide si rien n'est dû
      */
     public function insertDue(
@@ -31,13 +31,14 @@ final class ItemQueuer
         string $at,
         string $mode,
         ?string $previousSongId,
-        ?Closure $prepare = null
+        ?Closure $prepare = null,
+        bool $voice = false
     ): array {
         $db = $this->em->getConnection();
         $store = new PlanStore($db);
 
         $store->releaseLost($station->id);
-        if ($store->due($station->id, $at, $mode) === []) {
+        if ($store->due($station->id, $at, $mode, $voice) === []) {
             return [];
         }
 
@@ -46,7 +47,7 @@ final class ItemQueuer
         try {
             $store->lock($station->id);
             // Relu sous verrou : un nouveau plan a pu arriver entre-temps.
-            foreach ($store->due($station->id, $at, $mode) as $item) {
+            foreach ($store->due($station->id, $at, $mode, $voice) as $item) {
                 $rows = $this->rows($station, $item);
                 $first = reset($rows);
                 if ($first !== false && $first->song_id !== $previousSongId) {
@@ -60,7 +61,7 @@ final class ItemQueuer
             if ($rows !== []) {
                 foreach ($rows as $row) {
                     if ($prepare !== null) {
-                        $prepare($row);
+                        $prepare($row, $item);
                     }
                     $this->em->persist($row);
                 }

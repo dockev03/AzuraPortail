@@ -11,6 +11,7 @@ using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Montage;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Segments;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -421,6 +422,7 @@ public static class AudioEndpoints
             PortalDbContext db,
             AuditLog audit,
             SegmentService segments,
+            VoiceTrackService voices,
             TimeProvider time,
             CancellationToken cancellationToken) =>
         {
@@ -461,6 +463,7 @@ public static class AudioEndpoints
             try
             {
                 await segments.ExpiryChangedAsync(Actor(context), asset, cancellationToken);
+                await voices.SoundChangedAsync(asset, false, cancellationToken);
             }
             catch (PlayoutException exception)
             {
@@ -477,6 +480,7 @@ public static class AudioEndpoints
             PortalDbContext db,
             AudioUploads service,
             SegmentService segments,
+            VoiceTrackService voices,
             MontageService montage,
             CancellationToken cancellationToken) =>
         {
@@ -496,6 +500,7 @@ public static class AudioEndpoints
             try
             {
                 await segments.SoundRemovedAsync(Actor(context), asset.Id, cancellationToken);
+                await voices.SoundChangedAsync(asset, true, cancellationToken);
             }
             catch (PlayoutException exception)
             {

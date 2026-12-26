@@ -13,7 +13,7 @@ Deux niveaux : **A**, l'intervention jouée entre deux sons (VT-01, VT-02) ; **B
   - ✅ Elle n'est jamais envoyée au plan du studio (AntennaLive).
   - ✅ Placement dans un créneau « direct » de la grille : signalé avant l'enregistrement, sans blocage.
   - C'est la connexion réelle d'un animateur dans AzuraCast qui compte, pas la grille.
-  - ⚠️ Un son déjà remis à Liquidsoap passe aujourd'hui après le direct (`INTEGRATIONS.md`) : à traiter et à vérifier sur une vraie instance.
+  - Vérifié sur AzuraCast 0.24.3 et Liquidsoap 2.4.7. Une source dédiée invalide l'intervention à la prise de direct et le plugin écarte les occurrences dont l'heure prévue recoupe un direct. Voir le [contrat du plugin](../api/plugin-azuracast.md).
 - **VT-03** (Cx 4) **Enchaînement choisi** : titre précédent, voix, titre suivant, les deux titres pris dans la bibliothèque AzuraCast (MUS-01), à une heure donnée.
   - ✅ Les trois sons passent dans l'ordre, sans titre intercalé.
   - ✅ Titre retiré d'AzuraCast avant l'heure : alerte, la voix n'est pas jouée contre un autre titre.

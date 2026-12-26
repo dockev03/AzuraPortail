@@ -11,7 +11,8 @@ public sealed record PlayoutRequest(
     DateTimeOffset DueAt,
     DateTimeOffset WindowEnd,
     string Mode,
-    IReadOnlyList<PlayoutSound> Media);
+    IReadOnlyList<PlayoutSound> Media,
+    Guid? VoiceTrackId = null);
 
 /// <summary>Codes d'erreur stables du plan de diffusion.</summary>
 public static class PlayoutErrors
@@ -56,6 +57,7 @@ public static class PlayoutRules
             PlayoutSource.AdBreak => 80,
             PlayoutSource.Segment or PlayoutSource.Fallback => 60,
             PlayoutSource.Clock => 20,
+            PlayoutSource.VoiceTrack when mode == PlayoutMode.Soft => 40,
             _ => null,
         };
         return mode switch
@@ -77,6 +79,11 @@ public static class PlayoutRules
         if (request.Media.Count == 0)
         {
             return PlayoutErrors.NoMedia;
+        }
+
+        if (request.Source == PlayoutSource.VoiceTrack && (request.Media.Count != 1 || request.VoiceTrackId is null))
+        {
+            return PlayoutErrors.InvalidMedia;
         }
 
         if (request.Media.Any(sound => sound.MediaRef.Length is 0 or > MaxMediaRefLength

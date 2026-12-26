@@ -6,6 +6,7 @@ public static class PlayoutSource
     public const string Segment = "segment";
     public const string Fallback = "fallback";
     public const string Clock = "clock";
+    public const string VoiceTrack = "voice_track";
 }
 
 public static class PlayoutMode
@@ -34,6 +35,8 @@ public static class PlayoutStatus
 public sealed class PlayoutItem : StationEntity
 {
     public required string Source { get; set; }
+
+    public Guid? VoiceTrackId { get; set; }
 
     public required string Label { get; set; }
 

@@ -98,6 +98,7 @@ app.MapAudio();
 app.MapMontage();
 app.MapAds();
 app.MapSegments();
+app.MapVoiceTracks();
 app.MapSchedule();
 app.MapRundowns();
 app.MapPlanning();

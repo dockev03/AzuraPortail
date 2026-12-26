@@ -149,7 +149,7 @@ public sealed class StudioPlan(PortalDbContext db, AudioStorage storage, TimePro
         var to = now + horizon;
         return db.PlayoutItems.Where(i => i.StationId == stationId
             && (i.Status == PlayoutStatus.Planned || i.Status == PlayoutStatus.Synced)
-            && i.Source != PlayoutSource.Clock
+            && i.Source != PlayoutSource.Clock && i.Source != PlayoutSource.VoiceTrack
             && i.WindowEnd > now && i.DueAt < to
             && !db.Plays.Any(p => p.PlanItemId == i.Id && p.Origin == PlayOrigin.H24));
     }
