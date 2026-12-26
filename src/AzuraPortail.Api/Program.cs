@@ -42,6 +42,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddKeyedSingleton<LoginThrottle>(StudioEndpoints.PairThrottle);
+builder.Services.AddKeyedSingleton<LoginThrottle>(PlanningEndpoints.FeedThrottle);
 builder.Services.AddSingleton<IAuthorizationHandler, AccessRequirementHandler>();
 builder.Services.AddSingleton<IAuthorizationHandler, DeviceRequirementHandler>();
 builder.Services.AddAuthentication(SessionAuthentication.SchemeName)
@@ -99,6 +100,7 @@ app.MapAds();
 app.MapSegments();
 app.MapSchedule();
 app.MapRundowns();
+app.MapPlanning();
 app.MapDashboard();
 app.MapOnAir();
 app.MapArchive();

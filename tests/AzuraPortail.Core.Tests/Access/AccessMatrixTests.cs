@@ -27,6 +27,10 @@ public sealed class AccessMatrixTests
         (PortalAction.ManageSettings, ["non", "non", "non", "non", "non", "non", "oui"]),
         (PortalAction.ApproveCampaigns, ["non", "non", "non", "non", "oui", "non", "oui"]),
         (PortalAction.AdBreaks, ["non", "non", "non", "non", "oui", "lecture", "oui"]),
+        (PortalAction.Planning, ["non", "non", "ses émissions", "non", "oui", "non", "oui"]),
+        (PortalAction.ManagePlanning, ["non", "non", "non", "non", "oui", "non", "oui"]),
+        (PortalAction.BookStudio, ["oui", "oui", "oui", "non", "oui", "non", "oui"]),
+        (PortalAction.ManageBookings, ["non", "non", "non", "non", "oui", "non", "oui"]),
     ];
 
     public static TheoryData<PortalAction, Role, string> Cells()

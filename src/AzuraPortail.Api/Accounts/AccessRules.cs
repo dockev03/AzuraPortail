@@ -69,6 +69,11 @@ public static class AccessRules
         where TBuilder : IEndpointConventionBuilder =>
         builder.Require(user => user.Rights.Allows(action, level));
 
+    /// <summary>Droit sur ce qui est à soi, quelle que soit la portée du rôle.</summary>
+    public static TBuilder RequireAuthorizationFor<TBuilder>(this TBuilder builder, PortalAction action)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.Require(user => !user.Otp.Pending && user.Rights.AllowsSomewhere(action));
+
     private static TBuilder Require<TBuilder>(
         this TBuilder builder,
         Func<SignedInUser, bool> isAllowed,

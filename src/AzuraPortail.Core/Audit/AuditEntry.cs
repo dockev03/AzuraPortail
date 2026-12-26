@@ -118,8 +118,24 @@ public static class AuditActions
     public const string AdRuleUpdated = "ad_rule.updated";
     public const string AdRuleConfirmed = "ad_rule.confirmed";
 
+    public const string AbsenceAdded = "absence.added";
+    public const string AbsenceRemoved = "absence.removed";
+    public const string ReplacementProposed = "replacement.proposed";
+    public const string ReplacementAccepted = "replacement.accepted";
+    public const string ReplacementDeclined = "replacement.declined";
+    public const string ReplacementApproved = "replacement.approved";
+    public const string ReplacementRejected = "replacement.rejected";
+    public const string ReplacementCancelled = "replacement.cancelled";
+    public const string BookingCreated = "studio_booking.created";
+    public const string BookingCancelled = "studio_booking.cancelled";
+    public const string CalendarFeedIssued = "calendar_feed.issued";
+    public const string CalendarFeedRevoked = "calendar_feed.revoked";
+
     public static readonly IReadOnlyList<string> All =
     [
+        AbsenceAdded, AbsenceRemoved, ReplacementProposed, ReplacementAccepted, ReplacementDeclined,
+        ReplacementApproved, ReplacementRejected, ReplacementCancelled, BookingCreated, BookingCancelled,
+        CalendarFeedIssued, CalendarFeedRevoked,
         MontageRequested, MontageUpdated, MontageTaken, MontageReleased, MontageSourceDownloaded,
         MontageDelivered, MontageReturned, MontageAccepted, MontageCancelled,
         AccountInvited, AccountUpdated, AccountRolesChanged, AccountDeleted, AccountLinkRenewed,

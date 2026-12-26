@@ -373,6 +373,17 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
             .Join(db.Rundowns, i => i.RundownId, r => r.Id, (_, r) => (Guid?)r.ShowId)
             .SingleOrDefaultAsync(cancellationToken);
 
+    /// <summary>Créneau actuel du conducteur d'une ligne, ou nul si elle n'existe pas.</summary>
+    public async Task<RundownSlot?> SlotOfLineAsync(Guid itemId, CancellationToken cancellationToken)
+    {
+        var rundown = await db.RundownItems.IgnoreQueryFilters().Where(i => i.Id == itemId)
+            .Join(db.Rundowns, i => i.RundownId, r => r.Id, (_, r) => r)
+            .SingleOrDefaultAsync(cancellationToken);
+        return rundown is null
+            ? null
+            : await SlotOfAsync(rundown, await ClockAsync(cancellationToken), cancellationToken);
+    }
+
     private async Task<(string? Error, (RundownSlot, Rundown)? Opened)> OpenLockedAsync(
         DateOnly date, Guid blockKey, CancellationToken cancellationToken)
     {
@@ -619,7 +630,7 @@ public sealed class RundownService(PortalDbContext db, ScheduleService schedules
     }
 
     /// <summary>Pour une exception qui remplace un créneau, la clé de celui-ci.</summary>
-    private async Task<Guid> SlotKeyAsync(DateOnly date, Guid blockKey, CancellationToken cancellationToken) =>
+    public async Task<Guid> SlotKeyAsync(DateOnly date, Guid blockKey, CancellationToken cancellationToken) =>
         (await ContentAsync(cancellationToken)).Exceptions
             .FirstOrDefault(e => e.Date == date && e.Key == blockKey)?.SlotKey ?? blockKey;
 

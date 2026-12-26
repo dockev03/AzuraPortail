@@ -3,6 +3,7 @@ using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Rundowns;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Planning;
 using AzuraPortail.Infrastructure.Rundowns;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -29,26 +30,41 @@ public static class RundownEndpoints
         var rundowns = routes.MapGroup("/api/rundowns").RequireActiveAccount();
 
         rundowns.MapGet("/", async (
-            HttpContext context, RundownService service, PortalDbContext db, CancellationToken cancellationToken) =>
+            HttpContext context, RundownService service, PortalDbContext db, PlanningService planning,
+            CancellationToken cancellationToken) =>
         {
+            var covered = await planning.SubstitutionsAsync(User(context).UserId, cancellationToken);
             var names = await db.Shows.ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
             var slots = await service.SlotsAsync(cancellationToken);
-            return slots.Where(s => Can(context, AccessLevel.Read, s.ShowId))
-                .Select(s => new ListedSlot(
-                    s, names.GetValueOrDefault(s.ShowId, string.Empty), Can(context, AccessLevel.Write, s.ShowId)));
+            var listed = new List<ListedSlot>();
+            foreach (var slot in slots)
+            {
+                var replaces = !slot.Orphan && covered.Count > 0
+                    && covered.Contains(await RefAsync(service, slot, cancellationToken));
+                if (replaces || Can(context, AccessLevel.Read, slot.ShowId))
+                {
+                    listed.Add(new(
+                        slot, names.GetValueOrDefault(slot.ShowId, string.Empty),
+                        replaces || Can(context, AccessLevel.Write, slot.ShowId)));
+                }
+            }
+
+            return listed;
         });
 
         rundowns.MapGet("/{date}/{blockKey:guid}", async (
             DateOnly date, Guid blockKey, HttpContext context, RundownService service, PortalDbContext db,
-            CancellationToken cancellationToken) =>
+            PlanningService planning, CancellationToken cancellationToken) =>
         {
             var sheet = await service.SheetAsync(date, blockKey, cancellationToken);
-            if (sheet is null || !Can(context, AccessLevel.Read, sheet.Slot.ShowId))
+            var replaces = sheet is not null
+                && await ReplacesAsync(planning, service, context, sheet.Slot, cancellationToken);
+            if (sheet is null || (!replaces && !Can(context, AccessLevel.Read, sheet.Slot.ShowId)))
             {
                 return NotFound();
             }
 
-            var canWrite = Can(context, AccessLevel.Write, sheet.Slot.ShowId);
+            var canWrite = replaces || Can(context, AccessLevel.Write, sheet.Slot.ShowId);
             var name = await db.Shows.IgnoreQueryFilters().Where(s => s.Id == sheet.Slot.ShowId)
                 .Select(s => s.Name).SingleAsync(cancellationToken);
             return Results.Ok(new SheetView(
@@ -56,16 +72,16 @@ public static class RundownEndpoints
         });
 
         rundowns.MapPost("/{date}/{blockKey:guid}", async (
-            DateOnly date, Guid blockKey, HttpContext context, RundownService service,
+            DateOnly date, Guid blockKey, HttpContext context, RundownService service, PlanningService planning,
             CancellationToken cancellationToken) =>
-            await RefuseSlotAsync(service, context, date, blockKey, cancellationToken)
+            await RefuseSlotAsync(planning, service, context, date, blockKey, cancellationToken)
                 ?? Answer(await service.OpenAsync(date, blockKey, cancellationToken)));
 
         rundowns.MapPost("/{date}/{blockKey:guid}/lines", async (
             DateOnly date, Guid blockKey, AddRequest request, HttpContext context, RundownService service,
-            CancellationToken cancellationToken) =>
+            PlanningService planning, CancellationToken cancellationToken) =>
         {
-            if (await RefuseSlotAsync(service, context, date, blockKey, cancellationToken) is { } refusal)
+            if (await RefuseSlotAsync(planning, service, context, date, blockKey, cancellationToken) is { } refusal)
             {
                 return refusal;
             }
@@ -79,36 +95,40 @@ public static class RundownEndpoints
 
         lines.MapPut("/", async (
             Guid id, UpdateRequest request, HttpContext context, RundownService service,
-            CancellationToken cancellationToken) =>
-            await RefuseLineAsync(service, context, id, cancellationToken)
+            PlanningService planning, CancellationToken cancellationToken) =>
+            await RefuseLineAsync(planning, service, context, id, cancellationToken)
                 ?? Answer(await service.UpdateAsync(
                     User(context).UserId, id, request.Version, request.Line, cancellationToken)));
 
         lines.MapDelete("/", async (
-            Guid id, HttpContext context, RundownService service, CancellationToken cancellationToken) =>
-            await RefuseLineAsync(service, context, id, cancellationToken)
+            Guid id, HttpContext context, RundownService service, PlanningService planning,
+            CancellationToken cancellationToken) =>
+            await RefuseLineAsync(planning, service, context, id, cancellationToken)
                 ?? Answer(await service.RemoveAsync(User(context).UserId, id, cancellationToken)));
 
         lines.MapPost("/restore", async (
-            Guid id, HttpContext context, RundownService service, CancellationToken cancellationToken) =>
-            await RefuseLineAsync(service, context, id, cancellationToken)
+            Guid id, HttpContext context, RundownService service, PlanningService planning,
+            CancellationToken cancellationToken) =>
+            await RefuseLineAsync(planning, service, context, id, cancellationToken)
                 ?? Answer(await service.RestoreAsync(id, cancellationToken)));
 
         lines.MapPost("/move", async (
             Guid id, MoveRequest request, HttpContext context, RundownService service,
-            CancellationToken cancellationToken) =>
-            await RefuseLineAsync(service, context, id, cancellationToken)
+            PlanningService planning, CancellationToken cancellationToken) =>
+            await RefuseLineAsync(planning, service, context, id, cancellationToken)
                 ?? Answer(await service.MoveAsync(User(context).UserId, id, request.AfterId, cancellationToken)));
 
         lines.MapPost("/lock", async (
-            Guid id, HttpContext context, RundownService service, CancellationToken cancellationToken) =>
-            await RefuseLineAsync(service, context, id, cancellationToken)
+            Guid id, HttpContext context, RundownService service, PlanningService planning,
+            CancellationToken cancellationToken) =>
+            await RefuseLineAsync(planning, service, context, id, cancellationToken)
                 ?? Answer(await service.AcquireAsync(User(context).UserId, id, cancellationToken)));
 
         lines.MapDelete("/lock", async (
-            Guid id, HttpContext context, RundownService service, CancellationToken cancellationToken) =>
+            Guid id, HttpContext context, RundownService service, PlanningService planning,
+            CancellationToken cancellationToken) =>
         {
-            if (await RefuseLineAsync(service, context, id, cancellationToken) is { } refusal)
+            if (await RefuseLineAsync(planning, service, context, id, cancellationToken) is { } refusal)
             {
                 return refusal;
             }
@@ -124,13 +144,41 @@ public static class RundownEndpoints
         User(context).Rights.Allows(PortalAction.Rundown, level, showId);
 
     private static async Task<IResult?> RefuseSlotAsync(
-        RundownService service, HttpContext context, DateOnly date, Guid blockKey,
-        CancellationToken cancellationToken) =>
-        Refusal(context, (await service.FindSlotAsync(date, blockKey, cancellationToken))?.ShowId);
+        PlanningService planning, RundownService service, HttpContext context, DateOnly date, Guid blockKey,
+        CancellationToken cancellationToken)
+    {
+        var slot = await service.FindSlotAsync(date, blockKey, cancellationToken);
+        return slot is not null && await ReplacesAsync(planning, service, context, slot, cancellationToken)
+            ? null
+            : Refusal(context, slot?.ShowId);
+    }
 
     private static async Task<IResult?> RefuseLineAsync(
-        RundownService service, HttpContext context, Guid id, CancellationToken cancellationToken) =>
-        Refusal(context, await service.ShowOfLineAsync(id, cancellationToken));
+        PlanningService planning, RundownService service, HttpContext context, Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (await service.SlotOfLineAsync(id, cancellationToken) is { Orphan: false } slot
+            && await ReplacesAsync(planning, service, context, slot, cancellationToken))
+        {
+            return null;
+        }
+
+        return Refusal(context, await service.ShowOfLineAsync(id, cancellationToken));
+    }
+
+    /// <summary>Un remplacement approuvé ouvre ce conducteur, et lui seul.</summary>
+    private static async Task<bool> ReplacesAsync(
+        PlanningService planning, RundownService service, HttpContext context, RundownSlot slot,
+        CancellationToken cancellationToken)
+    {
+        var covered = await planning.SubstitutionsAsync(User(context).UserId, cancellationToken);
+        return !slot.Orphan && covered.Count > 0
+            && covered.Contains(await RefAsync(service, slot, cancellationToken));
+    }
+
+    private static async Task<ShiftRef> RefAsync(
+        RundownService service, RundownSlot slot, CancellationToken cancellationToken) =>
+        new(slot.ShowId, slot.Date, await service.SlotKeyAsync(slot.Date, slot.BlockKey, cancellationToken));
 
     /// <summary>Sans droit de lecture, le conducteur n'existe pas.</summary>
     private static IResult? Refusal(HttpContext context, Guid? showId) =>

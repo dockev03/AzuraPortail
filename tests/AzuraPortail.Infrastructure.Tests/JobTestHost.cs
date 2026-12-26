@@ -1,6 +1,7 @@
 using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Montage;
+using AzuraPortail.Infrastructure.Planning;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
@@ -64,7 +65,7 @@ internal sealed class JobTestHost : IAsyncDisposable
         services.RemoveAll<PeriodicJob>();
         foreach (var job in registered.Where(job => job.Type is not (
             PlayCollector.Type or PlanPusher.Type or PlanSettler.Type or LiveMonitor.Type or SendSegments.Type
-            or StudioHandover.Type or MontageWatcher.Type
+            or StudioHandover.Type or MontageWatcher.Type or PlanningWatcher.Type
             or SlotWatcher.Type or SendAdBreaks.Type or SettleAds.Type or ListenerSampler.Type)))
         {
             services.AddSingleton(job);

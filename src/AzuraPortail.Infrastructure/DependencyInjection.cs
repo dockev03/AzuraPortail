@@ -13,6 +13,7 @@ using AzuraPortail.Infrastructure.Montage;
 using AzuraPortail.Infrastructure.Notifications;
 using AzuraPortail.Infrastructure.OnAir;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Planning;
 using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
 using AzuraPortail.Infrastructure.Rundowns;
@@ -78,6 +79,7 @@ public static class DependencyInjection
         services.AddArchive();
         services.AddScoped<ShowSheets>();
         services.AddSegments();
+        services.AddPlanning();
         services.AddSingleton<OnAirCache>();
         return services;
     }
@@ -137,6 +139,30 @@ public static class DependencyInjection
         services.AddSingleton(PeriodicJob.Every(SlotWatcher.Type, SlotWatcher.Interval));
         services.AddJobHandler<SendSegments>(SendSegments.Type);
         services.AddSingleton(PeriodicJob.Every(SendSegments.Type, SendSegments.Interval));
+    }
+
+    private static void AddPlanning(this IServiceCollection services)
+    {
+        services.AddScoped<PlanningNotices>();
+        services.AddScoped<PlanningService>();
+        services.AddScoped<BookingService>();
+        services.AddScoped<CalendarFeeds>();
+        foreach (var type in new[]
+        {
+            NotificationType.PlanningAbsence, NotificationType.PlanningProposed, NotificationType.PlanningAccepted,
+            NotificationType.PlanningDeclined, NotificationType.PlanningApproved, NotificationType.PlanningRejected,
+            NotificationType.PlanningCancelled, NotificationType.PlanningChanged, NotificationType.PlanningLapsed,
+            NotificationType.PlanningReminder, NotificationType.PlanningExpired,
+            NotificationType.BookingConflict, NotificationType.BookingCancelled,
+        })
+        {
+            services.AddSingleton(NotificationType.FromTexts(type));
+        }
+
+        services.AddJobHandler<PlanningWatcher>(PlanningWatcher.Type);
+        services.AddSingleton(PeriodicJob.Every(PlanningWatcher.Type, PlanningWatcher.Interval));
+        services.AddJobHandler<PurgePlanning>(PurgePlanning.Type);
+        services.AddSingleton(PeriodicJob.Daily(PurgePlanning.Type, PurgePlanning.Time));
     }
 
     private static void AddAudio(this IServiceCollection services)
