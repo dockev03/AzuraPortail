@@ -46,6 +46,9 @@ public sealed class SimStation
 
     public int Listeners { get; set; } = 12;
 
+    /// <summary>Réglage AutoCue de la station : annoncé, sans effet sur l'antenne simulée.</summary>
+    public bool AutoCue { get; set; }
+
     public T Read<T>(Func<SimStation, T> read)
     {
         lock (_lock)
@@ -91,7 +94,7 @@ public sealed class SimStation
         var items = new List<PluginQueueItem>();
         foreach (var track in tracks.Take(QueueLength))
         {
-            var seconds = track.Seconds ?? track.Media.Length;
+            var seconds = track.Seconds ?? track.Media.AiredSeconds;
             items.Add(new(track.Media.Title, track.Media.Artist, at, (int)seconds, track.ItemId));
             at = at.AddSeconds(seconds);
         }
@@ -336,7 +339,7 @@ public sealed class SimStation
     }
 
     private void Start(Track track, DateTimeOffset at) =>
-        _current = track with { StartedAt = at, EndsAt = at.AddSeconds(Math.Max(1, track.Seconds ?? track.Media.Length)) };
+        _current = track with { StartedAt = at, EndsAt = at.AddSeconds(Math.Max(1, track.Seconds ?? track.Media.AiredSeconds)) };
 
     private void Finish(DateTimeOffset at)
     {

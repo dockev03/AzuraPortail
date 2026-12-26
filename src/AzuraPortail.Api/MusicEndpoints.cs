@@ -64,6 +64,8 @@ public static class MusicEndpoints
 
     public sealed record UpdateRequest(TrackSheet Sheet, DateTimeOffset UpdatedAt);
 
+    public sealed record CuesRequest(CuePoints Points, CuePoints Seen);
+
     public sealed record BulkRequest(Guid[] Ids, TrackChanges Changes);
 
     public sealed record CategoryView(Guid Id, string Name, int Tracks, bool ExcludedFromQuota, int? TitleRestMinutes);
@@ -76,6 +78,7 @@ public static class MusicEndpoints
     {
         var music = routes.MapGroup("/api/music");
         MapTracks(music);
+        MapCues(music.MapGroup("/tracks/{id:guid}"));
         MapCategories(music.MapGroup("/categories"));
 
         music.MapPost("/sync", async (
@@ -249,6 +252,81 @@ public static class MusicEndpoints
         }).RequireAccess(PortalAction.MusicLibrary, AccessLevel.Write);
     }
 
+    /// <summary>Points de repère (MUS-06). Lire et écouter suit la bibliothèque ; écrire exige toute la station.</summary>
+    private static void MapCues(RouteGroupBuilder track)
+    {
+        track.MapGet("/cues", async (Guid id, CueEditor editor, CancellationToken cancellationToken) =>
+            await editor.ReadAsync(id, cancellationToken) is { } sheet
+                ? Results.Ok(new
+                {
+                    sheet.Points,
+                    sheet.LengthMs,
+                    sheet.AmplifyDb,
+                    sheet.GainDb,
+                    sheet.AutoCue,
+                    sheet.Queued,
+                    Sound = sheet.Sound switch
+                    {
+                        LibrarySoundStatus.Ready => "ready",
+                        LibrarySoundStatus.Preparing => "preparing",
+                        _ => "unreadable",
+                    },
+                    sheet.Error,
+                })
+                : NotFound()).RequireReadSomewhere(PortalAction.MusicLibrary);
+
+        track.MapPut("/cues", async (
+            Guid id, CuesRequest request, PortalDbContext db, CueEditor editor, CancellationToken cancellationToken) =>
+        {
+            if (request.Points is null || request.Seen is null
+                || await db.FirstStationIdAsync(cancellationToken) is not { } stationId)
+            {
+                return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
+            }
+
+            var error = await editor.SaveAsync(stationId, id, request.Points, request.Seen, cancellationToken);
+            return error is null ? Results.NoContent() : ApiErrors.Problem(StatusOf(error), error);
+        }).RequireAccess(PortalAction.MusicLibrary, AccessLevel.Write);
+
+        // 202 : le worker prépare le son, l'écran redemande.
+        track.MapGet("/peaks", (Guid id, HttpContext context, PortalDbContext db, LibrarySounds sounds,
+            CancellationToken cancellationToken) =>
+            SoundAsync(id, context, db, sounds, "application/octet-stream", sounds.PeaksPath, cancellationToken))
+            .RequireReadSomewhere(PortalAction.MusicLibrary);
+
+        track.MapGet("/preview", (Guid id, HttpContext context, PortalDbContext db, LibrarySounds sounds,
+            CancellationToken cancellationToken) =>
+            SoundAsync(id, context, db, sounds, "audio/mpeg", sounds.PreviewPath, cancellationToken))
+            .RequireReadSomewhere(PortalAction.MusicLibrary);
+    }
+
+    private static async Task<IResult> SoundAsync(
+        Guid id,
+        HttpContext context,
+        PortalDbContext db,
+        LibrarySounds sounds,
+        string contentType,
+        Func<Track, string> pathOf,
+        CancellationToken cancellationToken)
+    {
+        if (await db.Tracks.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken)
+            is not { RetiredAt: null, MissingSince: null } track)
+        {
+            return NotFound();
+        }
+
+        context.Response.Headers.CacheControl = "private, no-cache";
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        var state = await sounds.PrepareAsync(track, cancellationToken);
+        return state.Status switch
+        {
+            LibrarySoundStatus.Preparing => Results.Accepted(),
+            LibrarySoundStatus.Ready when File.Exists(pathOf(track)) =>
+                Results.File(pathOf(track), contentType, enableRangeProcessing: true),
+            _ => ApiErrors.Problem(StatusCodes.Status422UnprocessableEntity, LibraryErrors.SoundUnreadable),
+        };
+    }
+
     private static void MapCategories(RouteGroupBuilder categories)
     {
         categories.MapGet("", async (PortalDbContext db, CancellationToken cancellationToken) =>
@@ -417,8 +495,9 @@ public static class MusicEndpoints
     private static int StatusOf(string error) => error switch
     {
         LibraryErrors.NotFound => StatusCodes.Status404NotFound,
-        LibraryErrors.Changed or LibraryErrors.Retired => StatusCodes.Status409Conflict,
-        LibraryErrors.Invalid or LibraryErrors.TooMany or LibraryErrors.UnknownCategory =>
+        LibraryErrors.Changed or LibraryErrors.Retired or LibraryErrors.SoundPending => StatusCodes.Status409Conflict,
+        LibraryErrors.Invalid or LibraryErrors.TooMany or LibraryErrors.UnknownCategory
+            or LibraryErrors.InvalidCues =>
             StatusCodes.Status400BadRequest,
         _ => StatusCodes.Status503ServiceUnavailable, // AzuraCast : rien n'a été changé.
     };

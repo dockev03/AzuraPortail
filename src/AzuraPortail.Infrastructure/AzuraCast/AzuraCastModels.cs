@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AzuraPortail.Core.Music;
 
 namespace AzuraPortail.Infrastructure.AzuraCast;
 
@@ -35,7 +36,8 @@ public sealed record AzuraCastMedia(
     string? Isrc = null,
     long Size = 0,
     IReadOnlyDictionary<string, string?>? CustomFields = null,
-    IReadOnlyList<AzuraCastMediaPlaylist>? Playlists = null)
+    IReadOnlyList<AzuraCastMediaPlaylist>? Playlists = null,
+    AzuraCastCues? ExtraMetadata = null)
 {
     /// <summary>Playlists ajoutées une à une : les seules qu'une écriture remplace.</summary>
     public IReadOnlyList<int> DirectPlaylists =>
@@ -43,6 +45,24 @@ public sealed record AzuraCastMedia(
 
     public IReadOnlyList<int> FolderPlaylists =>
         [.. (Playlists ?? []).Where(p => p.Folder is not null).Select(p => p.Id).Distinct().Order()];
+}
+
+/// <summary><c>extra_metadata</c> : secondes depuis le début du fichier, <c>amplify</c> en dB.</summary>
+public sealed record AzuraCastCues(
+    double? Amplify = null,
+    double? CueIn = null,
+    double? CueOut = null,
+    double? FadeIn = null,
+    double? FadeOut = null,
+    double? CrossStartNext = null)
+{
+    public CuePoints ToPoints() => new(
+        Milliseconds(CueIn), Milliseconds(CueOut), Milliseconds(FadeIn), Milliseconds(FadeOut),
+        Milliseconds(CrossStartNext));
+
+    // Lu dans les balises d'un fichier : n'importe quel nombre peut s'y trouver.
+    private static int? Milliseconds(double? seconds) =>
+        seconds is >= 0 and <= 86_400 ? (int)Math.Round(seconds.Value * 1000) : null;
 }
 
 /// <param name="Folder">Dossier qui rattache le fichier, nul s'il l'a été directement.</param>

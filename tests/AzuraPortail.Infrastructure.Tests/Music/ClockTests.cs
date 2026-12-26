@@ -120,6 +120,36 @@ public sealed class ClockTests : IAsyncLifetime
         Assert.Contains(PlayoutStatus.Cancelled, statuses);
     }
 
+    /// <summary>MUS-06 : l'heure se remplit, et se prouve, sur la durée entendue.</summary>
+    [Fact]
+    public async Task Cue_points_shorten_the_planned_titles_and_their_proof()
+    {
+        await TracksAsync(12, seconds: 120);
+        _sim.Station.Read(s =>
+        {
+            foreach (var media in s.Library.All.Where(m => m.Path.StartsWith("musique/clock-", StringComparison.Ordinal)).ToList())
+            {
+                s.Library.SetCues(media.Id, new Dictionary<string, double?> { ["cue_in"] = 10, ["cross_start_next"] = 70 });
+            }
+
+            return true;
+        });
+        await _host.WithDbAsync(db => db.Tracks.ExecuteUpdateAsync(
+            set => set.SetProperty(t => t.CueInMs, 10_000).SetProperty(t => t.StartNextMs, 70_000), Token));
+        await PublishAsync(await ClockAsync(), Block(15, 15));
+        await GenerateAsync();
+        await _host.WithDbAsync(async db => Assert.All(
+            await db.PlayoutItems.SelectMany(i => i.Media).ToListAsync(Token), m => Assert.Equal(60_000, m.DurationMs)));
+        Assert.InRange(Assert.Single(await HoursAsync()).Picks.Count(p => !p.Reserve), 11, 15);
+        await RunAsync(PlanPusher.Type);
+
+        await AdvanceAsync(100 * 60);
+
+        var statuses = (await ItemsAsync(all: true)).Select(i => i.Status).ToList();
+        Assert.True(statuses.Count(s => s == PlayoutStatus.Aired) >= 10);
+        Assert.DoesNotContain(PlayoutStatus.Partial, statuses);
+    }
+
     [Fact]
     public async Task A_silent_plugin_leaves_the_autodj_on_air()
     {

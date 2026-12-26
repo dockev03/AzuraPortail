@@ -150,4 +150,30 @@ public sealed class PlayoutProofTests
         Assert.Equal(PlayoutStatus.Missed, PlayoutProof.Judge(item, [Zero(live: true)], new HashSet<Guid>()).Status);
         Assert.Equal(PlayoutStatus.Aired, PlayoutProof.Judge(item, [Zero(live: false)], new HashSet<Guid>()).Status);
     }
+
+    [Theory]
+    [InlineData(200, null, 160, PlayoutStatus.Aired)] // 80 % de la durée prévue.
+    [InlineData(200, null, 150, PlayoutStatus.Partial)]
+    [InlineData(200, 150, 120, PlayoutStatus.Aired)] // Repères resserrés depuis la génération.
+    [InlineData(150, 200, 120, PlayoutStatus.Aired)] // Ou retirés : la plus courte des deux compte.
+    public void A_clock_title_is_judged_on_the_shortest_aired_duration(
+        int planned, int? today, int heard, string expected)
+    {
+        var item = new PlayoutItem
+        {
+            StationId = Guid.Empty,
+            Source = PlayoutSource.Clock,
+            Label = "Titre",
+            DueAt = _start,
+            WindowEnd = _start.AddHours(1),
+            Mode = PlayoutMode.Soft,
+            Priority = 20,
+        };
+        item.Media.Add(new() { Position = 0, MediaRef = "titre", Title = "Titre", DurationMs = planned * 1000 });
+
+        var proof = PlayoutProof.Judge(
+            item, [Play(0, heard, "titre", 0, item.Id)], new HashSet<Guid>(), today * 1000);
+
+        Assert.Equal(expected, proof.Status);
+    }
 }

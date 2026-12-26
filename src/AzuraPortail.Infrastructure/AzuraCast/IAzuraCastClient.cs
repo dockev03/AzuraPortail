@@ -18,6 +18,15 @@ public interface IAzuraCastClient
     /// </summary>
     Task UpdateTagsAsync(int id, IReadOnlyDictionary<string, string> tags, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Écriture partielle de <c>extra_metadata</c> : un champ absent reste, un champ nul est effacé. AzuraCast ne
+    /// contrôle rien et répond toujours « success » : relire après.
+    /// </summary>
+    Task UpdateCuesAsync(int id, IReadOnlyDictionary<string, double?> cues, CancellationToken cancellationToken);
+
+    /// <summary>Copie le fichier d'un titre dans <paramref name="target"/>. Faux : plus gros que la limite.</summary>
+    Task<bool> DownloadAsync(int id, Stream target, long maxBytes, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<AzuraCastPlaylist>> GetPlaylistsAsync(CancellationToken cancellationToken);
 
     Task<AzuraCastPlaylist> CreatePlaylistAsync(string name, int weight, CancellationToken cancellationToken);

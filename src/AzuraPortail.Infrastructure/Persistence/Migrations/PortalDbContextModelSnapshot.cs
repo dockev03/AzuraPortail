@@ -2696,6 +2696,14 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<int?>("CueInMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("cue_in_ms");
+
+                    b.Property<int?>("CueOutMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("cue_out_ms");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -2709,6 +2717,14 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("energy");
 
+                    b.Property<int?>("FadeInMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("fade_in_ms");
+
+                    b.Property<int?>("FadeOutMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("fade_out_ms");
+
                     b.PrimitiveCollection<List<int>>("FolderPlaylistIds")
                         .IsRequired()
                         .HasColumnType("integer[]")
@@ -2719,6 +2735,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("genre");
+
+                    b.Property<int?>("IntroEndMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("intro_end_ms");
 
                     b.Property<string>("Isrc")
                         .IsRequired()
@@ -2750,6 +2770,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("missing_since");
 
+                    b.Property<int?>("OutroStartMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("outro_start_ms");
+
                     b.Property<string>("Path")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -2773,6 +2797,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<long>("Size")
                         .HasColumnType("bigint")
                         .HasColumnName("size");
+
+                    b.Property<int?>("StartNextMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("start_next_ms");
 
                     b.Property<Guid>("StationId")
                         .HasColumnType("uuid")

@@ -18,21 +18,26 @@ public static class PlayoutProof
     public static readonly TimeSpan Tolerance = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Part d'un titre d'horloge qui suffit à le dire diffusé : ses fondus et ses points de repère en rognent
-    /// une partie (ADR-57).
+    /// Part d'un titre d'horloge qui suffit à le dire diffusé, comptée de son entrée au départ du suivant : les
+    /// fondus de la station en rognent une partie (ADR-57 et ADR-58).
     /// </summary>
     public const double MusicShare = 0.8;
 
     /// <param name="item">Élément jugé.</param>
     /// <param name="journal">Passages autour de l'élément, tous titres compris.</param>
     /// <param name="strictItems">Éléments du journal en heure stricte.</param>
-    public static ItemProof Judge(PlayoutItem item, IEnumerable<Play> journal, IReadOnlySet<Guid> strictItems)
+    /// <param name="airedMs">
+    /// Durée à l'antenne d'un titre d'horloge selon ses repères d'aujourd'hui. Ils ont pu changer depuis la
+    /// génération : la plus courte des deux compte.
+    /// </param>
+    public static ItemProof Judge(
+        PlayoutItem item, IEnumerable<Play> journal, IReadOnlySet<Guid> strictItems, int? airedMs = null)
     {
         List<Play> plays = [.. journal.OrderBy(p => p.StartedAt).ThenBy(p => p.EndedAt)];
         List<Play> h24 = [.. plays.Where(p => p.Origin == PlayOrigin.H24)];
         List<SoundProof> sounds = [.. item.Media.OrderBy(m => m.Position).Select(media => plays
             .Where(p => p.PlanItemId == item.Id && p.MediaPosition == media.Position)
-            .Select(play => JudgeSound(media, Parts(play, h24, strictItems), item.Source == PlayoutSource.Clock))
+            .Select(play => JudgeSound(media, Parts(play, h24, strictItems), item.Source == PlayoutSource.Clock, airedMs))
             .DefaultIfEmpty(new SoundProof(PlayoutStatus.Missed, TimeSpan.Zero, false))
             .OrderByDescending(proof => proof.Status == PlayoutStatus.Aired)
             .ThenByDescending(proof => proof.Played)
@@ -44,13 +49,13 @@ public static class PlayoutProof
         return new ItemProof(status, sounds.Any(s => s.Interrupted), sounds);
     }
 
-    private static SoundProof JudgeSound(PlayoutItemMedia media, List<Play> parts, bool isMusic)
+    private static SoundProof JudgeSound(PlayoutItemMedia media, List<Play> parts, bool isMusic, int? airedMs)
     {
         var played = parts.Aggregate(TimeSpan.Zero, (sum, play) => sum + (play.EndedAt - play.StartedAt));
 
         // Durée nulle pendant un direct : le son n'a pas été entendu. Sinon, un son très court arrondi à zéro.
         var isHeard = played > TimeSpan.Zero || parts.Any(play => !play.Live);
-        var expected = TimeSpan.FromMilliseconds(media.DurationMs * (isMusic ? MusicShare : 1));
+        var expected = TimeSpan.FromMilliseconds(isMusic ? Math.Min(media.DurationMs, airedMs ?? media.DurationMs) * MusicShare : media.DurationMs);
         var isComplete = isHeard && played >= expected - Tolerance;
         var status = isComplete ? PlayoutStatus.Aired
             : played > TimeSpan.Zero ? PlayoutStatus.Partial

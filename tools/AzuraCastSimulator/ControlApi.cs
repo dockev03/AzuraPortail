@@ -41,6 +41,12 @@ public static class ControlApi
         group.MapPost("/media", (MediaCommand command, SimStation station) =>
             station.Read(s => s.Library.Add(command.Path, command.LengthSeconds)));
 
+        group.MapPost("/autocue", (AutoCueCommand command, SimStation station) =>
+        {
+            station.Write(s => s.AutoCue = command.Enabled);
+            return Results.NoContent();
+        });
+
         // Bibliothèque : retirer un son, ou le déplacer sur le disque (nouvel identifiant).
         group.MapPost("/media/remove", (RemoveCommand command, SimStation station) =>
             station.Read(s => s.Library.Remove(command.Path)) ? Results.NoContent() : Results.NotFound());
@@ -67,6 +73,8 @@ public static class ControlApi
             return Results.NoContent();
         });
     }
+
+    private sealed record AutoCueCommand(bool Enabled);
 
     private sealed record StreamCommand(string? State);
 

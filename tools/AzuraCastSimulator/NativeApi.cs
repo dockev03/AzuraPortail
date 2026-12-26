@@ -18,12 +18,23 @@ public static class NativeApi
                 ? Results.Json(Media(s.Library, found))
                 : Results.Json(Error(404, "Record not found"), statusCode: 404)));
 
+        // Ouvert à un compte limité à la bibliothèque, comme sur la 0.24.3.
+        group.MapGet("/file/{id:int}/play", (int id, SimStation station) =>
+            station.Read(s => s.Library.All.FirstOrDefault(media => media.Id == id)) is { } found
+                ? Results.File(SimSound.Wav(found), "audio/x-wav", enableRangeProcessing: true)
+                : Results.Json(Error(404, "Record not found"), statusCode: 404));
+
         group.MapPut("/file/{id:int}", (int id, Tags body, SimStation station) =>
         {
             var found = false;
             station.Write(s =>
             {
                 found = s.Library.SetTags(id, body.Title, body.Artist, body.Album, body.Genre, body.Isrc);
+                if (found && body.ExtraMetadata is not null)
+                {
+                    s.Library.SetCues(id, body.ExtraMetadata);
+                }
+
                 if (found && body.Playlists is not null)
                 {
                     s.Library.SetPlaylists(id, body.Playlists);
@@ -137,6 +148,15 @@ public static class NativeApi
         album = media.Album,
         genre = media.Genre,
         isrc = media.Isrc,
+        extra_metadata = new
+        {
+            amplify = media.Cues.Amplify,
+            cross_start_next = media.Cues.CrossStartNext,
+            cue_in = media.Cues.CueIn,
+            cue_out = media.Cues.CueOut,
+            fade_in = media.Cues.FadeIn,
+            fade_out = media.Cues.FadeOut,
+        },
         size = media.Size,
         custom_fields = media.CustomFields,
     };
@@ -173,7 +193,14 @@ public static class NativeApi
     }
 
     private sealed record Tags(
-        string? Title, string? Artist, string? Album, string? Genre, string? Isrc, int[]? Playlists);
+        string? Title,
+        string? Artist,
+        string? Album,
+        string? Genre,
+        string? Isrc,
+        int[]? Playlists,
+        [property: System.Text.Json.Serialization.JsonPropertyName("extra_metadata")]
+        Dictionary<string, double?>? ExtraMetadata);
 
     private sealed record PlaylistBody(
         string? Name,

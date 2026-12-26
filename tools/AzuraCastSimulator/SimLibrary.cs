@@ -1,4 +1,5 @@
 using System.Globalization;
+using AzuraPortail.Infrastructure.AzuraCast;
 
 namespace AzuraCastSimulator;
 
@@ -113,6 +114,27 @@ public sealed class SimLibrary
             Genre = genre ?? media.Genre,
             Isrc = isrc ?? media.Isrc,
         });
+
+    /// <summary>
+    /// Écriture partielle de <c>extra_metadata</c> : un champ absent reste, un champ nul ou négatif est effacé, une
+    /// clé inconnue est ignorée. Rien d'autre n'est contrôlé (vérifié sur la 0.24.3).
+    /// </summary>
+    public bool SetCues(int id, IReadOnlyDictionary<string, double?> sent)
+    {
+        return Change(media => media.Id == id, media => media with
+        {
+            Cues = new AzuraCastCues(
+                sent.TryGetValue("amplify", out var gain) ? gain : media.Cues.Amplify,
+                Field("cue_in", media.Cues.CueIn),
+                Field("cue_out", media.Cues.CueOut),
+                Field("fade_in", media.Cues.FadeIn),
+                Field("fade_out", media.Cues.FadeOut),
+                Field("cross_start_next", media.Cues.CrossStartNext)),
+        });
+
+        double? Field(string name, double? current) =>
+            sent.TryGetValue(name, out var value) ? value is < 0 ? null : value : current;
+    }
 
     public bool Change(Predicate<SimMedia> which, Func<SimMedia, SimMedia> change)
     {
