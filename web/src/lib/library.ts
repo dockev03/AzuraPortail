@@ -45,6 +45,8 @@ export interface Category {
   name: string;
   tracks: number;
   excludedFromQuota: boolean;
+  /** Écart titre propre, en minutes. Nul : celui de la station. */
+  titleRestMinutes: number | null;
 }
 
 export interface Filters {

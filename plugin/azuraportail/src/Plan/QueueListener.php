@@ -38,7 +38,8 @@ final class QueueListener
     }
 
     /**
-     * Les sons du plan sont joués en entier, sans fondu : un spot n'est jamais rogné par le suivant.
+     * Les sons du plan sont joués en entier, sans fondu : un spot n'est jamais rogné par le suivant. Un titre
+     * d'horloge est de la musique : il garde les fondus et les repères d'AzuraCast.
      * Annotés ainsi, AutoCue ne les mesure pas : le gain vers sa cible est posé ici.
      */
     public function onAnnotate(AnnotateNextSong $event): void
@@ -46,7 +47,11 @@ final class QueueListener
         try {
             $queueId = $event->getQueue()?->id;
             $media = $event->getMedia();
-            if ($queueId === null || $media === null || !(new PlanStore($this->em->getConnection()))->isLinked($queueId)) {
+            if ($queueId === null || $media === null) {
+                return;
+            }
+            $kind = (new PlanStore($this->em->getConnection()))->kindOf($queueId);
+            if ($kind === null || $kind === PlanItem::CLOCK) {
                 return;
             }
             $event->addAnnotations([

@@ -2100,6 +2100,171 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Music.ClockHour", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clock_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<int>("InterruptionSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("interruption_seconds");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_clock_hour");
+
+                    b.HasIndex("ClockId")
+                        .HasDatabaseName("ix_clock_hour_clock_id");
+
+                    b.HasIndex("StationId", "StartsAt")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clock_hour_station_id_starts_at");
+
+                    b.ToTable("clock_hour", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_clock_hour_order", "ends_at > starts_at");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.ClockPick", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Candidates")
+                        .HasColumnType("integer")
+                        .HasColumnName("candidates");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("Eligible")
+                        .HasColumnType("integer")
+                        .HasColumnName("eligible");
+
+                    b.Property<DateTimeOffset>("EstimatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("estimated_at");
+
+                    b.Property<string>("Gap")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("gap");
+
+                    b.Property<Guid>("HourId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hour_id");
+
+                    b.Property<DateTimeOffset?>("LastPlayedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_played_at");
+
+                    b.Property<string>("MediaRef")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("media_ref");
+
+                    b.Property<bool>("PinLost")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pin_lost");
+
+                    b.Property<bool>("Pinned")
+                        .HasColumnType("boolean")
+                        .HasColumnName("pinned");
+
+                    b.Property<Guid?>("PlayoutItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("playout_item_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Relaxed")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("relaxed");
+
+                    b.Property<bool>("Reserve")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reserve");
+
+                    b.Property<Guid?>("TrackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("track_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_clock_pick");
+
+                    b.HasIndex("PlayoutItemId")
+                        .HasDatabaseName("ix_clock_pick_playout_item_id");
+
+                    b.HasIndex("TrackId")
+                        .HasDatabaseName("ix_clock_pick_track_id");
+
+                    b.HasIndex("HourId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clock_pick_hour_id_position");
+
+                    b.ToTable("clock_pick", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_clock_pick_gap", "(media_ref IS NULL) = (gap IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_clock_pick_relaxed", "relaxed IN ('none', 'album', 'artist', 'title')");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Music.LibraryState", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2175,6 +2340,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("station_id");
 
+                    b.Property<int?>("TitleRestMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("title_rest_minutes");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -2187,7 +2356,94 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_music_category_station_id_name")
                         .HasFilter("deleted_at IS NULL");
 
-                    b.ToTable("music_category", (string)null);
+                    b.ToTable("music_category", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_music_category_rest", "title_rest_minutes BETWEEN 0 AND 4320");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.MusicClock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_clock");
+
+                    b.HasIndex("StationId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clock_station_id_name")
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.ToTable("clock", (string)null);
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.MusicClockSlot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<Guid>("ClockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clock_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_clock_slot");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_clock_slot_category_id");
+
+                    b.HasIndex("ClockId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clock_slot_clock_id_position");
+
+                    b.ToTable("clock_slot", (string)null);
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Music.Playlist", b =>
@@ -2355,6 +2611,54 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Music.RotationRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AlbumMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("album_minutes");
+
+                    b.Property<int>("ArtistMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("artist_minutes");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<int>("TitleMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("title_minutes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rotation_rule");
+
+                    b.HasIndex("StationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_rotation_rule_station_id");
+
+                    b.ToTable("rotation_rule", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_rotation_rule_minutes", "title_minutes BETWEEN 0 AND 4320 AND artist_minutes BETWEEN 0 AND 1440 AND album_minutes BETWEEN 0 AND 1440");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Music.Track", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2507,6 +2811,60 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_track_bpm", "bpm BETWEEN 30 AND 300");
 
                             t.HasCheckConstraint("ck_track_energy", "energy BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.TrackForbiddenWindow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("integer")
+                        .HasColumnName("days");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("track_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_track_forbidden_window");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_track_forbidden_window_station_id");
+
+                    b.HasIndex("TrackId")
+                        .HasDatabaseName("ix_track_forbidden_window_track_id");
+
+                    b.ToTable("track_forbidden_window", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_track_forbidden_window_days", "days BETWEEN 1 AND 127");
                         });
                 });
 
@@ -4008,6 +4366,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("action");
 
+                    b.Property<Guid?>("ClockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clock_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -4060,6 +4422,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_schedule_exception");
 
+                    b.HasIndex("ClockId")
+                        .HasDatabaseName("ix_schedule_exception_clock_id");
+
                     b.HasIndex("ShowId")
                         .HasDatabaseName("ix_schedule_exception_show_id");
 
@@ -4077,6 +4442,8 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("schedule_exception", null, t =>
                         {
                             t.HasCheckConstraint("ck_schedule_exception_action", "(action = 'cancel' AND slot_key IS NOT NULL AND time IS NULL AND duration_minutes IS NULL\n    AND kind IS NULL AND show_id IS NULL)\nOR (((action = 'replace' AND slot_key IS NOT NULL) OR (action = 'add' AND slot_key IS NULL))\n    AND time IS NOT NULL AND duration_minutes IS NOT NULL AND kind IS NOT NULL\n    AND (show_id IS NOT NULL OR kind = 'music'))");
+
+                            t.HasCheckConstraint("ck_schedule_exception_clock", "clock_id IS NULL OR (kind IS NOT NULL AND kind = 'music')");
 
                             t.HasCheckConstraint("ck_schedule_exception_duration", "duration_minutes BETWEEN 5 AND 1440");
 
@@ -4157,6 +4524,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("ClockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clock_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -4206,6 +4577,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_template_slot");
 
+                    b.HasIndex("ClockId")
+                        .HasDatabaseName("ix_template_slot_clock_id");
+
                     b.HasIndex("ShowId")
                         .HasDatabaseName("ix_template_slot_show_id");
 
@@ -4218,6 +4592,8 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("template_slot", null, t =>
                         {
+                            t.HasCheckConstraint("ck_template_slot_clock", "clock_id IS NULL OR kind = 'music'");
+
                             t.HasCheckConstraint("ck_template_slot_day", "day BETWEEN 0 AND 6");
 
                             t.HasCheckConstraint("ck_template_slot_duration", "duration_minutes BETWEEN 5 AND 1440");
@@ -5449,6 +5825,45 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_montage_task_station_station_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Music.ClockHour", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Music.MusicClock", null)
+                        .WithMany()
+                        .HasForeignKey("ClockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_clock_hour_clock_clock_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_clock_hour_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.ClockPick", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Music.ClockHour", null)
+                        .WithMany("Picks")
+                        .HasForeignKey("HourId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_clock_pick_clock_hour_hour_id");
+
+                    b.HasOne("AzuraPortail.Core.Playout.PlayoutItem", null)
+                        .WithMany()
+                        .HasForeignKey("PlayoutItemId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_clock_pick_playout_item_playout_item_id");
+
+                    b.HasOne("AzuraPortail.Core.Music.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_clock_pick_track_track_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Music.LibraryState", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -5467,6 +5882,32 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_music_category_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.MusicClock", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_clock_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.MusicClockSlot", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Music.MusicCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_clock_slot_music_category_category_id");
+
+                    b.HasOne("AzuraPortail.Core.Music.MusicClock", null)
+                        .WithMany("Slots")
+                        .HasForeignKey("ClockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_clock_slot_clock_clock_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Music.Playlist", b =>
@@ -5495,6 +5936,16 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_quota_slot_station_station_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Music.RotationRule", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rotation_rule_station_station_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Music.Track", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Music.MusicCategory", null)
@@ -5509,6 +5960,23 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_track_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.TrackForbiddenWindow", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_track_forbidden_window_station_station_id");
+
+                    b.HasOne("AzuraPortail.Core.Music.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_track_forbidden_window_track_track_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Music.TrackMedia", b =>
@@ -5850,6 +6318,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AzuraPortail.Core.Schedules.ScheduleException", b =>
                 {
+                    b.HasOne("AzuraPortail.Core.Music.MusicClock", null)
+                        .WithMany()
+                        .HasForeignKey("ClockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_schedule_exception_music_clocks_clock_id");
+
                     b.HasOne("AzuraPortail.Core.Show", null)
                         .WithMany()
                         .HasForeignKey("ShowId")
@@ -5890,6 +6364,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AzuraPortail.Core.Schedules.TemplateSlot", b =>
                 {
+                    b.HasOne("AzuraPortail.Core.Music.MusicClock", null)
+                        .WithMany()
+                        .HasForeignKey("ClockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_template_slot_music_clocks_clock_id");
+
                     b.HasOne("AzuraPortail.Core.Show", null)
                         .WithMany()
                         .HasForeignKey("ShowId")
@@ -6099,6 +6579,16 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("AzuraPortail.Core.Audio.AudioAsset", b =>
                 {
                     b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.ClockHour", b =>
+                {
+                    b.Navigation("Picks");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.MusicClock", b =>
+                {
+                    b.Navigation("Slots");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Playout.PlayoutItem", b =>

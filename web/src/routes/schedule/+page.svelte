@@ -41,6 +41,7 @@
 
   const names = $derived({
     ...Object.fromEntries(data.shows.map((show) => [show.id, show.name])),
+    ...Object.fromEntries(data.clocks.map((clock) => [clock.id, clock.name])),
     ...data.published.shows,
     ...editor?.draft.shows
   });
@@ -182,6 +183,7 @@
             slot={editing}
             {isNew}
             shows={programmes}
+            clocks={data.clocks}
             onsave={put}
             onremove={() => remove(editing!)}
             oncancel={() => (editing = undefined)}
@@ -221,6 +223,7 @@
       slots={editor.content.slots}
       {names}
       shows={programmes}
+      clocks={data.clocks}
       onchange={(exceptions) => {
         preview = undefined;
         editor.change({ exceptions });

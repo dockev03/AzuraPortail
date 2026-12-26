@@ -183,6 +183,7 @@ public static class OnAirEndpoints
         var until = now + _horizon;
         var items = await db.PlayoutItems.AsNoTracking()
             .Where(i => (i.Status == PlayoutStatus.Planned || i.Status == PlayoutStatus.Synced)
+                && i.Source != PlayoutSource.Clock // Ses titres sont dans la file de l'AutoDJ.
                 && i.Issue == null && i.StudioStartedAt == null && i.DueAt >= now && i.DueAt < until)
             .OrderBy(i => i.DueAt).ThenByDescending(i => i.Priority)
             .Take(OnAirRules.MaxUpcoming * 2)

@@ -159,6 +159,16 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<QuotaSlot> QuotaSlots => Set<QuotaSlot>();
 
+    public DbSet<RotationRule> RotationRules => Set<RotationRule>();
+
+    public DbSet<TrackForbiddenWindow> TrackForbiddenWindows => Set<TrackForbiddenWindow>();
+
+    public DbSet<MusicClock> MusicClocks => Set<MusicClock>();
+
+    public DbSet<ClockHour> ClockHours => Set<ClockHour>();
+
+    public DbSet<ClockPick> ClockPicks => Set<ClockPick>();
+
     public DbSet<LibraryState> LibraryStates => Set<LibraryState>();
 
     /// <summary>La station de l'installation (ADR-9), ou null avant sa création.</summary>
@@ -422,7 +432,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
         modelBuilder.Entity<MusicCategory>(category =>
         {
-            category.ToTable("music_category");
+            category.ToTable("music_category", table => table.HasCheckConstraint(
+                "ck_music_category_rest", $"title_rest_minutes BETWEEN 0 AND {RotationRule.MaxTitleMinutes}"));
             category.Property(c => c.Name).HasMaxLength(MusicCategory.MaxNameLength);
             category.HasOne<Station>().WithMany().HasForeignKey(c => c.StationId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -470,12 +481,81 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             slot.HasQueryFilter(s => s.DeletedAt == null);
         });
 
+        ConfigureClocks(modelBuilder);
+
         modelBuilder.Entity<LibraryState>(state =>
         {
             state.ToTable("library_state");
             state.Property(s => s.Error).HasMaxLength(64);
             state.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
             state.HasIndex(s => s.StationId).IsUnique();
+        });
+    }
+
+    private static void ConfigureClocks(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<RotationRule>(rule =>
+        {
+            rule.ToTable("rotation_rule", table => table.HasCheckConstraint(
+                "ck_rotation_rule_minutes",
+                $"title_minutes BETWEEN 0 AND {RotationRule.MaxTitleMinutes} "
+                + $"AND artist_minutes BETWEEN 0 AND {RotationRule.MaxOtherMinutes} "
+                + $"AND album_minutes BETWEEN 0 AND {RotationRule.MaxOtherMinutes}"));
+            rule.HasOne<Station>().WithMany().HasForeignKey(r => r.StationId).OnDelete(DeleteBehavior.Restrict);
+            rule.HasIndex(r => r.StationId).IsUnique();
+        });
+
+        modelBuilder.Entity<TrackForbiddenWindow>(window =>
+        {
+            window.ToTable("track_forbidden_window", table => table.HasCheckConstraint(
+                "ck_track_forbidden_window_days", $"days BETWEEN 1 AND {QuotaSlot.AllDays}"));
+            window.Ignore(w => w.Window);
+            window.HasOne<Station>().WithMany().HasForeignKey(w => w.StationId).OnDelete(DeleteBehavior.Restrict);
+            window.HasOne<Track>().WithMany().HasForeignKey(w => w.TrackId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MusicClock>(clock =>
+        {
+            clock.ToTable("clock");
+            clock.Property(c => c.Name).HasMaxLength(MusicClock.MaxNameLength);
+            clock.HasOne<Station>().WithMany().HasForeignKey(c => c.StationId).OnDelete(DeleteBehavior.Restrict);
+            clock.HasMany(c => c.Slots).WithOne().HasForeignKey(s => s.ClockId).OnDelete(DeleteBehavior.Cascade);
+            clock.HasIndex(c => new { c.StationId, c.Name }).IsUnique().HasFilter("deleted_at IS NULL");
+            clock.HasQueryFilter(c => c.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<MusicClockSlot>(slot =>
+        {
+            slot.ToTable("clock_slot");
+            slot.HasOne<MusicCategory>().WithMany().HasForeignKey(s => s.CategoryId)
+                .OnDelete(DeleteBehavior.SetNull);
+            slot.HasIndex(s => new { s.ClockId, s.Position }).IsUnique();
+        });
+
+        modelBuilder.Entity<ClockHour>(hour =>
+        {
+            hour.ToTable("clock_hour", table => table.HasCheckConstraint("ck_clock_hour_order", "ends_at > starts_at"));
+            hour.Property(h => h.Fingerprint).HasMaxLength(64);
+            hour.HasOne<Station>().WithMany().HasForeignKey(h => h.StationId).OnDelete(DeleteBehavior.Restrict);
+            hour.HasOne<MusicClock>().WithMany().HasForeignKey(h => h.ClockId).OnDelete(DeleteBehavior.Restrict);
+            hour.HasMany(h => h.Picks).WithOne().HasForeignKey(p => p.HourId).OnDelete(DeleteBehavior.Cascade);
+            hour.HasIndex(h => new { h.StationId, h.StartsAt }).IsUnique();
+        });
+
+        modelBuilder.Entity<ClockPick>(pick =>
+        {
+            pick.ToTable("clock_pick", table =>
+            {
+                table.HasCheckConstraint("ck_clock_pick_relaxed", "relaxed IN ('none', 'album', 'artist', 'title')");
+                table.HasCheckConstraint("ck_clock_pick_gap", "(media_ref IS NULL) = (gap IS NOT NULL)");
+            });
+            pick.Property(p => p.MediaRef).HasMaxLength(64);
+            pick.Property(p => p.Relaxed).HasMaxLength(16);
+            pick.Property(p => p.Gap).HasMaxLength(16);
+            pick.HasOne<Track>().WithMany().HasForeignKey(p => p.TrackId).OnDelete(DeleteBehavior.SetNull);
+            pick.HasOne<PlayoutItem>().WithMany().HasForeignKey(p => p.PlayoutItemId)
+                .OnDelete(DeleteBehavior.SetNull);
+            pick.HasIndex(p => new { p.HourId, p.Position }).IsUnique();
         });
     }
 
@@ -957,10 +1037,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 table.HasCheckConstraint("ck_template_slot_day", "day BETWEEN 0 AND 6");
                 table.HasCheckConstraint("ck_template_slot_duration", "duration_minutes BETWEEN 5 AND 1440");
                 table.HasCheckConstraint("ck_template_slot_show", "show_id IS NOT NULL OR kind = 'music'");
+                table.HasCheckConstraint("ck_template_slot_clock", "clock_id IS NULL OR kind = 'music'");
             });
             slot.Property(s => s.Kind).HasMaxLength(16);
             slot.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
             slot.HasOne<Show>().WithMany().HasForeignKey(s => s.ShowId).OnDelete(DeleteBehavior.Restrict);
+            slot.HasOne<MusicClock>().WithMany().HasForeignKey(s => s.ClockId).OnDelete(DeleteBehavior.Restrict);
             slot.HasIndex(s => new { s.VersionId, s.Key }).IsUnique();
         });
 
@@ -969,6 +1051,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             exception.ToTable("schedule_exception", table =>
             {
                 table.HasCheckConstraint("ck_schedule_exception_kind", "kind IN ('live', 'recorded', 'music')");
+                table.HasCheckConstraint(
+                    "ck_schedule_exception_clock", "clock_id IS NULL OR (kind IS NOT NULL AND kind = 'music')");
                 table.HasCheckConstraint(
                     "ck_schedule_exception_duration", "duration_minutes BETWEEN 5 AND 1440");
                 table.HasCheckConstraint(
@@ -985,6 +1069,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             exception.Property(e => e.Kind).HasMaxLength(16);
             exception.HasOne<Station>().WithMany().HasForeignKey(e => e.StationId).OnDelete(DeleteBehavior.Restrict);
             exception.HasOne<Show>().WithMany().HasForeignKey(e => e.ShowId).OnDelete(DeleteBehavior.Restrict);
+            exception.HasOne<MusicClock>().WithMany().HasForeignKey(e => e.ClockId).OnDelete(DeleteBehavior.Restrict);
             exception.HasIndex(e => new { e.VersionId, e.Key }).IsUnique();
 
             // Un ajout n'a pas de créneau visé : PostgreSQL ne compare pas les valeurs nulles.

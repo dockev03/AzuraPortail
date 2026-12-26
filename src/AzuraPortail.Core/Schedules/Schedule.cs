@@ -47,10 +47,10 @@ public sealed class ScheduleVersion : StationEntity
     public List<ScheduleException> Exceptions { get; } = [];
 
     public ScheduleContent ToContent() => new(
-        [.. Slots.Select(s => new SlotContent(s.Key, s.Day, s.Time, s.DurationMinutes, s.Kind, s.ShowId))
+        [.. Slots.Select(s => new SlotContent(s.Key, s.Day, s.Time, s.DurationMinutes, s.Kind, s.ShowId, s.ClockId))
             .OrderBy(s => ScheduleRules.WeekMinute(s.Day, s.Time)).ThenBy(s => s.Key)],
         [.. Exceptions.Select(e => new ExceptionContent(
-                e.Key, e.Date, e.Action, e.SlotKey, e.Time, e.DurationMinutes, e.Kind, e.ShowId))
+                e.Key, e.Date, e.Action, e.SlotKey, e.Time, e.DurationMinutes, e.Kind, e.ShowId, e.ClockId))
             .OrderBy(e => e.Date).ThenBy(e => e.Time).ThenBy(e => e.Key)]);
 }
 
@@ -72,6 +72,9 @@ public sealed class TemplateSlot : StationEntity
 
     /// <summary>Facultative pour la musique.</summary>
     public Guid? ShowId { get; init; }
+
+    /// <summary>Heure type (MUS-04), pour la musique seulement. Nulle : l'AutoDJ d'AzuraCast.</summary>
+    public Guid? ClockId { get; init; }
 }
 
 /// <summary>Écart à la semaine type pour une date.</summary>
@@ -96,4 +99,6 @@ public sealed class ScheduleException : StationEntity
     public string? Kind { get; init; }
 
     public Guid? ShowId { get; init; }
+
+    public Guid? ClockId { get; init; }
 }

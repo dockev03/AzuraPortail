@@ -152,7 +152,8 @@ public sealed partial class PlanPusher(
             item.Status = PlayoutStatus.Planned;
             item.Issue = !supportsVoice && item.Source == PlayoutSource.VoiceTrack
                 ? VoiceTrackUnavailable : AzuraCastErrors.UnknownMedia;
-            if (item.Issue == AzuraCastErrors.UnknownMedia && before != item.Issue)
+            // Un titre d'horloge est remplacé par la génération : rien à faire à la main.
+            if (item.Issue == AzuraCastErrors.UnknownMedia && before != item.Issue && item.Source != PlayoutSource.Clock)
             {
                 await NotifyAsync(item, cancellationToken);
             }

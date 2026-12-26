@@ -55,8 +55,8 @@ Statuts d'une chronique : `submitted` → `approved` → `scheduled`. Sorties : 
 | Table | Champs clés |
 |---|---|
 | `schedule_version` | brouillon ou publiée, révision, auteur, numéro et date de publication. Un seul brouillon par station ; une version publiée n'est jamais modifiée |
-| `template_slot` | semaine type d'une version : clé gardée d'une version à l'autre, jour, heure locale, durée, type (`live`, `recorded`, `music`), émission (facultative pour la musique). L'horloge arrive en 10d |
-| `schedule_exception` | date d'une version : ajoute (`add`), remplace (`replace`) ou annule (`cancel`) un créneau désigné par sa clé |
+| `template_slot` | semaine type d'une version : clé gardée d'une version à l'autre, jour, heure locale, durée, type (`live`, `recorded`, `music`), émission (facultative pour la musique), heure type (musique seulement ; nulle : AutoDJ) |
+| `schedule_exception` | date d'une version : ajoute (`add`), remplace (`replace`) ou annule (`cancel`) un créneau désigné par sa clé, avec les mêmes champs, heure type comprise |
 | `segment_slot` | rendez-vous récurrent : émission, jours, heure locale, tolérance, mode, `fallback_version_id` (version du son de secours) |
 | `slot_occurrence` | une date d’un rendez-vous : alertes envoyées aux auteurs puis aux responsables, élément de secours au plan. Unique par rendez-vous et heure |
 | `rundown` | conducteur d'une émission à une date : clé du bloc de la grille publiée, dernier horaire connu (ADR-36). Unique par station, date et clé |
@@ -116,11 +116,14 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 | `track` | copie de la bibliothèque d'AzuraCast, sans `portail/` (ADR-55) : numéro et identifiant unique AzuraCast, chemin, titre, artiste, album, genre, ISRC, durée, taille ; au portail : label, compositeur, langue (`zxx` : instrumental ; nul : inconnue), tempo, énergie (1 à 5), catégorie, étiquettes, champs saisis à la main ; playlists directes et par dossier (copie d'AzuraCast) ; `missing_since`, `retired_at` |
 | `track_media` | chaque identifiant unique AzuraCast qu'un titre a porté : relie ses passages (`play.media_ref`) |
 | `library_state` | dernière synchronisation : essai, réussite, motif d'échec |
-| `music_category` | nom, « habillage » (hors part francophone) |
+| `music_category` | nom, « habillage » (hors part francophone, sans écart d'artiste ni d'album), écart titre propre en minutes (nul : celui de la station) |
 | `playlist` | copie d'AzuraCast, qui fait foi (ADR-56) : numéro, nom, type, source, poids, active, jingles, options, horaires ; au portail : rattachée, catégorie qui dicte le contenu (une playlist au plus par catégorie), dernier motif d'échec |
 | `quota_slot` | tranche de la part francophone : nom, jours (un bit par jour), début et fin en heure de la station, seuil en pourcentage. Aucune n'est livrée |
-| `rotation_rule` | écarts titre / artiste / album (10c) |
-| `clock`, `clock_slot` | heure type |
+| `rotation_rule` | écarts titre, artiste et album de la station, en minutes, de début à début (MUS-03). Sans ligne : 240, 60 et 60 |
+| `track_forbidden_window` | tranche interdite d'un titre : jours (un bit par jour), début et fin en heure de la station |
+| `clock`, `clock_slot` | heure type (MUS-04) : nom, et ses emplacements dans l'ordre, chacun une catégorie (nulle si elle a été supprimée : emplacement sauté) |
+| `clock_hour` | heure générée : début et fin UTC, heure type, empreinte des réglages utilisés, durée des écrans et chroniques comptés. Gardée 90 jours |
+| `clock_pick` | emplacement d'une heure générée : titre, heure estimée, réserve, règle levée (`none`, `album`, `artist`, `title`), raison d'un vide (`no_category`, `no_track`, `forbidden`), passage précédent, titres de la catégorie et titres possibles, imposé à la main, imposé puis perdu, élément du plan |
 | `listener_message` | texte, canal, statut de modération, date d'effacement |
 | `archive_hour` | un fichier : `started_at` (instant UTC, aussi son nom), `duration_ms`, `sha256` (nul tant qu'il s'écrit). Coupé à chaque heure et à chaque reprise, donc plusieurs lignes pour une heure interrompue |
 | `archive_gap` | début, fin (nulle : en cours), cause (`stream`, `fallback`, `stopped`, `disk`, `format`), `alerted_at` |

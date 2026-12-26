@@ -108,8 +108,11 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
         }
 
         item.SettledAt = now;
-        if (item.Status == PlayoutStatus.Cancelled && proof.Status == PlayoutStatus.Missed)
+        if (proof.Status == PlayoutStatus.Missed
+            && (item.Status == PlayoutStatus.Cancelled || item.Source == PlayoutSource.Clock))
         {
+            // Titre d'horloge non joué : l'heure était pleine, ou l'AutoDJ a pris le relais. Ce n'est pas un manqué.
+            item.Status = PlayoutStatus.Cancelled;
             return isTaken;
         }
 
@@ -131,7 +134,8 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
     private async Task<bool> AwaitsStudioAsync(
         PlayoutItem item, DateTimeOffset closesAt, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (now >= closesAt + StudioPatience || !await db.Devices.AnyAsync(
+        if (item.Source == PlayoutSource.Clock // Jamais confié au studio.
+            || now >= closesAt + StudioPatience || !await db.Devices.AnyAsync(
             d => d.StationId == item.StationId && d.Kind == DeviceKind.AntennaLive
                 && d.PairedAt != null && d.RevokedAt == null,
             cancellationToken))

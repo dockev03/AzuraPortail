@@ -190,9 +190,16 @@ final class PlanStore
         ]);
     }
 
-    public function isLinked(int $queueId): bool
+    /** Nature de l'élément dont vient cette ligne de file, ou null si elle vient de l'AutoDJ. */
+    public function kindOf(int $queueId): ?string
     {
-        return $this->db->fetchOne('SELECT 1 FROM portail_plan_queue WHERE queue_id = ?', [$queueId]) !== false;
+        $kind = $this->db->fetchOne(
+            'SELECT i.kind FROM portail_plan_queue l
+             JOIN portail_plan_item i ON i.station_id = l.station_id AND i.id = l.item_id
+             WHERE l.queue_id = ?',
+            [$queueId]
+        );
+        return $kind === false ? null : (string)$kind;
     }
 
     /**

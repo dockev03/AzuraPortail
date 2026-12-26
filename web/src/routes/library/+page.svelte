@@ -8,6 +8,7 @@
   import Messages from '#lib/components/Messages.svelte';
   import MusicTabs from '#lib/components/MusicTabs.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
+  import ForbiddenWindows from '#lib/components/ForbiddenWindows.svelte';
   import TrackForm from '#lib/components/TrackForm.svelte';
   import { stationTime } from '#lib/date.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
@@ -29,6 +30,7 @@
     type TrackDetail,
     type TrackSheet
   } from '#lib/library.ts';
+  import { forbidden, saveForbidden, type ForbiddenWindow } from '#lib/clocks.ts';
   import { formatDuration } from '#lib/rundown.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
   import { pageTitle } from '#lib/title.ts';
@@ -47,6 +49,7 @@
     return ids;
   });
   let detail = $state.raw<TrackDetail>();
+  let windows = $state.raw<ForbiddenWindow[]>([]);
   let bulk = $state(emptyBulk());
   let failures = $state.raw<{ id: string; label: string; code: string }[]>([]);
   let newCategory = $state('');
@@ -58,8 +61,14 @@
 
   const open = (id: string) =>
     actions.run(async () => {
-      detail = await trackDetail(id);
+      [detail, windows] = await Promise.all([trackDetail(id), forbidden(id)]);
     });
+
+  const forbid = (next: ForbiddenWindow[]) =>
+    actions.run(async () => {
+      await saveForbidden(detail!.track.id, next);
+      windows = next;
+    }, t('clocks.saved'));
 
   const save = (sheet: TrackSheet) =>
     actions.run(async () => {
@@ -224,6 +233,7 @@
       onsave={save}
       onclose={() => (detail = undefined)}
     />
+    <ForbiddenWindows {windows} canWrite={library.canWrite} busy={actions.busy} onsave={forbid} />
   {/if}
 
   {#if library.canWrite && selected.length > 0}

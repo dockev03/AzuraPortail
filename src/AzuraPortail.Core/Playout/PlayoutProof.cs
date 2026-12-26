@@ -17,6 +17,12 @@ public static class PlayoutProof
     /// <summary>Le contrat du plugin arrondit le début et la fin à la seconde.</summary>
     public static readonly TimeSpan Tolerance = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// Part d'un titre d'horloge qui suffit à le dire diffusé : ses fondus et ses points de repère en rognent
+    /// une partie (ADR-57).
+    /// </summary>
+    public const double MusicShare = 0.8;
+
     /// <param name="item">Élément jugé.</param>
     /// <param name="journal">Passages autour de l'élément, tous titres compris.</param>
     /// <param name="strictItems">Éléments du journal en heure stricte.</param>
@@ -26,7 +32,7 @@ public static class PlayoutProof
         List<Play> h24 = [.. plays.Where(p => p.Origin == PlayOrigin.H24)];
         List<SoundProof> sounds = [.. item.Media.OrderBy(m => m.Position).Select(media => plays
             .Where(p => p.PlanItemId == item.Id && p.MediaPosition == media.Position)
-            .Select(play => JudgeSound(media, Parts(play, h24, strictItems)))
+            .Select(play => JudgeSound(media, Parts(play, h24, strictItems), item.Source == PlayoutSource.Clock))
             .DefaultIfEmpty(new SoundProof(PlayoutStatus.Missed, TimeSpan.Zero, false))
             .OrderByDescending(proof => proof.Status == PlayoutStatus.Aired)
             .ThenByDescending(proof => proof.Played)
@@ -38,13 +44,14 @@ public static class PlayoutProof
         return new ItemProof(status, sounds.Any(s => s.Interrupted), sounds);
     }
 
-    private static SoundProof JudgeSound(PlayoutItemMedia media, List<Play> parts)
+    private static SoundProof JudgeSound(PlayoutItemMedia media, List<Play> parts, bool isMusic)
     {
         var played = parts.Aggregate(TimeSpan.Zero, (sum, play) => sum + (play.EndedAt - play.StartedAt));
 
         // Durée nulle pendant un direct : le son n'a pas été entendu. Sinon, un son très court arrondi à zéro.
         var isHeard = played > TimeSpan.Zero || parts.Any(play => !play.Live);
-        var isComplete = isHeard && played >= TimeSpan.FromMilliseconds(media.DurationMs) - Tolerance;
+        var expected = TimeSpan.FromMilliseconds(media.DurationMs * (isMusic ? MusicShare : 1));
+        var isComplete = isHeard && played >= expected - Tolerance;
         var status = isComplete ? PlayoutStatus.Aired
             : played > TimeSpan.Zero ? PlayoutStatus.Partial
             : PlayoutStatus.Missed;

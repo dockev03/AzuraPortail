@@ -153,6 +153,10 @@ public static class DependencyInjection
         services.AddSingleton(PeriodicJob.Every(LibrarySync.Type, LibrarySync.Interval));
         services.AddScoped<PlaylistEditor>();
         services.AddScoped<QuotaReport>();
+        services.AddScoped<ClockEditor>();
+        services.AddScoped<ClockPlanner>();
+        services.AddJobHandler<ClockPlanner>(ClockPlanner.Type);
+        services.AddSingleton(PeriodicJob.Every(ClockPlanner.Type, ClockPlanner.Interval));
         services.AddJobHandler<PlaylistFeed>(PlaylistFeed.Type);
         services.AddSingleton(PeriodicJob.Every(PlaylistFeed.Type, PlaylistFeed.Interval));
     }

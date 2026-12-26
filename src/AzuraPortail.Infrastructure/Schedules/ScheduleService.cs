@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Schedules;
@@ -56,7 +57,8 @@ public sealed class ScheduleService(PortalDbContext db, AuditLog audit, TimeProv
     public async Task<string?> SaveAsync(
         Guid userId, ScheduleToken token, ScheduleContent content, CancellationToken cancellationToken)
     {
-        if (!ScheduleRules.IsValid(content) || !await ShowsExistAsync(content, cancellationToken))
+        if (!ScheduleRules.IsValid(content) || !await ShowsExistAsync(content, cancellationToken)
+            || !(await DeadClocksAsync(content, cancellationToken)).IsEmpty)
         {
             return ScheduleErrors.Invalid;
         }
@@ -114,7 +116,14 @@ public sealed class ScheduleService(PortalDbContext db, AuditLog audit, TimeProv
             return ScheduleErrors.Changed;
         }
 
-        await WriteDraftAsync(userId, isDraft ? current : null, version.ToContent(), cancellationToken);
+        // Une heure type supprimée depuis laisse la place à l'AutoDJ.
+        var content = version.ToContent();
+        var dead = await DeadClocksAsync(content, cancellationToken);
+        content = new(
+            [.. content.Slots.Select(s => s.ClockId is { } id && dead.Contains(id) ? s with { ClockId = null } : s)],
+            [.. content.Exceptions.Select(e =>
+                e.ClockId is { } id && dead.Contains(id) ? e with { ClockId = null } : e)]);
+        await WriteDraftAsync(userId, isDraft ? current : null, content, cancellationToken);
         audit.Add(
             version.StationId, AuditActions.ScheduleRestored, ObjectType, version.Id, Label(version),
             after: Summary(version.ToContent()));
@@ -207,6 +216,7 @@ public sealed class ScheduleService(PortalDbContext db, AuditLog audit, TimeProv
             DurationMinutes = s.DurationMinutes,
             Kind = s.Kind,
             ShowId = s.ShowId,
+            ClockId = s.ClockId,
         }));
 
         // Hier compte encore : son dernier créneau peut finir aujourd'hui.
@@ -222,6 +232,7 @@ public sealed class ScheduleService(PortalDbContext db, AuditLog audit, TimeProv
             DurationMinutes = e.DurationMinutes,
             Kind = e.Kind,
             ShowId = e.ShowId,
+            ClockId = e.ClockId,
         }));
 
         // Les clés primaires sont déjà remplies : sans cela, EF croirait ces lignes existantes.
@@ -327,6 +338,18 @@ public sealed class ScheduleService(PortalDbContext db, AuditLog audit, TimeProv
             .OfType<Guid>().Distinct().ToList();
         return await db.Shows.IgnoreQueryFilters()
             .CountAsync(s => ids.Contains(s.Id) && s.Kind == ShowKind.Program, cancellationToken) == ids.Count;
+    }
+
+    /// <summary>Heures types citées qui n'existent plus.</summary>
+    private async Task<ImmutableHashSet<Guid>> DeadClocksAsync(
+        ScheduleContent content, CancellationToken cancellationToken)
+    {
+        var ids = content.Slots.Select(s => s.ClockId).Concat(content.Exceptions.Select(e => e.ClockId))
+            .OfType<Guid>().ToImmutableHashSet();
+        return ids.IsEmpty
+            ? ids
+            : ids.Except(await db.MusicClocks.Where(c => ids.Contains(c.Id)).Select(c => c.Id)
+                .ToListAsync(cancellationToken));
     }
 
     private async Task<(ScheduleVersion? Version, bool IsDraft)> CurrentAsync(CancellationToken cancellationToken) =>

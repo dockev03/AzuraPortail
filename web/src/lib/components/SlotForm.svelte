@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { ScheduleSlot, Show } from '#lib/api.ts';
+  import type { Clock } from '#lib/clocks.ts';
   import BlockFields from '#lib/components/BlockFields.svelte';
   import { t } from '#lib/i18n/index.ts';
   import { durationBetween, endOf, isOnStep, WEEK } from '#lib/schedule.ts';
@@ -9,18 +10,20 @@
     slot: ScheduleSlot;
     isNew: boolean;
     shows: Show[];
+    clocks: Clock[];
     onsave: (slot: ScheduleSlot) => void;
     onremove: () => void;
     oncancel: () => void;
   }
 
-  let { slot, isNew, shows, onsave, onremove, oncancel }: Props = $props();
+  let { slot, isNew, shows, clocks, onsave, onremove, oncancel }: Props = $props();
 
   let day = $state(untrack(() => slot.day));
   let start = $state(untrack(() => slot.time.slice(0, 5)));
   let end = $state(untrack(() => endOf(slot)));
   let kind = $state(untrack(() => slot.kind));
   let showId = $state(untrack(() => slot.showId ?? ''));
+  let clockId = $state(untrack(() => slot.clockId ?? ''));
 
   const valid = $derived(isOnStep(start) && isOnStep(end) && (kind === 'music' || showId !== ''));
 </script>
@@ -36,7 +39,8 @@
       time: start,
       durationMinutes: durationBetween(start, end),
       kind,
-      showId: showId || null
+      showId: showId || null,
+      clockId: (kind === 'music' && clockId) || null
     });
   }}
 >
@@ -49,7 +53,7 @@
       {/each}
     </select>
   </label>
-  <BlockFields {shows} bind:start bind:end bind:kind bind:showId />
+  <BlockFields {shows} {clocks} bind:start bind:end bind:kind bind:showId bind:clockId />
   <div class="row">
     <button disabled={!valid}>{t('common.save')}</button>
     {#if !isNew}

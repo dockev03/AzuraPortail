@@ -81,6 +81,9 @@ public sealed class MusicCategory : StationEntity
 
     /// <summary>Habillage, jingles : ses titres ne comptent pas dans la part francophone.</summary>
     public bool ExcludedFromQuota { get; set; }
+
+    /// <summary>Écart titre propre à la catégorie, en minutes (MUS-03). Nul : celui de la station.</summary>
+    public int? TitleRestMinutes { get; set; }
 }
 
 /// <summary>Résultat de la dernière synchronisation, montré sur la bibliothèque. Une ligne par station.</summary>

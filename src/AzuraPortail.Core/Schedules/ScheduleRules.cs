@@ -37,7 +37,7 @@ public static class ScheduleRules
         && content.Exceptions.Count <= MaxExceptions
         && content.Slots.Select(s => s.Key).Concat(content.Exceptions.Select(e => e.Key))
             .GroupBy(key => key).All(group => group.Key != Guid.Empty && group.Count() == 1)
-        && content.Slots.All(s => Enum.IsDefined(s.Day) && IsValidBlock(s.Time, s.DurationMinutes, s.Kind, s.ShowId))
+        && content.Slots.All(s => Enum.IsDefined(s.Day) && IsValidBlock(s.Time, s.DurationMinutes, s.Kind, s.ShowId, s.ClockId))
         && content.Exceptions.All(IsValidException)
         && content.Exceptions.Where(e => e.SlotKey is not null)
             .GroupBy(e => (e.Date, e.SlotKey)).All(group => group.Count() == 1);
@@ -45,17 +45,19 @@ public static class ScheduleRules
     private static bool IsValidException(ExceptionContent e) => e.Action switch
     {
         ExceptionAction.Cancel => e is
-        { SlotKey: not null, Time: null, DurationMinutes: null, Kind: null, ShowId: null },
-        ExceptionAction.Add => e.SlotKey is null && IsValidBlock(e.Time, e.DurationMinutes, e.Kind, e.ShowId),
-        ExceptionAction.Replace => e.SlotKey is not null && IsValidBlock(e.Time, e.DurationMinutes, e.Kind, e.ShowId),
+        { SlotKey: not null, Time: null, DurationMinutes: null, Kind: null, ShowId: null, ClockId: null },
+        ExceptionAction.Add => e.SlotKey is null && IsValidBlock(e.Time, e.DurationMinutes, e.Kind, e.ShowId, e.ClockId),
+        ExceptionAction.Replace => e.SlotKey is not null
+            && IsValidBlock(e.Time, e.DurationMinutes, e.Kind, e.ShowId, e.ClockId),
         _ => false,
     };
 
-    private static bool IsValidBlock(TimeOnly? time, int? duration, string? kind, Guid? showId) =>
+    private static bool IsValidBlock(TimeOnly? time, int? duration, string? kind, Guid? showId, Guid? clockId) =>
         time is { } start && start.Ticks % (StepMinutes * TimeSpan.TicksPerMinute) == 0
         && duration is >= StepMinutes and <= DayMinutes && duration % StepMinutes == 0
         && ScheduleKind.IsKnown(kind)
-        && (showId is not null || kind == ScheduleKind.Music);
+        && (showId is not null || kind == ScheduleKind.Music)
+        && (clockId is null || kind == ScheduleKind.Music);
 
     /// <summary>Blocs qui commencent à cette date, exceptions appliquées, dans l'ordre.</summary>
     public static IReadOnlyList<PlannedBlock> BlocksOn(ScheduleContent content, DateOnly date)
@@ -64,11 +66,11 @@ public static class ScheduleRules
         var replaced = exceptions.Select(e => e.SlotKey).OfType<Guid>().ToHashSet();
         var slots = content.Slots.Where(s => s.Day == date.DayOfWeek).ToList();
         var kept = slots.Where(s => !replaced.Contains(s.Key))
-            .Select(s => new PlannedBlock(s.Key, date, s.Time, s.DurationMinutes, s.Kind, s.ShowId, false));
+            .Select(s => new PlannedBlock(s.Key, date, s.Time, s.DurationMinutes, s.Kind, s.ShowId, false, s.ClockId));
         var added = exceptions
             .Where(e => e.Action != ExceptionAction.Cancel && !IsOrphan(content, e))
             .Select(e => new PlannedBlock(
-                e.Key, date, e.Time!.Value, e.DurationMinutes!.Value, e.Kind!, e.ShowId, true));
+                e.Key, date, e.Time!.Value, e.DurationMinutes!.Value, e.Kind!, e.ShowId, true, e.ClockId));
         return [.. kept.Concat(added).OrderBy(b => b.Time).ThenBy(b => b.Key)];
     }
 
