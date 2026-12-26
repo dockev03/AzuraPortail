@@ -13,3 +13,7 @@
   - Les règles d'AntennaLive (modèles d'émission, génération automatique) servent de base : réutiliser les cas de test.
 - **MUS-05** (N° 28, Cx 3) **Part francophone** : prévision sur le plan, réalité sur le journal, par tranche et par période. Seuils réglables, titres sans langue signalés.
   - ⚠️ Obligations et tranches applicables à la station : à confirmer avec l'Arcom, ne rien coder en dur.
+- **MUS-06** (ajouté le 26/12/2026) **Points de repère** : saisie depuis le portail, sur la forme d'onde, de l'entrée, de la sortie, des fondus et du point d'enchaînement (natifs d'AzuraCast, `extra_metadata`), et de l'intro et de l'outro (conservés dans le portail).
+  - ✅ Un point saisi au clavier ou à la souris est appliqué à l'antenne, ou l'écran dit qu'il ne l'est pas.
+  - ⚠️ À vérifier : lecture du son d'un titre par l'API d'AzuraCast, effet réel des points à l'antenne, cumul avec AutoCue.
+  - Transmettre l'intro et l'outro à AntennaLive modifie un autre dépôt : hors de cette étape.
