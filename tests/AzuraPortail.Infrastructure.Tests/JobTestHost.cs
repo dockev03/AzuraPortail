@@ -67,7 +67,8 @@ internal sealed class JobTestHost : IAsyncDisposable
             PlayCollector.Type or PlanPusher.Type or PlanSettler.Type or LiveMonitor.Type or SendSegments.Type
             or StudioHandover.Type or MontageWatcher.Type or PlanningWatcher.Type
             or SlotWatcher.Type or SendAdBreaks.Type or SettleAds.Type or ListenerSampler.Type
-            or AzuraPortail.Infrastructure.Music.LibrarySync.Type or AzuraPortail.Infrastructure.Music.PlaylistFeed.Type)))
+            or AzuraPortail.Infrastructure.Music.LibrarySync.Type or AzuraPortail.Infrastructure.Music.PlaylistFeed.Type
+            or AzuraPortail.Infrastructure.Music.ClockPlanner.Type)))
         {
             services.AddSingleton(job);
         }

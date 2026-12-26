@@ -53,7 +53,11 @@ public static class Rotation
         && playlist.Schedule.All(s => !s.LoopOnce && s.StartTime != s.EndTime);
 
     /// <summary>Titres attendus en moyenne sur ces moments (heure de la station), pour un titre joué.</summary>
-    public static LanguageMix Forecast(IReadOnlyList<RotationEntry> entries, IEnumerable<DateTime> moments)
+    /// <param name="planned">Ce qu'une horloge prévoit à ce moment, à la place de la rotation. Nul : aucune.</param>
+    public static LanguageMix Forecast(
+        IReadOnlyList<RotationEntry> entries,
+        IEnumerable<DateTime> moments,
+        Func<DateTime, LanguageMix?>? planned = null)
     {
         var usable = entries
             .Where(e => e.Playlist is { Enabled: true, Jingle: false } && IsForecast(e.Playlist)
@@ -63,6 +67,13 @@ public static class Rotation
         var count = 0;
         foreach (var moment in moments)
         {
+            if (planned?.Invoke(moment) is { } mix)
+            {
+                sum += mix;
+                count++;
+                continue;
+            }
+
             var scheduled = usable.Where(e => e.Playlist.Schedule.Any(s => Covers(s, moment))).ToList();
             var active = scheduled.Count > 0
                 ? scheduled

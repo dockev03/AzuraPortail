@@ -145,7 +145,8 @@ public sealed partial class PlanPusher(
             var isNew = item.Issue is null;
             item.Status = PlayoutStatus.Planned;
             item.Issue = AzuraCastErrors.UnknownMedia;
-            if (isNew)
+            // Un titre d'horloge est remplacé par la génération : rien à faire à la main.
+            if (isNew && item.Source != PlayoutSource.Clock)
             {
                 await NotifyAsync(item, cancellationToken);
             }

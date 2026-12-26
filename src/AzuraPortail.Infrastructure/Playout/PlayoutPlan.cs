@@ -29,17 +29,7 @@ public sealed class PlayoutPlan(
     {
         Check(request);
         await using var scope = await PlayoutLock.TakeAsync(db, stationId, cancellationToken);
-        var item = new PlayoutItem
-        {
-            StationId = stationId,
-            Source = request.Source,
-            Label = request.Label,
-            DueAt = request.DueAt,
-            WindowEnd = request.WindowEnd,
-            Mode = request.Mode,
-            Priority = 0,
-        };
-        Fill(item, request);
+        var item = NewItem(stationId, request);
         db.PlayoutItems.Add(item);
         await AlertAsync(scope, item, StudioAlertChange.Added, item.DueAt, item.WindowEnd, [], cancellationToken);
         return await SaveAsync(scope, item, cancellationToken);
@@ -138,6 +128,26 @@ public sealed class PlayoutPlan(
         {
             throw new PlayoutException(code);
         }
+    }
+
+    /// <summary>
+    /// Élément prêt à enregistrer. Les horloges en écrivent des centaines d'un coup, sous le verrou du plan : elles
+    /// passent par ici, sans alerte au studio, qui ne reçoit pas la musique.
+    /// </summary>
+    internal static PlayoutItem NewItem(Guid stationId, PlayoutRequest request)
+    {
+        var item = new PlayoutItem
+        {
+            StationId = stationId,
+            Source = request.Source,
+            Label = request.Label,
+            DueAt = request.DueAt,
+            WindowEnd = request.WindowEnd,
+            Mode = request.Mode,
+            Priority = 0,
+        };
+        Fill(item, request);
+        return item;
     }
 
     private static void Fill(PlayoutItem item, PlayoutRequest request)
