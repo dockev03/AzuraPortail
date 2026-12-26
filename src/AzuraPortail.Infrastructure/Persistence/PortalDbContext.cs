@@ -17,6 +17,7 @@ using AzuraPortail.Core.Plays;
 using AzuraPortail.Core.Rundowns;
 using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Segments;
+using AzuraPortail.Core.Statistics;
 using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
@@ -158,6 +159,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<Playlist> Playlists => Set<Playlist>();
 
     public DbSet<QuotaSlot> QuotaSlots => Set<QuotaSlot>();
+
+    public DbSet<AirLogFormat> AirLogFormats => Set<AirLogFormat>();
 
     public DbSet<RotationRule> RotationRules => Set<RotationRule>();
 
@@ -440,6 +443,24 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 .OnDelete(DeleteBehavior.Restrict);
             category.HasIndex(c => new { c.StationId, c.Name }).IsUnique().HasFilter("deleted_at IS NULL");
             category.HasQueryFilter(c => c.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<AirLogFormat>(format =>
+        {
+            format.ToTable("air_log_format");
+            format.Property(f => f.Name).HasMaxLength(AirLogFormat.MaxNameLength);
+            format.Property(f => f.Layout).HasColumnType("jsonb").HasConversion(
+                value => JsonSerializer.Serialize(value, JsonSerializerOptions.Web),
+                text => JsonSerializer.Deserialize<AirLogLayout>(text, JsonSerializerOptions.Web)!,
+                new ValueComparer<AirLogLayout>(
+                    (left, right) => JsonSerializer.Serialize(left, JsonSerializerOptions.Web)
+                        == JsonSerializer.Serialize(right, JsonSerializerOptions.Web),
+                    value => JsonSerializer.Serialize(value, JsonSerializerOptions.Web)
+                        .GetHashCode(StringComparison.Ordinal),
+                    value => value));
+            format.HasOne<Station>().WithMany().HasForeignKey(f => f.StationId).OnDelete(DeleteBehavior.Restrict);
+            format.HasIndex(f => new { f.StationId, f.Name }).IsUnique().HasFilter("deleted_at IS NULL");
+            format.HasQueryFilter(f => f.DeletedAt == null);
         });
 
         modelBuilder.Entity<Playlist>(playlist =>

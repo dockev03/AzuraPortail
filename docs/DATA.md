@@ -127,6 +127,7 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 | `listener_message` | texte, canal, statut de modération, date d'effacement |
 | `archive_hour` | un fichier : `started_at` (instant UTC, aussi son nom), `duration_ms`, `sha256` (nul tant qu'il s'écrit). Coupé à chaque heure et à chaque reprise, donc plusieurs lignes pour une heure interrompue |
 | `archive_gap` | début, fin (nulle : en cours), cause (`stream`, `fallback`, `stopped`, `disk`, `format`), `alerted_at` |
+| `air_log_format` | format d'export du relevé (PIL-03) : nom unique, mise en forme en JSON (colonnes et intitulés, groupement, séparateur, dates, durées, ligne d'intitulés) |
 | `listener_sample` | relevé toutes les 30 s : instant, connectés, direct vu par AzuraCast, enregistreur de l'archive à l'écoute (nul : relevé antérieur). Gardé sans limite pour l'instant (totaux seuls, aucune donnée personnelle) |
 | `listener_stat_day` | agrégat quotidien d'AzuraCast (PIL-06) : jour de la station, dimension (`total`, `country`, `region`, `city`, `device`, `client`), valeur, auditeurs uniques, écoutes, durée d'écoute. Aucune IP. Gardé plusieurs années, trous de collecte marqués |
 

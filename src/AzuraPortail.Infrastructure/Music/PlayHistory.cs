@@ -83,6 +83,24 @@ internal static class PlayHistory
         }
     }
 
+    /// <summary>Habillage : catégorie exclue des quotas, ou titre rangé seulement dans des playlists de jingles.</summary>
+    public static async Task<Func<Track, bool>> DressingAsync(
+        PortalDbContext db, Guid stationId, CancellationToken cancellationToken)
+    {
+        var categories = (await db.MusicCategories.AsNoTracking()
+            .Where(c => c.StationId == stationId && c.ExcludedFromQuota)
+            .Select(c => c.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        var jingles = (await db.Playlists.AsNoTracking()
+            .Where(p => p.StationId == stationId && p.Jingle)
+            .Select(p => p.AzuraCastId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        return track =>
+            (track.CategoryId is { } category && categories.Contains(category))
+            || (track.PlaylistIds.Count + track.FolderPlaylistIds.Count > 0
+                && track.PlaylistIds.Concat(track.FolderPlaylistIds).All(jingles.Contains));
+    }
+
     private static string? NameKey(string? artist, string? title)
     {
         var (first, second) = (MusicRules.Fold(artist), MusicRules.Fold(title));

@@ -5,7 +5,7 @@
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { navItems } from '#lib/nav.ts';
+  import { navItems, route } from '#lib/nav.ts';
   import { pageTitle } from '#lib/title.ts';
 
   let { data } = $props();
@@ -49,7 +49,7 @@
       </div>
     {/if}
     {#each links as item (item.path)}
-      <a class="card" href={resolve(item.path)}>{t(item.label)}</a>
+      <a class="card" href={resolve(route(item.path))}>{t(item.label)}</a>
     {/each}
   </section>
 </main>

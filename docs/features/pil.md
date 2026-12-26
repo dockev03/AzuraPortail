@@ -2,7 +2,9 @@
 
 - **PIL-01** (N° 32, Cx 3) **Statistiques** : auditeurs moyens et maximum par émission, chronique et tranche ; comparaison à la même tranche des semaines précédentes ; export CSV.
   - ✅ Une petite audience est montrée avec ses valeurs réelles, pas seulement en pourcentage.
-  - ⚠️ L'enregistreur de l'archive (PIL-04) compte pour 1 auditeur dans AzuraCast : le déduire ici et dans PIL-06 (déjà fait pour le justificatif, ADR-49, à confirmer sur une vraie instance).
+  - L'enregistreur de l'archive (PIL-04) compte pour 1 auditeur dans AzuraCast, confirmé sur la 0.24.3 : il est déduit ici, et devra l'être dans PIL-06.
+  - Livré (11a, ADR-60) : page « Statistiques », par émission (grille publiée à l'époque), par chronique (passages prouvés) ou par tranche d'une heure. Moyenne, maximum, comparaison aux 4 semaines précédentes (1 à 12), export CSV. Sous 90 % des relevés : « incomplet » ; sous 50 %, la semaine sort de la comparaison. Sans relevé : « non disponible ».
+  - Droits : responsable d'antenne et admin, tout ; animateur, ses émissions et chroniques.
 - **PIL-06** (ajouté le 23/12/2026, Cx 3) **Statistiques d'audience sur plusieurs années** : auditeurs uniques, écoutes et durée d'écoute par jour, semaine, mois et année ; géographie (pays, région, ville), appareils, navigateurs et applications ; comparaison d'une année sur l'autre ; export CSV. Les données viennent d'AzuraCast (rapports d'écoute), le portail les **archive en agrégats** pour garder l'historique au-delà de la purge d'AzuraCast.
   - ✅ Aucune adresse IP n'est copiée dans le portail : seuls des totaux par jour, pays, région, ville, appareil et client sont gardés.
   - ✅ Un trou de collecte (portail ou AzuraCast indisponible) est signalé sur la courbe, jamais comblé par une valeur supposée. Reprise automatique au rattrapage suivant.
@@ -12,7 +14,10 @@
 - **PIL-02** (N° 33, Cx 3) **Messages et dédicaces** : formulaire public intégrable, anti-spam sans service tiers, modération, envoi au studio (AntennaLive), effacement automatique.
   - ✅ Rien ne part au studio sans modération. Le texte est toujours affiché comme du texte brut.
 - **PIL-03** (N° 34, Cx 3) **Relevé des titres diffusés** : période, titre, artiste, compositeur, ISRC, label, durée réelle, H24 ou direct. Liste des données manquantes avant export.
-  - ⚠️ Formats attendus par la SACEM, la SCPP et la SPPF à obtenir (QO-6). CSV générique d'ici là. Voir aussi STA-04 d'AntennaLive.
+  - ⚠️ Formats attendus par la SACEM, la SCPP et la SPPF toujours à obtenir (QO-6). Voir aussi STA-04 d'AntennaLive.
+  - Livré (11a, ADR-60) : page « Relevé des titres ». Trous et données manquantes avant l'export. Format « Complet » intégré (tous les champs d'une diffusion) et formats créés à l'écran : colonnes, ordre, intitulés, texte fixe, séparateur, format des dates et des durées, une ligne par diffusion ou par titre.
+  - Contenu : une ligne par diffusion, durée réelle du journal ; habillage et jingles sur demande ; spots et chroniques exclus ; « coupé » sous 80 % de la durée à l'antenne. Un titre interrompu puis repris donne deux lignes.
+  - Droits : programmateur musical, responsable d'antenne et admin, sur toute la station.
 - **PIL-04** (N° 35, Cx 4) **Archive de l'antenne** : enregistrement continu du **flux public** par le serveur, H24 et direct. Frise, réécoute, extraction, trous signalés, purge automatique.
   - ✅ Coupure du flux : reprise automatique, trou visible à la seconde près.
   - ✅ Changement d'heure : aucun fichier écrasé.

@@ -19,6 +19,8 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 | Clore et ajuster une campagne | non | non | non | non | oui | non | oui |
 | Écrans publicitaires et jingles | non | non | non | non | oui | lecture | oui |
 | Écouter l'archive | ses passages | non | ses émissions | non | oui | extraits de campagne | oui |
+| Statistiques d'audience | non | non | ses émissions | non | oui | non | oui |
+| Relevé des titres et ses formats | non | non | non | oui | oui | non | oui |
 | Modérer les messages | non | non | ses émissions | non | oui | non | oui |
 | Planning : ses disponibilités, absences, remplacements | non | non | ses émissions | non | oui | non | oui |
 | Planning de l'équipe, approbation | non | non | non | non | oui | non | oui |
@@ -42,6 +44,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Absences : la personne et les responsables les voient ; les co-animateurs en voient les dates. La liste des collègues sollicitables dit seulement « disponible » : elle ne distingue pas un absent.
 - Remplacement : seul le collègue sollicité répond, et personne n'approuve un remplacement qui le concerne, admin excepté. Approuvé, il ouvre au remplaçant le conducteur de ce créneau seulement, en écriture.
 - Réservations (nom, horaire, motif) : visibles de tout compte actif.
+- Statistiques : l'animateur ne voit que les émissions et chroniques couvertes par son rôle ; les tranches horaires portent sur la station et demandent le rôle sur toute la station.
+- Relevé des titres : droit sur toute la station. Les formats d'export vont au journal. Chaque cellule du CSV est neutralisée contre les formules.
 - La portée du rôle s'applique toujours : « oui » pour un rôle limité à une émission vaut pour cette émission seulement.
 - « Ses émissions » : l'action vise une émission précise. Un rôle donné pour toute la station couvre toutes les émissions.
 - Case conditionnelle (tâche confiée, délégation, ses passages, extraits) : refusée tant que la route n'a pas vérifié la condition.

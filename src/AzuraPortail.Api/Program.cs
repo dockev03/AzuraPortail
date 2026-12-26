@@ -113,6 +113,7 @@ app.MapStudio();
 app.MapMusic();
 app.MapPlaylists();
 app.MapQuota();
+app.MapStatistics();
 app.MapClocks();
 app.MapBilling();
 app.MapApiKeys();
