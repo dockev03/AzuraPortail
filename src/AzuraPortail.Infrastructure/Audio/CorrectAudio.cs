@@ -18,7 +18,7 @@ public sealed class CorrectAudio(
     public const string Type = "audio.correct";
 
     /// <summary>44,1 kHz, stéréo, 16 bits : le FLAC est toujours plus petit.</summary>
-    private const long MaxBytesPerSecond = 44_100 * 2 * 2;
+    internal const long MaxBytesPerSecond = 44_100 * 2 * 2;
 
     public async Task HandleAsync(Job job, CancellationToken cancellationToken)
     {
@@ -74,7 +74,7 @@ public sealed class CorrectAudio(
             {
                 measure = await probe.CorrectAsync(
                     storage.SourcePath(source), original, correction, target, output, storage.PreviewPath(fileId),
-                    cancellationToken);
+                    null, cancellationToken);
             }
             finally
             {

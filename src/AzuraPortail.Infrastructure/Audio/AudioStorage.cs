@@ -27,12 +27,26 @@ public class AudioStorage(IOptions<AudioOptions> options)
     public string CorrectedPath(Guid fileId) => PathOf("corrected", fileId.ToString("N") + ".flac");
 
     public string SourcePath(AudioVersion version) =>
-        version.Origin == AudioOrigin.Correction ? CorrectedPath(version.FileId) : OriginalPath(version.FileId);
+        version.Origin is AudioOrigin.Correction or AudioOrigin.Edit
+            ? CorrectedPath(version.FileId)
+            : OriginalPath(version.FileId);
 
     public string PreviewPath(Guid fileId) => PathOf("previews", fileId.ToString("N") + ".mp3");
 
+    /// <summary>Forme d'onde fine de l'original, pour la découpe. Se refait depuis l'original.</summary>
+    public string PeaksPath(Guid fileId) => PathOf("peaks", fileId.ToString("N"));
+
+    /// <summary>Écrit à côté puis renommé : l'API ne lit jamais un fichier à moitié.</summary>
+    public async Task WritePeaksAsync(Guid fileId, byte[] peaks, CancellationToken cancellationToken)
+    {
+        var path = PeaksPath(fileId);
+        await File.WriteAllBytesAsync(path + ".part", peaks, cancellationToken);
+        File.Move(path + ".part", path, overwrite: true);
+    }
+
     public void Delete(Guid fileId)
     {
+        File.Delete(PeaksPath(fileId));
         File.Delete(OriginalPath(fileId));
         File.Delete(PreviewPath(fileId));
     }

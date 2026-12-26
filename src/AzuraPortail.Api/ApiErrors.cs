@@ -42,6 +42,9 @@ public static class ApiErrors
     public const string UploadOffset = "upload_offset";
     public const string UploadCorrupted = "upload_corrupted";
     public const string UploadIncomplete = "upload_incomplete";
+    public const string AudioEditInvalid = "audio_edit_invalid";
+    public const string AudioEditRunning = "audio_edit_running";
+    public const string AudioNotReady = "audio_not_ready";
     public const string ArchiveGap = "archive_gap";
     public const string AdvertiserInUse = "advertiser_in_use";
     public const string CampaignChanged = "campaign_changed";

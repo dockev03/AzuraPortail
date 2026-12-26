@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Infrastructure.Audio;
 
-/// <summary>Chaque nuit : efface les envois abandonnés et prévient les admins si le disque se remplit.</summary>
+/// <summary>Chaque nuit : efface les envois abandonnés et libère les découpes bloquées et prévient les admins si le disque se remplit.</summary>
 public sealed class AudioMaintenance(
     PortalDbContext db,
     AudioStorage storage,
@@ -30,6 +30,17 @@ public sealed class AudioMaintenance(
 
         db.AudioUploads.RemoveRange(abandoned);
         await db.SaveChangesAsync(cancellationToken);
+
+        // Worker disparu au dernier essai : sans cela, plus aucune découpe de ce son ne serait possible.
+        if (!await db.Jobs.AnyAsync(
+            j => j.Type == EditAudio.Type && (j.Status == JobStatus.Pending || j.Status == JobStatus.Running),
+            cancellationToken))
+        {
+            await db.AudioAssets.IgnoreQueryFilters().Where(a => a.EditStatus == AudioEditStatus.Rendering)
+                .ExecuteUpdateAsync(
+                    set => set.SetProperty(a => a.EditStatus, AudioEditStatus.Failed), cancellationToken);
+        }
+
         await CheckDiskAsync(cancellationToken);
     }
 

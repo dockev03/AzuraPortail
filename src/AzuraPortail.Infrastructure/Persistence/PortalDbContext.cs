@@ -419,7 +419,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 table.HasCheckConstraint(
                     "ck_audio_asset_kind", "kind IN ('segment', 'spot', 'jingle', 'music', 'fallback')");
                 table.HasCheckConstraint("ck_audio_asset_status", "status IN ('processing', 'ready', 'rejected')");
+                table.HasCheckConstraint(
+                    "ck_audio_asset_edit_status", "edit_status IN ('rendering', 'failed')");
             });
+            asset.Property(a => a.EditStatus).HasMaxLength(16);
             asset.Property(a => a.Kind).HasMaxLength(16);
             asset.Property(a => a.Title).HasMaxLength(AudioRules.MaxTitleLength);
             asset.Property(a => a.Status).HasMaxLength(16);

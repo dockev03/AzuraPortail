@@ -54,6 +54,7 @@ public sealed class AnalyzeAudio(
                     : await probe.AnalyzeAsync(source, storage.PreviewPath(version.FileId), cancellationToken);
             if (analysis.Measure is { } measure)
             {
+                await storage.WritePeaksAsync(version.FileId, analysis.FinePeaks!, cancellationToken);
                 version.SizeBytes = new FileInfo(source).Length;
                 version.Sha256 = await HashAsync(source, cancellationToken);
                 version.Format = analysis.Format;

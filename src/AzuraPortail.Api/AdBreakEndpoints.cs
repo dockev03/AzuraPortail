@@ -51,7 +51,8 @@ public static partial class AdEndpoints
         Guid? VersionId,
         IReadOnlyList<AudioEndpoints.VersionView> Versions,
         IReadOnlyList<string> Warnings,
-        bool InUse);
+        bool InUse,
+        string? EditStatus);
 
     public sealed record ForbiddenView(DayOfWeek[] Days, TimeOnly Start, TimeOnly End);
 
@@ -360,7 +361,8 @@ public static partial class AdEndpoints
                 a.Status == AudioStatus.Ready && a.Versions.Find(v => v.Id == a.CurrentVersionId) is { } current
                     ? AudioCorrection.Warnings(current, null)
                     : [],
-                used.Contains(a.Id)));
+                used.Contains(a.Id),
+                a.EditStatus));
         }).RequireAccess(PortalAction.AdBreaks, AccessLevel.Read);
 
         jingles.MapGet("/{id:guid}/preview", async (
@@ -415,6 +417,19 @@ public static partial class AdEndpoints
 
             return Results.NoContent();
         }).RequireAccess(PortalAction.AdBreaks, AccessLevel.Write);
+
+        jingles.MapGet("/{id:guid}/peaks", async (
+            Guid id, HttpContext context, PortalDbContext db, AudioEdits edits,
+            CancellationToken cancellationToken) =>
+            await JingleAsync(db, id, cancellationToken) is { Status: AudioStatus.Ready } asset
+                ? await AudioEndpoints.PeaksAsync(asset, context, edits, cancellationToken)
+                : NotFound()).RequireAccess(PortalAction.AdBreaks, AccessLevel.Write);
+
+        jingles.MapPost("/{id:guid}/edit", async (
+            Guid id, AudioEdit request, PortalDbContext db, AudioEdits edits, CancellationToken cancellationToken) =>
+            await JingleAsync(db, id, cancellationToken) is { } asset
+                ? await AudioEndpoints.EditAsync(asset, request, edits, cancellationToken)
+                : NotFound()).RequireAccess(PortalAction.AdBreaks, AccessLevel.Write);
 
         jingles.MapDelete("/{id:guid}", async (
             Guid id, PortalDbContext db, AudioUploads service, CancellationToken cancellationToken) =>
