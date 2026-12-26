@@ -24,12 +24,21 @@ public sealed class AzuraCastClient(HttpClient http, IOptions<AzuraCastOptions> 
         GetAsync<AzuraCastMedia>(
             string.Create(CultureInfo.InvariantCulture, $"api/station/{Station}/file/{id}"), cancellationToken);
 
-    public async Task SetTagsAsync(int id, string title, string artist, CancellationToken cancellationToken)
+    public Task SetTagsAsync(int id, string title, string artist, CancellationToken cancellationToken) =>
+        UpdateTagsAsync(
+            id,
+            new Dictionary<string, string> { ["title"] = title, ["artist"] = artist },
+            cancellationToken);
+
+    public async Task UpdateTagsAsync(
+        int id,
+        IReadOnlyDictionary<string, string> tags,
+        CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(
             HttpMethod.Put, string.Create(CultureInfo.InvariantCulture, $"api/station/{Station}/file/{id}"))
         {
-            Content = JsonContent.Create(new { title, artist }),
+            Content = JsonContent.Create(tags),
         };
         using var response = await AzuraCastHttp.SendAsync(http, request, cancellationToken);
         await EnsureAcceptedAsync(response, cancellationToken);

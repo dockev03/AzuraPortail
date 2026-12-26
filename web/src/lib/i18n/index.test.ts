@@ -14,8 +14,12 @@ const planningErrors = readFileSync(
   new URL('../../../../src/AzuraPortail.Core/Planning/Planning.cs', import.meta.url),
   'utf8'
 ).split('class PlanningErrors')[1];
+const libraryErrors = readFileSync(
+  new URL('../../../../src/AzuraPortail.Infrastructure/Music/LibraryEditor.cs', import.meta.url),
+  'utf8'
+);
 const codes = [
-  ...(apiErrors + montageErrors + planningErrors).matchAll(
+  ...(apiErrors + montageErrors + planningErrors + libraryErrors).matchAll(
     /const string (?!CodeKey|Entity)\w+ = "(\w+)"/g
   )
 ].map((m) => m[1]);

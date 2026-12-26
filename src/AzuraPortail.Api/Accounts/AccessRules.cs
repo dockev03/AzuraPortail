@@ -74,6 +74,14 @@ public static class AccessRules
         where TBuilder : IEndpointConventionBuilder =>
         builder.Require(user => !user.Otp.Pending && user.Rights.AllowsSomewhere(action));
 
+    /// <summary>
+    /// Lecture de ce qui n'appartient à aucune émission (bibliothèque) : ouverte quelle que soit la portée du
+    /// rôle. Modifier demande toujours le droit sur toute la station.
+    /// </summary>
+    public static TBuilder RequireReadSomewhere<TBuilder>(this TBuilder builder, PortalAction action)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.Require(user => !user.Otp.Pending && user.Rights.AllowsSomewhere(action, AccessLevel.Read));
+
     private static TBuilder Require<TBuilder>(
         this TBuilder builder,
         Func<SignedInUser, bool> isAllowed,

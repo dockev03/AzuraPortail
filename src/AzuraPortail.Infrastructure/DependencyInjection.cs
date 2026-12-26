@@ -10,6 +10,7 @@ using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Mail;
 using AzuraPortail.Infrastructure.Montage;
+using AzuraPortail.Infrastructure.Music;
 using AzuraPortail.Infrastructure.Notifications;
 using AzuraPortail.Infrastructure.OnAir;
 using AzuraPortail.Infrastructure.Persistence;
@@ -79,6 +80,7 @@ public static class DependencyInjection
         services.AddArchive();
         services.AddScoped<ShowSheets>();
         services.AddSegments();
+        services.AddMusic();
         services.AddPlanning();
         services.AddSingleton<OnAirCache>();
         return services;
@@ -139,6 +141,13 @@ public static class DependencyInjection
         services.AddSingleton(PeriodicJob.Every(SlotWatcher.Type, SlotWatcher.Interval));
         services.AddJobHandler<SendSegments>(SendSegments.Type);
         services.AddSingleton(PeriodicJob.Every(SendSegments.Type, SendSegments.Interval));
+    }
+
+    private static void AddMusic(this IServiceCollection services)
+    {
+        services.AddScoped<LibraryEditor>();
+        services.AddJobHandler<LibrarySync>(LibrarySync.Type);
+        services.AddSingleton(PeriodicJob.Every(LibrarySync.Type, LibrarySync.Interval));
     }
 
     private static void AddPlanning(this IServiceCollection services)

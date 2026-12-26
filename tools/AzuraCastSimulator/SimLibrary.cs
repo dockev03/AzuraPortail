@@ -9,6 +9,7 @@ public sealed class SimLibrary
 
     private readonly List<SimMedia> _media = [];
     private readonly SortedSet<string> _directories = new(StringComparer.Ordinal);
+    private int _lastId;
 
     public SimLibrary()
     {
@@ -37,7 +38,7 @@ public sealed class SimLibrary
             return _media[index] = _media[index] with { Length = length };
         }
 
-        var id = _media.Count + 1;
+        var id = ++_lastId;
         var added = new SimMedia(
             id,
             id.ToString("x24", CultureInfo.InvariantCulture),
@@ -49,15 +50,49 @@ public sealed class SimLibrary
         return added;
     }
 
-    public bool SetTags(int id, string title, string artist)
+    /// <summary>Écriture partielle, comme AzuraCast : un champ absent reste.</summary>
+    public bool SetTags(int id, string? title, string? artist, string? album, string? genre, string? isrc) =>
+        Change(media => media.Id == id, media => media with
+        {
+            Title = title ?? media.Title,
+            Artist = artist ?? media.Artist,
+            Album = album ?? media.Album,
+            Genre = genre ?? media.Genre,
+            Isrc = isrc ?? media.Isrc,
+        });
+
+    public bool Change(Predicate<SimMedia> which, Func<SimMedia, SimMedia> change)
     {
-        var index = _media.FindIndex(media => media.Id == id);
+        var index = _media.FindIndex(which);
         if (index >= 0)
         {
-            _media[index] = _media[index] with { Title = title, Artist = artist };
+            _media[index] = change(_media[index]);
         }
 
         return index >= 0;
+    }
+
+    public bool Remove(string path) => _media.RemoveAll(media => media.Path == path) > 0;
+
+    /// <summary>
+    /// Déplacement sur le disque : AzuraCast y voit une suppression et un nouveau fichier, avec un nouvel
+    /// identifiant (vérifié sur la 0.24.3).
+    /// </summary>
+    public bool Move(string from, string to)
+    {
+        if (_media.Find(media => media.Path == from) is not { } old)
+        {
+            return false;
+        }
+
+        Remove(from);
+        var moved = Add(to, old.Length);
+        return Change(media => media.Id == moved.Id, media => old with
+        {
+            Id = media.Id,
+            UniqueId = media.UniqueId,
+            Path = to,
+        });
     }
 
     public void CreateDirectory(string path) => _directories.Add(path.Trim('/'));

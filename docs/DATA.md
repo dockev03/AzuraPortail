@@ -113,7 +113,9 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 ## Musique, auditeurs, archive
 | Table | Champs clés |
 |---|---|
-| `track` | copie de la bibliothèque AzuraCast : tags, ISRC, label, compositeur, langue, tempo, énergie, catégorie |
+| `track` | copie de la bibliothèque d'AzuraCast, sans `portail/` (ADR-55) : numéro et identifiant unique AzuraCast, chemin, titre, artiste, album, genre, ISRC, durée, taille ; au portail : label, compositeur, langue (`zxx` : instrumental ; nul : inconnue), tempo, énergie (1 à 5), catégorie, étiquettes, champs saisis à la main ; `missing_since`, `retired_at` |
+| `track_media` | chaque identifiant unique AzuraCast qu'un titre a porté : relie ses passages (`play.media_ref`) |
+| `library_state` | dernière synchronisation : essai, réussite, motif d'échec |
 | `music_category`, `rotation_rule` | poids, écarts titre / artiste / album |
 | `clock`, `clock_slot` | heure type |
 | `listener_message` | texte, canal, statut de modération, date d'effacement |

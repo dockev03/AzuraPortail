@@ -41,6 +41,12 @@ public static class ControlApi
         group.MapPost("/media", (MediaCommand command, SimStation station) =>
             station.Read(s => s.Library.Add(command.Path, command.LengthSeconds)));
 
+        // Bibliothèque : retirer un son, ou le déplacer sur le disque (nouvel identifiant).
+        group.MapPost("/media/remove", (RemoveCommand command, SimStation station) =>
+            station.Read(s => s.Library.Remove(command.Path)) ? Results.NoContent() : Results.NotFound());
+        group.MapPost("/media/move", (MoveCommand command, SimStation station) =>
+            station.Read(s => s.Library.Move(command.From, command.To)) ? Results.NoContent() : Results.NotFound());
+
         // Panne : « status » nul et « delaySeconds » nul rétablissent le service.
         group.MapPost("/failure", (FailureCommand command, SimFailure failure) =>
         {
@@ -69,6 +75,10 @@ public static class ControlApi
     private sealed record LiveCommand(bool Live, string? Streamer);
 
     private sealed record MediaCommand(string Path, double LengthSeconds);
+
+    private sealed record RemoveCommand(string Path);
+
+    private sealed record MoveCommand(string From, string To);
 
     private sealed record FailureCommand(int? Status, double? DelaySeconds);
 }
