@@ -22,9 +22,6 @@ internal sealed class SampleScan(int sampleRate)
 
     private static readonly float _silence = (float)Math.Pow(10, AudioCorrection.SilenceDb / 20);
 
-    /// <summary>Une crête toutes les 50 ms avant réduction.</summary>
-    private readonly int _window = sampleRate / 20;
-
     private readonly List<short> _windows = [];
 
     private readonly float[] _channelPeaks = new float[2];
@@ -34,6 +31,9 @@ internal sealed class SampleScan(int sampleRate)
     private int _plateaus;
 
     private float _windowPeak;
+
+    /// <summary>Fin de la fenêtre en cours, sans dérive quand la fréquence ne se divise pas juste.</summary>
+    private long _windowEnd = sampleRate / AudioRules.FinePeaksPerSecond;
 
     private long _first = -1;
 
@@ -56,15 +56,16 @@ internal sealed class SampleScan(int sampleRate)
             buffer.AsSpan(whole, available - whole).CopyTo(buffer);
             pending = available - whole;
         }
+
+        // La dernière fenêtre est rarement pleine.
+        if (_windowPeak > 0 || _windows.Count == 0)
+        {
+            _windows.Add(ToShort(_windowPeak));
+        }
     }
 
     public AudioMeasure ToMeasure(double? lufs, double? peakDb)
     {
-        if (Frames % _window != 0)
-        {
-            _windows.Add(ToShort(_windowPeak));
-        }
-
         var (left, right) = (_channelPeaks[0], _channelPeaks[1]);
         return new(
             lufs,
@@ -79,6 +80,9 @@ internal sealed class SampleScan(int sampleRate)
             AudioRules.Downsample(_windows));
     }
 
+    /// <summary>Forme d'onde fine : une crête de 0 à 255 toutes les 20 ms.</summary>
+    public byte[] FinePeaks() => AudioRules.Downsample(_windows, _windows.Count);
+
     private void Add(ReadOnlySpan<float> samples)
     {
         for (var i = 0; i < samples.Length; i += 2)
@@ -91,9 +95,10 @@ internal sealed class SampleScan(int sampleRate)
             }
 
             _windowPeak = Math.Max(_windowPeak, peak);
-            if (++Frames % _window == 0)
+            if (++Frames == _windowEnd)
             {
                 _windows.Add(ToShort(_windowPeak));
+                _windowEnd = (_windows.Count + 1L) * sampleRate / AudioRules.FinePeaksPerSecond;
                 _windowPeak = 0;
             }
         }

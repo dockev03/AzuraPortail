@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Ads;
@@ -43,9 +44,10 @@ public static class AudioEndpoints
         IReadOnlyList<string> Warnings,
         bool CanEdit,
         SegmentEndpoints.LocalTimeView? Expires,
-        bool IsExpired);
+        bool IsExpired,
+        string? EditStatus);
 
-    /// <summary>Une version écoutable. <paramref name="Origin"/> « correction » : celle du portail.</summary>
+    /// <summary>Une version écoutable. <paramref name="Origin"/> « correction » : celle du portail. <paramref name="Edit"/> : points d'une découpe.</summary>
     public sealed record VersionView(
         Guid Id,
         string Origin,
@@ -54,7 +56,8 @@ public static class AudioEndpoints
         double? PeakDb,
         int? LeadingSilenceMs,
         int? TrailingSilenceMs,
-        byte[]? Peaks);
+        byte[]? Peaks,
+        AudioEdit? Edit);
 
     public sealed record VersionRequest(Guid VersionId);
 
@@ -260,7 +263,8 @@ public static class AudioEndpoints
                     : [],
                 CanEdit(user, a),
                 a.ExpiresAt is { } end ? SegmentEndpoints.Local(clock, end) : null,
-                a.ExpiresAt <= clock.UtcNow));
+                a.ExpiresAt <= clock.UtcNow,
+                a.EditStatus));
         }).RequireActiveAccount();
 
         // Jamais d'adresse publique : chaque écoute passe par le contrôle des droits.
@@ -340,6 +344,43 @@ public static class AudioEndpoints
             }
 
             return Results.NoContent();
+        }).RequireActiveAccount();
+
+        // Forme d'onde fine de l'original, pour placer les coupes (CHR-08). 202 : le worker la prépare.
+        sounds.MapGet("/{id:guid}/peaks", async (
+            Guid id,
+            HttpContext context,
+            PortalDbContext db,
+            AudioEdits edits,
+            CancellationToken cancellationToken) =>
+        {
+            if (await VisibleAsync(id, context, db, cancellationToken) is not { Status: AudioStatus.Ready } asset)
+            {
+                return NotFound();
+            }
+
+            return CanEdit(context.Features.GetRequiredFeature<SignedInUser>(), asset)
+                ? await PeaksAsync(asset, context, edits, cancellationToken)
+                : ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
+        }).RequireActiveAccount();
+
+        // La découpe devient une version de plus, à choisir ensuite : rien ne change à l'antenne (ADR-52).
+        sounds.MapPost("/{id:guid}/edit", async (
+            Guid id,
+            AudioEdit request,
+            HttpContext context,
+            PortalDbContext db,
+            AudioEdits edits,
+            CancellationToken cancellationToken) =>
+        {
+            if (await VisibleAsync(id, context, db, cancellationToken) is not { } asset)
+            {
+                return NotFound();
+            }
+
+            return CanEdit(context.Features.GetRequiredFeature<SignedInUser>(), asset)
+                ? await EditAsync(asset, request, edits, cancellationToken)
+                : ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden);
         }).RequireActiveAccount();
 
         sounds.MapPut("/{id:guid}/expiry", async (
@@ -441,7 +482,7 @@ public static class AudioEndpoints
     private static bool CanSeeOthers(SignedInUser user, Guid showId) =>
         user.Rights.Allows(PortalAction.ViewOthersSegments, AccessLevel.Write, showId);
 
-    /// <summary>Choisir sa version ou le supprimer.</summary>
+    /// <summary>Le découper, choisir sa version ou le supprimer.</summary>
     private static bool CanEdit(SignedInUser user, AudioAsset asset) =>
         asset.ShowId is { } showId
         && ((asset.OwnerId == user.UserId && CanDeposit(user, showId))
@@ -493,7 +534,32 @@ public static class AudioEndpoints
 
     internal static VersionView View(AudioVersion version) =>
         new(version.Id, version.Origin, version.DurationMs, version.Lufs, version.PeakDb,
-            version.LeadingSilenceMs, version.TrailingSilenceMs, version.Peaks);
+            version.LeadingSilenceMs, version.TrailingSilenceMs, version.Peaks,
+            version.Edits is { } edits ? JsonSerializer.Deserialize<AudioEdit>(edits, JsonSerializerOptions.Web) : null);
+
+    /// <summary>Commun aux sons, aux spots et aux jingles. Les droits sont contrôlés avant.</summary>
+    internal static async Task<IResult> EditAsync(
+        AudioAsset asset, AudioEdit edit, AudioEdits edits, CancellationToken cancellationToken) =>
+        await edits.RequestAsync(asset, edit, cancellationToken) switch
+        {
+            null => Results.Accepted(),
+            EditError.NotReady => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.AudioNotReady),
+            EditError.Running => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.AudioEditRunning),
+            EditError.StorageFull =>
+                ApiErrors.Problem(StatusCodes.Status507InsufficientStorage, ApiErrors.StorageFull),
+            _ => ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.AudioEditInvalid),
+        };
+
+    /// <inheritdoc cref="EditAsync"/>
+    internal static async Task<IResult> PeaksAsync(
+        AudioAsset asset, HttpContext context, AudioEdits edits, CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "private, no-cache";
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        return await edits.PeaksAsync(asset, cancellationToken) is { } path
+            ? Results.File(path, "application/octet-stream")
+            : Results.Accepted();
+    }
 
     private static UploadView View(AudioUpload upload) =>
         new(upload.Id, upload.SizeBytes, upload.ReceivedBytes, AudioRules.ChunkBytes);

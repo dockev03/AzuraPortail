@@ -78,7 +78,8 @@ public static partial class AdEndpoints
         Guid? VersionId,
         IReadOnlyList<AudioEndpoints.VersionView> Versions,
         IReadOnlyList<string> Warnings,
-        bool CanApprove);
+        bool CanApprove,
+        string? EditStatus);
 
     public sealed record ApproveCampaignRequest(int Revision);
 
@@ -671,6 +672,29 @@ public static partial class AdEndpoints
             return Results.NoContent();
         }).RequireAccess(PortalAction.Campaigns, AccessLevel.Write);
 
+        // Découpe (CHR-08) : la validation ne tombe que si la version découpée est choisie.
+        spots.MapGet("/{spotId:guid}/peaks", async (
+            Guid id,
+            Guid spotId,
+            HttpContext context,
+            PortalDbContext db,
+            AudioEdits edits,
+            CancellationToken cancellationToken) =>
+            await FindAsync(db, id, spotId, cancellationToken) is var (_, asset) && asset.Status == AudioStatus.Ready
+                ? await AudioEndpoints.PeaksAsync(asset, context, edits, cancellationToken)
+                : NotFound()).RequireAccess(PortalAction.Campaigns, AccessLevel.Write);
+
+        spots.MapPost("/{spotId:guid}/edit", async (
+            Guid id,
+            Guid spotId,
+            AudioEdit request,
+            PortalDbContext db,
+            AudioEdits edits,
+            CancellationToken cancellationToken) =>
+            await FindAsync(db, id, spotId, cancellationToken) is var (_, asset)
+                ? await AudioEndpoints.EditAsync(asset, request, edits, cancellationToken)
+                : NotFound()).RequireAccess(PortalAction.Campaigns, AccessLevel.Write);
+
         spots.MapPost("/{spotId:guid}/approve", async (
             Guid id,
             Guid spotId,
@@ -836,7 +860,8 @@ public static partial class AdEndpoints
         asset.Status == AudioStatus.Ready && asset.Versions.Find(v => v.Id == asset.CurrentVersionId) is { } current
             ? AudioCorrection.Warnings(current, null)
             : [],
-        CanApprove(user, spot.SubmittedById, asset.OwnerId));
+        CanApprove(user, spot.SubmittedById, asset.OwnerId),
+        asset.EditStatus);
 
     /// <summary>Personne ne valide sa propre saisie, admin excepté (SECURITY.md).</summary>
     private static bool CanApprove(SignedInUser user, params Guid[] authors) =>

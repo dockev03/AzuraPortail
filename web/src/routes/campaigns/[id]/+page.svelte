@@ -7,6 +7,7 @@
     approveCampaign,
     approveSpot,
     chooseSpotVersion,
+    editSound,
     closeCampaign,
     deleteCampaign,
     deleteSpot,
@@ -77,7 +78,9 @@
 
   // La vérification et le placement se font en arrière-plan : on relit tant que ce n’est pas fini.
   $effect(() => {
-    const waiting = data.campaign.spots.some((spot) => spot.soundStatus === 'processing');
+    const waiting = data.campaign.spots.some(
+      (spot) => spot.soundStatus === 'processing' || spot.editStatus === 'rendering'
+    );
     if (!waiting && !data.campaign.placement?.isPending) return;
     const timer = setTimeout(() => void invalidateAll(), 3000);
     return () => clearTimeout(timer);
@@ -236,6 +239,7 @@
           disabled={actions.busy}
           onsave={(change) => act(() => updateSpot(id, spot.id, change), t('campaigns.saved'))}
           onchoose={(versionId) => act(() => chooseSpotVersion(id, spot.id, versionId))}
+          onedit={(edit) => act(() => editSound(`/api/campaigns/${id}/spots/${spot.id}`, edit))}
           mention={data.campaign.mention}
           onapprove={(versionId, confirmed) =>
             act(() => approveSpot(id, spot.id, versionId, confirmed))}

@@ -59,6 +59,7 @@ public static class AuditActions
     public const string AudioUploaded = "audio.uploaded";
     public const string AudioDeleted = "audio.deleted";
     public const string AudioVersionChosen = "audio.version_chosen";
+    public const string AudioEdited = "audio.edited";
     public const string ShowPolicyChanged = "show.policy_changed";
     public const string SlotCreated = "slot.created";
     public const string SlotRemoved = "slot.removed";
@@ -115,8 +116,8 @@ public static class AuditActions
         RecoveryCodesRenewed, RecoveryCodeUsed, FirstAdminLink, StationCreated, ShowCreated, ShowUpdated,
         StationUpdated, StationThemeChanged, StationLogoChanged, StationLogoRemoved,
         DeviceCreated, DevicePaired, DeviceRevoked, AudioUploaded, AudioDeleted,
-        AudioVersionChosen, StationLoudnessChanged, ShowPolicyChanged, SlotCreated, SlotRemoved, SegmentSubmitted,
-        SegmentUpdated, SegmentApproved, SegmentRejected, SegmentWithdrawn, SegmentInvalidated,
+        AudioVersionChosen, AudioEdited, StationLoudnessChanged, ShowPolicyChanged, SlotCreated, SlotRemoved,
+        SegmentSubmitted, SegmentUpdated, SegmentApproved, SegmentRejected, SegmentWithdrawn, SegmentInvalidated,
         SegmentExpired, AudioExpiryChanged, SlotFallbackChanged, StationSlotAlertChanged,
         StationAdThresholdChanged, StationArchiveChanged, ArchiveExtracted,
         SchedulePublished, ScheduleRestored, ScheduleDraftDiscarded,

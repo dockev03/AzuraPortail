@@ -11,7 +11,7 @@ using static System.FormattableString;
 namespace AzuraPortail.Infrastructure.Audio;
 
 /// <summary>Résultat de l'analyse : un motif de refus, ou le format et les mesures.</summary>
-public sealed record AudioAnalysis(string? Rejection, string? Format = null, AudioMeasure? Measure = null)
+public sealed record AudioAnalysis(string? Rejection, string? Format = null, AudioMeasure? Measure = null, byte[]? FinePeaks = null)
 {
     public static AudioAnalysis Refused(string rejection) => new(rejection);
 }
@@ -64,7 +64,7 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             return AudioAnalysis.Refused(AudioRejection.NotAudio);
         }
 
-        var (duration, measure) = await MeasureAsync(source, found.SampleRate, cancellationToken);
+        var (duration, measure, finePeaks) = await MeasureAsync(source, found.SampleRate, null, cancellationToken);
         if (duration > AudioRules.MaxDuration)
         {
             return AudioAnalysis.Refused(AudioRejection.TooLong);
@@ -76,7 +76,30 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             return AudioAnalysis.Refused(AudioRejection.NotAudio);
         }
 
-        return new(null, found.Format, measure);
+        return new(null, found.Format, measure, finePeaks);
+    }
+
+    /// <summary>Forme d'onde fine d'un original déjà vérifié. Nul s'il n'est plus lisible.</summary>
+    public async Task<byte[]?> FinePeaksAsync(string source, CancellationToken cancellationToken) =>
+        (await MeasureAsync(source, OutputRate, null, cancellationToken)).FinePeaks;
+
+    /// <summary>
+    /// Rend une découpe (CHR-08) et sa pré-écoute, au volume de la station. Le volume est mesuré après les coupes :
+    /// en retirer une partie change la moyenne. Les blancs restent, les points choisis font foi.
+    /// </summary>
+    public async Task<AudioMeasure> EditAsync(
+        string source,
+        AudioEdit edit,
+        LoudnessTarget target,
+        string output,
+        string preview,
+        CancellationToken cancellationToken)
+    {
+        var cut = (await MeasureAsync(source, OutputRate, edit, cancellationToken)).Measure
+            ?? throw new InvalidOperationException("Mesure de la découpe impossible.");
+        var correction = AudioCorrection.For(cut with { LeadingSilenceMs = 0, TrailingSilenceMs = 0 }, target)
+            ?? new(0, cut.DurationMs, null, 0, false);
+        return await CorrectAsync(source, cut, correction, target, output, preview, edit, cancellationToken);
     }
 
     /// <summary>
@@ -140,7 +163,10 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
         }
     }
 
-    /// <summary>Écrit la version corrigée et sa pré-écoute, puis la mesure. L'original n'est que lu.</summary>
+    /// <summary>
+    /// Écrit la version corrigée et sa pré-écoute, puis la mesure. L'original n'est que lu. Avec une découpe,
+    /// <paramref name="original"/> et la correction portent sur le son déjà coupé.
+    /// </summary>
     public async Task<AudioMeasure> CorrectAsync(
         string source,
         AudioMeasure original,
@@ -148,13 +174,14 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
         LoudnessTarget target,
         string output,
         string preview,
+        AudioEdit? edit,
         CancellationToken cancellationToken)
     {
         var partial = output + ".part";
         try
         {
             var ceiling = target.PeakDb;
-            var result = await RenderAsync(source, correction, ceiling, partial, cancellationToken);
+            var result = await RenderAsync(source, edit, correction, ceiling, partial, cancellationToken);
 
             // Le limiteur baisse le volume, et une crête peut renaître au retour à 44,1 kHz : un second rendu suffit.
             var adjusted = correction.Adjusted(original, result, target);
@@ -163,7 +190,7 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             {
                 adjusted = adjusted with { Limit = adjusted.Limit || excess > 0 };
                 result = await RenderAsync(
-                    source, adjusted, ceiling - Math.Max(excess, 0), partial, cancellationToken);
+                    source, edit, adjusted, ceiling - Math.Max(excess, 0), partial, cancellationToken);
             }
 
             File.Move(partial, output, overwrite: true);
@@ -179,6 +206,7 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
 
     private async Task<AudioMeasure> RenderAsync(
         string source,
+        AudioEdit? edit,
         AudioCorrection correction,
         double ceilingDb,
         string output,
@@ -208,11 +236,63 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
         filters.Add(Invariant($"aresample={OutputRate}:osf=s16:dither_method=triangular"));
         var (code, _, _) = await RunAsync(
             options.Value.FFmpeg,
-            ["-v", "error", "-nostdin", "-y", .. _guards, "-i", source, "-map", "0:a:0", "-vn",
-                "-map_metadata", "-1", "-threads", "1", "-af", string.Join(',', filters), "-f", "flac", output],
+            ["-v", "error", "-nostdin", "-y", .. _guards, "-i", source, .. Filters(edit, string.Join(',', filters)), "-vn",
+                "-map_metadata", "-1", "-threads", "1", "-f", "flac", output],
             cancellationToken);
-        var measure = code == 0 ? (await MeasureAsync(output, OutputRate, cancellationToken)).Measure : null;
+        var measure = code == 0 ? (await MeasureAsync(output, OutputRate, null, cancellationToken)).Measure : null;
         return measure ?? throw new InvalidOperationException("Rendu de la version corrigée impossible.");
+    }
+
+    private static string[] Filters(AudioEdit? edit, string chain) =>
+        edit is null
+            ? ["-map", "0:a:0", "-af", chain]
+            : ["-filter_complex", $"{Cut(edit)},{chain}[out]", "-map", "[out]"];
+
+    /// <summary>
+    /// Morceaux gardés mis bout à bout, puis fondus. Le temps est recompté sur les échantillons, comme le fait
+    /// <see cref="SampleScan"/> : les points tombent là où la forme d'onde les montre.
+    /// </summary>
+    private static string Cut(AudioEdit edit)
+    {
+        var pieces = edit.Pieces();
+        var graph = new StringBuilder("[0:a:0]aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=N/SR/TB,");
+        graph.Append(CultureInfo.InvariantCulture, $"asplit={pieces.Count}");
+        for (var i = 0; i < pieces.Count; i++)
+        {
+            graph.Append(CultureInfo.InvariantCulture, $"[in{i}]");
+        }
+
+        for (var i = 0; i < pieces.Count; i++)
+        {
+            var (start, end) = (pieces[i].StartMs, pieces[i].EndMs);
+            graph.Append(CultureInfo.InvariantCulture,
+                $";[in{i}]atrim=start={Seconds(start)}:end={Seconds(end)},asetpts=PTS-STARTPTS");
+            Fade(graph, "in", 0, i > 0 ? AudioEdit.JoinFadeMs : 0);
+            Fade(graph, "out", end - start - AudioEdit.JoinFadeMs, i < pieces.Count - 1 ? AudioEdit.JoinFadeMs : 0);
+            graph.Append(CultureInfo.InvariantCulture, $"[piece{i}]");
+        }
+
+        graph.Append(';');
+        for (var i = 0; i < pieces.Count; i++)
+        {
+            graph.Append(CultureInfo.InvariantCulture, $"[piece{i}]");
+        }
+
+        graph.Append(CultureInfo.InvariantCulture, $"concat=n={pieces.Count}:v=0:a=1");
+        Fade(graph, "in", 0, edit.FadeInMs);
+        Fade(graph, "out", edit.DurationMs - edit.FadeOutMs, edit.FadeOutMs);
+        return graph.ToString();
+
+        static void Fade(StringBuilder graph, string kind, int startMs, int lengthMs)
+        {
+            if (lengthMs > 0)
+            {
+                graph.Append(CultureInfo.InvariantCulture,
+                    $",afade=t={kind}:st={Seconds(startMs)}:d={Seconds(lengthMs)}");
+            }
+        }
+
+        static string Seconds(int ms) => Invariant($"{ms / 1000.0:F3}");
     }
 
     /// <summary>Écrit à côté puis renommé : une pré-écoute n'est jamais servie à moitié.</summary>
@@ -278,28 +358,29 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
     /// Décode tout le son en stéréo, à sa fréquence : durée réelle, forme d'onde, blancs, saturation et canal muet
     /// lus sur les échantillons, volume et crête vraie donnés par FFmpeg. L'en-tête n'est jamais cru.
     /// </summary>
-    private async Task<(TimeSpan Duration, AudioMeasure? Measure)> MeasureAsync(
-        string source, int sampleRate, CancellationToken cancellationToken)
+    private async Task<(TimeSpan Duration, AudioMeasure? Measure, byte[]? FinePeaks)> MeasureAsync(
+        string source, int sampleRate, AudioEdit? edit, CancellationToken cancellationToken)
     {
         var limit = ((int)AudioRules.MaxDuration.TotalSeconds + 1).ToString(CultureInfo.InvariantCulture);
         var scan = new SampleScan(sampleRate);
         var (code, _, messages) = await RunAsync(
             options.Value.FFmpeg,
-            ["-hide_banner", "-nostats", "-v", "info", "-nostdin", .. _guards, "-i", source, "-map", "0:a:0", "-vn",
+            ["-hide_banner", "-nostats", "-v", "info", "-nostdin", .. _guards, "-i", source,
+                .. Filters(edit, "aformat=channel_layouts=stereo,ebur128=peak=true:framelog=quiet"), "-vn",
                 "-threads", "1", "-t", limit,
-                "-af", "aformat=channel_layouts=stereo,ebur128=peak=true:framelog=quiet",
                 "-ac", "2", "-ar", sampleRate.ToString(CultureInfo.InvariantCulture), "-f", "f32le", "pipe:1"],
             cancellationToken,
             scan.ReadAsync);
         if (code != 0 || scan.Frames == 0)
         {
-            return (scan.Duration, null);
+            return (scan.Duration, null, null);
         }
 
         // Le dernier bilan est celui du filtre : les titres du fichier, écrits par l'expéditeur, sont affichés avant.
         var summary = messages[Math.Max(messages.LastIndexOf("Summary:", StringComparison.Ordinal), 0)..];
         var lufs = Number(LoudnessLine().Match(summary));
-        return (scan.Duration, scan.ToMeasure(lufs > SilentLufs ? lufs : null, Number(PeakLine().Match(summary))));
+        var peak = Number(PeakLine().Match(summary));
+        return (scan.Duration, scan.ToMeasure(lufs > SilentLufs ? lufs : null, peak), scan.FinePeaks());
     }
 
     /// <summary>Valeur que FFmpeg donne quand rien ne dépasse le seuil de mesure.</summary>

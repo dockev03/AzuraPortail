@@ -1393,6 +1393,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("duration_ms");
 
+                    b.Property<string>("EditStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("edit_status");
+
                     b.Property<DateTimeOffset?>("ExpiresAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
@@ -1466,6 +1471,8 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("audio_asset", null, t =>
                         {
+                            t.HasCheckConstraint("ck_audio_asset_edit_status", "edit_status IN ('rendering', 'failed')");
+
                             t.HasCheckConstraint("ck_audio_asset_kind", "kind IN ('segment', 'spot', 'jingle', 'music', 'fallback')");
 
                             t.HasCheckConstraint("ck_audio_asset_status", "status IN ('processing', 'ready', 'rejected')");
@@ -1658,6 +1665,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<bool>("WasRetained")
+                        .HasColumnType("boolean")
+                        .HasColumnName("was_retained");
 
                     b.HasKey("Id")
                         .HasName("pk_audio_version");

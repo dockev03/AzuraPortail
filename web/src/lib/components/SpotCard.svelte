@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { Spot } from '#lib/api.ts';
+  import type { SoundEdit } from '#lib/edits.ts';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import SoundVersions from '#lib/components/SoundVersions.svelte';
@@ -13,6 +14,7 @@
     disabled: boolean;
     onsave: (change: Pick<Spot, 'weight' | 'validFrom' | 'validUntil'>) => void;
     onchoose: (versionId: string) => void;
+    onedit: (edit: SoundEdit) => void;
     /** Mention exigée par le secteur : à cocher avant de valider. */
     mention: string | null;
     onapprove: (versionId: string, mentionConfirmed: boolean) => void;
@@ -27,6 +29,7 @@
     disabled,
     onsave,
     onchoose,
+    onedit,
     mention,
     onapprove,
     onreject,
@@ -61,11 +64,13 @@
         versionId: spot.versionId,
         versions: spot.versions,
         warnings: spot.warnings,
-        canEdit
+        canEdit,
+        editStatus: spot.editStatus
       }}
-      source="/api/campaigns/{campaignId}/spots/{spot.id}/preview"
+      base="/api/campaigns/{campaignId}/spots/{spot.id}"
       {disabled}
       {onchoose}
+      {onedit}
     />
   {:else if spot.soundStatus === 'rejected'}
     <Notice kind="error">{t(`sounds.rejected_${spot.rejection ?? 'not_audio'}`)}</Notice>

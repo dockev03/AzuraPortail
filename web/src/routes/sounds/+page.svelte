@@ -6,6 +6,7 @@
     ApiError,
     chooseVersion,
     deleteSound,
+    editSound,
     setExpiry,
     type LocalTime,
     type Sound
@@ -18,6 +19,7 @@
   import PageHeader from '#lib/components/PageHeader.svelte';
   import Recorder from '#lib/components/Recorder.svelte';
   import SoundVersions from '#lib/components/SoundVersions.svelte';
+  import type { SoundEdit } from '#lib/edits.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
   import { pageTitle } from '#lib/title.ts';
@@ -90,6 +92,12 @@
       await invalidateAll();
     });
 
+  const cut = (sound: Sound, edit: SoundEdit) =>
+    actions.run(async () => {
+      await editSound(`/api/sounds/${sound.id}`, edit);
+      await invalidateAll();
+    });
+
   const expire = (sound: Sound, expiry: LocalTime | null) =>
     actions.run(async () => {
       await setExpiry(sound.id, expiry);
@@ -98,7 +106,7 @@
 
   // La vérification se fait en arrière-plan : on relit tant qu'un son l'attend.
   $effect(() => {
-    if (!data.sounds.some((sound) => sound.status === 'processing')) return;
+    if (!data.sounds.some((s) => s.status === 'processing' || s.editStatus === 'rendering')) return;
     const timer = setTimeout(() => void invalidateAll(), 3000);
     return () => clearTimeout(timer);
   });
@@ -231,6 +239,7 @@
               {sound}
               disabled={actions.busy}
               onchoose={(versionId) => choose(sound, versionId)}
+              onedit={(edit) => cut(sound, edit)}
             />
           {:else if sound.status === 'rejected'}
             <Notice kind="error">{t(`sounds.rejected_${sound.rejection ?? 'not_audio'}`)}</Notice>

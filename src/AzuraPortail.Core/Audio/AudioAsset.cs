@@ -58,6 +58,9 @@ public sealed class AudioAsset : StationEntity
 
     public string? Rejection { get; set; }
 
+    /// <summary><see cref="AudioEditStatus"/> de la dernière découpe demandée. Nul : rien en cours.</summary>
+    public string? EditStatus { get; set; }
+
     public int? DurationMs { get; set; }
 
     /// <summary>
@@ -79,6 +82,7 @@ public sealed class AudioAsset : StationEntity
     public void Retain(AudioVersion version)
     {
         CurrentVersionId = version.Id;
+        version.WasRetained = true;
         DurationMs = version.DurationMs;
         Sha256 = version.Sha256;
         Lufs = version.Lufs;
@@ -133,7 +137,13 @@ public sealed class AudioVersion : Entity
     /// <summary>Cible de la station au moment de la mesure. Nulle : jamais mesurée.</summary>
     public double? TargetLufs { get; set; }
 
-    /// <summary>Points de coupe et fondus en JSON, à partir de l'étape 09b.</summary>
+    /// <summary>
+    /// Retenue au moins une fois : elle a pu être validée ou envoyée, donc elle ne s'efface plus. Tenu à jour pour
+    /// les découpes seulement ; les versions d'avant 09b restent à faux.
+    /// </summary>
+    public bool WasRetained { get; set; }
+
+    /// <summary><see cref="AudioEdit"/> en JSON, pour une découpe.</summary>
     public string? Edits { get; set; }
 
     /// <summary>Identifiant unique AzuraCast, une fois ce fichier envoyé.</summary>

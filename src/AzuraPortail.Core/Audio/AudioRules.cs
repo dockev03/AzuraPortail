@@ -17,6 +17,9 @@ public static class AudioRules
     /// <summary>Nombre de crêtes d'une forme d'onde.</summary>
     public const int PeakCount = 800;
 
+    /// <summary>Crêtes par seconde de la forme d'onde fine, celle de la découpe (CHR-08).</summary>
+    public const int FinePeaksPerSecond = 50;
+
     /// <summary>Un envoi sans nouveau morceau depuis ce délai est abandonné.</summary>
     public static readonly TimeSpan UploadExpiry = TimeSpan.FromHours(24);
 

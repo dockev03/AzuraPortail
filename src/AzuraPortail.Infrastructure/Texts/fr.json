@@ -44,6 +44,7 @@
   "audit.action.spot.rejected": "Spot refusé",
   "audit.action.spot.removed": "Spot retiré",
   "audit.action.audio.version_chosen": "Version d’un son choisie",
+  "audit.action.audio.edited": "Son découpé",
   "audit.action.device.created": "Appareil ajouté",
   "audit.action.device.paired": "Appareil associé",
   "audit.action.device.revoked": "Appareil révoqué",

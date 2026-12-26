@@ -24,6 +24,10 @@ Une **chronique** (flash info, météo, info littéraire ou diététique...) est
   - ⚠️ Formats différents selon Safari, Chrome et Firefox : conversion côté serveur.
   - Prise en WebM, Ogg ou MP4, convertie en FLAC par le serveur ; 2 h 55 au plus (ADR-51). Vérifiée dans Chromium seulement : à essayer sur iPhone, Android et Firefox.
 - **CHR-08** (N° 14, Cx 4) **Découpe simple** : début, fin, coupes internes, fondus, annuler / rétablir. Non destructif, rendu par le serveur.
+  - ✅ Un son validé, envoyé ou utilisé ne change pas tant que la version découpée n'est pas choisie (ADR-52).
+  - ✅ L'original reste intact, et une découpe se reprend avec ses points.
+  - Aussi pour les spots et les jingles. 50 coupes au plus, 1 s gardée au moins, fondus de 30 s au plus. L'écoute dans l'éditeur est approchée : le rendu fait foi.
+  - ⚠️ Vérifiée dans Chromium seulement : à essayer sur iPhone, Android et Firefox.
   - 🚫 Pas de multipiste, d'effets ni de mixage. Toute demande allant au-delà fait l'objet d'une nouvelle décision.
 - **CHR-09** (N° 15, Cx 4) **Circuit de montage** : brut, consignes, monteur, échéance, commentaires placés dans le son, versions, retour pour correction.
   - ✅ Le monteur ne voit que les tâches qui lui sont confiées ou ouvertes à tous.
