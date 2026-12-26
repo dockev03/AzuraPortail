@@ -7,12 +7,18 @@
   - ✅ Une playlist créée à la main dans AzuraCast n'est jamais modifiée sans rattachement explicite.
   - Une catégorie peut dicter le contenu d'une playlist (ADR-56).
 - **MUS-03** (N° 26, Cx 3) **Règles d'écart** : titre, artiste, album, plus tranches interdites par titre. S'appliquent aux horloges ; en mode simple, les réglages d'AzuraCast restent la référence.
+  - De début à début, en minutes : 240 pour un titre, 60 pour un artiste, 60 pour un album, réglables ; l'écart titre peut l'être par catégorie. L'habillage n'a ni écart d'artiste ni écart d'album. Un artiste invité (« feat. ») compte comme artiste.
   - ✅ Les passages en direct comptent dans les écarts (journal unique).
 - **MUS-04** (N° 27, Cx 5) **Horloges** : heure type (« hit, gold, jingle, nouveauté »), affectée à des tranches de la grille. Génération sur 48 h, corrigeable, avec explication de chaque choix.
   - ✅ Règle impossible à tenir : assouplie dans un ordre défini et signalée, jamais de blanc.
   - ✅ Plan vide ou plugin muet : l'AutoDJ d'AzuraCast prend le relais.
-  - Les règles d'AntennaLive (modèles d'émission, génération automatique) servent de base : réutiliser les cas de test.
+  - Une heure type est une suite de catégories, reprise du début si l'heure n'est pas remplie. Elle se choisit sur un créneau « musique » de la grille ou une exception ; sans elle, l'AutoDJ joue.
+  - Ordre d'assouplissement : album, artiste, titre. Jamais assouplis : tranche interdite, même titre deux fois de suite. Aucun titre possible : emplacement sauté et signalé.
+  - Une heure générée ne change plus, sauf réglage modifié, titre disparu, écrans déplacés ou écart rompu par un direct. À moins de 30 min de l'antenne, elle ne bouge plus.
+  - Un titre imposé à la main reste, même s'il enfreint un écart (signalé) ; les titres qu'il gêne sont choisis de nouveau. Disparu ou tombé dans une tranche interdite : remplacé et signalé.
+  - Les règles d'AntennaLive (génération automatique, CON-22) ont servi de base, cas de test compris. Écart assumé : AntennaLive ne connaît ni l'album, ni les tranches interdites. Détail : ADR-57.
 - **MUS-05** (N° 28, Cx 3) **Part francophone** : prévision sur le plan, réalité sur le journal, par tranche et par période. Seuils réglables, titres sans langue signalés.
+  - Prévision : titres réellement prévus sur les heures générées, moyenne des catégories de l'heure type au-delà, rotation de l'AutoDJ ailleurs.
   - ⚠️ Obligations et tranches applicables à la station : à confirmer avec l'Arcom, ne rien coder en dur.
 - **MUS-06** (ajouté le 26/12/2026) **Points de repère** : saisie depuis le portail, sur la forme d'onde, de l'entrée, de la sortie, des fondus et du point d'enchaînement (natifs d'AzuraCast, `extra_metadata`), et de l'intro et de l'outro (conservés dans le portail).
   - ✅ Un point saisi au clavier ou à la souris est appliqué à l'antenne, ou l'écran dit qu'il ne l'est pas.
