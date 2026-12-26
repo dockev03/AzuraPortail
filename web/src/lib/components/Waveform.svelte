@@ -127,8 +127,11 @@
   {#if visible(position)}
     <span class="head" style:left="{x(position)}%"></span>
   {/if}
+  <!-- Les traits d'abord : aucun ne barre l'étiquette d'un autre point. -->
   {#each shown as marker (marker.key)}
     <span class="line" style:left="{x(marker.ms)}%"></span>
+  {/each}
+  {#each shown as marker (marker.key)}
     <div
       class={['edge', { disabled }]}
       style:left="{x(marker.ms)}%"
@@ -254,6 +257,7 @@
   .edge::after {
     width: 16px;
     height: 24px;
+    border: 2px solid var(--surface-1);
     border-radius: var(--radius-control);
     background: var(--color-accent-text);
     content: '';

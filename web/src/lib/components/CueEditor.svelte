@@ -110,7 +110,8 @@
   function toggle() {
     if (!audio) return;
     if (!paused) return audio.pause();
-    if (position < heard.startMs || position >= heard.endMs) seek(heard.startMs);
+    // Toujours placé : à l'ouverture, le lecteur est encore au début du fichier.
+    seek(position < heard.startMs || position >= heard.endMs ? heard.startMs : position);
     void audio.play().catch(() => (paused = true));
   }
 
@@ -379,7 +380,8 @@
 
   ul {
     display: grid;
-    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 27rem), 1fr));
+    gap: 1rem 1.5rem;
   }
 
   fieldset {
@@ -388,5 +390,13 @@
     align-items: flex-end;
     gap: 0.5rem;
     min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0;
+    font-weight: 600;
   }
 </style>
