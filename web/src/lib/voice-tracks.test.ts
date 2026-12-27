@@ -32,7 +32,8 @@ describe('interventions', () => {
       validTo: '2027-01-11',
       days: [],
       previousTrackId: null,
-      nextTrackId: null
+      nextTrackId: null,
+      mix: null
     });
   });
 
@@ -44,12 +45,20 @@ describe('interventions', () => {
     expect(placement).toMatchObject({ validTo: '2027-01-11', days: [] });
   });
 
+  it('le calage ne part qu’avec un enchaînement', () => {
+    const mix = { voiceLeadMs: 6000, nextLeadMs: 2000, musicDuckDb: -12 };
+    expect(placementOf(form({ chain: true, previous: a, next: b, mix })).mix).toEqual(mix);
+    expect(placementOf(form({ previous: a, next: b, mix })).mix).toBeNull();
+  });
+
   it('dit ce qui manque', () => {
     expect(blocker(form({ soundId: '' }))).toBe('voice_track.need_sound');
     expect(blocker(form({ repeat: true }))).toBe('voice_track.need_day');
     expect(blocker(form({ chain: true, previous: a }))).toBe('voice_track.need_songs');
     expect(blocker(form({ chain: true, previous: a, next: a }))).toBe('voice_track.same_song');
-    expect(blocker(form({ chain: true, previous: a, next: b, repeat: true }))).toBeNull();
+    const chain = form({ chain: true, previous: a, next: b, repeat: true });
+    expect(blocker(chain)).toBe('voice_mix.loading');
+    expect(blocker({ ...chain, mix: null })).toBeNull();
     expect(blocker(form())).toBeNull();
   });
 

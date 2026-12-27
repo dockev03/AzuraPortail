@@ -2,13 +2,21 @@
   import { invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { cancelVoiceTrack, checkVoiceTrack, scheduleVoiceTrack, type Weekday } from '#lib/api.ts';
+  import {
+    cancelVoiceTrack,
+    checkVoiceTrack,
+    scheduleVoiceTrack,
+    type VoiceMix,
+    type Weekday
+  } from '#lib/api.ts';
+  import ChainEditor from '#lib/components/ChainEditor.svelte';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
   import Empty from '#lib/components/Empty.svelte';
   import Messages from '#lib/components/Messages.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import SoundPlayer from '#lib/components/SoundPlayer.svelte';
   import TrackPicker from '#lib/components/TrackPicker.svelte';
+  import { preciseTime } from '#lib/edits.ts';
   import { t, type MessageKey } from '#lib/i18n/index.ts';
   import { WEEK } from '#lib/schedule.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
@@ -32,11 +40,12 @@
   let days = $state<Weekday[]>([]);
   let chain = $state(false);
   let songs = $state<{ previous: Song | null; next: Song | null }>({ previous: null, next: null });
+  let mix = $state.raw<VoiceMix | null>();
   let picking = $state<'previous' | 'next' | null>(null);
   let confirmation = $state<{ of: string; warnings: MessageKey[] }>({ of: '', warnings: [] });
   const selected = $derived(data.sounds.find((sound) => sound.id === soundId));
   const version = $derived(selected?.versions.find((item) => item.id === selected?.versionId));
-  const form = $derived({ soundId, date, time, validTo, repeat, days, chain, ...songs });
+  const form = $derived({ soundId, date, time, validTo, repeat, days, chain, ...songs, mix });
   const selection = $derived(placementOf(form));
   const missing = $derived(blocker(form));
   const fingerprint = $derived(JSON.stringify(selection));
@@ -138,6 +147,11 @@
           <SoundPlayer sound={selected} {version} />
         {/key}
       {/if}
+      {#if chain && version && songs.previous && songs.next && songs.previous.id !== songs.next.id}
+        {#key `${version.id} ${songs.previous.id} ${songs.next.id}`}
+          <ChainEditor {soundId} {version} previous={songs.previous} next={songs.next} bind:mix />
+        {/key}
+      {/if}
       <div class="row">
         <label>{t('voice_track.date')} <input type="date" required bind:value={date} /></label>
         <label>{t('voice_track.time')} <input type="time" required bind:value={time} /></label>
@@ -205,6 +219,13 @@
               {t('voice_track.sequence')
                 .replace('{previous}', () => item.previousSong ?? '')
                 .replace('{next}', () => item.nextSong ?? '')}
+            </span>
+          {/if}
+          {#if item.mix}
+            <span class="muted">
+              {t('voice_mix.summary')
+                .replace('{lead}', () => preciseTime(item.mix?.voiceLeadMs ?? 0))
+                .replace('{duck}', () => String(item.mix?.musicDuckDb))}
             </span>
           {/if}
           {#if state}
