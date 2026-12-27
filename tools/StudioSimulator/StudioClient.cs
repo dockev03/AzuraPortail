@@ -202,6 +202,24 @@ public sealed class StudioClient(HttpClient http)
     /// <summary>Éléments commencés dont le studio garde l'ancienne version.</summary>
     public IList<Guid> KeptItems { get; } = [];
 
+    /// <summary>Faux encodeur : en diffusion, sans blanc.</summary>
+    public async Task PutEncoderStateAsync(CancellationToken cancellationToken)
+    {
+        var state = new
+        {
+            streaming = true,
+            silence = false,
+            clipping = false,
+            lufs = -16.0,
+            recording = true,
+            standby = false,
+            version = "simulateur",
+        };
+        using var response = await SendAsync(
+            HttpMethod.Put, "encoder/state", cancellationToken, r => r.Content = JsonContent.Create(state));
+        await CheckAsync(response, cancellationToken);
+    }
+
     public async Task PutStateAsync(bool live, CancellationToken cancellationToken)
     {
         var state = new

@@ -3493,6 +3493,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Artist")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("artist");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3504,6 +3509,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Live")
                         .HasColumnType("boolean")
                         .HasColumnName("live");
+
+                    b.Property<bool>("MicOpen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mic_open");
 
                     b.Property<DateTimeOffset>("ReceivedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3518,6 +3527,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("StationId")
                         .HasColumnType("uuid")
                         .HasColumnName("station_id");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("title");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -5264,6 +5278,153 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("air_log_format", (string)null);
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Supervision.ComponentState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AlertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alerted_at");
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<string>("Component")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("component");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset?>("FaultSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fault_since");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("Since")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("since");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int?>("Value")
+                        .HasColumnType("integer")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_component_state");
+
+                    b.HasIndex("StationId", "Component")
+                        .IsUnique()
+                        .HasDatabaseName("ix_component_state_station_id_component");
+
+                    b.ToTable("component_state", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_component_state_status", "status IN ('ok', 'down', 'offline')");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Supervision.EncoderState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Clipping")
+                        .HasColumnType("boolean")
+                        .HasColumnName("clipping");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<double?>("Lufs")
+                        .HasColumnType("double precision")
+                        .HasColumnName("lufs");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<bool>("Recording")
+                        .HasColumnType("boolean")
+                        .HasColumnName("recording");
+
+                    b.Property<bool>("Silence")
+                        .HasColumnType("boolean")
+                        .HasColumnName("silence");
+
+                    b.Property<bool>("Standby")
+                        .HasColumnType("boolean")
+                        .HasColumnName("standby");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<bool>("Streaming")
+                        .HasColumnType("boolean")
+                        .HasColumnName("streaming");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_encoder_state");
+
+                    b.HasIndex("DeviceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_encoder_state_device_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_encoder_state_station_id");
+
+                    b.ToTable("encoder_state", (string)null);
+                });
+
             modelBuilder.Entity("AzuraPortail.Infrastructure.Jobs.Job", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6625,6 +6786,33 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_air_log_format_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Supervision.ComponentState", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_component_state_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Supervision.EncoderState", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Devices.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_encoder_state_device_device_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_encoder_state_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Infrastructure.Jobs.Job", b =>

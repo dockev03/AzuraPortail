@@ -2,6 +2,7 @@ using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.OnAir;
 using AzuraPortail.Core.Playout;
+using AzuraPortail.Core.Supervision;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.AzuraCast;
@@ -39,6 +40,25 @@ public static class OnAirEndpoints
 
     public sealed record DeviceView(string Name, string Kind, int? AgeSeconds);
 
+    /// <param name="AgeSeconds">Depuis quand le composant est dans cet état.</param>
+    /// <param name="Value">Occupation du disque, en pourcentage.</param>
+    public sealed record ComponentView(
+        string Component, string Status, string? Reason, int? Value, int AgeSeconds, bool Alerted);
+
+    public sealed record EncoderView(
+        string Name,
+        int AgeSeconds,
+        bool Online,
+        bool Streaming,
+        bool Silence,
+        bool Clipping,
+        double? Lufs,
+        bool Recording,
+        bool Standby,
+        string Version);
+
+    public sealed record DeskView(bool MicOpen, string? Title, string? Artist);
+
     /// <summary>Âges en secondes, nuls quand rien n'a jamais été reçu ou envoyé.</summary>
     public sealed record SupervisionView(
         ServiceView AzuraCast,
@@ -47,7 +67,11 @@ public static class OnAirEndpoints
         int? GapAgeSeconds,
         int? PlanSentAgeSeconds,
         bool PlanPending,
-        IReadOnlyList<DeviceView> Devices);
+        IReadOnlyList<DeviceView> Devices,
+        int? CheckAgeSeconds,
+        IReadOnlyList<ComponentView> Components,
+        IReadOnlyList<EncoderView> Encoders,
+        DeskView? Desk);
 
     public sealed record MarkerView(DateTimeOffset At, string? Label, string Device);
 
@@ -141,7 +165,7 @@ public static class OnAirEndpoints
             Age(queue.ReadAt),
             healthRead is null
                 ? null
-                : await SupervisionAsync(db, playing, await healthRead, Age, cancellationToken),
+                : await SupervisionAsync(db, playing, await healthRead, signal, now, Age, cancellationToken),
             supervises ? await StudioAsync(db, alerts, clock, now, cancellationToken) : null);
     }
 
@@ -207,6 +231,8 @@ public static class OnAirEndpoints
         PortalDbContext db,
         Reading<NowPlaying> playing,
         Reading<PluginHealth> health,
+        LiveSignal? desk,
+        DateTimeOffset now,
         Func<DateTimeOffset?, int?> age,
         CancellationToken cancellationToken)
     {
@@ -222,8 +248,14 @@ public static class OnAirEndpoints
         var devices = await db.Devices.AsNoTracking()
             .Where(d => d.PairedAt != null && d.RevokedAt == null)
             .OrderBy(d => d.Name)
-            .Select(d => new { d.Name, d.Kind, d.LastSeenAt })
+            .Select(d => new { d.Id, d.Name, d.Kind, d.LastSeenAt })
             .ToListAsync(cancellationToken);
+        var states = await db.ComponentStates.AsNoTracking().ToListAsync(cancellationToken);
+        var checkedAt = states.FirstOrDefault(s => s.Component == Components.Portal)?.CheckedAt;
+        var ids = devices.Select(d => d.Id).ToList();
+        var encoders = await db.EncoderStates.AsNoTracking()
+            .Where(s => ids.Contains(s.DeviceId))
+            .ToDictionaryAsync(s => s.DeviceId, cancellationToken);
         return new(
             new(playing.Error is null && playing.ReadAt is not null, age(playing.ReadAt), null),
             new(health.Error is null && health.ReadAt is not null, age(health.ReadAt), health.Value?.PluginVersion),
@@ -232,6 +264,20 @@ public static class OnAirEndpoints
             age(plan?.SentAt),
             plan?.HasChanges ?? false,
             [.. devices.Select(d => new DeviceView(
-                d.Name, d.Kind == Core.Devices.DeviceKind.Encoder ? "encoder" : "antenna_live", age(d.LastSeenAt)))]);
+                d.Name, d.Kind == Core.Devices.DeviceKind.Encoder ? "encoder" : "antenna_live", age(d.LastSeenAt)))],
+            age(checkedAt),
+            [.. states.Where(s => s.Component != Components.Portal)
+                .OrderBy(s => s.Component, StringComparer.Ordinal)
+                .Select(s => new ComponentView(
+                    s.Component, s.Status, s.Reason, s.Value, age(s.Since)!.Value, s.AlertedAt is not null))],
+            [.. devices.Where(d => encoders.ContainsKey(d.Id)).Select(d =>
+            {
+                var state = encoders[d.Id];
+                return new EncoderView(
+                    d.Name, age(state.ReceivedAt)!.Value, !SupervisionRules.IsSilent(state.ReceivedAt, now),
+                    state.Streaming, state.Silence, state.Clipping, state.Lufs, state.Recording, state.Standby,
+                    state.Version);
+            })],
+            desk is null ? null : new(desk.MicOpen, desk.Title, desk.Artist));
     }
 }

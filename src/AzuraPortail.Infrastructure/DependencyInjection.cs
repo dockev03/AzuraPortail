@@ -23,6 +23,7 @@ using AzuraPortail.Infrastructure.Security;
 using AzuraPortail.Infrastructure.Segments;
 using AzuraPortail.Infrastructure.Shows;
 using AzuraPortail.Infrastructure.Statistics;
+using AzuraPortail.Infrastructure.Supervision;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -83,8 +84,24 @@ public static class DependencyInjection
         services.AddSegments();
         services.AddMusic();
         services.AddPlanning();
+        services.AddSupervision();
         services.AddSingleton<OnAirCache>();
         return services;
+    }
+
+    private static void AddSupervision(this IServiceCollection services)
+    {
+        foreach (var type in new[]
+        {
+            NotificationType.ComponentDown, NotificationType.ComponentRecovered,
+            NotificationType.SupervisionStopped,
+        })
+        {
+            services.AddSingleton(NotificationType.FromTexts(type, alwaysImmediate: true));
+        }
+
+        services.AddJobHandler<SupervisionWatcher>(SupervisionWatcher.Type);
+        services.AddSingleton(PeriodicJob.Every(SupervisionWatcher.Type, SupervisionWatcher.Interval));
     }
 
     private static void AddAds(this IServiceCollection services)
@@ -204,7 +221,8 @@ public static class DependencyInjection
         services.AddSingleton<AudioProbe>();
         services.AddSingleton<AudioSlots>();
         services.AddScoped<AudioUploads>();
-        services.AddSingleton(NotificationType.FromTexts(NotificationType.DiskAlmostFull));
+        services.AddSingleton(
+            NotificationType.FromTexts(NotificationType.DiskAlmostFull, alwaysImmediate: true));
         services.AddJobHandler<AnalyzeAudio>(AnalyzeAudio.Type);
         services.AddJobHandler<CorrectAudio>(CorrectAudio.Type);
         services.AddScoped<AudioEdits>();

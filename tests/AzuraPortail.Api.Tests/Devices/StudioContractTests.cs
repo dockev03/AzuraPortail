@@ -47,6 +47,7 @@ public sealed class StudioContractTests
     [InlineData("State", typeof(StudioEndpoints.StateRequest))]
     [InlineData("State/nowPlaying", typeof(StudioEndpoints.NowPlaying))]
     [InlineData("Play", typeof(StudioEndpoints.PlayRequest))]
+    [InlineData("EncoderState", typeof(StudioEndpoints.EncoderStateRequest))]
     [InlineData("Inbox", typeof(StudioEndpoints.InboxView))]
     [InlineData("Inbox/messages", typeof(StudioEndpoints.InboxMessage))]
     [InlineData("Event", typeof(StudioEndpoints.EventRequest))]

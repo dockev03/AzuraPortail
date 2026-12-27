@@ -4,6 +4,8 @@ namespace AzuraPortail.Api;
 public static class ApiErrors
 {
     public const string CodeKey = "code";
+    public const string WorkerStopped = "worker_stopped";
+
     public const string DatabaseUnavailable = "database_unavailable";
     public const string NotFound = "not_found";
     public const string Unexpected = "unexpected_error";

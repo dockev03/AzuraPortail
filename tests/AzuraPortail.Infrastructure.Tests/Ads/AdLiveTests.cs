@@ -269,7 +269,8 @@ public sealed partial class AdBroadcastTests
 
         public Task StateAsync(bool live, int pending = 0) => _host.WithScopeAsync(async services =>
         {
-            await services.GetRequiredService<StudioJournal>().ReportAsync(_station, live, pending, 0, 0, [], Token);
+            await services.GetRequiredService<StudioJournal>().ReportAsync(
+                _station, live, pending, 0, 0, [], new StudioDesk(false, null, null), Token);
             return 0;
         });
 

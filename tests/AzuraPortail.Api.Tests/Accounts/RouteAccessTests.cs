@@ -24,6 +24,7 @@ public sealed class RouteAccessTests
         "/api/theme.css",
         "/api/{**path}",
         "/health",
+        "/health/worker",
         "{*path:nonfile}",
     ];
 

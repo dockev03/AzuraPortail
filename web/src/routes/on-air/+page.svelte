@@ -3,7 +3,17 @@
   import AlertStatus from '#lib/components/AlertStatus.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { ageNow, ageText, COLLECTION_STALE_AFTER, isStale, stationTime } from '#lib/on-air.ts';
+  import {
+    ageNow,
+    ageText,
+    COLLECTION_STALE_AFTER,
+    componentTone,
+    encoderFlags,
+    isStale,
+    stationTime,
+    watchedRows,
+    WATCH_STALE_AFTER
+  } from '#lib/on-air.ts';
 
   let view = $state<OnAirView>();
   let receivedAt = $state(0);
@@ -147,6 +157,11 @@
     )}
     <section class="card">
       <h2>{t('on_air.supervision')}</h2>
+      {#if isStale(age(supervision.checkAgeSeconds), WATCH_STALE_AFTER)}
+        <p class="badge wait">
+          {t('on_air.watch_stopped')} : {ageText(age(supervision.checkAgeSeconds), t)}
+        </p>
+      {/if}
       <ul class="list-plain">
         {#each [['on_air.azuracast', supervision.azuraCast], ['on_air.plugin', supervision.plugin]] as const as [label, service] (label)}
           {const ok = $derived(service.ok && !isStale(age(service.ageSeconds)))}
@@ -183,6 +198,42 @@
             <span class="muted">{t('on_air.seen')} {ageText(age(device.ageSeconds), t)}</span>
           </li>
         {/each}
+        {#each watchedRows(supervision.components) as row (row.component)}
+          <li class="row">
+            <span>{t(`on_air.component_${row.component}`)}</span>
+            <span class={['badge', componentTone(row, view.isLive)]}>
+              {t(row.reason ? `on_air.reason_${row.reason}` : 'on_air.fine')}
+            </span>
+            {#if row.value !== null}
+              <span class="muted">{row.value} %</span>
+            {/if}
+            {#if row.alerted}
+              <span class="badge wait">{t('on_air.alerted')}</span>
+            {/if}
+          </li>
+        {/each}
+        {#each supervision.encoders as encoder (encoder.name)}
+          <li class="row">
+            <span>{encoder.name}{encoder.version ? ` ${encoder.version}` : ''}</span>
+            {#each encoderFlags(encoder) as flag (flag)}
+              <span class="muted">{t(flag)}</span>
+            {/each}
+            {#if encoder.online && encoder.lufs !== null}
+              <span class="muted">{encoder.lufs.toFixed(1)} LUFS</span>
+            {/if}
+          </li>
+        {/each}
+        {#if supervision.desk}
+          <li class="row">
+            <span>{t('on_air.desk')}</span>
+            <span class="muted">
+              {t(supervision.desk.micOpen ? 'on_air.mic_open' : 'on_air.mic_closed')}
+            </span>
+            {#if supervision.desk.title}
+              <span class="muted">{supervision.desk.title} {supervision.desk.artist ?? ''}</span>
+            {/if}
+          </li>
+        {/if}
       </ul>
     </section>
   {/if}

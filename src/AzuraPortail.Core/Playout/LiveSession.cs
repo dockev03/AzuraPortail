@@ -26,6 +26,14 @@ public sealed class LiveSignal : StationEntity
 
     public DateTimeOffset ReceivedAt { get; set; }
 
+    /// <summary>Annoncé par AntennaLive seulement.</summary>
+    public bool MicOpen { get; set; }
+
+    /// <summary>Titre en cours au studio : une indication, jamais une preuve de diffusion.</summary>
+    public string? Title { get; set; }
+
+    public string? Artist { get; set; }
+
     /// <summary>
     /// AntennaLive prime tant que son signal a moins de 45 s, puis AzuraCast. Null : aucun signal récent,
     /// on ne change rien.

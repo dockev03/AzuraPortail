@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '#lib/i18n/index.ts';
-import { ageNow, ageText, isStale, stationTime } from './on-air.ts';
+import {
+  ageNow,
+  ageText,
+  componentTone,
+  encoderFlags,
+  isStale,
+  stationTime,
+  watchedRows
+} from './on-air.ts';
 
 describe('fraîcheur des données', () => {
   it('l’âge continue de courir quand le portail ne répond plus', () => {
@@ -24,5 +32,49 @@ describe('fraîcheur des données', () => {
 
   it('garde l’heure de la station', () => {
     expect(stationTime('2026-06-10T14:05:00+02:00')).toBe('14:05');
+  });
+});
+
+describe('supervision', () => {
+  const row = {
+    component: 'antenna_live',
+    status: 'offline',
+    reason: 'offline',
+    value: null,
+    ageSeconds: 0,
+    alerted: false
+  } as const;
+
+  it('un studio éteint hors direct reste neutre', () => {
+    expect(componentTone(row, false)).toBe('');
+    expect(componentTone(row, true)).toBe('wait');
+    expect(componentTone({ ...row, component: 'disk', status: 'down' }, false)).toBe('wait');
+    expect(componentTone({ ...row, status: 'ok' }, false)).toBe('ok');
+  });
+
+  it('ne répète pas AzuraCast ni le plugin', () => {
+    expect(watchedRows([row, { ...row, component: 'plugin' }])).toEqual([row]);
+  });
+
+  it('un encodeur muet n’annonce plus son ancien état', () => {
+    const encoder = {
+      name: 'Encodeur',
+      ageSeconds: 0,
+      online: true,
+      streaming: true,
+      silence: true,
+      clipping: false,
+      lufs: null,
+      recording: false,
+      standby: true,
+      version: '2'
+    };
+    expect(encoderFlags(encoder).map((key) => t(key))).toEqual([
+      'En diffusion',
+      'Enregistrement arrêté',
+      'Blanc',
+      'PC de secours'
+    ]);
+    expect(encoderFlags({ ...encoder, online: false })).toEqual(['on_air.encoder_offline']);
   });
 });

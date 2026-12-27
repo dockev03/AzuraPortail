@@ -21,6 +21,8 @@ PostgreSQL. Clés UUID v7, colonnes `created_at` / `updated_at`, suppression par
 | `known_device` | navigateur déjà vu pour une personne : empreinte du jeton, dernière connexion. Oublié après 400 jours |
 | `job` | file de travaux : type, `payload` (jsonb), statut, `run_at`, tentatives, clé anti-doublon, bail, dernière erreur. `station_id` facultatif (ADR-16) |
 | `device` | AntennaLive ou encodeur : nom, type (`antenna_live`, `encoder`), empreinte du code et expiration tant qu'il n'est pas associé, puis empreinte du jeton, associé le, dernière vue (à la minute), version, révoqué le |
+| `component_state` | STU-07 : un composant surveillé (`azuracast`, `plugin`, `disk`, `antenna_live`, `encoder`), état (`ok`, `down`, `offline`), motif, depuis quand, dernier contrôle, début de panne, alerte envoyée. La ligne `portal` date le dernier passage de la supervision |
+| `encoder_state` | STU-08 : dernier état de chaque encodeur, sans historique |
 
 Statuts d'un travail : `pending` → `running` → `done`. Un échec revient à `pending` avec un délai croissant, puis passe à `failed` après la dernière tentative.
 

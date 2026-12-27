@@ -31,6 +31,9 @@ public enum StudioPlayResult
     ClockSkew,
 }
 
+/// <summary>Ce que le studio montre de lui : micro et titre en cours.</summary>
+public sealed record StudioDesk(bool MicOpen, string? Title, string? Artist);
+
 /// <summary>Ce que le studio envoie : passages réels et état du direct (STU-02, STU-03).</summary>
 public sealed class StudioJournal(
     PortalDbContext db,
@@ -116,11 +119,17 @@ public sealed class StudioJournal(
     /// <summary>État du direct. Zéro passage en attente : le journal du studio est complet à cet instant.</summary>
     public async Task ReportAsync(
         Guid stationId, bool isLive, int pendingPlays, long planRevision, int missingMedia,
-        IReadOnlyCollection<Guid> keptItems, CancellationToken cancellationToken)
+        IReadOnlyCollection<Guid> keptItems, StudioDesk desk, CancellationToken cancellationToken)
     {
         var takesAir = isLive && !await StudioHandover.IsStudioLiveAsync(
             db, stationId, timeProvider.GetUtcNow(), cancellationToken);
         await live.UpdateAsync(stationId, LiveSource.Studio, isLive, cancellationToken);
+        await db.LiveSignals.Where(s => s.StationId == stationId && s.Source == LiveSource.Studio)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(s => s.MicOpen, desk.MicOpen)
+                    .SetProperty(s => s.Title, desk.Title)
+                    .SetProperty(s => s.Artist, desk.Artist),
+                cancellationToken);
         if (takesAir)
         {
             // Prise d'antenne : sans attendre la tâche périodique.

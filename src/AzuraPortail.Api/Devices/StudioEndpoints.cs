@@ -5,6 +5,7 @@ using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Devices;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
+using AzuraPortail.Core.Supervision;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Playout;
@@ -25,6 +26,10 @@ public static class StudioEndpoints
 
     private const int MaxSourceLength = 32;
 
+    private const double MinLufs = -100;
+
+    private const double MaxLufs = 20;
+
     /// <summary>Bien au-delà des éléments que 48 h de plan peuvent garder en cours.</summary>
     private const int MaxKeptItems = 100;
 
@@ -36,10 +41,13 @@ public static class StudioEndpoints
 
     public sealed record NowPlaying(string Title, string Artist, DateTimeOffset StartedAt);
 
-    /// <summary>Le micro et le titre en cours attendent 11c.</summary>
     public sealed record StateRequest(
         bool Live, bool MicOpen, long PlanRevision, int MissingMedia, int PendingPlays, NowPlaying? NowPlaying = null,
         IReadOnlyList<Guid>? KeptItems = null);
+
+    /// <param name="Lufs">Nul : pas assez de son pour mesurer.</param>
+    public sealed record EncoderStateRequest(
+        bool Streaming, bool Silence, bool Clipping, double? Lufs, bool Recording, bool Standby, string Version);
 
     public sealed record PlayRequest(
         DateTimeOffset StartedAt,
@@ -166,9 +174,45 @@ public static class StudioEndpoints
 
             await journal.ReportAsync(
                 Device(context).StationId, request.Live, request.PendingPlays, request.PlanRevision,
-                request.MissingMedia, request.KeptItems ?? [], cancellationToken);
+                request.MissingMedia, request.KeptItems ?? [],
+                new StudioDesk(
+                    request.MicOpen, Text(request.NowPlaying?.Title), Text(request.NowPlaying?.Artist)),
+                cancellationToken);
             return Results.NoContent();
         }).RequireDevice(DeviceKind.AntennaLive);
+
+        studio.MapPut("/encoder/state", async (
+            EncoderStateRequest request,
+            HttpContext context,
+            PortalDbContext db,
+            TimeProvider timeProvider,
+            CancellationToken cancellationToken) =>
+        {
+            if (request.Lufs is < MinLufs or > MaxLufs || request.Version.Length > DeviceRegistry.MaxVersionLength
+                || request.Version.Contains('\0'))
+            {
+                return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
+            }
+
+            var device = Device(context);
+            var state = await db.EncoderStates.SingleOrDefaultAsync(s => s.DeviceId == device.Id, cancellationToken);
+            if (state is null)
+            {
+                state = new EncoderState { StationId = device.StationId, DeviceId = device.Id };
+                db.EncoderStates.Add(state);
+            }
+
+            state.Streaming = request.Streaming;
+            state.Silence = request.Silence;
+            state.Clipping = request.Clipping;
+            state.Lufs = request.Lufs;
+            state.Recording = request.Recording;
+            state.Standby = request.Standby;
+            state.Version = request.Version;
+            state.ReceivedAt = timeProvider.GetUtcNow();
+            await db.SaveChangesAsync(cancellationToken);
+            return Results.NoContent();
+        }).RequireDevice(DeviceKind.Encoder);
 
         studio.MapPut("/plays/{eventId:guid}", async (
             Guid eventId,

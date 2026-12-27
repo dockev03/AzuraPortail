@@ -23,6 +23,11 @@ internal static class Program
             {
                 await SyncAsync(studio);
             }
+            else
+            {
+                await studio.PutEncoderStateAsync(CancellationToken.None);
+                Console.WriteLine("État de l'encodeur envoyé.");
+            }
 
             return 0;
         }
