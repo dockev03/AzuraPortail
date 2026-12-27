@@ -47,6 +47,19 @@ public static class ControlApi
             return Results.NoContent();
         });
 
+        // Statistiques d'AzuraCast : « all », « no_ip » ou « none », et conservation en jours.
+        group.MapPost("/audience", (AudienceCommand command, SimStation station) =>
+        {
+            if (command.Level is not (null or "all" or "no_ip" or "none") || command.KeepDays is < 0)
+            {
+                return Results.BadRequest();
+            }
+
+            station.Write(s => s.Audience.Settings = new(
+                command.Level ?? s.Audience.Settings.Level, command.KeepDays ?? s.Audience.Settings.KeepDays));
+            return Results.NoContent();
+        });
+
         // Bibliothèque : retirer un son, ou le déplacer sur le disque (nouvel identifiant).
         group.MapPost("/media/remove", (RemoveCommand command, SimStation station) =>
             station.Read(s => s.Library.Remove(command.Path)) ? Results.NoContent() : Results.NotFound());
@@ -73,6 +86,8 @@ public static class ControlApi
             return Results.NoContent();
         });
     }
+
+    private sealed record AudienceCommand(string? Level, int? KeepDays);
 
     private sealed record AutoCueCommand(bool Enabled);
 

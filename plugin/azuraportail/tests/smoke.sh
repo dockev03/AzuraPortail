@@ -6,7 +6,7 @@ base="${1:?url}"; station="${2:?station}"; key="${3:?clé}"
 url="$base/api/station/$station/portail/health"
 
 body=$(curl -fsS -H "X-API-Key: $key" -H 'Accept: application/json' "$url")
-echo "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert set(d)=={"pluginVersion","azuracastVersion","planRevision","capabilities","autoCue"}, d; assert isinstance(d["autoCue"],bool); assert isinstance(d["planRevision"],int)'
+echo "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert set(d)=={"pluginVersion","azuracastVersion","planRevision","capabilities","autoCue","audience"}, d; assert set(d["audience"])=={"level","keepDays"}, d; assert isinstance(d["autoCue"],bool); assert isinstance(d["planRevision"],int)'
 for h in "X-Foo: 1" "X-API-Key: faux:faux"; do
   code=$(curl -s -o /dev/null -w '%{http_code}' -H "$h" "$url")
   [ "$code" = 403 ] || { echo "attendu 403 pour [$h], reçu $code"; exit 1; }
@@ -17,7 +17,13 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -H "X-API-Key: $key" "$base/api/st
 [ "$code" = 400 ] || { echo "attendu 400 pour un curseur invalide, reçu $code"; exit 1; }
 queue=$(curl -fsS -H "X-API-Key: $key" -H 'Accept: application/json' "$base/api/station/$station/portail/queue")
 echo "$queue" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["items"])<=10; assert all(set(i)=={"title","artist","expectedAt","durationSeconds","planItemId"} for i in d["items"]), d'
-echo "health, plays et file OK : $body"
+audience() { curl -s -w '\n%{http_code}' -X POST -H "X-API-Key: $key" -H 'Content-Type: application/json' "$base/api/station/$station/portail/audience" -d "$1"; }
+out=$(audience "{\"windows\":[{\"from\":\"$(date -u -d '-1 day' +%FT%TZ)\",\"to\":\"$(date -u +%FT%TZ)\"}]}")
+[ "${out##*$'\n'}" = 200 ] || { echo "audience : attendu 200, reçu : $out"; exit 1; }
+echo "${out%$'\n'*}" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert set(d)=={"keepDays","since","totals","bots","breakdown"}, d; assert all(set(l)=={"dimension","country","region","value","listeners","connections","seconds"} for l in d["breakdown"]), d'
+out=$(audience '{"windows":[]}')
+[ "${out##*$'\n'}" = 400 ] && [[ "$out" == *invalid_windows* ]] || { echo "audience : attendu 400 invalid_windows, reçu : $out"; exit 1; }
+echo "health, plays, file et audience OK : $body"
 [ "${4:-}" = "--plan" ] || exit 0
 
 revision=$(echo "$body" | python3 -c 'import json,sys; print(json.load(sys.stdin)["planRevision"]+1)')

@@ -46,6 +46,8 @@ public sealed class SimStation
 
     public int Listeners { get; set; } = 12;
 
+    public SimAudience Audience { get; } = new();
+
     /// <summary>Réglage AutoCue de la station : annoncé, sans effet sur l'antenne simulée.</summary>
     public bool AutoCue { get; set; }
 

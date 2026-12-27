@@ -176,6 +176,8 @@ public static class DependencyInjection
         services.AddScoped<PlaylistEditor>();
         services.AddScoped<QuotaReport>();
         services.AddScoped<AudienceReport>();
+        services.AddJobHandler<ListenerStatsCollector>(ListenerStatsCollector.Type);
+        services.AddSingleton(PeriodicJob.Every(ListenerStatsCollector.Type, ListenerStatsCollector.Interval));
         services.AddScoped<ShowReports>();
         services.AddJobHandler<SendShowReports>(SendShowReports.Type);
         services.AddSingleton(PeriodicJob.Every(SendShowReports.Type, SendShowReports.Interval));

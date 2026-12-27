@@ -231,6 +231,10 @@ public sealed class PlayCollectorTests
         public Task<PluginQueue> GetQueueAsync(CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<PluginAudience> GetAudienceAsync(
+            IReadOnlyList<AudienceWindow> windows, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         private static readonly DateTimeOffset Start = new(2026, 6, 10, 8, 0, 0, TimeSpan.Zero);
 
         public List<PluginPlay> Plays { get; } = [];

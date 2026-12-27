@@ -10,6 +10,8 @@ public sealed class AzuraCastPluginClient(HttpClient http, IOptions<AzuraCastOpt
 {
     public const int MaxPlays = 500;
 
+    public const int MaxWindows = 2000;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         RespectNullableAnnotations = true,
@@ -43,6 +45,17 @@ public sealed class AzuraCastPluginClient(HttpClient http, IOptions<AzuraCastOpt
         }
 
         return await ReadAsync<PlayPage>(query, cancellationToken);
+    }
+
+    public async Task<PluginAudience> GetAudienceAsync(
+        IReadOnlyList<AudienceWindow> windows, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Url("audience"))
+        {
+            Content = JsonContent.Create(new AudienceRequest(windows), options: Json),
+        };
+        using var response = await AzuraCastHttp.SendAsync(http, request, cancellationToken);
+        return await AzuraCastHttp.ReadAsync<PluginAudience>(response, Json, cancellationToken);
     }
 
     private string Url(string path) => string.Create(

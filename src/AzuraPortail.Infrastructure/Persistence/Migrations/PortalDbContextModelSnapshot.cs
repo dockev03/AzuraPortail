@@ -5381,6 +5381,182 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("air_log_format", (string)null);
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Statistics.ListenerStatLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Connections")
+                        .HasColumnType("integer")
+                        .HasColumnName("connections");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("country");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Dimension")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("dimension");
+
+                    b.Property<long>("ListenSeconds")
+                        .HasColumnType("bigint")
+                        .HasColumnName("listen_seconds");
+
+                    b.Property<int>("Listeners")
+                        .HasColumnType("integer")
+                        .HasColumnName("listeners");
+
+                    b.Property<Guid>("PeriodId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("period_id");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("region");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_listener_stat_line");
+
+                    b.HasIndex("PeriodId")
+                        .HasDatabaseName("ix_listener_stat_line_period_id");
+
+                    b.HasIndex("StationId")
+                        .HasDatabaseName("ix_listener_stat_line_station_id");
+
+                    b.ToTable("listener_stat_line", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_listener_stat_line_dimension", "dimension IN ('country', 'region', 'city', 'device', 'os', 'client', 'bot')");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Statistics.ListenerStatPeriod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("AirSeconds")
+                        .HasColumnType("bigint")
+                        .HasColumnName("air_seconds");
+
+                    b.Property<int?>("BotConnections")
+                        .HasColumnType("integer")
+                        .HasColumnName("bot_connections");
+
+                    b.Property<int?>("BotListeners")
+                        .HasColumnType("integer")
+                        .HasColumnName("bot_listeners");
+
+                    b.Property<long?>("BotSeconds")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bot_seconds");
+
+                    b.Property<string>("Cause")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("cause");
+
+                    b.Property<int?>("Connections")
+                        .HasColumnType("integer")
+                        .HasColumnName("connections");
+
+                    b.Property<double>("Coverage")
+                        .HasColumnType("double precision")
+                        .HasColumnName("coverage");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<long?>("ListenSeconds")
+                        .HasColumnType("bigint")
+                        .HasColumnName("listen_seconds");
+
+                    b.Property<int?>("Listeners")
+                        .HasColumnType("integer")
+                        .HasColumnName("listeners");
+
+                    b.Property<Guid?>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<string>("Span")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("span");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_listener_stat_period");
+
+                    b.HasIndex("ShowId")
+                        .HasDatabaseName("ix_listener_stat_period_show_id");
+
+                    b.HasIndex("StationId", "ShowId", "Span", "StartsOn")
+                        .IsUnique()
+                        .HasDatabaseName("ix_listener_stat_period_station_id_show_id_span_starts_on");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("StationId", "ShowId", "Span", "StartsOn"), false);
+
+                    b.ToTable("listener_stat_period", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_listener_stat_period_span", "span IN ('day', 'week', 'month')");
+
+                            t.HasCheckConstraint("ck_listener_stat_period_status", "(status = 'collected' AND cause IS NULL AND num_nulls(listeners, connections, listen_seconds, bot_listeners, bot_connections, bot_seconds) = 0) OR (status = 'missing' AND cause IN ('expired', 'purged', 'unproven') AND num_nonnulls(listeners, connections, listen_seconds, bot_listeners, bot_connections, bot_seconds) = 0)");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Supervision.ComponentState", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6918,6 +7094,39 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_air_log_format_station_station_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Statistics.ListenerStatLine", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Statistics.ListenerStatPeriod", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("PeriodId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_listener_stat_line_listener_stat_period_period_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_listener_stat_line_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Statistics.ListenerStatPeriod", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Show", null)
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_listener_stat_period_show_show_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_listener_stat_period_station_station_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Supervision.ComponentState", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -7004,6 +7213,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Navigation("Exceptions");
 
                     b.Navigation("Slots");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Statistics.ListenerStatPeriod", b =>
+                {
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

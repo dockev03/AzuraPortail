@@ -569,6 +569,10 @@ public sealed class StudioSyncTests
 
         public Task<PlayPage> GetPlaysAsync(string? after, int limit, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task<PluginAudience> GetAudienceAsync(
+            IReadOnlyList<AudienceWindow> windows, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class Test : IAsyncDisposable

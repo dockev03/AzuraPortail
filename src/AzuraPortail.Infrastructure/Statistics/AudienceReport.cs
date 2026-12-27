@@ -188,7 +188,8 @@ public sealed class AudienceReport(PortalDbContext db, ArchiveAccess schedule, T
         await db.Shows.AsNoTracking().IgnoreQueryFilters()
             .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
 
-    private async Task<List<AudiencePoint>> PointsAsync(
+    /// <summary>Relevés du portail, enregistreur retiré.</summary>
+    internal async Task<List<AudiencePoint>> PointsAsync(
         DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
     {
         var samples = await db.ListenerSamples.AsNoTracking()

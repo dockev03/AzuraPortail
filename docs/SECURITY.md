@@ -135,7 +135,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 | Journal des actions | 12 mois |
 | Absences, remplacements, réservations | 12 mois après leur fin, sans motif d'absence |
 | Archive d'antenne | 90 jours, réglable de 31 à 365 ⚠️ |
-| Adresses IP des auditeurs | Jamais copiées depuis AzuraCast |
+| Adresses IP des auditeurs | Jamais copiées depuis AzuraCast : le plugin ne rend que des totaux (ADR-63). AzuraCast, lui, les garde 60 jours (`history_keep_days`), ce que l'historique d'audience exige : à dire dans la politique de confidentialité de la station |
+| Historique d'audience | Sans limite : totaux par période, lieu et appareil. Une petite audience reste montrée telle quelle, une ville avec un seul auditeur comprise : accès réservé (PIL-06) |
 
 Formulaire auditeur : mention d'information et lien vers la politique de confidentialité, à fournir par la station.
 

@@ -108,6 +108,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<ListenerSample> ListenerSamples => Set<ListenerSample>();
 
+    public DbSet<ListenerStatPeriod> ListenerStatPeriods => Set<ListenerStatPeriod>();
+
     public DbSet<PlayGap> PlayGaps => Set<PlayGap>();
 
     public DbSet<PlayoutItem> PlayoutItems => Set<PlayoutItem>();
@@ -620,6 +622,42 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             sample.ToTable("listener_sample");
             sample.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
             sample.HasIndex(s => new { s.StationId, s.At });
+        });
+
+        modelBuilder.Entity<ListenerStatPeriod>(period =>
+        {
+            period.ToTable("listener_stat_period", table =>
+            {
+                table.HasCheckConstraint("ck_listener_stat_period_span", "span IN ('day', 'week', 'month')");
+
+                // Un trou n'a ni chiffre ni zéro ; une période relevée les a tous.
+                table.HasCheckConstraint(
+                    "ck_listener_stat_period_status",
+                    "(status = 'collected' AND cause IS NULL AND num_nulls(listeners, connections, listen_seconds, "
+                    + "bot_listeners, bot_connections, bot_seconds) = 0) OR (status = 'missing' "
+                    + "AND cause IN ('expired', 'purged', 'unproven') AND num_nonnulls(listeners, connections, "
+                    + "listen_seconds, bot_listeners, bot_connections, bot_seconds) = 0)");
+            });
+            period.Property(p => p.Span).HasMaxLength(8);
+            period.Property(p => p.Status).HasMaxLength(16);
+            period.Property(p => p.Cause).HasMaxLength(16);
+            period.HasOne<Station>().WithMany().HasForeignKey(p => p.StationId).OnDelete(DeleteBehavior.Restrict);
+            period.HasOne<Show>().WithMany().HasForeignKey(p => p.ShowId).OnDelete(DeleteBehavior.Restrict);
+            period.HasIndex(p => new { p.StationId, p.ShowId, p.Span, p.StartsOn })
+                .IsUnique().AreNullsDistinct(false);
+            period.HasMany(p => p.Lines).WithOne().HasForeignKey(l => l.PeriodId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ListenerStatLine>(line =>
+        {
+            line.ToTable("listener_stat_line", table => table.HasCheckConstraint(
+                "ck_listener_stat_line_dimension",
+                "dimension IN ('country', 'region', 'city', 'device', 'os', 'client', 'bot')"));
+            line.Property(l => l.Dimension).HasMaxLength(16);
+            line.Property(l => l.Country).HasMaxLength(2);
+            line.Property(l => l.Region).HasMaxLength(150);
+            line.Property(l => l.Value).HasMaxLength(ListenerStatLine.MaxValueLength);
+            line.HasOne<Station>().WithMany().HasForeignKey(l => l.StationId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PlayCursor>(cursor =>

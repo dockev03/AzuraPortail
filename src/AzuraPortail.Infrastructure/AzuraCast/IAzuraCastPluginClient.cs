@@ -16,4 +16,11 @@ public interface IAzuraCastPluginClient
 
     /// <summary>Passages terminés après le curseur (null : depuis le début).</summary>
     Task<PlayPage> GetPlaysAsync(string? after, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Audience sur des périodes triées, sans chevauchement, de 32 jours au plus en tout. Chaque auditeur y compte
+    /// une fois.
+    /// </summary>
+    Task<PluginAudience> GetAudienceAsync(
+        IReadOnlyList<AudienceWindow> windows, CancellationToken cancellationToken);
 }

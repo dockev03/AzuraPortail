@@ -51,6 +51,15 @@ Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast
          - /opt/azuraportail/plugin/azuraportail:/var/azuracast/www/plugins/azuraportail:ro
    ```
    Si un `docker-compose.override.yml` existe : le fusionner après sauvegarde et accord, ne jamais l'écraser.
+   Puis `plugin/azuraportail/configure.sh --apply --behind-proxy`, qui passe les migrations du plugin, recharge ses routes et règle AzuraCast :
+
+   | Réglage | Valeur | Sinon |
+   |---|---|---|
+   | `analytics` | `all` | AzuraCast efface les écoutes chaque heure : pas d'historique d'audience |
+   | `history_keep_days` | 60, ou plus, ou 0 (sans limite) | Un mois ne peut plus être calculé, une panne de quelques jours devient un trou |
+   | `ip_source` | `xff` | L'interface d'AzuraCast voit l'adresse du proxy |
+
+   Un réglage déjà suffisant n'est pas touché. Relançable, à refaire à chaque mise à jour du plugin. **AzuraCast déjà présent** (`--existing-azuracast`) : lancer d'abord sans `--apply`, qui liste ce qui manque sans rien changer (code 1), puis appliquer après accord : garder les écoutes, c'est garder les IP des auditeurs dans AzuraCast.
 6. **Portail** : secrets aléatoires, `compose.yml`, base, migrations, API, worker.
    - Volume `audio` monté sur `/data/audio` dans l'API **et** le worker (chemin réglable par `Audio__Path`), à inclure dans les sauvegardes. FFmpeg est déjà dans l'image.
    - Volume `archive` monté sur `/data/archive` dans l'API **et** le worker (`Archive__Path`). `Archive__StreamUrl` remplace l'adresse du flux donnée par AzuraCast, par exemple pour passer par le réseau interne. À moins de 2 Go libres (`Archive__MinFreeBytes`), l'archive s'arrête et alerte plutôt que de remplir le disque.
@@ -70,16 +79,51 @@ Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast
      ```
      Journalisé, avec un e-mail à la personne. Code 0 : fait ; 1 : compte inconnu ou OTP inactif ; 2 : arguments invalides.
 7. **Caddy** : HTTPS automatique pour les deux domaines, WebSocket compris.
-8. **Pare-feu** : bloquer 8080 et 8443 depuis l'extérieur dans `DOCKER-USER`. Ne pas couper la session SSH ; ne pas activer un pare-feu absent sans accord.
+8. **Pare-feu** : bloquer 8080 et 8443 depuis l'extérieur dans `DOCKER-USER` (ces ports acceptent une adresse d'auditeur forgée, voir « Reverse proxy »). Ne pas couper la session SSH ; ne pas activer un pare-feu absent sans accord.
 9. **Vérifications** : HTTPS, santé de chaque service, plugin chargé, redémarrage des conteneurs.
 10. **Suite affichée** : adresse d'AzuraCast pour créer son administrateur et la station, lien à usage unique du premier admin du portail (mot de passe, puis OTP obligatoire), commande `link`.
 
 ## Déroulé de `link`
 AzuraCast exige la création de son administrateur et de sa station dans son interface : cette partie reste manuelle.
 1. Demander la clé d'API d'un compte dédié, saisie masquée.
-2. Vérifier la station, les droits et le plugin. Signaler un droit **en trop** comme un droit manquant.
+2. Relancer `configure.sh` sans `--apply` : il doit répondre « prêt ». Vérifier la station, les droits et le plugin. Signaler un droit **en trop** comme un droit manquant.
 3. Créer le dossier `portail/` et la playlist technique de l'heure stricte.
 4. Planifier un son de test, avec accord car il passe à l'antenne, et vérifier que le passage remonte.
+
+## Reverse proxy : garder l'adresse des auditeurs
+Sans elle, AzuraCast voit tous les auditeurs avec l'adresse du proxy : un seul auditeur unique, aucun pays, et l'historique d'audience est faux **sans erreur visible**. Le proxy doit donc envoyer à AzuraCast un en-tête `X-Forwarded-For` qui **commence par l'adresse réelle** de l'auditeur, en écartant celui que le visiteur aurait forgé. Vaut pour tout le site AzuraCast, `/listen/` compris.
+
+**Caddy** (celui du script) : rien à ajouter, il le fait d'office.
+```
+radio.example.org {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+**nginx** : remplacer l'en-tête, ne pas le compléter. `$proxy_add_x_forwarded_for`, souvent recopié, garde en tête l'adresse forgée par le visiteur.
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+}
+```
+
+**Deux proxys à la suite** (Cloudflare, répartiteur de charge) : le premier transmet l'adresse réelle, le second doit la reprendre au lieu d'y mettre celle du premier, et ne faire confiance qu'à lui.
+- Caddy : `trusted_proxies static <réseaux du premier>` dans l'option globale `servers`.
+- nginx : `set_real_ip_from <réseaux du premier>;` et `real_ip_header CF-Connecting-IP;` pour Cloudflare, avec le bloc du dessus.
+- Traefik : `forwardedHeaders.trustedIPs` sur le point d'entrée, jamais `insecure`.
+
+Mesurés sur une 0.24.3 le 27/12/2026, avec un en-tête forgé : le bloc Caddy et le bloc nginx, qui retiennent la vraie adresse. Deux proxys à la suite et Traefik : d'après leur documentation, non essayés ⚠️. Dans tous les cas, faire la vérification qui suit.
+
+**Vérifier**, depuis un téléphone en 4G : écouter la radio une minute par l'adresse publique, puis ouvrir dans AzuraCast « Rapports », « Auditeurs ». L'adresse et le pays du téléphone doivent y être, pas `172.…`, `10.…` ou `192.168.…`. Recommencer après chaque changement de proxy : les écoutes déjà enregistrées avec une mauvaise adresse ne se corrigent pas.
 
 ## Exigences du script
 - Bash, `set -Eeuo pipefail`, `shellcheck` sans avertissement, messages en français.
@@ -112,6 +156,7 @@ Le portail ne peut pas signaler sa propre panne. Faire surveiller, depuis une au
 - [ ] Premier admin : OTP exigé avant tout accès aux réglages.
 - [ ] Portail arrêté : AzuraCast continue de diffuser.
 - [ ] Ports 8080, 8443 et 5432 injoignables depuis une autre machine.
+- [ ] `configure.sh` répond « prêt », et une écoute en 4G montre l'adresse du téléphone dans AzuraCast.
 - [ ] Mode `--existing-azuracast` : médias, playlists et réglages intacts.
 - [ ] Sauvegarde restaurée sur une autre machine.
 - [ ] `shellcheck` et test d'installation automatisés en CI sur une machine virtuelle.

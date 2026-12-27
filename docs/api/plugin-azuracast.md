@@ -10,9 +10,10 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `DELETE /plan/items/{id}` | Annule un élément non commencé |
 | `GET /plays?after={cursor}&limit=500` | Passages réels, y compris non visibles |
 | `GET /queue` | File de l'AutoDJ, en lecture seule (plugin 0.4.0) |
+| `POST /audience` | Audience de périodes passées, totaux sans IP (plugin 0.8.0) |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "0.7.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "voice_track"], "autoCue": false }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. La capacité `voice_track` est annoncée pour une station AutoDJ sur une version AzuraCast vérifiée.
+- `GET /health` : `{ "pluginVersion": "0.8.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "audience", "voice_track"], "autoCue": false, "audience": { "level": "all", "keepDays": 60 } }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. `audience` (plugin 0.8.0) donne les réglages `analytics` et `history_keep_days` d'AzuraCast, que le compte du portail ne peut pas lire. La capacité `voice_track` est annoncée pour une station AutoDJ sur une version AzuraCast vérifiée.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.
@@ -27,6 +28,30 @@ Les titres pas encore à l'antenne, dans l'ordre de passage, 10 au plus. Le titr
 - `expectedAt` est l'estimation d'AzuraCast, jamais une preuve. `planItemId` désigne l'élément du plan dont vient le son, sinon `null`.
 - Vérifié sur la 0.24.3 le 24/12/2026 : avec la longueur de file d'origine (3), 4 titres sont annoncés, dont ceux déjà remis à Liquidsoap. Un élément inséré porte bien son identifiant.
 - **Ne pas allonger la file** (`autodj_queue_length`) pour en voir davantage : les éléments du plan seraient choisis d'autant plus tôt.
+
+## `POST /audience`
+Totaux calculés dans AzuraCast sur les périodes demandées (PIL-06, ADR-63). `POST` pour la taille du corps : la route ne modifie rien. **Aucune IP, aucun agent brut, aucune empreinte dans la réponse.**
+
+```json
+{ "windows": [ { "from": "2026-11-04T06:00:00Z", "to": "2026-11-04T07:00:00Z" } ] }
+```
+```json
+{
+  "keepDays": 60,
+  "since": "2026-10-28T03:12:09Z",
+  "totals": { "listeners": 5, "connections": 8, "seconds": 3600 },
+  "bots": { "listeners": 1, "connections": 1, "seconds": 3600 },
+  "breakdown": [
+    { "dimension": "city", "country": "FR", "region": "Normandy", "value": "Caen", "listeners": 4, "connections": 7, "seconds": 3000 }
+  ]
+}
+```
+- `windows` : 1 à 2000 périodes triées, sans chevauchement, fin exclue, 32 jours au plus en tout, avec décalage horaire. Sinon 400 `invalid_windows`.
+- Un auditeur présent sur plusieurs périodes compte **une fois** ; ses écoutes sont coupées aux bornes. Un auditeur est un couple adresse et agent, tous montages confondus.
+- `totals` et `breakdown` excluent les robots, sauf la dimension `bot`. L'enregistreur de l'archive est un robot.
+- `dimension` : `country`, `region` (avec `country`), `city` (avec `country` et `region`), `device` (`mobile`, `desktop`, `player`), `os`, `client` (sans version), `bot`. `value` vide : inconnu.
+- `since` : plus ancienne écoute encore gardée, `null` s'il n'y en a aucune. À comparer aux périodes demandées avant de croire un zéro.
+- `analytics` autre que `all` : 409 `audience_disabled`, jamais un zéro.
 
 ## `PUT /plan/items/{id}` et `DELETE`
 Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse. Ces deux routes ne changent pas la révision du plan. Annuler un élément inconnu : 404 `not_found`.
