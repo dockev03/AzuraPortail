@@ -208,7 +208,7 @@
         {/if}
       </div>
     {/if}
-    <Notice kind="warning">{t('voice_mix.not_on_air')}</Notice>
+    <p class="muted">{t('voice_mix.on_air')}</p>
     <p class="muted">{t('voice_mix.indicative')}</p>
   {/if}
 </section>
