@@ -40,6 +40,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddKeyedSingleton<LoginThrottle>(StudioEndpoints.PairThrottle);
 builder.Services.AddKeyedSingleton<LoginThrottle>(PlanningEndpoints.FeedThrottle);
@@ -80,6 +81,8 @@ app.Services.GetRequiredService<SecretProtector>();
 _ = app.Services.GetRequiredService<IOptions<PortalOptions>>().Value.Link("/");
 
 app.UseForwardedHeaders();
+app.UseHsts();
+app.UseSecurityHeaders(app.Environment.WebRootFileProvider);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseDefaultFiles();
