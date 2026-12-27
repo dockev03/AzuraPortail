@@ -131,4 +131,47 @@ final class PlanDocumentTest extends TestCase
             self::assertSame($code, $e->toArray()['code']);
         }
     }
+
+    public function testLitLeCalageDUnEnchainement(): void
+    {
+        $chain = ['kind' => 'voice_track', 'media' => ['a', 'v', 'c']];
+        $mix = ['voiceLeadMs' => 3000, 'nextLeadMs' => 2000, 'musicDuckDb' => -12];
+        $parse = static fn(array $more): ?string => PlanDocument::parse(self::plan([self::item($more)]))->items[self::ID]->mix;
+
+        self::assertSame('3000:2000:-12', $parse($chain + ['mix' => $mix]));
+        // Portail d'avant la 0.10.0, ou calage nul : à la suite.
+        self::assertNull($parse($chain));
+        self::assertNull($parse($chain + ['mix' => null]));
+        // Sans enchaînement, un calage n'a pas de sens.
+        self::assertNull($parse(['mix' => $mix]));
+        self::assertNull($parse(['kind' => 'voice_track', 'media' => ['v'], 'mix' => $mix]));
+    }
+
+    #[DataProvider('mauvaisCalages')]
+    public function testUnMauvaisCalageEstIgnoreSansRefuserLePlan(mixed $mix): void
+    {
+        $item = self::item(['kind' => 'voice_track', 'media' => ['a', 'v', 'c'], 'mix' => $mix]);
+
+        self::assertNull(PlanDocument::parse(self::plan([$item]))->items[self::ID]->mix);
+    }
+
+    public static function mauvaisCalages(): iterable
+    {
+        yield 'texte' => ['3000'];
+        yield 'champ absent' => [['voiceLeadMs' => 3000, 'nextLeadMs' => 2000]];
+        yield 'avance négative' => [['voiceLeadMs' => -1, 'nextLeadMs' => 0, 'musicDuckDb' => -12]];
+        yield 'nombre à virgule' => [['voiceLeadMs' => 1.5, 'nextLeadMs' => 0, 'musicDuckDb' => -12]];
+        yield 'musique montée' => [['voiceLeadMs' => 0, 'nextLeadMs' => 0, 'musicDuckDb' => 3]];
+        yield 'baisse hors borne' => [['voiceLeadMs' => 0, 'nextLeadMs' => 0, 'musicDuckDb' => -25]];
+    }
+
+    public function testLeCalageFaitPartieDeLElement(): void
+    {
+        $item = ['kind' => 'voice_track', 'media' => ['a', 'v', 'c']];
+        $mix = ['voiceLeadMs' => 3000, 'nextLeadMs' => 2000, 'musicDuckDb' => -12];
+        $with = PlanDocument::parse(self::plan([self::item($item + ['mix' => $mix])]));
+
+        self::assertNotSame($with->hash(), PlanDocument::parse(self::plan([self::item($item)]))->hash());
+        self::assertEquals($with->items[self::ID], \Plugin\AzuraPortail\Plan\PlanItem::fromRow($with->items[self::ID]->toRow()));
+    }
 }

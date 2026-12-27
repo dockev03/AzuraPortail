@@ -50,4 +50,28 @@ final class VoiceTrackCommandTest extends TestCase
         self::assertFalse(self::item(['v'])->isChosenSong(0));
         self::assertFalse(self::item(['a', 'b', 'c'], 'ad_break')->isChosenSong(0));
     }
+
+    public function testUnEnchainementCaleTransmetSonCalageAvantLesSons(): void
+    {
+        $item = new PlanItem(
+            'id', PlanItem::VOICE_TRACK, '2027-01-11 06:20:00', '2027-01-11 06:25:00', PlanItem::SOFT, 40,
+            ['a', 'v', 'c'], '3000:2000:-12'
+        );
+        $command = VoiceTrackCommand::build($item, 29.0, ['a.mp3', 'v.mp3', 'c.mp3']);
+        $parts = explode(' ', $command);
+
+        self::assertSame(['portail_voice.mix', '1799648400', '1799648700', '29000', '3000:2000:-12'], array_slice($parts, 0, 5));
+        self::assertSame(['a.mp3', 'v.mp3', 'c.mp3'], array_map(base64_decode(...), array_slice($parts, 5)));
+    }
+
+    public function testSeulUnRefusFrancDuMelangeRepasseALaSuite(): void
+    {
+        $refus = 'ERROR: unknown command, type "help" to get a list of commands.';
+
+        self::assertTrue(VoiceTrackCommand::refusesMix('portail_voice.mix 1 2 3', $refus));
+        // Réponse perdue : l'ordre a pu passer, le renvoyer risquerait un doublon.
+        self::assertFalse(VoiceTrackCommand::refusesMix('portail_voice.mix 1 2 3', ''));
+        self::assertFalse(VoiceTrackCommand::refusesMix('portail_voice.mix 1 2 3', 'accepted'));
+        self::assertFalse(VoiceTrackCommand::refusesMix('portail_voice.chain 1 2 3', $refus));
+    }
 }
