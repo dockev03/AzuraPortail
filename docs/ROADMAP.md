@@ -1,6 +1,6 @@
 # Roadmap V1
 
-Une étape = une session = une PR. Cocher `[x]` une fois fusionnée. 🧠 = demande le modèle le plus capable. 🔗 = modifie un autre dépôt, prompt à fournir. ⚠️ = vérification sur une vraie instance avant de coder.
+Une étape = une session = une PR. Cocher `[x]` une fois fusionnée. 🧠 = demande le modèle le plus capable. 🔗 = modifie un autre dépôt, prompt à fournir. ⚠️ = vérification sur une vraie instance avant de coder. ⏸ = en stand-by : non prévue, ne pas la démarrer sans accord.
 
 La V1 est large. Chaque lot est utilisable seul : une mise en service partielle est possible dès la fin du lot 5.
 
@@ -101,7 +101,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | | Étape | Contenu | IDs |
 |---|---|---|---|
 | [x] | 11a | Statistiques, relevé des titres (QO-6) | PIL-01 PIL-03 |
-| [ ] | 11b 🔗 | Messages des auditeurs, jusqu'au studio | PIL-02 |
+| ⏸ | 11b 🔗 | Messages des auditeurs, jusqu'au studio | PIL-02 |
 | [ ] | 11c 🔗 | Supervision, état de l'encodeur | STU-07 STU-08 |
 | [ ] | 11d | Rapport d'émission | PIL-05 |
 | [ ] | 11e ⚠️ | Statistiques d'audience sur plusieurs années : collecte des rapports d'écoute d'AzuraCast, agrégats sans IP, géographie, appareils, comparaison annuelle, export CSV | PIL-06 |
@@ -132,7 +132,7 @@ Tag `v0.N.0` à la fin de chaque lot. Tag `v1.0.0` quand 12e est validée sur un
 0 → 1 → 2 → 3 → 4 → 5 ─┬─► 6 ─► 7 ─► 8 ─► 12
                        ├─► 9
                        ├─► 10 (après 3)
-                       ├─► 11 (11b et 11c après 6, 11d après 6, 11e après 11a)
+                       ├─► 11 (11c après 6, 11d après 6, 11e après 11a)
                        └─► 13 (13a après 5 ; 13b après 10a) ─► 12
 ```
 Les lots 9, 10 et 11 peuvent changer d'ordre. 07e dépend de 06b, 08b dépend de 08a.
