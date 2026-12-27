@@ -28,10 +28,12 @@ Deux niveaux : **A**, l'intervention jouée entre deux sons (VT-01, VT-02) ; **B
   - Les deux repères sont l'outro et l'intro de MUS-06. Leurs droits ne changent pas : le programmateur musical et l'admin les saisissent, l'animateur et le responsable d'antenne s'en servent.
   - La voix part à la fin de la partie chantée, sauf avance choisie. Le titre suivant part pour que son intro finisse avec la voix, jamais avant la sortie du titre précédent. Sans repère : aucune superposition. Voix sur du chant, ou repère absent : signalé, sans blocage.
   - Musique sous la voix : -12 dB par défaut, de -24 à 0, avec 0,5 s de descente et de remontée.
-  - Deux écoutes : à la suite (antenne actuelle) et superposée (aperçu), de 10 s avant la voix à 10 s après le départ du titre suivant ou la fin de la voix. Mixées dans le navigateur, aucun fichier mixé n'existe.
-  - Jusqu'à VT-05, le calage est enregistré mais pas appliqué à l'antenne : l'écran le dit.
+  - Deux écoutes : à la suite et superposée (antenne), de 10 s avant la voix à 10 s après le départ du titre suivant ou la fin de la voix. Mixées dans le navigateur, aucun fichier mixé n'existe.
   - Vérifié dans Chromium sur des sons purs : départs tenus à 20 ms près, baisse de 12 dB mesurée, aucune requête hors du portail. Pas essayé sur Safari ni sur téléphone. Limites : les silences coupés par AutoCue ne sont pas reproduits, et une écoute de plus de 10 min est refusée.
 - **VT-05** (Cx 5) **Diffusion superposée** : la voix passe par-dessus la fin et l'intro, musique baissée.
-  - ⚠️ Faisabilité dans Liquidsoap, sans modifier le cœur d'AzuraCast, prouvée en 13b sur AzuraCast 0.24.3 et Liquidsoap 2.4.7. Reste à décider comment prouver une voix superposée, dont la ligne d'historique est raccourcie (QO-12).
+  - Mêmes départs et même courbe de volume que l'écoute, mesurés sur AzuraCast 0.24.3 et Liquidsoap 2.4.7 : à 0,1 s et 0,4 dB près. Les repères d'AzuraCast et les silences coupés par AutoCue sont respectés : la voix part par rapport à la fin réellement jouée.
+  - ✅ Preuve (ADR-66) : chaque son est jugé sur sa ligne d'historique, raccourcie par la superposition.
+  - Direct ou heure stricte pendant le mélange : il s'arrête et ne reprend pas.
+  - Plugin 0.10.0 requis, station redémarrée après la mise à jour. Avec un plugin ou un script plus ancien : les trois sons à la suite.
   - ✅ Superposition impossible au moment de jouer : les trois sons passent à la suite, jamais de blanc.
   - 🚫 Pas de multipiste libre ni d'effets : une voix, deux titres.

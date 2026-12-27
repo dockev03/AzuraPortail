@@ -59,7 +59,7 @@ Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast
    | `history_keep_days` | 60, ou plus, ou 0 (sans limite) | Un mois ne peut plus être calculé, une panne de quelques jours devient un trou |
    | `ip_source` | `xff` | L'interface d'AzuraCast voit l'adresse du proxy |
 
-   Un réglage déjà suffisant n'est pas touché. Relançable, à refaire à chaque mise à jour du plugin. **AzuraCast déjà présent** (`--existing-azuracast`) : lancer d'abord sans `--apply`, qui liste ce qui manque sans rien changer (code 1), puis appliquer après accord : garder les écoutes, c'est garder les IP des auditeurs dans AzuraCast.
+   Un réglage déjà suffisant n'est pas touché. Relançable, à refaire à chaque mise à jour du plugin. Après une mise à jour, redémarrer les stations : leur configuration Liquidsoap porte le script du plugin. **AzuraCast déjà présent** (`--existing-azuracast`) : lancer d'abord sans `--apply`, qui liste ce qui manque sans rien changer (code 1), puis appliquer après accord : garder les écoutes, c'est garder les IP des auditeurs dans AzuraCast.
 6. **Portail** : secrets aléatoires, `compose.yml`, base, migrations, API, worker.
    - Volume `audio` monté sur `/data/audio` dans l'API **et** le worker (chemin réglable par `Audio__Path`), à inclure dans les sauvegardes. FFmpeg est déjà dans l'image.
    - Volume `archive` monté sur `/data/archive` dans l'API **et** le worker (`Archive__Path`). `Archive__StreamUrl` remplace l'adresse du flux donnée par AzuraCast, par exemple pour passer par le réseau interne. À moins de 2 Go libres (`Archive__MinFreeBytes`), l'archive s'arrête et alerte plutôt que de remplir le disque.
