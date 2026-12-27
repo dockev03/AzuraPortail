@@ -4,14 +4,22 @@
   import DashboardBlocks from '#lib/components/DashboardBlocks.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
+  import Programme from '#lib/components/Programme.svelte';
+  import WeekOverview from '#lib/components/WeekOverview.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { navItems, route } from '#lib/nav.ts';
   import { pageTitle } from '#lib/title.ts';
 
   let { data } = $props();
 
   const roles = $derived([...new Set(data.session.roles.map((grant) => grant.role))]);
-  const links = $derived(navItems(data.session).filter((item) => item.path !== '/'));
+
+  // Un bloc nul : la personne n'y a pas droit, donc pas de tuile.
+  const tiles = $derived(
+    (['toApprove', 'toProvide', 'emptySlots'] as const).flatMap((name) => {
+      const lines = data.board?.[name];
+      return lines ? [{ name, count: lines.length }] : [];
+    })
+  );
 </script>
 
 <svelte:head>
@@ -36,20 +44,45 @@
     <Notice kind="warning">{t('home.no_role')}</Notice>
   {/if}
 
+  <div class="tiles">
+    {#each tiles as tile, rank (tile.name)}
+      <a class={['card', 'featured', `tile-${rank + 1}`]} href="#{tile.name}">
+        {t(`dashboard.${tile.name}`)}
+        <span class="figure">{tile.count}</span>
+      </a>
+    {/each}
+    {#if page.data.unread > 0}
+      <a class="card featured tile-4" href={resolve('/notifications')}>
+        {t('home.unread')}
+        <span class="figure">{page.data.unread}</span>
+      </a>
+    {/if}
+  </div>
+
   {#if data.board}
     <DashboardBlocks board={data.board} />
   {/if}
 
-  <section class="grid">
-    {#if page.data.unread > 0}
-      <div class="card featured">
-        {t('home.unread')}
-        <span class="figure">{page.data.unread}</span>
-        <a href={resolve('/notifications')}>{t('home.unread_action')}</a>
-      </div>
-    {/if}
-    {#each links as item (item.path)}
-      <a class="card" href={resolve(route(item.path))}>{t(item.label)}</a>
-    {/each}
-  </section>
+  {#if data.schedule}
+    <div class="grid">
+      <Programme schedule={data.schedule} timeZone={page.data.branding.timeZone} />
+      <WeekOverview schedule={data.schedule} />
+    </div>
+  {:else if data.board}
+    <Notice kind="warning">{t('home.schedule_unavailable')}</Notice>
+  {/if}
 </main>
+
+<style>
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+    gap: var(--space);
+    margin-block: var(--space);
+  }
+
+  .tiles a {
+    margin: 0;
+    text-decoration: none;
+  }
+</style>

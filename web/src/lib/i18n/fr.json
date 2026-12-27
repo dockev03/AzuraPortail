@@ -188,7 +188,6 @@
   "topbar.unread": "Notifications, {count} non lues",
   "topbar.account": "Mon compte",
   "home.unread": "Notifications non lues",
-  "home.unread_action": "Les lire",
   "accounts.heading": "Comptes",
   "accounts.summary": "{count} comptes · {disabled} désactivés",
   "accounts.invite": "Inviter une personne",
@@ -1662,5 +1661,12 @@
   "search.open": "Aller à une page",
   "search.label": "Nom de la page",
   "search.empty": "Aucune page ne correspond.",
-  "search.close": "Fermer"
+  "search.close": "Fermer",
+  "home.today": "Programme du jour",
+  "home.today_empty": "Rien à la grille aujourd'hui.",
+  "home.planned_now": "Prévu maintenant",
+  "home.open_schedule": "Ouvrir la grille",
+  "home.week": "Semaine type",
+  "home.week_free": "Hors grille",
+  "home.schedule_unavailable": "La grille n'a pas pu être lue."
 }

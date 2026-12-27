@@ -49,7 +49,7 @@
 {/if}
 
 {#each blocks as [name, lines] (name)}
-  <section class="card">
+  <section class="card" id={name}>
     <h2>{t(`dashboard.${name}`)}</h2>
     <ul class="list-plain">
       {#each lines! as line (`${line.segmentId ?? line.slotId}|${line.date}`)}
