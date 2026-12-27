@@ -1,3 +1,4 @@
+import type { EncoderStatus, SupervisedComponent } from '#lib/api.ts';
 import type { MessageKey } from '#lib/i18n/index.ts';
 
 /** Au-delà, une donnée est montrée comme ancienne, jamais comme actuelle (GRI-03). */
@@ -28,6 +29,39 @@ export function ageText(age: number | null, t: (key: MessageKey) => string): str
         ? ['on_air.minutes_ago', Math.floor(age / 60)]
         : ['on_air.hours_ago', Math.floor(age / 3600)];
   return t(key).replace('{n}', String(value));
+}
+
+/** La supervision contrôle toutes les 30 s ; au-delà de 5 min elle est arrêtée. */
+export const WATCH_STALE_AFTER = 300;
+
+/** AzuraCast et le plugin ont déjà leur ligne, plus fraîche. */
+export const watchedRows = (components: SupervisedComponent[]) =>
+  components.filter(
+    (c): c is SupervisedComponent & { component: 'disk' | 'antenna_live' | 'encoder' } =>
+      c.component !== 'azuracast' && c.component !== 'plugin'
+  );
+
+/**
+ * Vert, à regarder, ou neutre : un studio éteint ou un encodeur qui ne diffuse pas, hors direct, n'est pas
+ * une panne.
+ */
+export function componentTone(row: SupervisedComponent, live: boolean | null): 'ok' | 'wait' | '' {
+  if (row.status === 'ok') return 'ok';
+  const studio = row.component === 'antenna_live' || row.component === 'encoder';
+  return !studio || live || row.alerted ? 'wait' : '';
+}
+
+/** Ce que dit l'encodeur, du plus important au détail. Un encodeur muet n'annonce plus rien. */
+export function encoderFlags(encoder: EncoderStatus): MessageKey[] {
+  if (!encoder.online) return ['on_air.encoder_offline'];
+  const flags: MessageKey[] = [
+    encoder.streaming ? 'on_air.encoder_streaming' : 'on_air.encoder_stopped',
+    encoder.recording ? 'on_air.encoder_recording' : 'on_air.encoder_not_recording'
+  ];
+  if (encoder.silence) flags.push('on_air.encoder_silence');
+  if (encoder.clipping) flags.push('on_air.encoder_clipping');
+  if (encoder.standby) flags.push('on_air.encoder_standby');
+  return flags;
 }
 
 /** « 14:05 » depuis un instant déjà exprimé en heure de la station. */

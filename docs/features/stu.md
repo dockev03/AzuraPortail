@@ -20,4 +20,6 @@
   - Livré (06d), côté portail : réception et liste des 24 h sur « à l'antenne ». Affichage sur l'archive : livré avec 08a. Côté AntennaLive : [prompt](../api/prompt-antennalive-06d.md) à dérouler dans son dépôt.
 - **STU-07** (choix E, Cx 3) **Supervision** : portail, base, plugin, AzuraCast, AntennaLive, encodeur, espace disque. Alerte e-mail après un délai, puis au retour à la normale.
   - ✅ Studio éteint hors émission : « hors ligne », sans alerte. Pendant un direct prévu : alerte.
+  - Livré (11c, ADR-61) : contrôle toutes les 30 s d'AzuraCast, du plugin, du disque (sons et archive, 80 %), d'AntennaLive et de l'encodeur. Alerte e-mail aux admins et responsables d'antenne après 5 min (2 min pendant un direct de la grille publiée), une seule par panne, puis au retour à la normale. Studio et encodeur : alerte pendant un direct seulement. Portail ou base arrêtés : route `/health/worker` à surveiller de l'extérieur, et e-mail à la reprise. Visible sur « à l'antenne ».
 - **STU-08** (choix E, Cx 2) 🔗 **État de l'encodeur** : diffusion, niveaux, blanc, enregistrement, PC de secours.
+  - Livré (11c), côté portail : réception (`PUT /encoder/state`), dernier état seulement, affiché sur « à l'antenne ». Côté encodeur : [prompt](../api/prompt-encodeur-11c.md) à dérouler dans son dépôt.

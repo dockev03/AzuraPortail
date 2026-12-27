@@ -1,6 +1,6 @@
 # Contrat : studio vers portail, version 1
 
-HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-tête `Authorization: Bearer <jeton d'appareil>`. Erreurs `ProblemDetails` avec `code`. Le fichier [`studio-v1.openapi.json`](studio-v1.openapi.json) fait foi ; ce document l'explique. Étapes 06b à 06d : toutes les routes sont servies, sauf `PUT /encoder/state`, marquée `planned`, qui répond 404.
+HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-tête `Authorization: Bearer <jeton d'appareil>`. Erreurs `ProblemDetails` avec `code`. Le fichier [`studio-v1.openapi.json`](studio-v1.openapi.json) fait foi ; ce document l'explique. Toutes les routes sont servies depuis l'étape 11c.
 
 | Route | Appareil | Rythme | Rôle |
 |---|---|---|---|
@@ -26,6 +26,11 @@ HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-
 
 ### Horloge du studio
 Le portail refuse un passage à plus de 5 min dans le futur, mais ne voit pas une horloge en retard : c'est au studio d'avertir, dans les deux sens. Comparer `serverTime` au milieu de l'aller-retour de `/hello`, au démarrage, toutes les heures et après un 422. À partir de 30 s : avertissement. À partir de 5 min : alerte forte. Les heures des passages ne sont jamais corrigées, c'est l'horloge du PC qu'il faut régler.
+
+## `PUT /encoder/state`
+Appareil `encoder` seulement (403 sinon), toutes les 15 s, réponse 204. Tous les champs sont obligatoires : `streaming`, `silence`, `clipping`, `lufs` (-100 à 20, `null` si non mesurable), `recording`, `standby` (cet encodeur est le PC de secours), `version` (50 caractères au plus). Seul le dernier état est gardé : après une coupure, rien à renvoyer. Sans état depuis 2 min, l'encodeur est « hors ligne ».
+
+Pendant un direct de la grille publiée, le portail alerte si aucun encodeur associé ne diffuse du son : un secours qui diffuse suffit.
 
 ## `GET /plan`
 ```json

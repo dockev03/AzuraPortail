@@ -203,7 +203,7 @@ Déjà présent dans AntennaLive et réutilisable : heures fixes dures et souple
 - bouton « Marqueur » (STU-06).
 
 ## Encodeur `radio-encoder-recoder` (étape 🔗)
-- Envoie son état au portail toutes les 15 s : diffusion, niveaux, blanc, enregistrement, PC de secours.
+- Envoie son état au portail toutes les 15 s : diffusion, niveaux, blanc, enregistrement, PC de secours ([contrat](api/studio-v1.md), [prompt](api/prompt-encodeur-11c.md)). Tant que l'encodeur ne l'envoie pas, ne pas l'associer : il serait « hors ligne » et alerterait à chaque direct.
 - **Son enregistrement légal ne couvre que la sortie studio**, pas le H24. L'archive de référence est donc celle du portail (PIL-04), prise sur le flux public. Celle de l'encodeur reste un secours pour les directs.
 
 ## OnAir-Desk

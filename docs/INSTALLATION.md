@@ -99,6 +99,9 @@ La base doit pouvoir créer l'extension `btree_gist` (migration de l'étape 09d)
 - L'archive d'antenne est exclue par défaut à cause de sa taille.
 - Une restauration est essayée à la recette, puis une fois par trimestre.
 
+## Surveillance extérieure
+Le portail ne peut pas signaler sa propre panne. Faire surveiller, depuis une autre machine (Uptime Kuma par exemple), `GET /health` (API et base) et `GET /health/worker` (tâches de fond) : 200 si tout va, 503 sinon. Juste après un redémarrage, `/health/worker` répond 503 quelques secondes.
+
 ## Critères d'acceptation (étape 12e)
 - [ ] Debian 13 neuf : installation complète sans modification manuelle hors création du compte et de la station AzuraCast.
 - [ ] Même test sur Debian 12.

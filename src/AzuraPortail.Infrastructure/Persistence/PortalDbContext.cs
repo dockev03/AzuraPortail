@@ -18,6 +18,7 @@ using AzuraPortail.Core.Rundowns;
 using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Segments;
 using AzuraPortail.Core.Statistics;
+using AzuraPortail.Core.Supervision;
 using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
@@ -95,6 +96,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
 
     public DbSet<Device> Devices => Set<Device>();
+
+    public DbSet<ComponentState> ComponentStates => Set<ComponentState>();
+
+    public DbSet<EncoderState> EncoderStates => Set<EncoderState>();
 
     public DbSet<Play> Plays => Set<Play>();
 
@@ -1242,6 +1247,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             signal.ToTable("live_signal", table => table.HasCheckConstraint(
                 "ck_live_signal_source", "source IN ('studio', 'azuracast')"));
             signal.Property(s => s.Source).HasMaxLength(16);
+            signal.Property(s => s.Title).HasMaxLength(Play.MaxTextLength);
+            signal.Property(s => s.Artist).HasMaxLength(Play.MaxTextLength);
             signal.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
             signal.HasIndex(s => new { s.StationId, s.Source }).IsUnique();
         });
@@ -1282,6 +1289,26 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             device.HasOne<Station>().WithMany().HasForeignKey(d => d.StationId).OnDelete(DeleteBehavior.Restrict);
             device.HasIndex(d => d.CodeHash).IsUnique();
             device.HasIndex(d => d.TokenHash).IsUnique();
+        });
+
+        modelBuilder.Entity<ComponentState>(state =>
+        {
+            state.ToTable("component_state", table => table.HasCheckConstraint(
+                "ck_component_state_status", "status IN ('ok', 'down', 'offline')"));
+            state.Property(s => s.Component).HasMaxLength(16);
+            state.Property(s => s.Status).HasMaxLength(16);
+            state.Property(s => s.Reason).HasMaxLength(32);
+            state.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            state.HasIndex(s => new { s.StationId, s.Component }).IsUnique();
+        });
+
+        modelBuilder.Entity<EncoderState>(state =>
+        {
+            state.ToTable("encoder_state");
+            state.Property(s => s.Version).HasMaxLength(DeviceRegistry.MaxVersionLength);
+            state.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            state.HasOne<Device>().WithMany().HasForeignKey(s => s.DeviceId).OnDelete(DeleteBehavior.Cascade);
+            state.HasIndex(s => s.DeviceId).IsUnique();
         });
     }
 

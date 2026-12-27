@@ -333,9 +333,8 @@
     },
     "/encoder/state": {
       "put": {
-        "x-status": "planned",
-        "x-step": "11c",
         "summary": "État de l'encodeur",
+        "description": "Appareil encoder seulement, toutes les 15 s. Seul le dernier état est gardé.",
         "requestBody": {
           "required": true,
           "content": {
@@ -739,16 +738,24 @@
             "type": "boolean"
           },
           "lufs": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -100,
+            "maximum": 20,
+            "description": "Nul : pas assez de son pour mesurer."
           },
           "recording": {
             "type": "boolean"
           },
           "standby": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Cet encodeur est le PC de secours."
           },
           "version": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 50
           }
         },
         "required": [

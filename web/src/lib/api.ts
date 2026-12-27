@@ -514,12 +514,49 @@ export interface OnAirView {
     planSentAgeSeconds: number | null;
     planPending: boolean;
     devices: { name: string; kind: 'antenna_live' | 'encoder'; ageSeconds: number | null }[];
+    /** Nul : la supervision n'a jamais tourné. */
+    checkAgeSeconds: number | null;
+    components: SupervisedComponent[];
+    encoders: EncoderStatus[];
+    /** Micro et titre annoncés par AntennaLive, s'il a parlé depuis peu. */
+    desk: { micOpen: boolean; title: string | null; artist: string | null } | null;
   } | null;
   /** Réservé à qui supervise : changements et marqueurs des dernières 24 h. */
   studio: {
     alerts: StudioAlert[];
     markers: { at: string; label: string | null; device: string }[];
   } | null;
+}
+
+export interface SupervisedComponent {
+  component: 'azuracast' | 'plugin' | 'disk' | 'antenna_live' | 'encoder';
+  status: 'ok' | 'down' | 'offline';
+  reason:
+    | 'unreachable'
+    | 'station_offline'
+    | 'disk_full'
+    | 'disk_unreadable'
+    | 'offline'
+    | 'not_streaming'
+    | 'silence'
+    | null;
+  /** Occupation du disque, en pourcentage. */
+  value: number | null;
+  ageSeconds: number;
+  alerted: boolean;
+}
+
+export interface EncoderStatus {
+  name: string;
+  ageSeconds: number;
+  online: boolean;
+  streaming: boolean;
+  silence: boolean;
+  clipping: boolean;
+  lufs: number | null;
+  recording: boolean;
+  standby: boolean;
+  version: string;
 }
 
 export const onAirView = () => request<OnAirView>('GET', '/api/on-air');
