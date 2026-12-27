@@ -105,6 +105,26 @@ public sealed class AudienceReport(PortalDbContext db, ArchiveAccess schedule, T
         }
     }
 
+    /// <summary>Une seule période, comparée aux mêmes heures des semaines précédentes (PIL-05).</summary>
+    public async Task<(AudienceMeasure Measure, AudienceReference Reference)> MeasureAsync(
+        StationClock clock,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        int weeks,
+        CancellationToken cancellationToken)
+    {
+        var points = await PointsAsync(
+            clock.DayOf(clock.DateOf(start).AddDays((-7 * weeks) - 1)).StartUtc,
+            end + AdProofRules.SampleReach,
+            cancellationToken);
+        return (AudienceRules.Measure(points, start, end), AudienceRules.Reference(
+            Enumerable.Range(1, weeks).Select(week =>
+            {
+                var (before, after) = AudienceRules.WeeksBefore(clock, start, end, week);
+                return AudienceRules.Measure(points, before, after);
+            })));
+    }
+
     private static double? Round(double? value) =>
         value is { } number ? Math.Round(number, 1, MidpointRounding.AwayFromZero) : null;
 

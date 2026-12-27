@@ -17,6 +17,7 @@ using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Planning;
 using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
+using AzuraPortail.Infrastructure.Reports;
 using AzuraPortail.Infrastructure.Rundowns;
 using AzuraPortail.Infrastructure.Schedules;
 using AzuraPortail.Infrastructure.Security;
@@ -175,6 +176,9 @@ public static class DependencyInjection
         services.AddScoped<PlaylistEditor>();
         services.AddScoped<QuotaReport>();
         services.AddScoped<AudienceReport>();
+        services.AddScoped<ShowReports>();
+        services.AddJobHandler<SendShowReports>(SendShowReports.Type);
+        services.AddSingleton(PeriodicJob.Every(SendShowReports.Type, SendShowReports.Interval));
         services.AddScoped<AirLogReport>();
         services.AddScoped<ClockEditor>();
         services.AddScoped<ClockPlanner>();

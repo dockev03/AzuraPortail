@@ -38,4 +38,22 @@ public sealed class DocumentTests
             Assert.StartsWith($"{i + 1} 0 obj", text[offset..], StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void A_pdf_with_sections_says_when_one_is_empty()
+    {
+        var rows = Enumerable.Range(0, 60).Select(i => (IReadOnlyList<string>)[$"Ligne {i}"]).ToList();
+
+        var text = Encoding.Latin1.GetString(PdfTable.Render(
+            "Titre",
+            [],
+            [new("Longue", [new("A", 500)], rows), new("Vide", [new("Absent", 500)], [], "Rien")],
+            ["Mention"]));
+
+        Assert.Contains("(Longue)", text, StringComparison.Ordinal);
+        Assert.Contains("(Vide)", text, StringComparison.Ordinal);
+        Assert.Contains("(Rien)", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("(Absent)", text, StringComparison.Ordinal);
+        Assert.Contains("/Count 2 ", text, StringComparison.Ordinal);
+    }
 }

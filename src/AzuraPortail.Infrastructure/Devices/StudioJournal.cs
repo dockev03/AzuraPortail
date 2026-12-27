@@ -136,6 +136,8 @@ public sealed class StudioJournal(
             await queue.EnqueueAsync(StudioHandover.Type, new { }, stationId, cancellationToken: cancellationToken);
         }
 
+        await TrackMicAsync(stationId, isLive, desk.MicOpen, cancellationToken);
+
         // D'abord les éléments gardés : ils ne doivent jamais passer pour appliqués.
         await MarkKeptAsync(stationId, planRevision, keptItems, cancellationToken);
 
@@ -165,6 +167,30 @@ public sealed class StudioJournal(
         {
             await handover.GiveBackAsync(stationId, cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Temps de parole (PIL-05) : la période en cours est prolongée, ou fermée au changement de micro. Après un
+    /// silence du studio, rien n'est supposé entre les deux.
+    /// </summary>
+    private async Task TrackMicAsync(Guid stationId, bool isLive, bool micOpen, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var last = await db.StudioSpans.Where(s => s.StationId == stationId)
+            .OrderByDescending(s => s.EndedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        var continued = last is not null && now - last.EndedAt < LiveSignal.MaxAge;
+        if (continued)
+        {
+            last!.EndedAt = now;
+        }
+
+        if (isLive && (!continued || last!.MicOpen != micOpen))
+        {
+            db.StudioSpans.Add(new() { StationId = stationId, StartedAt = now, EndedAt = now, MicOpen = micOpen });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

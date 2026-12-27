@@ -3886,6 +3886,53 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Playout.StudioSpan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<bool>("MicOpen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mic_open");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_studio_span");
+
+                    b.HasIndex("StationId", "EndedAt")
+                        .HasDatabaseName("ix_studio_span_station_id_ended_at");
+
+                    b.ToTable("studio_span", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_studio_span_order", "ended_at >= started_at");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Playout.VoiceTrack", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4215,6 +4262,62 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_play_gap_status", "status IN ('open', 'filled', 'lost')");
                         });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Reports.ShowReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BlockKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("block_key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<bool>("IsComplete")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_complete");
+
+                    b.Property<int>("Recipients")
+                        .HasColumnType("integer")
+                        .HasColumnName("recipients");
+
+                    b.Property<Guid>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_show_report");
+
+                    b.HasIndex("ShowId")
+                        .HasDatabaseName("ix_show_report_show_id");
+
+                    b.HasIndex("StationId", "Date", "BlockKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_show_report_station_id_date_block_key");
+
+                    b.ToTable("show_report", (string)null);
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Rundowns.Rundown", b =>
@@ -6455,6 +6558,16 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_studio_alert_station_station_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Playout.StudioSpan", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_studio_span_station_station_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Plays.ListenerSample", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -6493,6 +6606,23 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_play_gap_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Reports.ShowReport", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Show", null)
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_show_report_show_show_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_show_report_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Rundowns.Rundown", b =>

@@ -6,8 +6,11 @@ using MimeKit;
 
 namespace AzuraPortail.Infrastructure.Mail;
 
-/// <summary>E-mail en texte brut.</summary>
-public sealed record OutgoingMail(string To, string ToName, string FromName, string Subject, string Text);
+public sealed record MailAttachment(string FileName, string ContentType, byte[] Data);
+
+/// <summary>E-mail en texte brut, avec au plus une pièce jointe.</summary>
+public sealed record OutgoingMail(
+    string To, string ToName, string FromName, string Subject, string Text, MailAttachment? Attachment = null);
 
 public interface IMailSender
 {
@@ -36,7 +39,7 @@ public sealed class SmtpMailSender(IOptions<MailOptions> options) : IMailSender
         message.From.Add(new MailboxAddress(mail.FromName, settings.From));
         message.To.Add(new MailboxAddress(mail.ToName, mail.To));
         message.Subject = mail.Subject;
-        message.Body = new TextPart("plain") { Text = mail.Text };
+        message.Body = Body(mail);
 
         using var client = new SmtpClient { Timeout = (int)_timeout.TotalMilliseconds };
         var security = settings.Security switch
@@ -53,5 +56,26 @@ public sealed class SmtpMailSender(IOptions<MailOptions> options) : IMailSender
 
         await client.SendAsync(new SendRequest(message), cancellationToken);
         await client.DisconnectAsync(true, cancellationToken);
+    }
+
+    private static MimeEntity Body(OutgoingMail mail)
+    {
+        var text = new TextPart("plain") { Text = mail.Text };
+        if (mail.Attachment is not { } file)
+        {
+            return text;
+        }
+
+        return new Multipart("mixed")
+        {
+            text,
+            new MimePart(ContentType.Parse(file.ContentType))
+            {
+                Content = new MimeContent(new MemoryStream(file.Data)),
+                ContentDisposition = new ContentDisposition(ContentDisposition.Attachment),
+                ContentTransferEncoding = ContentEncoding.Base64,
+                FileName = file.FileName,
+            },
+        };
     }
 }
