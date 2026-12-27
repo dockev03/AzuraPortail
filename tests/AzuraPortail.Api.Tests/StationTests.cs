@@ -112,7 +112,7 @@ public sealed class StationTests
         await using var host = await PortalHost.StartAsync();
         var (admin, _) = await host.AdminAsync();
         var visitor = host.Client();
-        Assert.Contains("--color-primary: #FA7168;", await CssAsync(visitor));
+        Assert.Contains("--color-primary: #5B50E8;", await CssAsync(visitor));
 
         Assert.Equal(HttpStatusCode.NoContent,
             (await admin.PutAsync("/api/settings/theme", Theme(appearance: "dark"))).StatusCode);
@@ -125,7 +125,7 @@ public sealed class StationTests
         Assert.Equal("dark", settings.GetProperty("settings").GetProperty("appearance").GetString());
 
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync("/api/settings/theme")).StatusCode);
-        Assert.Contains("--color-primary: #FA7168;", await CssAsync(visitor));
+        Assert.Contains("--color-primary: #5B50E8;", await CssAsync(visitor));
         Assert.Equal(2, (await LogAsync(admin, AuditActions.StationThemeChanged)).Count);
     }
 
@@ -160,7 +160,7 @@ public sealed class StationTests
         var settings = read.RootElement.GetProperty("theme").GetProperty("settings");
         Assert.Equal("#FF8F00", settings.GetProperty("primary").GetString());
         Assert.False(read.RootElement.GetProperty("ignoredColors").GetBoolean());
-        Assert.Contains("--color-primary: #FA7168;", await CssAsync(host.Client()));
+        Assert.Contains("--color-primary: #5B50E8;", await CssAsync(host.Client()));
 
         await AssertRefusedAsync(
             await admin.PostAsync("/api/settings/theme/import", new { name = "x" }), "invalid_theme");
@@ -180,7 +180,7 @@ public sealed class StationTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Token)).RootElement;
         Assert.Contains("primary_adjusted", body.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()));
-        Assert.Contains("--color-primary: #FA7168;", await CssAsync(host.Client()));
+        Assert.Contains("--color-primary: #5B50E8;", await CssAsync(host.Client()));
         await AssertRefusedAsync(
             await admin.PostAsync("/api/settings/theme/preview", Theme(primary: "red")), "invalid_request");
         await AssertRefusedAsync(
@@ -241,7 +241,7 @@ public sealed class StationTests
         await using var host = await PortalHost.StartAsync(withStation: false);
 
         Assert.Equal("AzuraPortail", (await host.Client().JsonAsync("/api/branding")).GetProperty("name").GetString());
-        Assert.Contains("--color-primary: #FA7168;", await CssAsync(host.Client()));
+        Assert.Contains("--color-primary: #5B50E8;", await CssAsync(host.Client()));
     }
 
     [Fact]

@@ -21,16 +21,16 @@ public sealed class ThemePalette
     /// <summary>Contraste exigé pour un texte.</summary>
     public const double TextContrast = 4.5;
 
-    private static readonly Rgb _lightBackground = Rgb.Parse("#F2EFF6");
+    private static readonly Rgb _lightBackground = Rgb.Parse("#ECEDF7");
     private static readonly Rgb _lightSurface = Rgb.Parse("#FFFFFF");
-    private static readonly Rgb _lightSurface2 = Rgb.Parse("#F7F5FA");
-    private static readonly Rgb _lightText = Rgb.Parse("#252027");
-    private static readonly Rgb _lightMuted = Rgb.Parse("#6B6570");
-    private static readonly Rgb _darkBackground = Rgb.Parse("#17141A");
-    private static readonly Rgb _darkSurface = Rgb.Parse("#211D25");
-    private static readonly Rgb _darkSurface2 = Rgb.Parse("#2B2630");
-    private static readonly Rgb _darkText = Rgb.Parse("#F5F2F8");
-    private static readonly Rgb _darkMuted = Rgb.Parse("#A8A2AE");
+    private static readonly Rgb _lightSurface2 = Rgb.Parse("#F4F4FB");
+    private static readonly Rgb _lightText = Rgb.Parse("#1F1D33");
+    private static readonly Rgb _lightMuted = Rgb.Parse("#5F5C77");
+    private static readonly Rgb _darkBackground = Rgb.Parse("#13121C");
+    private static readonly Rgb _darkSurface = Rgb.Parse("#1E1C2B");
+    private static readonly Rgb _darkSurface2 = Rgb.Parse("#282538");
+    private static readonly Rgb _darkText = Rgb.Parse("#F3F2FA");
+    private static readonly Rgb _darkMuted = Rgb.Parse("#ADA9C4");
 
     private ThemePalette(ThemeSettings settings)
     {
@@ -38,11 +38,9 @@ public sealed class ThemePalette
         var primary = Rgb.Parse(settings.Primary);
         var secondary = Rgb.Parse(settings.Secondary);
 
-        // Aux couleurs d'origine, la nuance foncée relevée dans UI.md.
-        var strong = settings.Primary.Equals(ThemeSettings.Default.Primary, StringComparison.OrdinalIgnoreCase)
-            ? Rgb.Parse("#C8423A")
-            : primary.Readable(Rgb.Black, TextContrast, Rgb.White);
-        var rail = secondary.Readable(Rgb.Black, TextContrast, Rgb.White);
+        var strong = primary.Readable(Rgb.Black, TextContrast, Rgb.White);
+        var buttons = secondary.Readable(Rgb.Black, TextContrast, Rgb.White);
+        var tiles = Tiles(primary);
 
         var warnings = new List<ThemeWarning>();
         if (strong != primary)
@@ -50,7 +48,7 @@ public sealed class ThemePalette
             warnings.Add(ThemeWarning.PrimaryAdjusted);
         }
 
-        if (rail != secondary)
+        if (buttons != secondary)
         {
             warnings.Add(ThemeWarning.SecondaryDarkened);
         }
@@ -62,13 +60,13 @@ public sealed class ThemePalette
 
         Warnings = warnings;
         Light = Variables(
-            primary, strong, rail,
+            primary, strong, buttons, tiles,
             _lightBackground, _lightSurface, _lightSurface2, _lightText, _lightMuted,
-            _lightSurface.Mix(primary, 0.25), rail, Rgb.Black);
+            _lightSurface.Mix(primary, 0.18), Rgb.Black);
         Dark = Variables(
-            primary, strong, rail,
+            primary, strong, buttons, tiles,
             _darkBackground, _darkSurface, _darkSurface2, _darkText, _darkMuted,
-            _darkSurface.Mix(primary, 0.18), _darkBackground.Mix(Rgb.Black, 0.35), Rgb.White);
+            _darkSurface.Mix(primary, 0.18), Rgb.White);
     }
 
     public ThemeSettings Settings { get; }
@@ -116,25 +114,24 @@ public sealed class ThemePalette
     }
 
     private static Dictionary<string, string> Variables(
-        Rgb primary, Rgb strong, Rgb rail,
+        Rgb primary, Rgb strong, Rgb buttons, IReadOnlyList<(Rgb From, Rgb To)> tiles,
         Rgb background, Rgb surface, Rgb surface2, Rgb text, Rgb muted,
-        Rgb soft, Rgb railSurface, Rgb towardText)
+        Rgb soft, Rgb towardText)
     {
         // Icône ou trait porteur d'information, et lien : lisible sur chacun des fonds.
         var accent = primary.Readable(towardText, TextContrast, background, surface, surface2);
-        return new()
+        var variables = new Dictionary<string, string>
         {
             ["--bg"] = background.ToString(),
             ["--surface-1"] = surface.ToString(),
             ["--surface-2"] = surface2.ToString(),
-            ["--rail"] = railSurface.ToString(),
             ["--text"] = text.ToString(),
             ["--text-muted"] = muted.ToString(),
             ["--color-primary"] = primary.ToString(),
             ["--color-primary-strong"] = strong.ToString(),
             ["--color-primary-soft"] = soft.ToString(),
             ["--color-accent-text"] = accent.ToString(),
-            ["--color-secondary"] = rail.ToString(),
+            ["--color-secondary"] = buttons.ToString(),
             ["--on-primary"] = Rgb.White.ToString(),
             ["--on-secondary"] = Rgb.White.ToString(),
             // Logo à afficher quand la station en a deux.
@@ -145,7 +142,26 @@ public sealed class ThemePalette
             ["--state-soon"] = towardText == Rgb.Black ? "#8A5300" : "#FFC266",
             ["--state-alert"] = towardText == Rgb.Black ? "#B3261E" : "#FF8A80",
         };
+
+        // Dégradés des tuiles : du texte blanc y reste lisible d'un bout à l'autre.
+        for (var i = 0; i < tiles.Count; i++)
+        {
+            variables[$"--tile-{i + 1}-from"] = tiles[i].From.ToString();
+            variables[$"--tile-{i + 1}-to"] = tiles[i].To.ToString();
+        }
+
+        return variables;
     }
+
+    /// <summary>Quatre teintes tournées autour de la couleur principale (ADR-68).</summary>
+    private static (Rgb From, Rgb To)[] Tiles(Rgb primary) =>
+    [
+        .. new[] { -28d, 28d, 100d, 145d }.Select(degrees =>
+        {
+            var from = primary.RotateHue(degrees).Readable(Rgb.Black, TextContrast, Rgb.White);
+            return (from, from.Mix(Rgb.Black, 0.25));
+        }),
+    ];
 
     private static void Block(StringBuilder css, string selector, params IReadOnlyDictionary<string, string>[] groups)
     {

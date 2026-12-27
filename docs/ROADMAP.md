@@ -127,6 +127,15 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [ ] | 12d | Guides par rôle, licence (QO-2), **recette finale** | |
 | [ ] | **12e** 🧠 | **Dernière étape : script d'installation du portail et d'AzuraCast sur Debian** | INS-06 |
 
+## Lot 14 : nouvelle interface (avant 12d)
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 14a | Thème coloré : couleurs par défaut, tuiles calculées, cartes (ADR-68) | THE-01 THE-02 |
+| [ ] | 14b | Menu clair groupé, recherche d'une page `Ctrl K` | |
+| [ ] | 14c | Accueil : tuiles, programme du jour, semaine type | SOC-02 |
+
+14a à 14c ont été menées en une seule session et une seule PR, à la demande du responsable du dépôt.
+
 Tag `v0.N.0` à la fin de chaque lot. Tag `v1.0.0` quand 12e est validée sur un Debian neuf.
 
 ## Dépendances

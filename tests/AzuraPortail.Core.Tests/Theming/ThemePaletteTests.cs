@@ -9,6 +9,7 @@ public sealed class ThemePaletteTests
 
     public static TheoryData<string, string> Colors() => new()
     {
+        { "#5B50E8", "#4338CA" },
         { "#FA7168", "#252027" },
         { PaleYellow, PaleYellow },
         { "#FFFFFF", "#FFFFFF" },
@@ -27,7 +28,12 @@ public sealed class ThemePaletteTests
         {
             AssertReadable(variables, "--on-primary", "--color-primary-strong");
             AssertReadable(variables, "--on-secondary", "--color-secondary");
-            AssertReadable(variables, "--on-secondary", "--rail");
+            for (var tile = 1; tile <= 4; tile++)
+            {
+                AssertReadable(variables, "--on-primary", $"--tile-{tile}-from");
+                AssertReadable(variables, "--on-primary", $"--tile-{tile}-to");
+            }
+
             foreach (var background in new[] { "--bg", "--surface-1", "--surface-2" })
             {
                 AssertReadable(variables, "--text", background);
@@ -71,10 +77,11 @@ public sealed class ThemePaletteTests
     {
         var palette = ThemePalette.From(ThemeSettings.Default);
 
-        Assert.Equal("#C8423A", palette.Light["--color-primary-strong"]);
-        Assert.Equal("#F2EFF6", palette.Light["--bg"]);
-        Assert.Equal("#17141A", palette.Dark["--bg"]);
-        Assert.Equal("#252027", palette.Light["--color-secondary"]);
+        Assert.Equal("#5B50E8", palette.Light["--color-primary-strong"]);
+        Assert.Equal("#ECEDF7", palette.Light["--bg"]);
+        Assert.Equal("#13121C", palette.Dark["--bg"]);
+        Assert.Equal("#4338CA", palette.Light["--color-secondary"]);
+        Assert.Empty(palette.Warnings);
         Assert.Equal("20px", palette.Shape["--radius-card"]);
     }
 
@@ -86,9 +93,16 @@ public sealed class ThemePaletteTests
 
         Assert.Contains(":root:not([data-appearance])", auto);
         Assert.DoesNotContain(":root:not([data-appearance])", dark);
-        Assert.StartsWith(":root {\n  --bg: #17141A;", dark);
-        Assert.Contains(":root[data-appearance='light'] {\n  --bg: #F2EFF6;", dark);
+        Assert.StartsWith(":root {\n  --bg: #13121C;", dark);
+        Assert.Contains(":root[data-appearance='light'] {\n  --bg: #ECEDF7;", dark);
     }
+
+    [Theory]
+    [InlineData("#FF0000", 120, "#00FF00")]
+    [InlineData("#FF0000", -120, "#0000FF")]
+    [InlineData("#808080", 90, "#808080")]
+    public void Hue_rotation_keeps_saturation_and_lightness(string color, double degrees, string expected) =>
+        Assert.Equal(expected, Rgb.Parse(color).RotateHue(degrees).ToString());
 
     [Theory]
     [InlineData("red")]
