@@ -106,6 +106,7 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 |---|---|
 | Mes chroniques | À rendre, en attente, programmées, diffusées |
 | Dépôt | Fichier ou micro, contrôle, texte de lancement, créneau, envoi : une seule page |
+| Interventions H24 | Son, date et heure, répétition ; ou « entre deux titres choisis » dans la bibliothèque (VT-03). Direct ou écran prévu : à confirmer. Liste avec preuve, ou raison pour laquelle rien ne passera |
 | Découpe | Dans la carte du son : forme d'onde avec zoom, poignées de début et de fin (44 px), coupes, fondus, annuler / rétablir ; chaque point aussi au clavier et en champ |
 | Validation | Lecture, forme d'onde, valider / refuser avec motif, au clavier |
 | Montage | Une carte par tâche : consignes, brut et rendu côte à côte (l'un sous l'autre au téléphone), repères des commentaires sur la forme d'onde, envoi ou découpe, décision. La demande se crée depuis la carte du son |
