@@ -27,3 +27,9 @@
   - Un redémarrage ou une mise à jour du portail laisse un trou de quelques secondes, visible.
 - **PIL-05** (choix G, Cx 3) **Rapport d'émission** : titres, heures réelles, incidents, marqueurs, temps de parole, auditeurs. PDF envoyé après l'émission.
   - ✅ Généré même si le studio n'a pas tout renvoyé, en indiquant ce qui manque.
+  - Livré (11d, ADR-62) : un rapport par créneau « direct » ou « enregistré » de la grille publiée. Contenu : direct constaté, passages du journal, marqueurs, incidents prouvés (éléments manqués ou coupés, trous d'archive et de collecte), temps micro ouvert, auditeurs, et la liste de ce qui manque.
+  - Envoi en pièce jointe aux animateurs de l'émission (rôle limité à elle), au plus tôt 5 min après la fin, au plus tard 2 h après. Un seul envoi, aucun rattrapage au-delà de 6 h.
+  - Page « Rapports » : liste sur 31 jours au plus, PDF recalculé à la demande, mêmes droits que les statistiques.
+  - Le temps de parole est le temps micro ouvert, toutes voix confondues : ce n'est pas un décompte par personne.
+  - ⚠️ À vérifier sur une vraie instance : AntennaLive annonce un `micOpen` fidèle.
+  - Un blanc signalé par l'encodeur n'y figure pas : la supervision ne garde aucun historique.

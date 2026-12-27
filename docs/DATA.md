@@ -84,7 +84,9 @@ Statuts d'un remplacement : `proposed` → `accepted` → `approved`. Sorties : 
 | `play_gap` | trou de collecte : début, fin, statut `open` (un seul à la fois), `filled` (comblé), `lost` (irrattrapable, admins et responsables prévenus) |
 | `live_session` | prise et rendu d'antenne, signal d'origine (`studio`, `azuracast`). Une seule ouverte. L'émission viendra avec la grille (05a) |
 | `live_signal` | dernier état du direct reçu de chaque source |
-| `air_event` | marqueur du studio : identifiant choisi par l'appareil, instant, libellé, nom de l'appareil. Incident et micro : plus tard |
+| `air_event` | marqueur du studio : identifiant choisi par l'appareil, instant, libellé, nom de l'appareil. Les incidents du rapport viennent des autres tables |
+| `studio_span` | période à micro constant annoncée par le studio en direct : début, fin, `mic_open`, d'après l'heure de réception. Plus de 45 s sans état : nouvelle période, rien n'est supposé (PIL-05) |
+| `show_report` | rapport d'émission envoyé : date locale, clé du bloc, émission, nombre de destinataires, complet ou non. Unique par station, date et clé. Le PDF n'est pas gardé |
 | `studio_alert` | changement de dernière minute d'un élément : nature, chronique d'origine, révision, fichiers retirés, « Vu » le, appliqué au H24 le, appliqué au studio le, ancienne version gardée par le studio le |
 
 Statuts du plan : `planned` → `synced` → `aired`. Sorties : `partial`, `missed`, `cancelled`. `planned` : pas encore reçu par le plugin. Une preuve tardive fait passer `missed`, `partial` ou `cancelled` à ce que dit le journal (ADR-27).
