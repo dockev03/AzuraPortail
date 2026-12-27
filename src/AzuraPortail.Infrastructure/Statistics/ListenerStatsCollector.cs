@@ -37,7 +37,7 @@ public sealed partial class ListenerStatsCollector(
     private static readonly TimeSpan _settled = TimeSpan.FromMinutes(10);
 
     /// <summary>Un passage joué par le studio hors ligne n'est prouvé qu'à son retour.</summary>
-    private static readonly TimeSpan _playsSettled = TimeSpan.FromDays(2);
+    internal static readonly TimeSpan PlaysSettled = TimeSpan.FromDays(2);
 
     private sealed record Target(Guid? ShowId, string Span, DateOnly StartsOn, IReadOnlyList<StatWindow> Windows);
 
@@ -213,7 +213,7 @@ public sealed partial class ListenerStatsCollector(
         foreach (var show in blocks.Concat(plays).GroupBy(b => b.Show, b => b.Window))
         {
             var windows = show.ToList();
-            var until = kinds[show.Key] == ShowKind.Segment ? clock.UtcNow - _playsSettled : end;
+            var until = kinds[show.Key] == ShowKind.Segment ? clock.UtcNow - PlaysSettled : end;
             foreach (var (span, startsOn, from, to) in Periods(clock, first > kept ? first : kept, until))
             {
                 if (startsOn < kept || known.Contains((show.Key, span, startsOn))

@@ -105,7 +105,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [x] | 11c 🔗 | Supervision, état de l'encodeur | STU-07 STU-08 |
 | [x] | 11d | Rapport d'émission | PIL-05 |
 | [x] | 11e-1 | Historique d'audience, la collecte : agrégats calculés par le plugin (0.8.0), réglages d'AzuraCast, archivage par jour, semaine et mois, pour la station, chaque émission et chaque chronique | PIL-06 |
-| [ ] | 11e-2 | Historique d'audience, l'API : `GET /api/statistics/history`, comparaison annuelle, export CSV, droits | PIL-06 |
+| [x] | 11e-2 | Historique d'audience, l'API : `GET /api/statistics/history`, comparaison annuelle, répartitions, export CSV, droits | PIL-06 |
 | [ ] | 11e-3 | Historique d'audience, la page : courbe avec ses trous, géographie, appareils, filtre par émission ou chronique, comparaison d'une année sur l'autre | PIL-06 |
 
 ## Lot 13 : voice track (avant le lot 12)

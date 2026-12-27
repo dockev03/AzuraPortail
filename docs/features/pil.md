@@ -10,12 +10,18 @@
   - ✅ Un trou de collecte (portail ou AzuraCast indisponible) est signalé sur la courbe, jamais comblé par une valeur supposée. Reprise automatique au rattrapage suivant.
   - ✅ Une petite audience est montrée avec ses valeurs réelles. Les droits suivent PIL-01 (contrôlés côté serveur).
   - Vérifié sur une vraie 0.24.3 (`docs/INTEGRATIONS.md`, « Écoutes ») : les rapports d'AzuraCast sont inutilisables (durées fausses), et la liste des écoutes contient les IP. Le calcul est donc fait par le plugin, dans AzuraCast (ADR-63). Géolocalisation faite par AzuraCast : le portail n'ajoute aucune base ni service tiers (règle 9).
-  - Livré (11e-1, ADR-63) : collecte et archivage. **Aucun écran pour l'instant** (11e-2 : API et CSV, 11e-3 : page).
+  - Livré (11e-1, ADR-63) : collecte et archivage. **Aucun écran pour l'instant** (11e-3).
     - Portées : toute la station, chaque émission (créneaux de la grille publiée à l'époque), chaque chronique (passages prouvés, 2 jours après pour laisser le studio renvoyer les siens).
     - Un auditeur unique est un couple adresse et navigateur. Les uniques de deux jours **ne s'additionnent pas** : la semaine et le mois sont calculés à part. Les uniques d'une année sont impossibles (AzuraCast ne garde que 60 jours) : une année se compare mois par mois, et par moyenne quotidienne, écoutes et durée.
     - Les robots, l'enregistreur de l'archive compris, sont comptés à part.
     - Trou : `expired` (AzuraCast ne garde plus la période), `purged` (le portail a vu des auditeurs dont les écoutes ont disparu), `unproven` (aucune écoute, et rien ne prouve le zéro). La part de la période confirmée par les relevés du portail est gardée avec chaque chiffre.
-  - Droits retenus pour 11e-2 : historique de la station réservé au responsable d'antenne et à l'admin ; animateur, ses émissions et chroniques.
+  - Livré (11e-2) : API et CSV, sans écran.
+    - `GET /api/statistics/history?showId=&span=day|week|month&from=&to=&breakdown=&compare=` ; `/csv` avec les mêmes paramètres ; `/scopes` : portées consultables par la personne. Limites : 366 jours, 10 ans en semaines ou en mois, 92 périodes avec une répartition.
+    - Une entrée par période, trous compris, avec sa part confirmée ; robots dans un bloc à part. Aucun total sur plusieurs périodes : une écoute à cheval sur minuit compte dans les deux jours. À la place, une moyenne par jour relevé, avec le nombre de jours, sur les seules périodes finies.
+    - Une répartition à la fois (`country`, `region`, `city`, `device`, `os`, `client`, `bot`), donnée pour chaque période.
+    - Année d'avant : même mois, ou 364 jours plus tôt pour un jour et une semaine (un lundi face à un lundi). L'écart n'est donné que si les deux côtés sont relevés.
+    - Deux causes calculées à la lecture, jamais archivées : `pending` (période en cours ou collecte pas encore passée) et `no_record` (aucun chiffre archivé, sans affirmer que l'émission n'est pas passée).
+  - Droits : historique de la station réservé au responsable d'antenne et à l'admin ; animateur, ses émissions et chroniques.
   - Complète PIL-01 (vue courte, relevés du portail).
 - **PIL-02** (N° 33, Cx 3) **Messages et dédicaces** : formulaire public intégrable, anti-spam sans service tiers, modération, envoi au studio (AntennaLive), effacement automatique. *En stand-by (étape 11b) : non prévu pour l'instant.*
   - ✅ Rien ne part au studio sans modération. Le texte est toujours affiché comme du texte brut.

@@ -15,15 +15,22 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Api;
 
-/// <summary>Statistiques d'audience (PIL-01) et relevé des titres diffusés (PIL-03).</summary>
+/// <summary>Statistiques d'audience (PIL-01), historique (PIL-06) et relevé des titres diffusés (PIL-03).</summary>
 public static class StatisticsEndpoints
 {
     private const string InvalidPeriod = "statistics_period_invalid";
+    private const string InvalidHistory = "statistics_history_invalid";
     private const string InvalidFormat = "airlog_format_invalid";
     private const string FormatTaken = "airlog_format_name_taken";
 
     private const int PreviewLines = 200;
     private const int MaxIncomplete = 100;
+
+    /// <summary>Périodes au plus quand chacune porte sa répartition.</summary>
+    private const int MaxBreakdownPeriods = 92;
+
+    /// <param name="CanSeeStation">Faux : une émission ou une chronique doit être choisie.</param>
+    public sealed record HistoryScopes(bool CanSeeStation, IReadOnlyList<HistoryScope> Shows);
 
     public sealed record AudienceData(
         DateOnly From, DateOnly To, string View, int Weeks, bool CanSeeHours, IReadOnlyList<AudienceRow> Rows);
@@ -84,6 +91,55 @@ public static class StatisticsEndpoints
                 context, db, report, timeProvider, view, from, to, weeks, cancellationToken);
             return refusal ?? File(
                 AudienceCsv(data!), $"audience-{Day(data!.From)}-{Day(data.To)}.csv");
+        }).RequireReadSomewhere(PortalAction.Statistics);
+
+        // À part de l'historique : un animateur doit choisir une émission avant de pouvoir le lire.
+        statistics.MapGet("/history/scopes", async (
+            HttpContext context, ListenerHistory history, CancellationToken cancellationToken) =>
+        {
+            var rights = context.Features.GetRequiredFeature<SignedInUser>().Rights;
+            return Results.Ok(new HistoryScopes(
+                rights.Allows(PortalAction.Statistics, AccessLevel.Read),
+                await history.ScopesAsync(rights, cancellationToken)));
+        }).RequireReadSomewhere(PortalAction.Statistics);
+
+        statistics.MapGet("/history", async (
+            HttpContext context,
+            PortalDbContext db,
+            ListenerHistory history,
+            TimeProvider timeProvider,
+            CancellationToken cancellationToken,
+            Guid? showId = null,
+            string span = StatSpan.Day,
+            DateOnly? from = null,
+            DateOnly? to = null,
+            string? breakdown = null,
+            bool compare = false) =>
+        {
+            var (data, refusal) = await HistoryAsync(
+                context, db, history, timeProvider, showId, span, from, to, breakdown, compare, cancellationToken);
+            return refusal ?? Results.Ok(data);
+        }).RequireReadSomewhere(PortalAction.Statistics);
+
+        statistics.MapGet("/history/csv", async (
+            HttpContext context,
+            PortalDbContext db,
+            ListenerHistory history,
+            TimeProvider timeProvider,
+            CancellationToken cancellationToken,
+            Guid? showId = null,
+            string span = StatSpan.Day,
+            DateOnly? from = null,
+            DateOnly? to = null,
+            string? breakdown = null,
+            bool compare = false) =>
+        {
+            var (data, refusal) = await HistoryAsync(
+                context, db, history, timeProvider, showId, span, from, to, breakdown, compare, cancellationToken);
+            return refusal ?? File(
+                data!.Breakdown is null ? HistoryCsv(data, compare) : BreakdownCsv(data),
+                $"historique-audience-{Day(data.Periods[0].Figures.StartsOn)}"
+                    + $"-{Day(data.Periods[^1].Figures.EndsOn)}.csv");
         }).RequireReadSomewhere(PortalAction.Statistics);
 
         var log = routes.MapGroup("/api/airlog");
@@ -262,6 +318,62 @@ public static class StatisticsEndpoints
         return (new(first, last, view, weeks, canSeeHours, rows), null);
     }
 
+    private static async Task<(HistoryData? Data, IResult? Refusal)> HistoryAsync(
+        HttpContext context,
+        PortalDbContext db,
+        ListenerHistory history,
+        TimeProvider timeProvider,
+        Guid? showId,
+        string span,
+        DateOnly? from,
+        DateOnly? to,
+        string? breakdown,
+        bool compare,
+        CancellationToken cancellationToken)
+    {
+        // Le droit d'abord : un refus ne dit pas si l'émission existe.
+        if (!context.Features.GetRequiredFeature<SignedInUser>().Rights
+            .Allows(PortalAction.Statistics, AccessLevel.Read, showId))
+        {
+            return (null, ApiErrors.Problem(StatusCodes.Status403Forbidden, ApiErrors.Forbidden));
+        }
+
+        if (await StationAsync(db, timeProvider, cancellationToken) is not { } station)
+        {
+            return (null, ApiErrors.Problem(StatusCodes.Status404NotFound, ApiErrors.NotFound));
+        }
+
+        var today = station.Clock.Today;
+        var last = to ?? today.AddDays(-1);
+        var first = from ?? (span == StatSpan.Day ? last.AddDays(-29) : last.AddYears(-1).AddDays(1));
+        var most = breakdown is not null ? MaxBreakdownPeriods : span switch
+        {
+            StatSpan.Day => 366,
+            StatSpan.Week => 523, // dix ans, comme les mois
+            _ => 120,
+        };
+        if (!StatSpan.All.Contains(span)
+            || (breakdown is not null && !StatDimension.All.Contains(breakdown))
+            || first > last || first.Year < 2000 || last.Year > 2100
+            || StatSpan.Starts(span, first, last).Take(most + 1).Count() > most)
+        {
+            return (null, ApiErrors.Problem(StatusCodes.Status400BadRequest, InvalidHistory));
+        }
+
+        // Une période à venir n'est pas un trou.
+        List<DateOnly> starts = [.. StatSpan.Starts(span, first, last).Where(start => start <= today)];
+        if (starts.Count == 0)
+        {
+            return (null, ApiErrors.Problem(StatusCodes.Status400BadRequest, InvalidHistory));
+        }
+
+        var data = await history.BuildAsync(
+            station.Id, station.Clock, showId, span, starts, breakdown, compare, cancellationToken);
+        return data is null
+            ? (null, ApiErrors.Problem(StatusCodes.Status404NotFound, ApiErrors.NotFound))
+            : (data, null);
+    }
+
     private static async Task<Station?> StationAsync(
         PortalDbContext db, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
@@ -373,6 +485,102 @@ public static class StatisticsEndpoints
 
         return text.ToString();
     }
+
+    private static string HistoryCsv(HistoryData data, bool compare)
+    {
+        string[] figures = ["from", "to", "cause", "coverage", "listeners", "connections", "hours"];
+        var text = new StringBuilder(Csv.Line(
+        [
+            HistoryText("scope"),
+            .. figures.Select(HistoryText),
+            .. new[] { "air_hours", "bot_listeners", "bot_connections", "bot_hours" }.Select(HistoryText),
+            .. compare
+                ? figures.Select(column => $"{HistoryText(column)} ({HistoryText("year_before")})")
+                    .Concat(new[] { "delta_listeners", "delta_connections", "delta_hours" }.Select(HistoryText))
+                : [],
+        ]));
+        foreach (var period in data.Periods)
+        {
+            text.Append(Csv.Line(
+            [
+                Scope(data),
+                .. Figures(period.Figures),
+                Hours(period.Figures.AirSeconds),
+                .. Counts(period.Figures.Bots),
+                .. period.YearBefore is { } before
+                    ? Figures(before).Concat(
+                    [
+                        Whole(period.Delta?.Listeners),
+                        Whole(period.Delta?.Connections),
+                        Hours(period.Delta?.ListenSeconds),
+                    ])
+                    : [],
+            ]));
+        }
+
+        return text.ToString();
+
+        static IEnumerable<string?> Figures(HistoryFigures figures) =>
+            [.. Head(figures), .. Counts(figures.Audience)];
+    }
+
+    /// <summary>Une ligne par valeur ; un trou garde la sienne, avec sa cause et sans chiffre.</summary>
+    private static string BreakdownCsv(HistoryData data)
+    {
+        var text = new StringBuilder(Csv.Line(
+        [
+            .. new[]
+            {
+                "scope", "from", "to", "cause", "coverage", "dimension", "country", "region", "value", "listeners",
+                "connections", "hours",
+            }.Select(HistoryText),
+        ]));
+        var dimension = HistoryText("dimension." + data.Breakdown);
+        foreach (var period in data.Periods)
+        {
+            if (period.Breakdown is not { Count: > 0 } lines)
+            {
+                // Relevée sans personne : un vrai zéro.
+                Add(period, null, null, null, period.Breakdown is null ? null : new(0, 0, 0));
+                continue;
+            }
+
+            foreach (var line in lines)
+            {
+                var value = line.Value.Length == 0 ? HistoryText("unknown")
+                    : data.Breakdown == StatDimension.Device ? HistoryText("device." + line.Value)
+                    : line.Value;
+                Add(period, line.Country, line.Region, value, line.Counts);
+            }
+        }
+
+        return text.ToString();
+
+        void Add(HistoryPeriod period, string? country, string? region, string? value, HistoryCounts? counts) =>
+            text.Append(Csv.Line(
+                [Scope(data), .. Head(period.Figures), dimension, country, region, value, .. Counts(counts)]));
+    }
+
+    private static string HistoryText(string key) => ServerTexts.Get("history.csv." + key);
+
+    private static string Scope(HistoryData data) => data.ShowName ?? HistoryText("station");
+
+    private static IEnumerable<string?> Head(HistoryFigures figures) =>
+    [
+        figures.StartsOn.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+        figures.EndsOn.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+        figures.Cause is { } cause ? HistoryText("cause." + cause) : null,
+        Number(figures.Coverage * 100),
+    ];
+
+    private static IEnumerable<string?> Counts(HistoryCounts? counts) =>
+        [Whole(counts?.Listeners), Whole(counts?.Connections), Hours(counts?.ListenSeconds)];
+
+    private static string? Whole(int? value) => value?.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>En heures, au centième.</summary>
+    private static string? Hours(long? seconds) =>
+        (seconds / 3600d)?.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',');
 
     /// <summary>Virgule décimale, pour un tableur réglé en français.</summary>
     private static string? Number(double? value) =>

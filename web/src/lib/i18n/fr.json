@@ -1522,6 +1522,7 @@
   "airlog.add_field": "Champ",
   "airlog.add_column": "Ajouter la colonne",
   "errors.statistics_period_invalid": "Période refusée : vérifiez les dates (92 jours au plus pour les statistiques, un an pour le relevé).",
+  "errors.statistics_history_invalid": "Historique refusé : vérifiez les dates (366 jours, ou 10 ans en semaines et en mois ; 92 périodes au plus avec une répartition).",
   "errors.report_period_invalid": "Période refusée : 31 jours au plus.",
   "errors.airlog_format_invalid": "Format refusé : un nom, des colonnes compatibles et un intitulé par colonne.",
   "errors.airlog_format_name_taken": "Un format porte déjà ce nom.",
