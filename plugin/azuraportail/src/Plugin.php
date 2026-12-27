@@ -14,12 +14,12 @@ use Slim\Routing\RouteCollectorProxy;
  */
 final class Plugin
 {
-    public const VERSION = '0.7.0';
+    public const VERSION = '0.8.0';
     public const PERMISSION = 'manage portail playout';
     /** Versions d'AzuraCast sur lesquelles le plugin est testé. */
     public const TESTED_AZURACAST = ['0.24.3'];
     /** Capacités annoncées par `health`. */
-    public const CAPABILITIES = ['plan', 'plays', 'strict', 'items', 'queue'];
+    public const CAPABILITIES = ['plan', 'plays', 'strict', 'items', 'queue', 'audience'];
 
     public static function buildPermissions(Event\BuildPermissions $event): void
     {
@@ -44,6 +44,8 @@ final class Plugin
                     ->setName('api:portail:queue');
                 $group->get('/plays', Controller\PlaysAction::class)
                     ->setName('api:portail:plays');
+                $group->post('/audience', Controller\AudienceAction::class)
+                    ->setName('api:portail:audience');
             }
         )->add(new Middleware\Permissions(self::PERMISSION, true))
             ->add(Middleware\RequireStation::class)

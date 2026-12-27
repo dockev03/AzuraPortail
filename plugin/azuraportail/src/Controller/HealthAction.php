@@ -9,6 +9,7 @@ use App\Http\Response;
 use App\Http\ServerRequest;
 use App\Version;
 use Doctrine\DBAL\Connection;
+use Plugin\AzuraPortail\Audience\AudienceSettings;
 use Plugin\AzuraPortail\Plan\PlanStore;
 use Plugin\AzuraPortail\Plugin;
 use Psr\Http\Message\ResponseInterface;
@@ -37,6 +38,8 @@ final class HealthAction implements SingleActionInterface
             'capabilities' => $capabilities,
             // Un repère saisi coupe AutoCue pour ce titre : le portail doit le savoir (MUS-06).
             'autoCue' => $station->backend_config->enable_auto_cue,
+            // Sans « all », AzuraCast efface les écoutes : la supervision doit le voir (PIL-06).
+            'audience' => AudienceSettings::read($this->db),
         ]);
     }
 
