@@ -96,7 +96,10 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
             .Where(i => ids.Contains(i.Id) && i.Mode == PlayoutMode.Strict)
             .Select(i => i.Id)
             .ToHashSetAsync(cancellationToken);
-        var proof = PlayoutProof.Judge(item, journal, strict, await AiredMsAsync(item, cancellationToken));
+        var mixes = await db.VoiceMixesAsync([item], cancellationToken);
+        var proof = PlayoutProof.Judge(
+            item, journal, strict, await AiredMsAsync(item, cancellationToken),
+            item.VoiceTrackId is { } voice ? mixes.GetValueOrDefault(voice) : null);
 
         var isOpen = item.Status is PlayoutStatus.Planned or PlayoutStatus.Synced;
         var closesAt = item.WindowEnd + item.Duration + Grace;

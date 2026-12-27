@@ -342,8 +342,32 @@ public sealed class SimStation
                 Strict = entry.Item.Mode == PlanItemMode.Strict,
                 VoiceTrack = entry.Item.Kind == PlanItemKind.VoiceTrack,
                 WindowEnd = entry.Item.WindowEnd,
+                Seconds = MixedSeconds(entry.Item, position),
             });
         }
+    }
+
+    /// <summary>
+    /// Enchaînement superposé (VT-05) : comme AzuraCast, une ligne se ferme au départ de la suivante. Nul : durée du
+    /// son, y compris quand le calage ne tient pas dans le premier titre.
+    /// </summary>
+    private double? MixedSeconds(PlanItem item, int position)
+    {
+        if (item.Mix is not { } mix || item.Media.Count != 3 || position == 2)
+        {
+            return null;
+        }
+
+        var previous = Library.Find(item.Media[0])!.AiredSeconds;
+        var lead = mix.VoiceLeadMs / 1000.0;
+        if (lead > previous)
+        {
+            return null;
+        }
+
+        return position == 0
+            ? previous - lead
+            : Math.Max(lead, Library.Find(item.Media[1])!.AiredSeconds - (mix.NextLeadMs / 1000.0));
     }
 
     private void Start(Track track, DateTimeOffset at) =>

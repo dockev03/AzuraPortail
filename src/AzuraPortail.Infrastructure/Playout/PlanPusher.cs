@@ -88,6 +88,7 @@ public sealed partial class PlanPusher(
             ? (await plugin.GetHealthAsync(cancellationToken)).Capabilities : [];
         HashSet<Guid> unsupported = [.. items.Where(i => i.Source == PlayoutSource.VoiceTrack
             && !capabilities.Contains(i.Media.Count > 1 ? VoiceChainCapability : VoiceTrackCapability)).Select(i => i.Id)];
+        var mixes = await db.VoiceMixesAsync(items, cancellationToken);
 
         for (var tries = 1; ; tries++)
         {
@@ -97,7 +98,7 @@ public sealed partial class PlanPusher(
             try
             {
                 await plugin.PutPlanAsync(
-                    new BroadcastPlan(1, state.Revision, from, to, [.. sent.Select(ToContract)]), cancellationToken);
+                    new BroadcastPlan(1, state.Revision, from, to, [.. sent.Select(i => ToContract(i, mixes))]), cancellationToken);
                 await RecordAsync(state, items, sent, unsupported, cancellationToken);
                 return;
             }
@@ -183,7 +184,7 @@ public sealed partial class PlanPusher(
         }
     }
 
-    private static PlanItem ToContract(PlayoutItem item) => new(
+    private static PlanItem ToContract(PlayoutItem item, IReadOnlyDictionary<Guid, VoiceMix> mixes) => new(
         item.Id,
         item.Source switch
         {
@@ -197,7 +198,8 @@ public sealed partial class PlanPusher(
         item.WindowEnd,
         item.Mode == PlayoutMode.Strict ? PlanItemMode.Strict : PlanItemMode.Soft,
         item.Priority,
-        [.. item.Media.OrderBy(m => m.Position).Select(m => m.MediaRef)]);
+        [.. item.Media.OrderBy(m => m.Position).Select(m => m.MediaRef)],
+        item.VoiceTrackId is { } voice ? mixes.GetValueOrDefault(voice) : null);
 
     [LoggerMessage(LogLevel.Warning, "Plan non envoyé au plugin : {Code}. Nouvel essai au passage suivant.")]
     private partial void LogNotSent(string code);

@@ -207,4 +207,91 @@ public sealed class PlayoutProofTests
 
         Assert.Equal(expected, proof.Status);
     }
+
+    // Enchaînement superposé (VT-05) : titres de 100 s, voix de 30 s partie 12 s avant la fin du premier, second
+    // titre parti 8 s avant la fin de la voix. Lignes attendues : 88 s, 22 s, 100 s.
+    private static readonly VoiceMix _mix = new(12_000, 8_000, -12);
+
+    private ItemProof JudgeChain(VoiceMix? mix, params (int Position, int From, int To)[] lines)
+    {
+        var item = CreateItem(100, 30, 100);
+        item.Source = PlayoutSource.VoiceTrack;
+        item.Media[1] = new PlayoutItemMedia
+        {
+            Position = 1,
+            MediaRef = "son1",
+            Title = "Voix",
+            DurationMs = 30_000,
+            AudioVersionId = Guid.NewGuid(),
+        };
+        return PlayoutProof.Judge(
+            item, lines.Select(l => Play(l.From, l.To, $"son{l.Position}", l.Position, item.Id)),
+            new HashSet<Guid>(), mix: mix);
+    }
+
+    [Fact]
+    public void A_mixed_chain_is_aired_from_its_shortened_lines()
+    {
+        var proof = JudgeChain(_mix, (0, 0, 88), (1, 88, 110), (2, 110, 210));
+
+        Assert.Equal(PlayoutStatus.Aired, proof.Status);
+        // La voix a continué 8 s sous le second titre.
+        Assert.Equal([88, 30, 100], proof.Sounds.Select(s => s.Played.TotalSeconds));
+    }
+
+    [Fact]
+    public void The_same_lines_without_a_mix_are_not_a_whole_voice() =>
+        Assert.Equal(PlayoutStatus.Partial, JudgeChain(null, (0, 0, 88), (1, 88, 110), (2, 110, 210)).Status);
+
+    [Fact]
+    public void A_mix_that_could_not_be_applied_is_judged_as_three_sounds_in_a_row()
+    {
+        var proof = JudgeChain(_mix, (0, 0, 100), (1, 100, 130), (2, 130, 230));
+
+        Assert.Equal(PlayoutStatus.Aired, proof.Status);
+        Assert.Equal([100, 30, 100], proof.Sounds.Select(s => s.Played.TotalSeconds));
+    }
+
+    [Theory]
+    [InlineData(105, 105, 205, PlayoutStatus.Partial)] // Voix écourtée, même avec un titre suivant entier.
+    [InlineData(110, 115, 215, PlayoutStatus.Partial)] // Trou : le titre suivant n'a pas couvert la fin.
+    [InlineData(110, 110, 114, PlayoutStatus.Partial)] // Titre suivant coupé avant la fin de la voix.
+    [InlineData(109, 110, 210, PlayoutStatus.Aired)] // Arrondis du contrat.
+    public void The_voice_under_the_next_song_needs_both_lines(int voiceEnd, int nextStart, int nextEnd, string voice)
+    {
+        var proof = JudgeChain(_mix, (0, 0, 88), (1, 88, voiceEnd), (2, nextStart, nextEnd));
+
+        Assert.Equal(voice, proof.Sounds[1].Status);
+    }
+
+    [Fact]
+    public void A_cut_voice_without_the_next_song_is_partial()
+    {
+        var proof = JudgeChain(_mix, (0, 0, 88), (1, 88, 109));
+
+        Assert.Equal([PlayoutStatus.Aired, PlayoutStatus.Partial, PlayoutStatus.Missed], proof.Sounds.Select(s => s.Status));
+    }
+
+    [Fact]
+    public void A_voice_starting_with_the_next_song_has_an_empty_line()
+    {
+        // Parler sur toute l'intro : voix et titre suivant partent ensemble à la fin du premier titre.
+        var proof = JudgeChain(new(0, 30_000, -12), (0, 0, 100), (1, 100, 100), (2, 100, 200));
+
+        Assert.Equal(PlayoutStatus.Aired, proof.Status);
+        Assert.Equal(30, proof.Sounds[1].Played.TotalSeconds);
+    }
+
+    [Fact]
+    public void A_voice_ending_before_the_first_song_keeps_its_line_until_the_next_one()
+    {
+        // La voix finit 10 s avant le premier titre : sa ligne court jusqu'au second.
+        var proof = JudgeChain(new(40_000, 0, -12), (0, 0, 60), (1, 60, 100), (2, 100, 200));
+
+        Assert.Equal(PlayoutStatus.Aired, proof.Status);
+    }
+
+    [Fact]
+    public void A_first_song_stopped_before_the_voice_is_partial() =>
+        Assert.Equal(PlayoutStatus.Partial, JudgeChain(_mix, (0, 0, 60)).Sounds[0].Status);
 }
