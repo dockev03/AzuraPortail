@@ -133,7 +133,8 @@ Statuts de campagne enregistrés : `draft` → `approved`, puis `paused` ou `can
 | `archive_gap` | début, fin (nulle : en cours), cause (`stream`, `fallback`, `stopped`, `disk`, `format`), `alerted_at` |
 | `air_log_format` | format d'export du relevé (PIL-03) : nom unique, mise en forme en JSON (colonnes et intitulés, groupement, séparateur, dates, durées, ligne d'intitulés) |
 | `listener_sample` | relevé toutes les 30 s : instant, connectés, direct vu par AzuraCast, enregistreur de l'archive à l'écoute (nul : relevé antérieur). Gardé sans limite pour l'instant (totaux seuls, aucune donnée personnelle) |
-| `listener_stat_day` | agrégat quotidien d'AzuraCast (PIL-06) : jour de la station, dimension (`total`, `country`, `region`, `city`, `device`, `client`), valeur, auditeurs uniques, écoutes, durée d'écoute. Aucune IP. Gardé plusieurs années, trous de collecte marqués |
+| `listener_stat_period` | audience d'une période finie (PIL-06) : émission ou chronique (nulle : toute la station), `day`, `week` (lundi) ou `month`, premier jour en heure de la station, `collected` ou `missing` avec sa cause (`expired`, `purged`, `unproven`), part confirmée par les relevés du portail, temps d'antenne mesuré, auditeurs uniques, écoutes et durée d'écoute, les mêmes pour les robots. Un trou n'a aucun chiffre (contrainte en base). Écrite une fois, gardée sans limite. Aucune IP |
+| `listener_stat_line` | répartition d'une période : dimension (`country`, `region`, `city`, `device`, `os`, `client`, `bot`), pays et région d'une ville, valeur (vide : inconnue), auditeurs, écoutes, durée |
 
 - Archive : les fichiers font foi. Au démarrage, le worker recale les lignes d'après le dossier ; un fichier absent disparaît de la base.
 - Deux fichiers séparés d'une seconde au plus se suivent. Au-delà, il y a un trou.

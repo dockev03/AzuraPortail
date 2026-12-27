@@ -39,6 +39,7 @@ Constats sur la 0.24.3 (définition OpenAPI et sources publiques), pris en compt
 | `GET /_sim/state` | | heure simulée, titre en cours, révision, direct |
 | `POST /_sim/clock` | `{"speed":60,"advanceSeconds":3600}` | accélère ou avance l'horloge |
 | `POST /_sim/autocue` | `{"enabled":true}` | annonce AutoCue actif, sans effet sur l'antenne simulée |
+| `POST /_sim/audience` | `{"level":"no_ip","keepDays":60}` | réglage des statistiques d'AzuraCast ; autre que `all`, les écoutes sont refusées |
 | `POST /_sim/live` | `{"live":true,"streamer":"Studio"}` | ouvre ou ferme un direct |
 | `POST /_sim/media` | `{"path":"portail/a.mp3","lengthSeconds":20}` | ajoute un son ou change sa durée (30 s par défaut à l'envoi) |
 | `POST /_sim/media/remove` | `{"path":"musique/titre-1.mp3"}` | retire un son |
@@ -141,7 +142,37 @@ Mesuré sur une vraie 0.24.3 le 25/12/2026 :
 | `is_online` | Change avec 10 s de retard ou plus | Non utilisé |
 
 - PostgreSQL arrêté : l'enregistrement continue, la base est rattrapée ensuite (vérifié). Arrêt brutal du worker : une seconde de son perdue au plus, en plus du temps d'arrêt.
-- L'enregistreur compte pour **1 auditeur**. Aucune exclusion trouvée dans AzuraCast : à déduire dans PIL-01 et PIL-06.
+- L'enregistreur compte pour **1 auditeur**. Aucune exclusion trouvée dans AzuraCast : déduit dans PIL-01, compté parmi les robots dans PIL-06 (agent `AzuraPortail-Archive`).
+
+## Écoutes et statistiques (PIL-06)
+Mesuré sur une vraie 0.24.3 le 27/12/2026 :
+
+| Source | Constat |
+|---|---|
+| `GET /reports/overview/by-client`, `by-country`, `by-browser`, `by-stream` | **Durées fausses** (116,75 annoncées pour 76 s réelles), connexions en cours absentes, ni région ni ville. Non utilisés |
+| `GET /listeners?start=&end=` | Durées justes, changements d'heure compris, mais rend **IP, agent et empreinte** de chaque auditeur. Un mois à 5 000 écoutes par jour : 19 Mo, ou erreur 500 (mémoire PHP épuisée) selon `unique`. Non utilisé |
+| Table `listener`, lue par le plugin | Totaux exacts, 38 Ko et 1,1 s pour un mois de 150 000 écoutes. **Retenu** (`POST /audience`, ADR-63) |
+
+| Réglage ou situation | Constat |
+|---|---|
+| `analytics` à `all` (défaut) | Écoutes gardées avec IP, région et ville |
+| `analytics` à `no_ip` ou `none` | Table **vidée chaque heure** ; `/listeners` répond alors 200 et une liste vide, un faux zéro. La supervision alerte |
+| `history_keep_days` | 60 par défaut, d'après le **début** de l'écoute ; 0 : sans limite. Sous 35, la supervision alerte |
+| Géolocalisation | Base DB-IP Lite de l'image : pays en code à deux lettres, région et ville en anglais, approximatives. IP privée : lieu inconnu |
+| Enregistreur de l'archive | Agent `AzuraPortail-Archive`, classé robot par AzuraCast |
+| AzuraCast arrêté brutalement | Écoutes ouvertes closes au retour seulement, donc un peu trop longues (lu dans le code, non mesuré) |
+
+**Adresse vue par Icecast**, donc pays et auditeurs uniques. Icecast prend la première adresse de `X-Forwarded-For` donnée par le nginx d'AzuraCast :
+
+| Chemin | Adresse retenue |
+|---|---|
+| Direct, port du flux (8000) | La vraie. Un `X-Forwarded-For` forgé est ignoré |
+| Direct, port web d'AzuraCast (8080) | La vraie, mais un `X-Forwarded-For` **forgé est accepté** : ce port doit être fermé de l'extérieur |
+| Caddy, `reverse_proxy` sans réglage | La vraie, l'en-tête forgé est écarté |
+| nginx, `X-Forwarded-For $remote_addr` | La vraie, l'en-tête forgé est écarté |
+| Proxy qui n'envoie pas `X-Forwarded-For` | **Celle du proxy pour tout le monde** : un seul auditeur, aucun pays |
+
+`ip_source` ne change que l'adresse vue par l'interface d'AzuraCast, pas celle des écoutes. Réglage du proxy : `docs/INSTALLATION.md`.
 
 ## AzuraCast : instance de développement
 Image `ghcr.io/azuracast/azuracast:0.24.3`, publiée sur `127.0.0.1:8080`, lancée avec `MARIADB_RANDOM_ROOT_PASSWORD=yes` (sans quoi la base ne démarre pas). Après le premier démarrage : créer l'administrateur par `/setup/register`, une clé API et une station par l'API d'administration. Plugin copié dans `/var/azuracast/www/plugins/azuraportail`, puis `azuracast:setup:migrate`, vider `www_tmp/app_routes.cache.php`, redémarrer `php-fpm`. Contrôle : `plugin/azuraportail/tests/smoke.sh`. Pour les essais, des sons de 20 s générés avec `ffmpeg` et copiés dans le dossier `media` de la station, puis `azuracast:media:sync` et rattachement aux playlists par `PUT /file/{id}`. Direct : activer `enable_streamers`, créer un DJ, port d'entrée 8005 et point de montage `/` ; `ffmpeg` ne sait pas envoyer sur `/` : ouvrir une connexion TCP vers le port 8005, envoyer `SOURCE / HTTP/1.0` avec `Authorization: Basic` et `Content-Type: audio/mpeg`, puis y recopier la sortie MP3 de `ffmpeg -re`.

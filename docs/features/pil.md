@@ -2,15 +2,21 @@
 
 - **PIL-01** (N° 32, Cx 3) **Statistiques** : auditeurs moyens et maximum par émission, chronique et tranche ; comparaison à la même tranche des semaines précédentes ; export CSV.
   - ✅ Une petite audience est montrée avec ses valeurs réelles, pas seulement en pourcentage.
-  - L'enregistreur de l'archive (PIL-04) compte pour 1 auditeur dans AzuraCast, confirmé sur la 0.24.3 : il est déduit ici, et devra l'être dans PIL-06.
+  - L'enregistreur de l'archive (PIL-04) compte pour 1 auditeur dans AzuraCast, confirmé sur la 0.24.3 : il est déduit ici, et compté parmi les robots dans PIL-06.
   - Livré (11a, ADR-60) : page « Statistiques », par émission (grille publiée à l'époque), par chronique (passages prouvés) ou par tranche d'une heure. Moyenne, maximum, comparaison aux 4 semaines précédentes (1 à 12), export CSV. Sous 90 % des relevés : « incomplet » ; sous 50 %, la semaine sort de la comparaison. Sans relevé : « non disponible ».
   - Droits : responsable d'antenne et admin, tout ; animateur, ses émissions et chroniques.
 - **PIL-06** (ajouté le 23/12/2026, Cx 3) **Statistiques d'audience sur plusieurs années** : auditeurs uniques, écoutes et durée d'écoute par jour, semaine, mois et année ; géographie (pays, région, ville), appareils, navigateurs et applications ; comparaison d'une année sur l'autre ; export CSV. Les données viennent d'AzuraCast (rapports d'écoute), le portail les **archive en agrégats** pour garder l'historique au-delà de la purge d'AzuraCast.
   - ✅ Aucune adresse IP n'est copiée dans le portail : seuls des totaux par jour, pays, région, ville, appareil et client sont gardés.
   - ✅ Un trou de collecte (portail ou AzuraCast indisponible) est signalé sur la courbe, jamais comblé par une valeur supposée. Reprise automatique au rattrapage suivant.
   - ✅ Une petite audience est montrée avec ses valeurs réelles. Les droits suivent PIL-01 (contrôlés côté serveur).
-  - ⚠️ Routes et durée de conservation des rapports d'écoute d'AzuraCast (réglage « analytics », avec ou sans IP) à vérifier sur une vraie instance avant de coder. Géolocalisation faite par AzuraCast : le portail n'ajoute aucune base ni service tiers (règle 9).
-  - Complète PIL-01 (vue courte, par émission) ; l'historique est par station.
+  - Vérifié sur une vraie 0.24.3 (`docs/INTEGRATIONS.md`, « Écoutes ») : les rapports d'AzuraCast sont inutilisables (durées fausses), et la liste des écoutes contient les IP. Le calcul est donc fait par le plugin, dans AzuraCast (ADR-63). Géolocalisation faite par AzuraCast : le portail n'ajoute aucune base ni service tiers (règle 9).
+  - Livré (11e-1, ADR-63) : collecte et archivage. **Aucun écran pour l'instant** (11e-2 : API et CSV, 11e-3 : page).
+    - Portées : toute la station, chaque émission (créneaux de la grille publiée à l'époque), chaque chronique (passages prouvés, 2 jours après pour laisser le studio renvoyer les siens).
+    - Un auditeur unique est un couple adresse et navigateur. Les uniques de deux jours **ne s'additionnent pas** : la semaine et le mois sont calculés à part. Les uniques d'une année sont impossibles (AzuraCast ne garde que 60 jours) : une année se compare mois par mois, et par moyenne quotidienne, écoutes et durée.
+    - Les robots, l'enregistreur de l'archive compris, sont comptés à part.
+    - Trou : `expired` (AzuraCast ne garde plus la période), `purged` (le portail a vu des auditeurs dont les écoutes ont disparu), `unproven` (aucune écoute, et rien ne prouve le zéro). La part de la période confirmée par les relevés du portail est gardée avec chaque chiffre.
+  - Droits retenus pour 11e-2 : historique de la station réservé au responsable d'antenne et à l'admin ; animateur, ses émissions et chroniques.
+  - Complète PIL-01 (vue courte, relevés du portail).
 - **PIL-02** (N° 33, Cx 3) **Messages et dédicaces** : formulaire public intégrable, anti-spam sans service tiers, modération, envoi au studio (AntennaLive), effacement automatique. *En stand-by (étape 11b) : non prévu pour l'instant.*
   - ✅ Rien ne part au studio sans modération. Le texte est toujours affiché comme du texte brut.
 - **PIL-03** (N° 34, Cx 3) **Relevé des titres diffusés** : période, titre, artiste, compositeur, ISRC, label, durée réelle, H24 ou direct. Liste des données manquantes avant export.

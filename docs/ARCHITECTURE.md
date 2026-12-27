@@ -113,6 +113,7 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Archive | Continu, un seul enregistreur à la fois (verrou dans le volume), base mise à jour toutes les 5 s |
 | Purges, sauvegardes | Nuit (travaux terminés : 3h40, après 7 jours ; accès expirés : 3h45 ; journal : 3h50, après 12 mois ; planning : 4h00, après 12 mois ; archive : 4h05, selon la durée réglée) |
 | Rapports d'émission (`report.send`) : après la fin d'un créneau, PDF envoyé aux animateurs (PIL-05) | 1 min |
+| Historique d'audience (`listeners.archive`) : périodes finies pas encore archivées, 300 appels au plus par passage (PIL-06) | 1 h |
 | E-mails | À la demande, 28 tentatives (environ un jour) |
 | Résumé des notifications | Chaque jour à 7h, heure de la station |
 | État des composants (vue « à l'antenne ») | Lu à la demande par l'API, au plus toutes les 10 s |
