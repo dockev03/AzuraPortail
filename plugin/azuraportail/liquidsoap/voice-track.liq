@@ -15,7 +15,7 @@ def portail_voice_arm(~build=(fun (sounds) -> (sequence(sounds) : source)), due,
     "busy"
   else
     requests = list.map(fun (uri) -> request.create(uri), uris)
-    if not list.for_all(fun (r) -> request.resolve(r, timeout=5.), requests) then
+    if not list.for_all(fun (r) -> request.resolve(r, timeout=settings.azuracast.request_timeout()), requests) then
       list.iter(request.destroy, requests)
       "unavailable"
     elsif generation != portail_voice_generation() or portail_voice_live() or azuracast.live_enabled() or deadline <= time() then
@@ -30,7 +30,9 @@ def portail_voice_arm(~build=(fun (sounds) -> (sequence(sounds) : source)), due,
         portail_voice_occupied_until := time() + length
         started := true
       end)
-      voice = build(sounds)
+      # Cette source passe après la correction de volume de l'AutoDJ : même traitement ici, sinon un titre
+      # choisi sort plus bas que les autres quand AutoCue est actif.
+      voice = azuracast.apply_amplify(build(sounds))
       def eligible() =
         strict_ready = interrupting_queue.is_ready()
         if strict_ready and started() then
