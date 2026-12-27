@@ -13,7 +13,10 @@ final class PlanItem
     /** Titre d'une horloge musicale. */
     public const CLOCK = 'clock';
 
-    /** @param non-empty-list<string> $media identifiants uniques AzuraCast, dans l'ordre */
+    /**
+     * @param non-empty-list<string> $media identifiants uniques AzuraCast, dans l'ordre
+     * @param ?string $mix calage d'un enchaînement (VT-05), `avance voix:avance suivant:baisse`, en ms et dB
+     */
     public function __construct(
         public readonly string $id,
         public readonly string $kind,
@@ -22,6 +25,7 @@ final class PlanItem
         public readonly string $mode,
         public readonly int $priority,
         public readonly array $media,
+        public readonly ?string $mix = null,
     ) {
     }
 
@@ -51,6 +55,7 @@ final class PlanItem
             (string)$row['mode'],
             (int)$row['priority'],
             json_decode((string)$row['media'], true, 8, JSON_THROW_ON_ERROR),
+            isset($row['mix']) ? (string)$row['mix'] : null,
         );
     }
 
@@ -65,6 +70,7 @@ final class PlanItem
             'mode' => $this->mode,
             'priority' => $this->priority,
             'media' => json_encode($this->media, JSON_THROW_ON_ERROR),
+            'mix' => $this->mix,
         ];
     }
 }

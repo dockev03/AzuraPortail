@@ -216,7 +216,7 @@ public sealed class VoiceTrackService(
             return SegmentResult<VoiceTrackCheck>.Fail(MixInvalid);
         }
 
-        // Les trois sons passent encore à la suite : le calage ne raccourcit pas l'enchaînement (VT-05).
+        // Au plus long : les trois sons à la suite, quand la superposition est impossible au moment de jouer.
         var latestEnd = check.FirstOccurrence + SendVoiceTracks.Window
             + TimeSpan.FromMilliseconds(songs.Sum(t => (long)t.AiredMs) + voiceMs);
         var delaysAds = await db.AdBreaks.AnyAsync(

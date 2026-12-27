@@ -13,7 +13,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `POST /audience` | Audience de périodes passées, totaux sans IP (plugin 0.8.0) |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "0.9.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "audience", "voice_track", "voice_chain"], "autoCue": false, "audience": { "level": "all", "keepDays": 60 } }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. `audience` (plugin 0.8.0) donne les réglages `analytics` et `history_keep_days` d'AzuraCast, que le compte du portail ne peut pas lire. Les capacités `voice_track` et `voice_chain` (plugin 0.9.0) sont annoncées pour une station AutoDJ sur une version AzuraCast vérifiée.
+- `GET /health` : `{ "pluginVersion": "0.10.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "audience", "voice_track", "voice_chain"], "autoCue": false, "audience": { "level": "all", "keepDays": 60 } }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. `audience` (plugin 0.8.0) donne les réglages `analytics` et `history_keep_days` d'AzuraCast, que le compte du portail ne peut pas lire. Les capacités `voice_track` et `voice_chain` (plugin 0.9.0) sont annoncées pour une station AutoDJ sur une version AzuraCast vérifiée.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.
@@ -221,16 +221,40 @@ Station de test isolée, le 27/12/2026. Chaque son est une fréquence pure (titr
 
 ### Enchaînement choisi (VT-03, plugin 0.9.0)
 
-- `media` contient trois identifiants : titre, voix, titre. Un plugin sans `voice_chain` refuserait le plan entier : le portail ne lui envoie pas l'élément, marqué `voice_track_unavailable`.
+- `media` contient trois identifiants : titre, voix, titre. `mix`, facultatif (plugin 0.10.0), demande la superposition : voir plus bas. Un plugin sans `voice_chain` refuserait le plan entier : le portail ne lui envoie pas l'élément, marqué `voice_track_unavailable`.
 - Les trois sons sont préparés avant le départ. Un son absent d'AzuraCast ou illisible : rien ne part, et le plugin réessaie chaque minute jusqu'à `windowEnd`. La voix ne passe jamais contre un autre titre.
 - L'enchaînement passe par la source dédiée des interventions : mêmes règles pour le direct, l'heure stricte et l'heure prévue. Coupé, il ne reprend pas.
-- Les titres gardent leur entrée et leur sortie. Il n'y a pas de fondu entre les trois sons. La voix est jouée en entier.
+- Les titres gardent leur entrée et leur sortie. Sans `mix`, il n'y a pas de fondu entre les trois sons. La voix est jouée en entier.
 - Chaque son a sa ligne dans `/plays`, avec `planItemId` et `mediaPosition` de 0 à 2.
 - Vérifié de bout en bout sur la 0.24.3 par `PUT /plan/items/{id}` : trois sons à la suite, trois preuves rattachées. Direct pendant la voix : deux preuves, le second titre n'est jamais passé. Titre supprimé d'AzuraCast 12 s avant la minute de départ : rien n'est passé, pas même la voix, et l'AutoDJ a continué sans blanc.
 - **AutoCue activé** (titres de 210 s jamais analysés) : l'analyse prend environ 3 s par titre avant le départ, puis les silences de début sont coupés. Le délai de préparation est celui d'AzuraCast (20 s par son).
 - **Volume** : la source des interventions est placée après la correction de volume de l'AutoDJ. Sans traitement, un titre choisi sortait 12 dB trop bas avec AutoCue. Le plugin applique donc `azuracast.apply_amplify` à cette source ; mesuré ensuite au même niveau que l'AutoDJ. Vaut aussi pour une voix seule.
 - Pas testé : serveur lent ou titre très long, dont l'analyse dépasserait 20 s. L'élément serait alors manqué et signalé, sans blanc.
 - Après installation du plugin 0.9.0, redémarrer les stations pour générer la nouvelle configuration Liquidsoap.
+
+### Enchaînement superposé (VT-05, plugin 0.10.0)
+
+```json
+{ "kind": "voice_track", "media": ["titre", "voix", "titre"], "mix": { "voiceLeadMs": 3000, "nextLeadMs": 2000, "musicDuckDb": -12 } }
+```
+- `voiceLeadMs` : avance de la voix sur la fin du premier titre. `nextLeadMs` : avance du titre suivant sur la fin de la voix. `musicDuckDb` : de -24 à 0, rampes de 0,5 s avant et après la voix, linéaires en décibels.
+- Facultatif. Mal formé ou sur un élément sans enchaînement, il est ignoré : le plan n'est jamais refusé pour lui. Un plugin 0.9.0 l'ignore (vérifié).
+- Superposition impossible au moment de jouer (durée inconnue, avance plus longue que le titre) : les trois sons à la suite. Station non redémarrée après la mise à jour : même repli, avec un avertissement.
+- `/plays` rend trois lignes, chacune fermée au départ de la suivante. Une voix partie en même temps que le titre suivant a une ligne de durée nulle, placée avant lui.
+
+Constats du 27/12/2026 sur la 0.24.3, mesurés sur la sortie de Liquidsoap (titres de 12 s, voix de 5 s en fréquences pures, avance 3 s et 2 s, -12 dB) :
+
+| Essai | Observation |
+|---|---|
+| Superposition | Voix à 9,00 s, titre suivant à 12,05 s, aucun blanc. Baisse de 12 dB, courbe à 0,4 dB et moins de 0,1 s de `voice-mix.ts`. Lignes de 9 s, 3 s, 12 s |
+| Repères saisis (entrée 2, sortie 10) | 8 s jouées, voix 3 s avant la sortie. Lignes de 5 s, 3 s, 12 s |
+| AutoCue, silences de 2 et 3 s | 12,8 s jouées sur 17, voix 3 s avant la fin réelle |
+| Voix sur toute l'intro (avance 0) | Voix et titre suivant partent ensemble. Ligne de la voix de durée nulle |
+| Avance plus longue que le titre | À la suite, sans blanc |
+| Direct, puis heure stricte, pendant le mélange | Tout s'arrête, rien ne revient |
+
+- **`sequence` dans un mélange** : une séquence des deux titres, additionnée à la voix, écartait le premier titre, pas encore prêt au premier instant. Chaque son est donc décalé par son propre silence.
+- **Mesure** : le flux Icecast capté par `ffmpeg` était troué dans ce conteneur. La mesure porte sur un `output.file` ajouté à la station d'essai.
 
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.

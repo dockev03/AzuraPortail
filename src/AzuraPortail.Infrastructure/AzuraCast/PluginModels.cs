@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AzuraPortail.Core.Playout;
 
 namespace AzuraPortail.Infrastructure.AzuraCast;
 
@@ -33,6 +34,10 @@ public enum PlanItemMode
     Strict,
 }
 
+/// <param name="Mix">
+/// Calage d'un enchaînement à superposer (VT-05). Absent sinon : un plugin d'avant la 0.10.0 l'ignore et joue les
+/// trois sons à la suite.
+/// </param>
 public sealed record PlanItem(
     Guid Id,
     PlanItemKind Kind,
@@ -40,7 +45,8 @@ public sealed record PlanItem(
     DateTimeOffset WindowEnd,
     PlanItemMode Mode,
     int Priority,
-    IReadOnlyList<string> Media);
+    IReadOnlyList<string> Media,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceMix? Mix = null);
 
 public sealed record BroadcastPlan(
     int Version,

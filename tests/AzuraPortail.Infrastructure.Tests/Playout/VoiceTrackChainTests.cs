@@ -172,7 +172,7 @@ public sealed class VoiceTrackChainTests
     }
 
     [Fact]
-    public async Task A_mix_is_kept_and_the_three_sounds_still_follow_each_other()
+    public async Task A_mix_is_kept_sent_and_proven_from_the_shortened_lines()
     {
         await using var test = await Test.StartAsync();
         var mix = new VoiceMix(12_000, 8_000, -9);
@@ -185,7 +185,14 @@ public sealed class VoiceTrackChainTests
         Assert.Equal([100_000, 30_000, 100_000], item.Media.Select(m => m.DurationMs));
 
         await test.AdvanceAsync(700);
-        Assert.Equal(PlayoutStatus.Aired, (await test.ItemAsync()).Status);
+
+        // Comme AzuraCast : chaque ligne s'arrête au départ de la suivante.
+        var lines = await test.WithDbAsync(db => db.Plays.AsNoTracking()
+            .Where(p => p.PlanItemId == item.Id).OrderBy(p => p.MediaPosition).ToListAsync(Token));
+        Assert.Equal([88, 22, 100], lines.Select(p => (p.EndedAt - p.StartedAt).TotalSeconds));
+        var aired = await test.ItemAsync();
+        Assert.Equal(PlayoutStatus.Aired, aired.Status);
+        Assert.Equal([88_000, 30_000, 100_000], aired.Media.Select(m => m.PlayedMs!.Value));
     }
 
     [Fact]

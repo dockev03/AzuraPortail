@@ -11,6 +11,7 @@ public sealed record ItemProof(string Status, bool Interrupted, IReadOnlyList<So
 /// Compare un élément au journal (ADR-27). Un son coupé par une heure stricte reprend où il en était, sur une
 /// seconde ligne non rattachée au plan : les deux morceaux sont additionnés. Deux lectures distinctes du même
 /// son ne le sont jamais.
+/// Superposé (VT-05, ADR-66), un son n'a de ligne que jusqu'au départ du suivant : AzuraCast la ferme alors.
 /// </summary>
 public static class PlayoutProof
 {
@@ -30,17 +31,26 @@ public static class PlayoutProof
     /// Durée à l'antenne des titres (par son) selon leurs repères d'aujourd'hui. Ils ont pu changer depuis la
     /// génération : la plus courte des deux compte.
     /// </param>
+    /// <param name="mix">Calage d'un enchaînement superposé. Nul : les sons se suivent.</param>
     public static ItemProof Judge(
         PlayoutItem item, IEnumerable<Play> journal, IReadOnlySet<Guid> strictItems,
-        IReadOnlyDictionary<string, int>? airedMs = null)
+        IReadOnlyDictionary<string, int>? airedMs = null, VoiceMix? mix = null)
     {
         List<Play> plays = [.. journal.OrderBy(p => p.StartedAt).ThenBy(p => p.EndedAt)];
         List<Play> h24 = [.. plays.Where(p => p.Origin == PlayOrigin.H24)];
+        var chainMix = item.Media.Count == 3 ? mix : null;
         List<SoundProof> sounds = [.. item.Media.OrderBy(m => m.Position).Select(media => plays
             .Where(p => p.PlanItemId == item.Id && p.MediaPosition == media.Position)
-            .Select(play => JudgeSound(
-                media, Parts(play, h24, strictItems), item.IsMusic(media),
-                airedMs is not null && airedMs.TryGetValue(media.MediaRef, out var aired) ? aired : null))
+            .Select(play =>
+            {
+                List<Play> parts = Parts(play, h24, strictItems);
+                int? aired = airedMs is not null && airedMs.TryGetValue(media.MediaRef, out var found) ? found : null;
+                return chainMix is not null && media.Position == 1
+                    ? JudgeMixedVoice(media, chainMix, parts, plays)
+                    : JudgeSound(
+                        media, parts, item.IsMusic(media), aired,
+                        media.Position == 0 ? chainMix?.VoiceLeadMs ?? 0 : 0);
+            })
             .DefaultIfEmpty(new SoundProof(PlayoutStatus.Missed, TimeSpan.Zero, false))
             .OrderByDescending(proof => proof.Status == PlayoutStatus.Aired)
             .ThenByDescending(proof => proof.Played)
@@ -52,19 +62,52 @@ public static class PlayoutProof
         return new ItemProof(status, sounds.Any(s => s.Interrupted), sounds);
     }
 
-    private static SoundProof JudgeSound(PlayoutItemMedia media, List<Play> parts, bool isMusic, int? airedMs)
+    /// <param name="overlappedMs">Fin du son couverte par le suivant : sa ligne s'arrête d'autant plus tôt.</param>
+    private static SoundProof JudgeSound(
+        PlayoutItemMedia media, List<Play> parts, bool isMusic, int? airedMs, int overlappedMs)
     {
-        var played = parts.Aggregate(TimeSpan.Zero, (sum, play) => sum + (play.EndedAt - play.StartedAt));
-
-        // Durée nulle pendant un direct : le son n'a pas été entendu. Sinon, un son très court arrondi à zéro.
-        var isHeard = played > TimeSpan.Zero || parts.Any(play => !play.Live);
-        var expected = TimeSpan.FromMilliseconds(isMusic ? Math.Min(media.DurationMs, airedMs ?? media.DurationMs) * MusicShare : media.DurationMs);
-        var isComplete = isHeard && played >= expected - Tolerance;
-        var status = isComplete ? PlayoutStatus.Aired
-            : played > TimeSpan.Zero ? PlayoutStatus.Partial
-            : PlayoutStatus.Missed;
-        return new SoundProof(status, played, parts.Count > 1);
+        var played = Total(parts);
+        var length = isMusic ? Math.Min(media.DurationMs, airedMs ?? media.DurationMs) : media.DurationMs;
+        var expected = TimeSpan.FromMilliseconds(Math.Max(0, length - overlappedMs) * (isMusic ? MusicShare : 1));
+        return Proof(IsHeard(parts) && played >= expected - Tolerance, played, parts.Count > 1);
     }
+
+    /// <summary>
+    /// Voix superposée : sa ligne s'arrête au départ du titre suivant, sous lequel elle continue. Elle est diffusée
+    /// en entier si sa ligne atteint ce départ, que le suivant s'enchaîne sans trou et dure au moins ce qui reste de
+    /// voix. Une ligne aussi longue que la voix suffit : les trois sons sont alors passés à la suite.
+    /// </summary>
+    private static SoundProof JudgeMixedVoice(PlayoutItemMedia voice, VoiceMix mix, List<Play> parts, List<Play> plays)
+    {
+        var played = Total(parts);
+        var duration = TimeSpan.FromMilliseconds(voice.DurationMs);
+        var isWhole = IsHeard(parts) && played >= duration - Tolerance;
+        var under = TimeSpan.FromMilliseconds(mix.NextLeadMs);
+        var untilNext = TimeSpan.FromMilliseconds(
+            Math.Min(voice.DurationMs, Math.Max(mix.VoiceLeadMs, voice.DurationMs - mix.NextLeadMs)));
+        var end = parts.Max(p => p.EndedAt);
+        var next = plays.FirstOrDefault(p => p.PlanItemId == parts[0].PlanItemId && p.MediaPosition == 2
+            && (p.StartedAt - end).Duration() <= Tolerance);
+        var isUnderNext = !isWhole && next is not null && IsHeard(parts) && played >= untilNext - Tolerance
+            && next.EndedAt - next.StartedAt >= under - Tolerance;
+        if (isUnderNext)
+        {
+            // Entendue : sa ligne, plus la fin passée sous le titre suivant.
+            played = TimeSpan.FromTicks(Math.Min(duration.Ticks, (played + under).Ticks));
+        }
+
+        return Proof(isWhole || isUnderNext, played, parts.Count > 1);
+    }
+
+    private static TimeSpan Total(List<Play> parts) =>
+        parts.Aggregate(TimeSpan.Zero, (sum, play) => sum + (play.EndedAt - play.StartedAt));
+
+    // Durée nulle pendant un direct : le son n'a pas été entendu. Sinon, un son très court arrondi à zéro.
+    private static bool IsHeard(List<Play> parts) => Total(parts) > TimeSpan.Zero || parts.Any(play => !play.Live);
+
+    private static SoundProof Proof(bool isComplete, TimeSpan played, bool interrupted) => new(
+        isComplete ? PlayoutStatus.Aired : played > TimeSpan.Zero ? PlayoutStatus.Partial : PlayoutStatus.Missed,
+        played, interrupted);
 
     /// <summary>Le passage et ses autres morceaux, avant et après : le plugin rattache l'un ou l'autre.</summary>
     private static List<Play> Parts(Play play, List<Play> h24, IReadOnlySet<Guid> strictItems)

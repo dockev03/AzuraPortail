@@ -114,7 +114,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [x] | 13a 🧠 ⚠️ | Interventions en H24 : dépôt, programmation, silence pendant les directs | VT-01 VT-02 |
 | [x] | 13b 🧠 ⚠️ | Essai de superposition dans Liquidsoap (QO-12), puis enchaînement choisi | VT-03 |
 | [x] | 13c | Repères des titres et écoute de l'enchaînement | VT-04 |
-| [ ] | 13d 🧠 ⚠️ | Diffusion superposée (essai de 13b concluant), avec sa règle de preuve (QO-12) | VT-05 |
+| [x] | 13d 🧠 ⚠️ | Diffusion superposée (essai de 13b concluant), avec sa règle de preuve (ADR-66) | VT-05 |
 
 13a ne dépend que des lots 4 et 5 et peut être avancée. 13b demande la bibliothèque (10a).
 

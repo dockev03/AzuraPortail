@@ -87,6 +87,11 @@ final class VoiceTrackTask extends AbstractTask
         $this->em->flush();
         $command = VoiceTrackCommand::build($item, $length, $uris);
         $response = $backend->command($station, $command)[0] ?? '';
+        if (VoiceTrackCommand::refusesMix($command, $response)) {
+            $this->logger->warning('Portail : station à redémarrer, les trois sons passent à la suite.', ['item' => $item->id]);
+            $chain = new PlanItem($item->id, $item->kind, $item->dueAt, $item->windowEnd, $item->mode, $item->priority, $item->media);
+            $response = $backend->command($station, VoiceTrackCommand::build($chain, $length, $uris))[0] ?? '';
+        }
         if ($response === 'busy' || $response === 'unavailable') {
             $store->discard(array_map(static fn(StationQueue $row): int => $row->id, $rows));
         } elseif ($response !== 'accepted' && $response !== 'expired_or_live') {

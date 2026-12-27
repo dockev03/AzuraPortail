@@ -134,7 +134,28 @@ final class PlanDocument
             }
         }
 
-        return new PlanItem($id, $raw['kind'], $dueAt, $windowEnd, $mode, $priority, $media);
+        $isChain = $raw['kind'] === PlanItem::VOICE_TRACK && count($media) === 3;
+
+        return new PlanItem(
+            $id, $raw['kind'], $dueAt, $windowEnd, $mode, $priority, $media,
+            $isChain ? self::mix($raw['mix'] ?? null) : null
+        );
+    }
+
+    /**
+     * Calage facultatif. Un calage mal formé est ignoré, jamais refusé : les trois sons passent alors à la
+     * suite, plutôt que de laisser tout le plan de côté.
+     */
+    private static function mix(mixed $raw): ?string
+    {
+        $voice = is_array($raw) ? ($raw['voiceLeadMs'] ?? null) : null;
+        $next = is_array($raw) ? ($raw['nextLeadMs'] ?? null) : null;
+        $duck = is_array($raw) ? ($raw['musicDuckDb'] ?? null) : null;
+        $isValid = is_int($voice) && is_int($next) && is_int($duck)
+            && $voice >= 0 && $voice <= 86_400_000 && $next >= 0 && $next <= 86_400_000
+            && $duck >= -24 && $duck <= 0;
+
+        return $isValid ? "$voice:$next:$duck" : null;
     }
 
     private static function instant(mixed $value, string $field): string
