@@ -2,6 +2,7 @@
   import Archive from '@lucide/svelte/icons/archive';
   import ChartLine from '@lucide/svelte/icons/chart-line';
   import FileMusic from '@lucide/svelte/icons/file-music';
+  import FileText from '@lucide/svelte/icons/file-text';
   import Music from '@lucide/svelte/icons/music';
   import Megaphone from '@lucide/svelte/icons/megaphone';
   import Store from '@lucide/svelte/icons/store';
@@ -64,6 +65,7 @@
     '/on-air': Radio,
     '/archive': Archive,
     '/statistics': ChartLine,
+    '/reports': FileText,
     '/air-log': FileMusic,
     '/library': Music,
     '/campaigns': Megaphone,
