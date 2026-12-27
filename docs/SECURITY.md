@@ -138,7 +138,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 
 ## Risques connus
 - Dix essais sur l'e-mail d'un compte bloquent sa connexion 15 min, y compris pour son titulaire.
-- Un export du relevé des titres sur un an est construit en mémoire : voir `CHARGE.md`.
+- Un relevé des titres sur un an est construit en mémoire, un à la fois, sous un plafond : voir `CHARGE.md`.
 
 ## Données personnelles
 | Donnée | Conservation par défaut |
