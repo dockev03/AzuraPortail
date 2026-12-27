@@ -27,6 +27,32 @@ public static class StatSpan
         Month => start.AddMonths(1),
         _ => start.AddDays(1),
     };
+
+    /// <summary>
+    /// Même période un an plus tôt. Jour et semaine : 364 jours avant, pour comparer un lundi à un lundi. Mois : le
+    /// même mois.
+    /// </summary>
+    public static DateOnly YearBefore(string span, DateOnly start) =>
+        span == Month ? start.AddYears(-1) : start.AddDays(-364);
+
+    /// <summary>Premiers jours des périodes qui touchent ces dates, bornes comprises.</summary>
+    public static IEnumerable<DateOnly> Starts(string span, DateOnly from, DateOnly to)
+    {
+        for (var start = StartOf(span, from); start <= to; start = Next(span, start))
+        {
+            yield return start;
+        }
+    }
+}
+
+public static class StatDimension
+{
+    public const string Device = "device";
+
+    /// <summary>Les robots, absents de toutes les autres répartitions.</summary>
+    public const string Bot = "bot";
+
+    public static readonly string[] All = ["country", "region", "city", Device, "os", "client", Bot];
 }
 
 public static class StatStatus
@@ -48,6 +74,14 @@ public static class StatCause
 
     /// <summary>Aucune écoute, et rien ne prouve qu'AzuraCast relevait : ce n'est pas un zéro.</summary>
     public const string Unproven = "unproven";
+
+    /// <summary>Calculée à la lecture, jamais archivée : période en cours, ou collecte pas encore passée.</summary>
+    public const string Pending = "pending";
+
+    /// <summary>
+    /// Calculée à la lecture, jamais archivée : aucun chiffre gardé. Ne dit pas que l'émission n'est pas passée.
+    /// </summary>
+    public const string NoRecord = "no_record";
 }
 
 /// <summary>
@@ -188,6 +222,22 @@ public static class ListenerStatRules
         }
 
         return connections == 0 && coverage < AudienceRules.CompleteCoverage ? StatCause.Unproven : null;
+    }
+
+    /// <summary>Pourquoi une période n'a aucune ligne, sans rien supposer.</summary>
+    /// <param name="isCollected">La station a une ligne pour la même période.</param>
+    /// <param name="stationCause">Cause du trou de la station, s'il y en a un.</param>
+    /// <param name="isInHistory">La période finit après le début de l'historique.</param>
+    /// <param name="isSettled">La collecte a eu le temps de passer.</param>
+    public static string Absence(bool isCollected, string? stationCause, bool isInHistory, bool isSettled)
+    {
+        if (stationCause == StatCause.Expired)
+        {
+            return StatCause.Expired;
+        }
+
+        // Une période de la station a toujours sa ligne une fois collectée : sans elle, la collecte est en retard.
+        return !isSettled || (!isCollected && isInHistory) ? StatCause.Pending : StatCause.NoRecord;
     }
 
     private static DateTimeOffset Second(DateTimeOffset instant) =>

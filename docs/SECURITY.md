@@ -45,7 +45,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Absences : la personne et les responsables les voient ; les co-animateurs en voient les dates. La liste des collègues sollicitables dit seulement « disponible » : elle ne distingue pas un absent.
 - Remplacement : seul le collègue sollicité répond, et personne n'approuve un remplacement qui le concerne, admin excepté. Approuvé, il ouvre au remplaçant le conducteur de ce créneau seulement, en écriture.
 - Réservations (nom, horaire, motif) : visibles de tout compte actif.
-- Statistiques : l'animateur ne voit que les émissions et chroniques couvertes par son rôle ; les tranches horaires portent sur la station et demandent le rôle sur toute la station.
+- Statistiques : l'animateur ne voit que les émissions et chroniques couvertes par son rôle ; les tranches horaires portent sur la station et demandent le rôle sur toute la station. Historique (PIL-06) : même règle, export CSV compris ; la station entière est fermée à l'animateur, même de toutes les émissions, et un refus ne dit pas si l'émission existe.
 - Relevé des titres : droit sur toute la station. Les formats d'export vont au journal. Chaque cellule du CSV est neutralisée contre les formules.
 - La portée du rôle s'applique toujours : « oui » pour un rôle limité à une émission vaut pour cette émission seulement.
 - « Ses émissions » : l'action vise une émission précise. Un rôle donné pour toute la station couvre toutes les émissions.

@@ -30,6 +30,37 @@ public sealed class ListenerStatRulesTests
         Assert.Equal(DateOnly.Parse(next, null), StatSpan.Next(span, first));
     }
 
+    [Theory]
+    [InlineData(StatSpan.Day, "2026-06-10", "2025-06-11")] // un mercredi face à un mercredi
+    [InlineData(StatSpan.Day, "2028-02-29", "2027-03-02")] // 29 février
+    [InlineData(StatSpan.Week, "2026-12-28", "2025-12-29")] // semaine 53 : toujours un lundi
+    [InlineData(StatSpan.Week, "2026-01-05", "2025-01-06")]
+    [InlineData(StatSpan.Month, "2028-02-01", "2027-02-01")]
+    public void The_year_before_keeps_the_day_of_the_week_or_the_month(string span, string start, string expected)
+    {
+        var before = StatSpan.YearBefore(span, DateOnly.Parse(start, null));
+
+        Assert.Equal(DateOnly.Parse(expected, null), before);
+        Assert.Equal(before, StatSpan.StartOf(span, before));
+    }
+
+    [Fact]
+    public void Periods_touching_the_dates_are_listed_from_their_first_day() => Assert.Equal(
+        [new(2025, 12, 29), new(2026, 1, 5)],
+        StatSpan.Starts(StatSpan.Week, new(2026, 1, 1), new(2026, 1, 5)));
+
+    [Theory]
+    [InlineData(true, StatCause.Expired, true, true, StatCause.Expired)]
+    [InlineData(true, null, true, false, StatCause.Pending)] // le studio peut encore renvoyer ses passages
+    [InlineData(true, null, true, true, StatCause.NoRecord)]
+    [InlineData(true, StatCause.Purged, true, true, StatCause.NoRecord)]
+    [InlineData(false, null, true, true, StatCause.Pending)] // collecte en retard
+    [InlineData(false, null, false, true, StatCause.NoRecord)] // avant le début de l'historique
+    [InlineData(false, null, false, false, StatCause.Pending)]
+    public void A_period_without_a_row_is_never_guessed(
+        bool isCollected, string? stationCause, bool isInHistory, bool isSettled, string expected) =>
+        Assert.Equal(expected, ListenerStatRules.Absence(isCollected, stationCause, isInHistory, isSettled));
+
     [Fact]
     public void Windows_are_cut_to_the_period_joined_and_rounded_to_the_second()
     {
