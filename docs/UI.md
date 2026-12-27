@@ -119,6 +119,7 @@ Coquille (rail, barre du haut, barre mobile), composants et pages existantes en 
 | Titres prévus | 48 h, une carte par heure : heure estimée, titre, raison du choix, règle levée ou emplacement sauté marqués « à regarder », remplacement à la main, alerte de part francophone |
 | Campagne | Avancement prévu / diffusé / manqué, passages sans place et pourquoi, spots |
 | Écrans publicitaires | Écrans types, journée placée (contenu, remplissage, écran vide « non diffusé »), jingles |
+| Historique d'audience | Résumé par jour relevé, courbe avec ses trous (hachures et cause écrite), période choisie au doigt ou aux flèches, sa répartition, tableau de tous les chiffres. Année d'avant en pointillé, point creux sous 90 % de part confirmée |
 | À l'antenne | En cours, 10 à venir, auditeurs, supervision |
 | Archive | Heures réelles du jour (23 à 25), trous hachurés, repères de l'heure choisie, réécoute, extrait saisi à la seconde |
 

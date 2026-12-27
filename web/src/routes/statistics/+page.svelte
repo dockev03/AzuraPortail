@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import PageHeader from '#lib/components/PageHeader.svelte';
+  import StatisticsTabs from '#lib/components/StatisticsTabs.svelte';
   import { t } from '#lib/i18n/index.ts';
   import {
     audienceQuery,
@@ -36,6 +37,7 @@
 
 <main>
   <PageHeader title={t('statistics.heading')} subtitle={t('statistics.subtitle')} />
+  <StatisticsTabs />
 
   <form
     class="card row"
