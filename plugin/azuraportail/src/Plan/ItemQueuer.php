@@ -53,7 +53,7 @@ final class ItemQueuer
                 if ($first !== false && $first->song_id !== $previousSongId) {
                     break;
                 }
-                // Aucun son restant, ou même titre que le précédent : AzuraCast n'en garderait aucune preuve.
+                // Son manquant, ou même titre que le précédent : AzuraCast n'en garderait aucune preuve.
                 $this->logger->warning('Portail : élément non inséré à ce tour.', ['item' => $item->id]);
                 $rows = [];
             }
@@ -98,6 +98,6 @@ final class ItemQueuer
                 $rows[$position] = StationQueue::fromMedia($station, $media);
             }
         }
-        return $rows;
+        return $item->canPlayWith(count($rows)) ? $rows : [];
     }
 }

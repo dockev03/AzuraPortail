@@ -25,6 +25,21 @@ final class PlanItem
     ) {
     }
 
+    /** Titre d'un enchaînement choisi (VT-03) : de la musique, de part et d'autre de la voix. */
+    public function isChosenSong(int $position): bool
+    {
+        return $this->kind === self::VOICE_TRACK && count($this->media) === 3 && $position !== 1;
+    }
+
+    /**
+     * Un son supprimé depuis l'envoi du plan est sauté, sauf dans une intervention : la voix ne passe jamais
+     * contre un autre titre.
+     */
+    public function canPlayWith(int $found): bool
+    {
+        return $found > 0 && ($this->kind !== self::VOICE_TRACK || $found === count($this->media));
+    }
+
     /** @param array<string, mixed> $row ligne de `portail_plan_item` */
     public static function fromRow(array $row): self
     {
