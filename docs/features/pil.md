@@ -11,7 +11,7 @@
   - ✅ Une petite audience est montrée avec ses valeurs réelles. Les droits suivent PIL-01 (contrôlés côté serveur).
   - ⚠️ Routes et durée de conservation des rapports d'écoute d'AzuraCast (réglage « analytics », avec ou sans IP) à vérifier sur une vraie instance avant de coder. Géolocalisation faite par AzuraCast : le portail n'ajoute aucune base ni service tiers (règle 9).
   - Complète PIL-01 (vue courte, par émission) ; l'historique est par station.
-- **PIL-02** (N° 33, Cx 3) **Messages et dédicaces** : formulaire public intégrable, anti-spam sans service tiers, modération, envoi au studio (AntennaLive), effacement automatique.
+- **PIL-02** (N° 33, Cx 3) **Messages et dédicaces** : formulaire public intégrable, anti-spam sans service tiers, modération, envoi au studio (AntennaLive), effacement automatique. *En stand-by (étape 11b) : non prévu pour l'instant.*
   - ✅ Rien ne part au studio sans modération. Le texte est toujours affiché comme du texte brut.
 - **PIL-03** (N° 34, Cx 3) **Relevé des titres diffusés** : période, titre, artiste, compositeur, ISRC, label, durée réelle, H24 ou direct. Liste des données manquantes avant export.
   - ⚠️ Formats attendus par la SACEM, la SCPP et la SPPF toujours à obtenir (QO-6). Voir aussi STA-04 d'AntennaLive.
