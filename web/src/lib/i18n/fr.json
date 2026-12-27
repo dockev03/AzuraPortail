@@ -1654,5 +1654,13 @@
   "airlog.field.missing": "Données manquantes",
   "airlog.field.count": "Nombre de diffusions",
   "airlog.field.total_duration": "Durée cumulée",
-  "airlog.field.text": "Texte fixe"
+  "airlog.field.text": "Texte fixe",
+  "nav.section_antenna": "Antenne",
+  "nav.section_production": "Production",
+  "nav.section_ads": "Publicité",
+  "nav.section_admin": "Compte et réglages",
+  "search.open": "Aller à une page",
+  "search.label": "Nom de la page",
+  "search.empty": "Aucune page ne correspond.",
+  "search.close": "Fermer"
 }
