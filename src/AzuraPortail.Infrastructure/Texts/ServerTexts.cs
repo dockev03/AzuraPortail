@@ -20,6 +20,9 @@ public static class ServerTexts
         return text;
     }
 
+    /// <summary>Nul si la clé est inconnue : pour ce qui vient de la base, qu'un oubli ne doit pas rendre illisible.</summary>
+    public static string? Find(string key) => _texts.GetValueOrDefault(key);
+
     private static FrozenDictionary<string, string> Load()
     {
         using var stream = typeof(ServerTexts).Assembly.GetManifestResourceStream("AzuraPortail.Texts.fr.json")!;

@@ -424,6 +424,8 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             throw new InvalidOperationException($"Outil audio '{tool}' introuvable.", exception);
         }
 
+        YieldToTheAir(process);
+
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(_timeout);
         try
@@ -457,6 +459,19 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             {
                 process.Kill(entireProcessTree: true);
             }
+        }
+    }
+
+    /// <summary>L'antenne d'abord : le serveur est partagé, l'encodage d'AzuraCast passe avant nos calculs.</summary>
+    private static void YieldToTheAir(Process process)
+    {
+        try
+        {
+            process.PriorityClass = ProcessPriorityClass.BelowNormal;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            // Déjà terminé : il n'y a plus rien à céder.
         }
     }
 

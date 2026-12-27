@@ -312,6 +312,36 @@ public sealed class PlayoutEngineTests
         Assert.Equal(At(12, 10), (await test.SessionAsync()).EndedAt);
     }
 
+    [Theory]
+    [InlineData(PlayoutSource.AdBreak)]
+    [InlineData(PlayoutSource.Segment)]
+    [InlineData(PlayoutSource.Fallback)]
+    [InlineData(PlayoutSource.Clock)]
+    public async Task A_long_outage_never_announces_anything_as_aired(string source)
+    {
+        await using var test = await Test.StartAsync();
+        await test.HandleAsync(PlayCollector.Type);
+        test.Simulator.Station.Write(s => s.SetLive(true, "Studio")); // Rien ne passe en H24.
+        var item = (await test.PublishAsync(At(13, 0), [test.Sound("a")], source: source)).Item;
+        await test.RunQueueAsync();
+
+        // Deux jours sans AzuraCast ni plugin : ni diffusé ni manqué, faute de journal à lire.
+        test.Simulator.Failure.Status = 503;
+        foreach (var hours in new[] { 2, 12, 24, 48 })
+        {
+            test.MoveTo(At(13, 0).AddHours(hours));
+            await test.CollectAndSettleAsync();
+            Assert.Equal(PlayoutStatus.Synced, (await test.ItemAsync(item.Id)).Status);
+        }
+
+        test.Simulator.Failure.Status = null;
+        await test.CollectAndSettleAsync();
+
+        var settled = await test.ItemAsync(item.Id);
+        Assert.Equal(source == PlayoutSource.Clock ? PlayoutStatus.Cancelled : PlayoutStatus.Missed, settled.Status);
+        Assert.NotEqual(PlayoutStatus.Aired, settled.Media[0].Status);
+    }
+
     [Fact]
     public async Task Without_a_station_the_jobs_do_nothing()
     {

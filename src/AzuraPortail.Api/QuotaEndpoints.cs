@@ -1,5 +1,6 @@
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
@@ -80,7 +81,7 @@ public static class QuotaEndpoints
                 Threshold = request.Threshold,
             };
             db.QuotaSlots.Add(slot);
-            audit.Add(stationId, "quota_slot.created", "quota_slot", slot.Id, name, after: Values(slot));
+            audit.Add(stationId, AuditActions.QuotaSlotCreated, "quota_slot", slot.Id, name, after: Values(slot));
             await db.SaveChangesAsync(cancellationToken);
             return Results.Ok(new { slot.Id });
         }).RequireAccess(PortalAction.QuotaRules, AccessLevel.Write);
@@ -105,7 +106,7 @@ public static class QuotaEndpoints
             var before = Values(slot);
             (slot.Name, slot.Days, slot.Start, slot.End, slot.Threshold) =
                 (name, request.Days, request.Start, request.End, request.Threshold);
-            audit.Add(slot.StationId, "quota_slot.updated", "quota_slot", id, name, before, Values(slot));
+            audit.Add(slot.StationId, AuditActions.QuotaSlotUpdated, "quota_slot", id, name, before, Values(slot));
             await db.SaveChangesAsync(cancellationToken);
             return Results.NoContent();
         }).RequireAccess(PortalAction.QuotaRules, AccessLevel.Write);
@@ -123,7 +124,7 @@ public static class QuotaEndpoints
             }
 
             slot.DeletedAt = timeProvider.GetUtcNow();
-            audit.Add(slot.StationId, "quota_slot.deleted", "quota_slot", id, slot.Name, Values(slot));
+            audit.Add(slot.StationId, AuditActions.QuotaSlotDeleted, "quota_slot", id, slot.Name, Values(slot));
             await db.SaveChangesAsync(cancellationToken);
             return Results.NoContent();
         }).RequireAccess(PortalAction.QuotaRules, AccessLevel.Write);

@@ -26,11 +26,18 @@ internal sealed class PortalHost : IAsyncDisposable
 
     private readonly WebApplicationFactory<Program> _factory;
 
-    private PortalHost(Action<IServiceCollection>? configure)
+    private PortalHost(Action<IServiceCollection>? configure, string? environment)
     {
         var connectionString = $"{PortalFactory.ServerConnectionString};Database=test_{Guid.NewGuid():N}";
         _factory = new PortalFactory(connectionString).WithWebHostBuilder(builder =>
         {
+            if (environment is not null)
+            {
+                // Hors développement, rien ne vient d'appsettings.Development.json : tout est réglé ici.
+                builder.UseEnvironment(environment);
+                builder.UseSetting("Portal:SecretKey", Convert.ToBase64String(new byte[32]));
+            }
+
             builder.UseSetting("Audio:Path", AudioPath);
             builder.UseSetting("Archive:Path", Path.Combine(AudioPath, "archive"));
             builder.UseSetting("Portal:PublicUrl", "https://portail.example");
@@ -65,9 +72,9 @@ internal sealed class PortalHost : IAsyncDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public static async Task<PortalHost> StartAsync(
-        bool withStation = true, Action<IServiceCollection>? configure = null)
+        bool withStation = true, Action<IServiceCollection>? configure = null, string? environment = null)
     {
-        var host = new PortalHost(configure);
+        var host = new PortalHost(configure, environment);
         await host.WithDbAsync(async db =>
         {
             await db.Database.MigrateAsync(Token);

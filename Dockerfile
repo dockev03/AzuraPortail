@@ -23,6 +23,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /data/audio /data/archive \
     && chown $APP_UID /data/audio /data/archive
+# L'antenne d'abord : le serveur est partagé avec AzuraCast. Au plus 768 Mo de tas .NET par processus
+# (valeur en hexadécimal) ; au-delà, l'appel échoue au lieu de prendre la mémoire de l'antenne.
+ENV DOTNET_GCHeapHardLimit=0x30000000
 WORKDIR /app
 COPY --from=build /app ./
 COPY --from=web /src/web/build ./wwwroot

@@ -1,5 +1,6 @@
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Accounts;
@@ -360,7 +361,7 @@ public static class MusicEndpoints
 
             var category = new MusicCategory { StationId = stationId, Name = name };
             db.MusicCategories.Add(category);
-            audit.Add(stationId, "music_category.created", "music_category", category.Id, name);
+            audit.Add(stationId, AuditActions.MusicCategoryCreated, "music_category", category.Id, name);
             await db.SaveChangesAsync(cancellationToken);
             return Results.Ok(new CategoryView(category.Id, name, 0, false, null));
         }).RequireAccess(PortalAction.MusicLibrary, AccessLevel.Write);
@@ -388,7 +389,7 @@ public static class MusicEndpoints
                 return ApiErrors.Problem(StatusCodes.Status409Conflict, CategoryTaken);
             }
 
-            audit.Add(category.StationId, "music_category.renamed", "music_category", id, name,
+            audit.Add(category.StationId, AuditActions.MusicCategoryRenamed, "music_category", id, name,
                 new { category.Name }, new { Name = name });
             category.Name = name;
             await db.SaveChangesAsync(cancellationToken);
@@ -408,7 +409,7 @@ public static class MusicEndpoints
                 return NotFound();
             }
 
-            audit.Add(category.StationId, "music_category.quota_changed", "music_category", id, category.Name,
+            audit.Add(category.StationId, AuditActions.MusicCategoryQuotaChanged, "music_category", id, category.Name,
                 new { category.ExcludedFromQuota }, new { ExcludedFromQuota = request.Excluded });
             category.ExcludedFromQuota = request.Excluded;
             await db.SaveChangesAsync(cancellationToken);
@@ -442,7 +443,7 @@ public static class MusicEndpoints
                 set => set.SetProperty(s => s.CategoryId, (Guid?)null).SetProperty(s => s.UpdatedAt, now),
                 cancellationToken);
             category.DeletedAt = now;
-            audit.Add(category.StationId, "music_category.deleted", "music_category", id, category.Name);
+            audit.Add(category.StationId, AuditActions.MusicCategoryDeleted, "music_category", id, category.Name);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return Results.NoContent();

@@ -12,6 +12,7 @@ using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace AzuraPortail.Api.Tests;
@@ -306,6 +307,35 @@ public sealed class AudioTests
             db.PlayoutItems.Add(item);
             await db.SaveChangesAsync(Token);
         });
+    }
+
+    [Fact]
+    public async Task Uploads_opened_together_cannot_eat_the_reserved_space()
+    {
+        var disk = new Disk { Free = AudioRules.ReservedDiskBytes + 1_000_000 };
+        await using var host = await PortalHost.StartAsync(configure: services =>
+            services.AddSingleton<AudioStorage>(p => new SharedDisk(p.GetRequiredService<IOptions<AudioOptions>>(), disk)));
+        var (client, show) = await ContributorAsync(host);
+        var file = new byte[1_000];
+        var upload = (await StartAsync(client, show, "a.mp3", file)).GetProperty("id").GetGuid();
+
+        // La place partie depuis l'ouverture, prise par d'autres envois.
+        disk.Free = AudioRules.ReservedDiskBytes + 10;
+        var refused = await SendAsync(client, upload, file, 0);
+
+        Assert.Equal(HttpStatusCode.InsufficientStorage, refused.StatusCode);
+        Assert.Equal("storage_full", await PortalClient.CodeAsync(refused));
+        Assert.Equal(0, (await client.JsonAsync($"/api/uploads/{upload}")).GetProperty("received").GetInt64());
+    }
+
+    private sealed class Disk
+    {
+        public long Free { get; set; }
+    }
+
+    private sealed class SharedDisk(IOptions<AudioOptions> options, Disk disk) : AudioStorage(options)
+    {
+        public override DiskSpace Space() => new(long.MaxValue, disk.Free);
     }
 
     private static async Task RunMaintenanceAsync(PortalHost host)

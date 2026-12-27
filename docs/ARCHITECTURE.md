@@ -41,6 +41,7 @@ web/                             SvelteKit statique
 plugin/azuraportail/            plugin PHP (licence à part)
 tools/AzuraCastSimulator         API et plugin simulés, horloge accélérable
 tools/StudioSimulator            faux AntennaLive et faux encodeur (association, plan, copies, passages, état ; complété à chaque étape)
+tools/LoadSimulator              jeu de données et mesure de charge (base jetable, voir CHARGE.md)
 tests/                           unitaires, intégration, bout en bout
 deploy/                          compose, Caddy, script final
 ```

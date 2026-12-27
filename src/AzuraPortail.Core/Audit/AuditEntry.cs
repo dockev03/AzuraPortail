@@ -133,6 +133,38 @@ public static class AuditActions
     public const string CalendarFeedIssued = "calendar_feed.issued";
     public const string CalendarFeedRevoked = "calendar_feed.revoked";
 
+    public const string ClockCreated = "clock.created";
+    public const string ClockUpdated = "clock.updated";
+    public const string ClockDeleted = "clock.deleted";
+    public const string ClockHourRegenerated = "clock_hour.regenerated";
+    public const string ClockPickPinned = "clock_pick.pinned";
+    public const string ClockPickReleased = "clock_pick.released";
+    public const string MusicCategoryCreated = "music_category.created";
+    public const string MusicCategoryRenamed = "music_category.renamed";
+    public const string MusicCategoryQuotaChanged = "music_category.quota_changed";
+    public const string MusicCategoryRestChanged = "music_category.rest_changed";
+    public const string MusicCategoryDeleted = "music_category.deleted";
+    public const string PlaylistCreated = "playlist.created";
+    public const string PlaylistUpdated = "playlist.updated";
+    public const string PlaylistAttached = "playlist.attached";
+    public const string PlaylistDetached = "playlist.detached";
+    public const string PlaylistFeedChanged = "playlist.feed_changed";
+    public const string PlaylistRemoved = "playlist.removed";
+    public const string QuotaSlotCreated = "quota_slot.created";
+    public const string QuotaSlotUpdated = "quota_slot.updated";
+    public const string QuotaSlotDeleted = "quota_slot.deleted";
+    public const string RotationRuleUpdated = "rotation_rule.updated";
+    public const string TrackUpdated = "track.updated";
+    public const string TrackReattached = "track.reattached";
+    public const string TrackFileReplaced = "track.file_replaced";
+    public const string TrackRestored = "track.restored";
+    public const string TrackRetired = "track.retired";
+    public const string TrackCuesChanged = "track.cues_changed";
+    public const string TrackForbiddenChanged = "track.forbidden_changed";
+    public const string AirlogFormatCreated = "airlog_format.created";
+    public const string AirlogFormatUpdated = "airlog_format.updated";
+    public const string AirlogFormatDeleted = "airlog_format.deleted";
+
     public static readonly IReadOnlyList<string> All =
     [
         AbsenceAdded, AbsenceRemoved, ReplacementProposed, ReplacementAccepted, ReplacementDeclined,
@@ -154,5 +186,12 @@ public static class AuditActions
         CampaignPaused, CampaignResumed, CampaignCancelled, CampaignDeleted, SpotAdded, SpotUpdated, SpotApproved,
         SpotRejected, SpotRemoved, AdBreakCreated, AdBreakUpdated, AdBreakDeleted, AdSpotPlaced, AdSpotExcluded,
         AdRuleUpdated, AdRuleConfirmed, CampaignClosed, CampaignAdjusted, ApiKeyCreated, ApiKeyRevoked,
+        ClockCreated, ClockUpdated, ClockDeleted, ClockHourRegenerated, ClockPickPinned, ClockPickReleased,
+        MusicCategoryCreated, MusicCategoryRenamed, MusicCategoryQuotaChanged, MusicCategoryRestChanged,
+        MusicCategoryDeleted, PlaylistCreated, PlaylistUpdated, PlaylistAttached, PlaylistDetached,
+        PlaylistFeedChanged, PlaylistRemoved, QuotaSlotCreated, QuotaSlotUpdated, QuotaSlotDeleted,
+        RotationRuleUpdated, TrackUpdated, TrackReattached, TrackFileReplaced, TrackRestored, TrackRetired,
+        TrackCuesChanged, TrackForbiddenChanged,
+        AirlogFormatCreated, AirlogFormatUpdated, AirlogFormatDeleted,
     ];
 }

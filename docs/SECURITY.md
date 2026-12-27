@@ -113,7 +113,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - SVG refusé pour le logo : PNG ou WebP, réencodé côté serveur, 2 Mo et 4096 pixels de côté au plus.
 - Le nom, le slogan, le fuseau, le logo et la feuille du thème sont publics : la page de connexion les affiche.
 - Fichier de thème importé : 4 Ko au plus, champs connus seulement, couleurs `#RRGGBB`, rien n'est enregistré avant validation.
-- Aucun quota par personne (ADR-29). Un envoi qui laisserait moins de 1 Go libre est refusé, et les admins sont prévenus chaque nuit au-delà de 80 % d'occupation.
+- Aucun quota par personne (ADR-29). Un envoi ou un morceau qui laisserait moins de 1 Go libre est refusé, et les admins sont prévenus chaque nuit au-delà de 80 % d'occupation.
 - Prise au micro : WebM, MP4 et Ogg (Opus, Vorbis ou AAC, un seul flux audio) ne sont ouverts que pour un envoi déclaré comme prise, puis convertis en FLAC. Ce drapeau vient du navigateur : il évite les fichiers hors liste, pas un envoi forgé, qui passe par les mêmes brides.
 - Copie locale d'une prise : dans le navigateur, sans chiffrement, proposée au seul compte qui l'a faite, effacée à l'envoi confirmé ou à l'abandon.
 - Découpe : mêmes droits que choisir la version d'un son (son auteur s'il peut encore déposer, ou un responsable ; campagnes en écriture pour un spot, écrans pour un jingle). Les points sont des entiers bornés côté serveur avant d'entrer dans un filtre FFmpeg, et chaque demande est au journal (`audio.edited`).
@@ -125,9 +125,20 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Seuls Caddy (80, 443), les ports de flux AzuraCast et SFTP si activé sont publics. PostgreSQL ne l'est jamais.
 - Grille publiée : `GET /api/public/schedule` est ouvert à tous et lisible depuis un autre site (`Access-Control-Allow-Origin: *`). Il donne le nom de la station et des émissions et les horaires, jamais un nom de personne ni le brouillon.
 - **Docker contourne `ufw`** pour les ports publiés : filtrer dans la chaîne `DOCKER-USER`.
-- En-têtes : CSP stricte, HSTS, `X-Content-Type-Options`, `Referrer-Policy`.
-- Conteneurs : utilisateur non root, système de fichiers en lecture seule, `cap_drop: ALL`, `no-new-privileges`.
+- En-têtes, posés par l'API (ADR-67) : CSP (tout vient du portail, seul le script de la page est admis par son empreinte ; les attributs `style` restent permis), HSTS d'un an sur les appels HTTPS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`. HSTS demande que Caddy figure dans `Portal:TrustedProxies`, comme la limitation par adresse.
+- Conteneurs : utilisateur non root (en place dans l'image).
+- **À faire en 12e**, rien n'existe encore dans le dépôt : Caddy, compose de production (système de fichiers en lecture seule, `cap_drop: ALL`, `no-new-privileges`, limite de mémoire), règles `DOCKER-USER`.
 - CI : Trivy (image et dépendances), recherche de secrets, `dotnet list package --vulnerable`.
+
+## Vérifications automatiques (étape 12a)
+- `MandatoryOtpTests` : chaque route servie, lue dans l'application, refuse un admin ou un responsable d'antenne sans code saisi ou sans OTP, en `Development` comme en `Production`. La liste des actions à code récent est figée.
+- `ShowScopeTests` : tous les rôles sur une émission n'ouvrent rien d'une autre. Une nouvelle route à paramètre doit y être attaquée ou justifiée.
+- `LogSecrecyTests`, `SecurityHeadersTests`, `DatabaseOutageTests`.
+- Sans OTP par nature : appareils du studio, clés de facturation, flux iCal (lecture de son propre planning).
+
+## Risques connus
+- Dix essais sur l'e-mail d'un compte bloquent sa connexion 15 min, y compris pour son titulaire.
+- Un relevé des titres sur un an est construit en mémoire, un à la fois, sous un plafond : voir `CHARGE.md`.
 
 ## Données personnelles
 | Donnée | Conservation par défaut |

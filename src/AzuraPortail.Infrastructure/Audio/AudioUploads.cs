@@ -118,6 +118,12 @@ public sealed class AudioUploads(
             return (UploadError.ChunkCorrupted, upload.ReceivedBytes);
         }
 
+        // Plusieurs envois ouverts ensemble ont tous passé le contrôle du début : la réserve se vérifie ici.
+        if (storage.Space().Free - chunk.Length < AudioRules.ReservedDiskBytes)
+        {
+            return (UploadError.StorageFull, upload.ReceivedBytes);
+        }
+
         try
         {
             // Accès exclusif : deux envois du même morceau ne s'entremêlent pas.
