@@ -1425,6 +1425,15 @@ export interface VoiceTrackPlacement {
   /** Enchaînement (VT-03) : les deux titres, ou aucun. */
   previousTrackId: string | null;
   nextTrackId: string | null;
+  /** Calage de la voix (VT-04). Nul : les trois sons à la suite. */
+  mix: VoiceMix | null;
+}
+
+/** En millisecondes, relatif à la sortie du titre précédent et à la fin de la voix. */
+export interface VoiceMix {
+  voiceLeadMs: number;
+  nextLeadMs: number;
+  musicDuckDb: number;
 }
 
 export interface VoiceTrackCheck {

@@ -18,6 +18,19 @@ public sealed class VoiceTrack : StationEntity
 
     public Guid? NextTrackId { get; init; }
 
+    public int? VoiceLeadMs { get; init; }
+
+    public int? NextLeadMs { get; init; }
+
+    public int? MusicDuckDb { get; init; }
+
+    /// <summary>Calage figé à la programmation (VT-04). Nul : voix seule, ou trois sons à la suite.</summary>
+    public VoiceMix? Mix
+    {
+        get => (VoiceLeadMs, NextLeadMs, MusicDuckDb) is ({ } voice, { } next, { } duck) ? new(voice, next, duck) : null;
+        init => (VoiceLeadMs, NextLeadMs, MusicDuckDb) = (value?.VoiceLeadMs, value?.NextLeadMs, value?.MusicDuckDb);
+    }
+
     public DateTimeOffset? CancelledAt { get; set; }
 
     /// <summary>Un enchaînement a ses deux titres, différents, et une seule date.</summary>

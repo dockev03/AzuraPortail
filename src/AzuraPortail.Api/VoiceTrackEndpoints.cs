@@ -14,7 +14,7 @@ public static class VoiceTrackEndpoints
     public sealed record VoiceTrackView(
         Guid Id, Guid SoundId, Guid VersionId, string Title, DateOnly Date, TimeOnly Time, DateOnly ValidTo,
         DayOfWeek[] Days, DateTimeOffset? CancelledAt, string? LastOutcome, bool CanCancel,
-        string? PreviousSong, string? NextSong, string? Issue);
+        string? PreviousSong, string? NextSong, string? Issue, VoiceMix? Mix);
 
     public sealed record VoiceTrackList(IReadOnlyList<VoiceTrackView> Items, bool CanChain);
 
@@ -40,7 +40,8 @@ public static class VoiceTrackEndpoints
                     db.Tracks.Where(t => t.Id == v.NextTrackId)
                         .Select(t => t.Artist == "" ? t.Title : t.Artist + " - " + t.Title).FirstOrDefault(),
                     db.PlayoutItems.Where(i => i.VoiceTrackId == v.Id && i.SettledAt == null && i.Issue != null)
-                        .OrderBy(i => i.DueAt).Select(i => i.Issue).FirstOrDefault()))
+                        .OrderBy(i => i.DueAt).Select(i => i.Issue).FirstOrDefault(),
+                    v.Mix))
                 .ToListAsync(cancellationToken);
             return Results.Ok(new VoiceTrackList(items, VoiceTrackService.CanChain(actor)));
         }).RequireActiveAccount();

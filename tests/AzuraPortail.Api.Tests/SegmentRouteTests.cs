@@ -135,21 +135,33 @@ public sealed partial class SegmentRouteTests
         await RefusedAsync(presenter, Chain(sound, first, Guid.NewGuid()), HttpStatusCode.UnprocessableEntity, "voice_track_song_unavailable");
         Assert.False((await voice.JsonAsync("/api/voice-tracks")).GetProperty("canChain").GetBoolean());
 
+        // Le calage ne donne aucun droit de plus, et la saisie des repères reste à la bibliothèque.
+        var mix = new { voiceLeadMs = 1000, nextLeadMs = 0, musicDuckDb = -12 };
+        await RefusedAsync(voice, Chain(ownSound, first, second, mix), HttpStatusCode.Forbidden, "voice_track_songs_forbidden");
+        await RefusedAsync(stranger, Chain(sound, first, second, mix), HttpStatusCode.NotFound, "playout_not_found");
+        await RefusedAsync(presenter, Chain(sound, first, second, new { voiceLeadMs = 200_001, nextLeadMs = 0, musicDuckDb = -12 }),
+            HttpStatusCode.UnprocessableEntity, "voice_track_mix_invalid");
+        Assert.Equal(HttpStatusCode.Forbidden, (await presenter.PutAsync(
+            $"/api/music/tracks/{first}/cues", new { points = new { outroStartMs = 1000 }, seen = new { } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await voice.GetAsync($"/api/music/tracks/{first}/preview")).StatusCode);
+
         Assert.Equal(HttpStatusCode.NoContent,
-            (await presenter.PostAsync("/api/voice-tracks", Chain(sound, first, second))).StatusCode);
+            (await presenter.PostAsync("/api/voice-tracks", Chain(sound, first, second, mix))).StatusCode);
         var list = await presenter.JsonAsync("/api/voice-tracks");
         Assert.True(list.GetProperty("canChain").GetBoolean());
         var item = Assert.Single(list.GetProperty("items").EnumerateArray());
         Assert.Equal(("Groupe - Titre 1", "Groupe - Titre 2"),
             (item.GetProperty("previousSong").GetString(), item.GetProperty("nextSong").GetString()));
+        Assert.Equal(1000, item.GetProperty("mix").GetProperty("voiceLeadMs").GetInt32());
         await host.WithDbAsync(async db =>
         {
             var entry = await db.AuditEntries.SingleAsync(e => e.Action == "voice_track.scheduled", Token);
             Assert.Equal(owner, entry.ActorId);
             Assert.Contains(first.ToString(), entry.After, StringComparison.Ordinal);
+            Assert.Contains("voiceLeadMs", entry.After, StringComparison.OrdinalIgnoreCase);
         });
 
-        static object Chain(Guid sound, Guid? previous, Guid? next) => new
+        static object Chain(Guid sound, Guid? previous, Guid? next, object? mix = null) => new
         {
             soundId = sound,
             date = "2026-06-11",
@@ -158,6 +170,7 @@ public sealed partial class SegmentRouteTests
             days = Array.Empty<string>(),
             previousTrackId = previous,
             nextTrackId = next,
+            mix,
         };
 
         static async Task RefusedAsync(PortalClient client, object request, HttpStatusCode status, string code)

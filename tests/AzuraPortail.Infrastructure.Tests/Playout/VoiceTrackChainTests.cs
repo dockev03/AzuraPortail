@@ -171,6 +171,54 @@ public sealed class VoiceTrackChainTests
         Assert.Equal((null, expected), (check.Error, check.Value!.DelaysAds));
     }
 
+    [Fact]
+    public async Task A_mix_is_kept_and_the_three_sounds_still_follow_each_other()
+    {
+        await using var test = await Test.StartAsync();
+        var mix = new VoiceMix(12_000, 8_000, -9);
+        var id = await test.ScheduleAsync(mix: mix);
+
+        Assert.Equal(mix, await test.WithDbAsync(async db => (await db.VoiceTracks.AsNoTracking()
+            .SingleAsync(v => v.Id == id, Token)).Mix));
+        var item = await test.ItemAsync();
+        Assert.Equal([test.PreviousRef, test.VoiceRef, test.NextRef], item.Media.Select(m => m.MediaRef));
+        Assert.Equal([100_000, 30_000, 100_000], item.Media.Select(m => m.DurationMs));
+
+        await test.AdvanceAsync(700);
+        Assert.Equal(PlayoutStatus.Aired, (await test.ItemAsync()).Status);
+    }
+
+    [Fact]
+    public async Task An_impossible_mix_or_one_without_songs_is_refused()
+    {
+        await using var test = await Test.StartAsync();
+        var late = test.Request(new(14, 2));
+
+        Assert.Equal(VoiceTrackService.MixInvalid, await ErrorAsync(late with { Mix = new(20_000, 10_001, -12) }));
+        Assert.Equal(VoiceTrackService.Invalid,
+            await ErrorAsync(test.Request(new(14, 2), chain: false) with { Mix = new(0, 0, 0) }));
+        Assert.Equal((string?)null, await ErrorAsync(late with { Mix = new(20_000, 10_000, -12) }));
+
+        async Task<string?> ErrorAsync(VoiceTrackRequest request) =>
+            (await test.WithServiceAsync(s => s.CheckAsync(test.Host, request, Token))).Error;
+    }
+
+    [Theory]
+    [InlineData("UPDATE voice_track SET voice_lead_ms = 1000")] // Calage incomplet.
+    [InlineData("UPDATE voice_track SET voice_lead_ms = 0, next_lead_ms = 0, music_duck_db = -30")]
+    [InlineData("UPDATE voice_track SET voice_lead_ms = 0, next_lead_ms = 0, music_duck_db = 0, "
+        + "previous_track_id = NULL, next_track_id = NULL")]
+    public async Task The_database_refuses_an_incoherent_mix(string sql)
+    {
+        await using var test = await Test.StartAsync();
+        await test.ScheduleAsync();
+
+        var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => test.WithDbAsync(
+            db => db.Database.ExecuteSqlRawAsync(sql, Token)));
+
+        Assert.Equal("ck_voice_track_mix", error.ConstraintName);
+    }
+
     private sealed class Test : IAsyncDisposable
     {
         private readonly JobTestHost _host;
@@ -277,9 +325,10 @@ public sealed class VoiceTrackChainTests
             Sound, new(2026, 6, 10), time, new(2026, 6, 10), [], chain ? _previous : null, chain ? _next : null);
 
         /// <summary>Programme, prépare le plan et l'envoie. Prévu à 14:02, heure de Paris.</summary>
-        public async Task<Guid> ScheduleAsync(TimeOnly? time = null, bool send = true, bool chain = true)
+        public async Task<Guid> ScheduleAsync(TimeOnly? time = null, bool send = true, bool chain = true, VoiceMix? mix = null)
         {
-            var result = await WithServiceAsync(s => s.CreateAsync(Host, Request(time ?? new(14, 2), chain), Token));
+            var request = Request(time ?? new(14, 2), chain) with { Mix = mix };
+            var result = await WithServiceAsync(s => s.CreateAsync(Host, request, Token));
             Assert.Null(result.Error);
             if (send)
             {

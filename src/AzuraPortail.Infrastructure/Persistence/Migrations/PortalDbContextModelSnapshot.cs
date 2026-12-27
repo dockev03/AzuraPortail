@@ -3969,6 +3969,14 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<int?>("MusicDuckDb")
+                        .HasColumnType("integer")
+                        .HasColumnName("music_duck_db");
+
+                    b.Property<int?>("NextLeadMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("next_lead_ms");
+
                     b.Property<Guid?>("NextTrackId")
                         .HasColumnType("uuid")
                         .HasColumnName("next_track_id");
@@ -4003,6 +4011,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("valid_to");
 
+                    b.Property<int?>("VoiceLeadMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("voice_lead_ms");
+
                     b.HasKey("Id")
                         .HasName("pk_voice_track");
 
@@ -4021,6 +4033,8 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.ToTable("voice_track", null, t =>
                         {
                             t.HasCheckConstraint("ck_voice_track_chain", "(previous_track_id IS NULL) = (next_track_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_voice_track_mix", "num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 3 OR (previous_track_id IS NOT NULL AND num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 0 AND voice_lead_ms >= 0 AND next_lead_ms >= 0 AND music_duck_db BETWEEN -24 AND 0)");
                         });
                 });
 

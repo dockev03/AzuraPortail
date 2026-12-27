@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AzuraPortail.Infrastructure.Playout;
 
 public sealed record VoiceTrackRequest(Guid SoundId, DateOnly Date, TimeOnly Time, DateOnly ValidTo, DayOfWeek[]? Days,
-    Guid? PreviousTrackId = null, Guid? NextTrackId = null);
+    Guid? PreviousTrackId = null, Guid? NextTrackId = null, VoiceMix? Mix = null);
 
 /// <param name="DelaysAds">Un écran publicitaire tombe pendant l'enchaînement : il attendra la fin, ou le coupera.</param>
 public sealed record VoiceTrackCheck(bool ScheduledLive, DateTimeOffset FirstOccurrence, bool DelaysAds = false);
@@ -25,6 +25,7 @@ public sealed class VoiceTrackService(
     public const string Invalid = "voice_track_invalid";
     public const string Expired = "voice_track_expired";
     public const string SongUnavailable = "voice_track_song_unavailable";
+    public const string MixInvalid = "voice_track_mix_invalid";
     public const string SongsForbidden = "voice_track_songs_forbidden";
 
     public static bool CanSchedule(SegmentActor actor, Guid showId) =>
@@ -79,6 +80,7 @@ public sealed class VoiceTrackService(
             Days = request.Days?.Distinct().Order().ToArray() ?? [],
             PreviousTrackId = request.PreviousTrackId,
             NextTrackId = request.NextTrackId,
+            Mix = request.Mix,
         };
         db.VoiceTracks.Add(voice);
         audit.Add(voice.StationId, AuditActions.VoiceTrackScheduled, "voice_track", voice.Id, voice.Title,
@@ -91,7 +93,8 @@ public sealed class VoiceTrackService(
                 voice.ValidTo,
                 voice.Days,
                 voice.PreviousTrackId,
-                voice.NextTrackId
+                voice.NextTrackId,
+                voice.Mix,
             });
         await jobs.EnqueueAsync(SendVoiceTracks.Type, new { }, voice.StationId, cancellationToken: cancellationToken);
         await scope.CommitAsync(cancellationToken);
@@ -181,7 +184,7 @@ public sealed class VoiceTrackService(
         SegmentActor actor, VoiceTrackRequest request, AudioAsset sound, CancellationToken cancellationToken)
     {
         var (previous, next) = (request.PreviousTrackId, request.NextTrackId);
-        if (!VoiceTrack.IsValidChain(previous, next, request.Days ?? []))
+        if (!VoiceTrack.IsValidChain(previous, next, request.Days ?? []) || (previous is null && request.Mix is not null))
         {
             return SegmentResult<VoiceTrackCheck>.Fail(Invalid);
         }
@@ -208,12 +211,24 @@ public sealed class VoiceTrackService(
 
         var voiceMs = await db.AudioVersions.Where(v => v.Id == sound.CurrentVersionId)
             .Select(v => v.DurationMs).SingleAsync(cancellationToken) ?? 0;
+        if (request.Mix?.IsValidFor(Played(previous), voiceMs, Played(next)) == false)
+        {
+            return SegmentResult<VoiceTrackCheck>.Fail(MixInvalid);
+        }
+
+        // Les trois sons passent encore à la suite : le calage ne raccourcit pas l'enchaînement (VT-05).
         var latestEnd = check.FirstOccurrence + SendVoiceTracks.Window
             + TimeSpan.FromMilliseconds(songs.Sum(t => (long)t.AiredMs) + voiceMs);
         var delaysAds = await db.AdBreaks.AnyAsync(
             b => b.StationId == sound.StationId && b.Issue == null
                 && b.DueAt >= check.FirstOccurrence && b.DueAt < latestEnd, cancellationToken);
         return SegmentResult<VoiceTrackCheck>.Ok(check with { DelaysAds = delaysAds });
+
+        int Played(Guid? id)
+        {
+            var song = songs.Single(t => t.Id == id);
+            return song.Cues.PlayedMs(song.LengthMs);
+        }
     }
 
     private async Task<SegmentResult<VoiceTrackCheck>> CheckTimingAsync(

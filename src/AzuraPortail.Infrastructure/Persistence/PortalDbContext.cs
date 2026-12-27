@@ -1190,8 +1190,17 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     {
         modelBuilder.Entity<VoiceTrack>(voice =>
         {
-            voice.ToTable("voice_track", table => table.HasCheckConstraint(
-                "ck_voice_track_chain", "(previous_track_id IS NULL) = (next_track_id IS NULL)"));
+            voice.ToTable("voice_track", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_voice_track_chain", "(previous_track_id IS NULL) = (next_track_id IS NULL)");
+                table.HasCheckConstraint(
+                    "ck_voice_track_mix",
+                    "num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 3 OR (previous_track_id IS NOT NULL "
+                    + "AND num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 0 "
+                    + "AND voice_lead_ms >= 0 AND next_lead_ms >= 0 AND music_duck_db BETWEEN -24 AND 0)");
+            });
+            voice.Ignore(v => v.Mix);
             voice.Property(v => v.Title).HasMaxLength(PlayoutRules.MaxLabelLength);
             voice.HasIndex(v => new { v.StationId, v.ValidTo });
             voice.HasIndex(v => v.AudioAssetId);

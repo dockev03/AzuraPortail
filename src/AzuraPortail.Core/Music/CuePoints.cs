@@ -38,16 +38,24 @@ public sealed record CuePoints(
     /// </summary>
     public int AiredMs(int lengthMs)
     {
-        var start = CueInMs is { } cueIn && cueIn <= lengthMs ? cueIn : 0;
-        var end = CueOutMs is { } cueOut && cueOut <= lengthMs ? cueOut : lengthMs;
-        if (end < start)
-        {
-            (start, end) = (0, lengthMs);
-        }
-
+        var (start, end) = Range(lengthMs);
         var fadeStart = FadeOutMs is { } fade && fade <= end ? end - fade : end;
         var next = StartNextMs is { } at && at >= start && at <= end ? Math.Min(at, fadeStart) : fadeStart;
         return Math.Max(0, next - start);
+    }
+
+    /// <summary>Durée entre l'entrée et la sortie, sans fondu ni départ du suivant : celle d'un enchaînement choisi.</summary>
+    public int PlayedMs(int lengthMs)
+    {
+        var (start, end) = Range(lengthMs);
+        return end - start;
+    }
+
+    private (int Start, int End) Range(int lengthMs)
+    {
+        var start = CueInMs is { } cueIn && cueIn <= lengthMs ? cueIn : 0;
+        var end = CueOutMs is { } cueOut && cueOut <= lengthMs ? cueOut : lengthMs;
+        return end < start ? (0, lengthMs) : (start, end);
     }
 
     /// <summary>Ce qu'AzuraCast accepterait sans rien dire, puis ignorerait à l'antenne, est refusé ici.</summary>

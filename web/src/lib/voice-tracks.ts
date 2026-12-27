@@ -1,4 +1,10 @@
-import type { VoiceTrack, VoiceTrackCheck, VoiceTrackPlacement, Weekday } from '#lib/api.ts';
+import type {
+  VoiceMix,
+  VoiceTrack,
+  VoiceTrackCheck,
+  VoiceTrackPlacement,
+  Weekday
+} from '#lib/api.ts';
 import type { MessageKey } from '#lib/i18n/index.ts';
 import type { Track } from '#lib/library.ts';
 
@@ -18,6 +24,8 @@ export interface VoiceTrackForm {
   chain: boolean;
   previous: Song | null;
   next: Song | null;
+  /** Absent : repères des titres en cours de lecture. */
+  mix?: VoiceMix | null;
 }
 
 export const songOf = (track: Pick<Track, 'id' | 'artist' | 'title' | 'path'>): Song => ({
@@ -35,7 +43,8 @@ export function placementOf(form: VoiceTrackForm): VoiceTrackPlacement {
     validTo: repeat ? form.validTo : form.date,
     days: repeat ? form.days : [],
     previousTrackId: form.chain ? (form.previous?.id ?? null) : null,
-    nextTrackId: form.chain ? (form.next?.id ?? null) : null
+    nextTrackId: form.chain ? (form.next?.id ?? null) : null,
+    mix: form.chain ? (form.mix ?? null) : null
   };
 }
 
@@ -44,7 +53,8 @@ export function blocker(form: VoiceTrackForm): MessageKey | null {
   if (!form.soundId) return 'voice_track.need_sound';
   if (!form.chain) return form.repeat && !form.days.length ? 'voice_track.need_day' : null;
   if (!form.previous || !form.next) return 'voice_track.need_songs';
-  return form.previous.id === form.next.id ? 'voice_track.same_song' : null;
+  if (form.previous.id === form.next.id) return 'voice_track.same_song';
+  return form.mix === undefined ? 'voice_mix.loading' : null;
 }
 
 /** À confirmer avant d’enregistrer, sans bloquer. */
