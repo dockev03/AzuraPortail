@@ -81,7 +81,7 @@ describe('menu selon le rôle', () => {
   it('sur mobile, trois entrées et le reste derrière « Plus »', () => {
     const { bar, more } = mobileNav(navItems(session([{ role: 'admin', showId: null }])));
     expect(bar).toHaveLength(3);
-    expect(more).toHaveLength(23);
+    expect(more).toHaveLength(24);
   });
 });
 
@@ -100,6 +100,7 @@ describe('statistiques et relevé', () => {
     const programmer = paths(session([{ role: 'music_programmer', showId: null }]));
 
     expect(host).toContain('/statistics');
+    expect(host).toContain('/reports');
     expect(host).not.toContain('/air-log');
     expect(programmer).toContain('/air-log');
     expect(programmer).not.toContain('/statistics');

@@ -114,6 +114,7 @@ app.MapMusic();
 app.MapPlaylists();
 app.MapQuota();
 app.MapStatistics();
+app.MapShowReports();
 app.MapClocks();
 app.MapBilling();
 app.MapApiKeys();

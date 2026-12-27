@@ -17,6 +17,7 @@ export interface NavItem {
     | '/on-air'
     | '/archive'
     | '/statistics'
+    | '/reports'
     | '/air-log'
     | '/campaigns'
     | '/advertisers'
@@ -56,6 +57,7 @@ const library: NavItem = { path: '/library', label: 'library.heading' };
 const onAir: NavItem = { path: '/on-air', label: 'on_air.heading' };
 const archive: NavItem = { path: '/archive', label: 'archive.heading' };
 const statistics: NavItem = { path: '/statistics', label: 'statistics.heading' };
+const reports: NavItem = { path: '/reports', label: 'reports.heading' };
 const airLog: NavItem = { path: '/air-log', label: 'airlog.heading' };
 const ads: NavItem[] = [
   { path: '/campaigns', label: 'campaigns.heading' },
@@ -148,7 +150,7 @@ export function navItems(session: Session): NavItem[] {
     ...(libraryRights(session).read ? [library] : []),
     onAir,
     ...(hasArchive(session) ? [archive] : []),
-    ...(hasStatistics(session) ? [statistics] : []),
+    ...(hasStatistics(session) ? [statistics, reports] : []),
     ...(hasAirLog(session) ? [airLog] : []),
     ...(adRights(session).read ? ads : []),
     inbox,

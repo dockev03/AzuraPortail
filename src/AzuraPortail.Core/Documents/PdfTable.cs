@@ -6,6 +6,14 @@ namespace AzuraPortail.Core.Documents;
 /// <summary>Colonne d'un tableau, largeur en points.</summary>
 public readonly record struct PdfColumn(string Title, double Width);
 
+/// <param name="Heading">Intertitre ; nul : le tableau suit directement l'en-tête.</param>
+/// <param name="Empty">Écrit à la place d'un tableau sans ligne ; nul : les intitulés seuls.</param>
+public sealed record PdfSection(
+    string? Heading,
+    IReadOnlyList<PdfColumn> Columns,
+    IReadOnlyList<IReadOnlyList<string>> Rows,
+    string? Empty = null);
+
 /// <summary>
 /// PDF A4 d'un titre, de quelques lignes et d'un tableau (ADR-49). Police Helvetica fournie par tout lecteur, donc
 /// rien à embarquer : un caractère hors de l'alphabet latin devient « ? ».
@@ -24,6 +32,13 @@ public static class PdfTable
         IReadOnlyList<string> header,
         IReadOnlyList<PdfColumn> columns,
         IReadOnlyList<IReadOnlyList<string>> rows,
+        IReadOnlyList<string> notes) =>
+        Render(title, header, [new PdfSection(null, columns, rows)], notes);
+
+    public static byte[] Render(
+        string title,
+        IReadOnlyList<string> header,
+        IReadOnlyList<PdfSection> sections,
         IReadOnlyList<string> notes)
     {
         var pages = new List<StringBuilder>();
@@ -37,20 +52,40 @@ public static class PdfTable
             Text(page, Margin, y, Size, bold: false, line, PageWidth - (2 * Margin));
         }
 
-        y -= 2 * RowHeight;
-        Row(page, columns, y, [.. columns.Select(c => c.Title)], bold: true);
-        foreach (var row in rows)
+        foreach (var (heading, columns, rows, empty) in sections)
         {
-            if (y - RowHeight < Bottom)
+            y -= 2 * RowHeight;
+
+            // Un intertitre ne reste jamais seul en bas de page.
+            if (y - (3 * RowHeight) < Bottom)
             {
-                pages.Add(page);
-                page = new StringBuilder();
-                y = PageHeight - Margin - RowHeight;
-                Row(page, columns, y, [.. columns.Select(c => c.Title)], bold: true);
+                NewPage();
             }
 
-            y -= RowHeight;
-            Row(page, columns, y, row, bold: false);
+            if (heading is not null)
+            {
+                Text(page, Margin, y, 11, bold: true, heading, PageWidth - (2 * Margin));
+                y -= RowHeight + 2;
+            }
+
+            if (rows.Count == 0 && empty is not null)
+            {
+                Text(page, Margin, y, Size, bold: false, empty, PageWidth - (2 * Margin));
+                continue;
+            }
+
+            Row(page, columns, y, [.. columns.Select(c => c.Title)], bold: true);
+            foreach (var row in rows)
+            {
+                if (y - RowHeight < Bottom)
+                {
+                    NewPage();
+                    Row(page, columns, y, [.. columns.Select(c => c.Title)], bold: true);
+                }
+
+                y -= RowHeight;
+                Row(page, columns, y, row, bold: false);
+            }
         }
 
         pages.Add(page);
@@ -69,6 +104,13 @@ public static class PdfTable
         }
 
         return Assemble(pages);
+
+        void NewPage()
+        {
+            pages.Add(page);
+            page = new StringBuilder();
+            y = PageHeight - Margin - RowHeight;
+        }
     }
 
     private static void Row(

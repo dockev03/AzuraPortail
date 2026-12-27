@@ -30,6 +30,22 @@ public sealed class SmtpMailSenderTests
     }
 
     [Fact]
+    public async Task Sends_an_attachment_next_to_the_text()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var server = ServeAsync(listener);
+        var mail = _mail with { Attachment = new("rapport.pdf", "application/pdf", "%PDF-1.4"u8.ToArray()) };
+
+        await Sender(Settings(((IPEndPoint)listener.LocalEndpoint).Port)).SendAsync(mail, Token);
+
+        var received = await server;
+        Assert.Contains("Content-Type: multipart/mixed", received, StringComparison.Ordinal);
+        Assert.Contains("filename=rapport.pdf", received, StringComparison.Ordinal);
+        Assert.Contains("JVBERi0xLjQ=", received, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Never_sends_a_password_in_clear()
     {
         var settings = Settings(25);

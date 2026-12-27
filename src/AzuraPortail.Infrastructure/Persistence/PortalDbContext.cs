@@ -14,6 +14,7 @@ using AzuraPortail.Core.Notifications;
 using AzuraPortail.Core.Planning;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
+using AzuraPortail.Core.Reports;
 using AzuraPortail.Core.Rundowns;
 using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Segments;
@@ -124,6 +125,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     public DbSet<StudioAlert> StudioAlerts => Set<StudioAlert>();
 
     public DbSet<AirEvent> AirEvents => Set<AirEvent>();
+
+    public DbSet<StudioSpan> StudioSpans => Set<StudioSpan>();
+
+    public DbSet<ShowReport> ShowReports => Set<ShowReport>();
 
     public DbSet<ArchiveHour> ArchiveHours => Set<ArchiveHour>();
 
@@ -1240,6 +1245,22 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             airEvent.HasOne<Station>().WithMany().HasForeignKey(e => e.StationId).OnDelete(DeleteBehavior.Restrict);
             airEvent.HasIndex(e => new { e.StationId, e.EventId }).IsUnique();
             airEvent.HasIndex(e => new { e.StationId, e.At });
+        });
+
+        modelBuilder.Entity<StudioSpan>(span =>
+        {
+            span.ToTable("studio_span", table => table.HasCheckConstraint(
+                "ck_studio_span_order", "ended_at >= started_at"));
+            span.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            span.HasIndex(s => new { s.StationId, s.EndedAt });
+        });
+
+        modelBuilder.Entity<ShowReport>(report =>
+        {
+            report.ToTable("show_report");
+            report.HasOne<Station>().WithMany().HasForeignKey(r => r.StationId).OnDelete(DeleteBehavior.Restrict);
+            report.HasOne<Show>().WithMany().HasForeignKey(r => r.ShowId).OnDelete(DeleteBehavior.Restrict);
+            report.HasIndex(r => new { r.StationId, r.Date, r.BlockKey }).IsUnique();
         });
 
         modelBuilder.Entity<LiveSignal>(signal =>

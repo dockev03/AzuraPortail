@@ -203,7 +203,7 @@ Le portail affiche « Studio : appliqué » quand `PUT /state` annonce `planRevi
 
 `pendingPlays` : passages terminés qui seront encore renvoyés, donc sans ceux refusés par 400 ou 409. Au redémarrage, reprendre les passages interrompus avant le premier état. À 0, le journal du studio est complet à cet instant. Un élément prévu pendant un direct n'est déclaré manqué qu'après ce signal, ou 24 h plus tard. En fin de direct : envoyer les passages, puis l'état avec `live: false`.
 
-La révision et les sons manquants servent à dire si un changement de dernière minute est appliqué. Le micro et le titre sont contrôlés, pas encore gardés (11c). Un seul AntennaLive actif par station : le dernier état reçu l'emporte.
+La révision et les sons manquants servent à dire si un changement de dernière minute est appliqué. L'état du micro est gardé par périodes, d'après l'heure de réception : il donne le temps de parole du rapport d'émission (PIL-05). N'annoncer `micOpen: true` que si un micro est réellement ouvert. Le titre est contrôlé, pas gardé. Un seul AntennaLive actif par station : le dernier état reçu l'emporte.
 
 ## `PUT /encoder/state`
 ```json

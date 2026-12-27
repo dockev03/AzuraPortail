@@ -66,7 +66,7 @@ internal sealed class JobTestHost : IAsyncDisposable
         foreach (var job in registered.Where(job => job.Type is not (
             PlayCollector.Type or PlanPusher.Type or PlanSettler.Type or LiveMonitor.Type or SendSegments.Type
             or SendVoiceTracks.Type or StudioHandover.Type or MontageWatcher.Type or PlanningWatcher.Type
-            or SlotWatcher.Type or SendAdBreaks.Type or SettleAds.Type or ListenerSampler.Type
+            or SlotWatcher.Type or AzuraPortail.Infrastructure.Reports.SendShowReports.Type or SendAdBreaks.Type or SettleAds.Type or ListenerSampler.Type
             or AzuraPortail.Infrastructure.Music.LibrarySync.Type or AzuraPortail.Infrastructure.Music.PlaylistFeed.Type
             or AzuraPortail.Infrastructure.Music.ClockPlanner.Type
             or AzuraPortail.Infrastructure.Supervision.SupervisionWatcher.Type)))
