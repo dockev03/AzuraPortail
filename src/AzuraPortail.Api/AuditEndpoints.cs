@@ -140,7 +140,7 @@ public static class AuditEndpoints
         Parse(entry.Before),
         Parse(entry.After));
 
-    private static string Label(string action) => ServerTexts.Get("audit.action." + action);
+    private static string Label(string action) => ServerTexts.Find("audit.action." + action) ?? action;
 
     private static JsonElement? Parse(string? json) =>
         json is null ? null : JsonSerializer.Deserialize<JsonElement>(json);

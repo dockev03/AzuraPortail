@@ -1,3 +1,4 @@
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Music;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
@@ -113,7 +114,7 @@ public sealed partial class LibrarySync(
             if (matches.TryGetValue(key, out var trackId))
             {
                 seen[trackId] = file;
-                Record(stationId, "track.reattached", byId[trackId], new { byId[trackId].Path }, new { file.Path });
+                Record(stationId, AuditActions.TrackReattached, byId[trackId], new { byId[trackId].Path }, new { file.Path });
                 Remember(stationId, trackId, file.UniqueId, byRef);
                 continue;
             }
@@ -137,7 +138,7 @@ public sealed partial class LibrarySync(
                 // Même identifiant, autre durée : le fichier a été remplacé. Les champs du portail restent.
                 if (track.MediaRef == file.UniqueId && Math.Abs(track.LengthMs - LengthMs(file)) > 1000)
                 {
-                    Record(stationId, "track.file_replaced", track,
+                    Record(stationId, AuditActions.TrackFileReplaced, track,
                         new { track.Title, track.Artist, track.LengthMs },
                         new { file.Title, file.Artist, LengthMs = LengthMs(file) });
 
@@ -147,7 +148,7 @@ public sealed partial class LibrarySync(
 
                 if (track.RetiredAt is not null)
                 {
-                    Record(stationId, "track.restored", track, after: new { file.Path });
+                    Record(stationId, AuditActions.TrackRestored, track, after: new { file.Path });
                 }
 
                 track.MissingSince = null;
@@ -163,7 +164,7 @@ public sealed partial class LibrarySync(
                 else if (now - since >= RetireAfter)
                 {
                     track.RetiredAt = now;
-                    Record(stationId, "track.retired", track, before: new { track.Path });
+                    Record(stationId, AuditActions.TrackRetired, track, before: new { track.Path });
                 }
             }
         }
@@ -194,7 +195,7 @@ public sealed partial class LibrarySync(
         {
             if (gone.Attached)
             {
-                audit.Add(stationId, "playlist.removed", "playlist", gone.Id, gone.Name);
+                audit.Add(stationId, AuditActions.PlaylistRemoved, "playlist", gone.Id, gone.Name);
             }
 
             gone.DeletedAt = now;

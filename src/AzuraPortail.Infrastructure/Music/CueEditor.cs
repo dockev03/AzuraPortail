@@ -1,3 +1,4 @@
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Music;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
@@ -151,7 +152,7 @@ public sealed class CueEditor(
                 track.Cues = next;
                 var after = changes.TryGetValue(Amplify, out var sent) ? sent : amplify;
                 audit.Add(
-                    stationId, "track.cues_changed", "track", track.Id, LibraryText.Label(track),
+                    stationId, AuditActions.TrackCuesChanged, "track", track.Id, LibraryText.Label(track),
                     View(before, amplify), View(next, after));
             }
         }

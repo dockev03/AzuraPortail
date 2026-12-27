@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Documents;
 using AzuraPortail.Core.Statistics;
 using AzuraPortail.Core.Time;
@@ -144,6 +145,21 @@ public static class StatisticsEndpoints
 
         var log = routes.MapGroup("/api/airlog");
 
+        // Un relevé d'un an pèse des centaines de Mo sur le serveur d'AzuraCast : un seul à la fois, les autres attendent.
+        var oneReport = new SemaphoreSlim(1, 1);
+        async ValueTask<object?> OneAtATime(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+        {
+            await oneReport.WaitAsync(context.HttpContext.RequestAborted);
+            try
+            {
+                return await next(context);
+            }
+            finally
+            {
+                oneReport.Release();
+            }
+        }
+
         log.MapGet("", async (
             PortalDbContext db,
             AirLogReport report,
@@ -177,7 +193,7 @@ public static class StatisticsEndpoints
                 [.. incomplete.Take(MaxIncomplete)],
                 incomplete.Count,
                 await FormatsAsync(db, cancellationToken)));
-        }).RequireAccess(PortalAction.AirLog, AccessLevel.Write);
+        }).RequireAccess(PortalAction.AirLog, AccessLevel.Write).AddEndpointFilter(OneAtATime);
 
         log.MapGet("/csv", async (
             PortalDbContext db,
@@ -209,8 +225,8 @@ public static class StatisticsEndpoints
             }
 
             var data = await report.BuildAsync(station.Id, station.Clock, from, to, dressing, cancellationToken);
-            return File(AirLogCsv(layout, data.Lines), $"releve-titres-{Day(from)}-{Day(to)}.csv");
-        }).RequireAccess(PortalAction.AirLog, AccessLevel.Write);
+            return Results.File(AirLogCsv(layout, data.Lines), "text/csv", $"releve-titres-{Day(from)}-{Day(to)}.csv");
+        }).RequireAccess(PortalAction.AirLog, AccessLevel.Write).AddEndpointFilter(OneAtATime);
 
         log.MapPost("/formats", async (
             FormatRequest request, PortalDbContext db, AuditLog audit, CancellationToken cancellationToken) =>
@@ -229,7 +245,7 @@ public static class StatisticsEndpoints
 
             var format = new AirLogFormat { StationId = stationId, Name = name, Layout = request.Layout };
             db.AirLogFormats.Add(format);
-            audit.Add(stationId, "airlog_format.created", "airlog_format", format.Id, name, after: Values(format));
+            audit.Add(stationId, AuditActions.AirlogFormatCreated, "airlog_format", format.Id, name, after: Values(format));
             await db.SaveChangesAsync(cancellationToken);
             return Results.Ok(new { format.Id });
         }).RequireAccess(PortalAction.AirLog, AccessLevel.Write);
@@ -258,7 +274,7 @@ public static class StatisticsEndpoints
 
             var before = Values(format);
             (format.Name, format.Layout) = (name, request.Layout);
-            audit.Add(format.StationId, "airlog_format.updated", "airlog_format", id, name, before, Values(format));
+            audit.Add(format.StationId, AuditActions.AirlogFormatUpdated, "airlog_format", id, name, before, Values(format));
             await db.SaveChangesAsync(cancellationToken);
             return Results.NoContent();
         }).RequireAccess(PortalAction.AirLog, AccessLevel.Write);
@@ -277,7 +293,7 @@ public static class StatisticsEndpoints
 
             format.DeletedAt = timeProvider.GetUtcNow();
             audit.Add(
-                format.StationId, "airlog_format.deleted", "airlog_format", id, format.Name, Values(format));
+                format.StationId, AuditActions.AirlogFormatDeleted, "airlog_format", id, format.Name, Values(format));
             await db.SaveChangesAsync(cancellationToken);
             return Results.NoContent();
         }).RequireAccess(PortalAction.AirLog, AccessLevel.Write);
@@ -430,7 +446,7 @@ public static class StatisticsEndpoints
             .OrderByDescending(track => track.Plays),
     ];
 
-    private static string AirLogCsv(AirLogLayout layout, IReadOnlyList<AirLogLine> lines)
+    private static MemoryStream AirLogCsv(AirLogLayout layout, IReadOnlyList<AirLogLine> lines)
     {
         var words = new AirLogWords(
             ServerTexts.Get("airlog.mode.live"),
@@ -442,18 +458,22 @@ public static class StatisticsEndpoints
             FieldName);
         var separator = AirLogSeparator.Of(layout.Separator) ?? ';';
         var rows = layout.Grouping == AirLogGrouping.Title ? AirLogRules.ByTitle(lines) : lines;
-        var text = new StringBuilder();
+        // Écrit en octets au fil des lignes : un relevé d'un an pèse des dizaines de Mo, à ne pas copier.
+        var file = new MemoryStream();
+        using var text = new StreamWriter(file, Encoding.UTF8, leaveOpen: true);
         if (layout.HasHeader)
         {
-            text.Append(Csv.Line(separator, layout.Columns.Select(c => c.Header)));
+            text.Write(Csv.Line(separator, layout.Columns.Select(c => c.Header)));
         }
 
         foreach (var row in rows)
         {
-            text.Append(Csv.Line(separator, layout.Columns.Select(c => AirLogRules.Cell(c, row, layout, words))));
+            text.Write(Csv.Line(separator, layout.Columns.Select(c => AirLogRules.Cell(c, row, layout, words))));
         }
 
-        return text.ToString();
+        text.Flush();
+        file.Position = 0;
+        return file;
     }
 
     private static string AudienceCsv(AudienceData data)

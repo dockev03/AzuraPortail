@@ -1,3 +1,4 @@
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Music;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
@@ -60,7 +61,7 @@ public sealed class PlaylistEditor(
                 stationId, await azuraCast.CreatePlaylistAsync(wanted, weight, cancellationToken));
             playlist.Attached = true;
             db.Playlists.Add(playlist);
-            audit.Add(stationId, "playlist.created", "playlist", playlist.Id, playlist.Name,
+            audit.Add(stationId, AuditActions.PlaylistCreated, "playlist", playlist.Id, playlist.Name,
                 after: new { playlist.Name, playlist.Weight });
 
             // Créée dans AzuraCast : on l'enregistre même si la demande est abandonnée.
@@ -138,7 +139,7 @@ public sealed class PlaylistEditor(
             {
                 await azuraCast.UpdatePlaylistAsync(remote.Id, changes, cancellationToken);
                 (playlist.Name, playlist.Weight, playlist.Enabled) = (name, next.Weight, next.Enabled);
-                audit.Add(stationId, "playlist.updated", "playlist", playlist.Id, playlist.Name, before, changes);
+                audit.Add(stationId, AuditActions.PlaylistUpdated, "playlist", playlist.Id, playlist.Name, before, changes);
             }
         }
         catch (AzuraCastException exception)
@@ -170,7 +171,7 @@ public sealed class PlaylistEditor(
                 (playlist.CategoryId, playlist.FeedError, playlist.FedAt) = (null, null, null);
             }
 
-            audit.Add(stationId, attached ? "playlist.attached" : "playlist.detached", "playlist", id, playlist.Name);
+            audit.Add(stationId, attached ? AuditActions.PlaylistAttached : AuditActions.PlaylistDetached, "playlist", id, playlist.Name);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -191,7 +192,7 @@ public sealed class PlaylistEditor(
 
         if (playlist.CategoryId != categoryId)
         {
-            audit.Add(stationId, "playlist.feed_changed", "playlist", id, playlist.Name,
+            audit.Add(stationId, AuditActions.PlaylistFeedChanged, "playlist", id, playlist.Name,
                 new { playlist.CategoryId }, new { CategoryId = categoryId });
             (playlist.CategoryId, playlist.FeedError, playlist.FedAt) = (categoryId, null, null);
             await db.SaveChangesAsync(cancellationToken);

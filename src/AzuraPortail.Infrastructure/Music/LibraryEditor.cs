@@ -1,3 +1,4 @@
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Music;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.AzuraCast;
@@ -230,7 +231,7 @@ public sealed class LibraryEditor(PortalDbContext db, IAzuraCastClient azuraCast
         if (changedKeys.Count > 0)
         {
             audit.Add(
-                stationId, "track.updated", "track", track.Id, LibraryText.Label(track),
+                stationId, AuditActions.TrackUpdated, "track", track.Id, LibraryText.Label(track),
                 changedKeys.ToDictionary(key => key, key => before[key]),
                 changedKeys.ToDictionary(key => key, key => after[key]));
         }

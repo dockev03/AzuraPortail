@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Schedules;
@@ -129,7 +130,7 @@ public sealed class ClockPlanner(
             return ClockErrors.TooLate;
         }
 
-        audit.Add(stationId, "clock_hour.regenerated", "clock_hour", hourId, await db.LocalDateAsync(timeProvider, startsAt.Value, cancellationToken));
+        audit.Add(stationId, AuditActions.ClockHourRegenerated, "clock_hour", hourId, await db.LocalDateAsync(timeProvider, startsAt.Value, cancellationToken));
         await RunAsync(stationId, hourId, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -200,7 +201,7 @@ public sealed class ClockPlanner(
         }
 
         audit.Add(
-            stationId, "clock_pick.pinned", "clock_pick", pick.Id, await db.LocalDateAsync(timeProvider, pick.EstimatedAt, cancellationToken),
+            stationId, AuditActions.ClockPickPinned, "clock_pick", pick.Id, await db.LocalDateAsync(timeProvider, pick.EstimatedAt, cancellationToken),
             before is null ? null : new { before.Artist, before.Title },
             new { context.Tracks[trackId].Artist, context.Tracks[trackId].Title });
         await CancelAsync(cancellationToken);
@@ -219,7 +220,7 @@ public sealed class ClockPlanner(
         }
 
         pick!.Pinned = false;
-        audit.Add(stationId, "clock_pick.released", "clock_pick", pick.Id, await db.LocalDateAsync(timeProvider, pick.EstimatedAt, cancellationToken));
+        audit.Add(stationId, AuditActions.ClockPickReleased, "clock_pick", pick.Id, await db.LocalDateAsync(timeProvider, pick.EstimatedAt, cancellationToken));
         await scope.CommitAsync(cancellationToken);
         return null;
     }

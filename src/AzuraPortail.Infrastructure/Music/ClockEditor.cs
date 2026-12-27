@@ -1,3 +1,4 @@
+using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Schedules;
 using AzuraPortail.Infrastructure.Audit;
@@ -24,7 +25,7 @@ public sealed class ClockEditor(
         var clock = new MusicClock { StationId = stationId, Name = label };
         clock.Slots.AddRange(Slots(clock.Id, categories!));
         db.MusicClocks.Add(clock);
-        audit.Add(stationId, "clock.created", "clock", clock.Id, label, after: new { Name = label, Slots = names });
+        audit.Add(stationId, AuditActions.ClockCreated, "clock", clock.Id, label, after: new { Name = label, Slots = names });
         await db.SaveChangesAsync(cancellationToken);
         return (null, clock.Id);
     }
@@ -46,7 +47,7 @@ public sealed class ClockEditor(
 
         var known = await NamesAsync(clock.Slots.Select(s => s.CategoryId).OfType<Guid>(), cancellationToken);
         audit.Add(
-            clock.StationId, "clock.updated", "clock", id, label,
+            clock.StationId, AuditActions.ClockUpdated, "clock", id, label,
             new
             {
                 clock.Name,
@@ -76,7 +77,7 @@ public sealed class ClockEditor(
         }
 
         clock.DeletedAt = timeProvider.GetUtcNow();
-        audit.Add(clock.StationId, "clock.deleted", "clock", id, clock.Name);
+        audit.Add(clock.StationId, AuditActions.ClockDeleted, "clock", id, clock.Name);
         await db.SaveChangesAsync(cancellationToken);
         return null;
     }
@@ -109,7 +110,7 @@ public sealed class ClockEditor(
 
         var before = Values(rule);
         (rule.TitleMinutes, rule.ArtistMinutes, rule.AlbumMinutes) = (title, artist, album);
-        audit.Add(stationId, "rotation_rule.updated", "rotation_rule", rule.Id, string.Empty, before, Values(rule));
+        audit.Add(stationId, AuditActions.RotationRuleUpdated, "rotation_rule", rule.Id, string.Empty, before, Values(rule));
         await db.SaveChangesAsync(cancellationToken);
         await planner.RequestAsync(stationId, cancellationToken);
         return null;
@@ -130,7 +131,7 @@ public sealed class ClockEditor(
         }
 
         audit.Add(
-            category.StationId, "music_category.rest_changed", "music_category", id, category.Name,
+            category.StationId, AuditActions.MusicCategoryRestChanged, "music_category", id, category.Name,
             new { category.TitleRestMinutes }, new { TitleRestMinutes = minutes });
         category.TitleRestMinutes = minutes;
         await db.SaveChangesAsync(cancellationToken);
@@ -164,7 +165,7 @@ public sealed class ClockEditor(
             End = w.End,
         }));
         audit.Add(
-            track.StationId, "track.forbidden_changed", "track", trackId, $"{track.Artist} - {track.Title}",
+            track.StationId, AuditActions.TrackForbiddenChanged, "track", trackId, $"{track.Artist} - {track.Title}",
             old.Select(w => new { w.Days, w.Start, w.End }).ToList(), windows);
         await db.SaveChangesAsync(cancellationToken);
         await planner.RequestAsync(track.StationId, cancellationToken);
