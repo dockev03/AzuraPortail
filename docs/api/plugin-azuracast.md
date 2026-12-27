@@ -13,7 +13,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `POST /audience` | Audience de périodes passées, totaux sans IP (plugin 0.8.0) |
 
 ## Réponses et erreurs
-- `GET /health` : `{ "pluginVersion": "0.8.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "audience", "voice_track"], "autoCue": false, "audience": { "level": "all", "keepDays": 60 } }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. `audience` (plugin 0.8.0) donne les réglages `analytics` et `history_keep_days` d'AzuraCast, que le compte du portail ne peut pas lire. La capacité `voice_track` est annoncée pour une station AutoDJ sur une version AzuraCast vérifiée.
+- `GET /health` : `{ "pluginVersion": "0.9.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "audience", "voice_track", "voice_chain"], "autoCue": false, "audience": { "level": "all", "keepDays": 60 } }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. `audience` (plugin 0.8.0) donne les réglages `analytics` et `history_keep_days` d'AzuraCast, que le compte du portail ne peut pas lire. Les capacités `voice_track` et `voice_chain` (plugin 0.9.0) sont annoncées pour une station AutoDJ sur une version AzuraCast vérifiée.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.
@@ -192,12 +192,45 @@ Une file vide ou une réponse `Done.` ne suffit donc pas à établir qu'une inte
 
 ### Interventions H24 (VT-01, VT-02)
 
-- Un élément `kind: "voice_track"` contient un seul média en mode `soft`. Le portail transmet ces éléments lorsque le plugin annonce la capacité `voice_track`. Ils sont absents du plan et des alertes du studio.
+- Un élément `kind: "voice_track"` contient une voix, ou un titre, une voix et un titre (voir plus bas), en mode `soft`. Le portail transmet ces éléments lorsque le plugin annonce la capacité `voice_track`. Ils sont absents du plan et des alertes du studio.
 - La programmation crée les occurrences en heure locale et les prépare dans le plan des 48 heures. Une occurrence se joue à une transition H24, dans les cinq minutes après l'heure prévue et avant la fin de validité.
 - Une heure stricte a la priorité sur les interventions. Si elle coupe une intervention en cours, celle-ci reste interrompue. Vérifié sur Liquidsoap 2.4.7 : titre H24, intervention, heure stricte, reprise du H24 sans rejouer la voix.
 - Le plugin exclut les occurrences dont l'heure prévue chevauche un direct AzuraCast. Après l'armement, une prise d'antenne invalide définitivement la source associée, même si le son est déjà prêt. Une réponse Liquidsoap incertaine consomme l'occurrence pour éviter un doublon. Le journal de passages reste la preuve.
 - Vérifié sur AzuraCast 0.24.3 et Liquidsoap 2.4.7 avec deux titres H24 de test. L'intervention prévue en H24 est passée et son historique est rattaché à l'identifiant du plan. Une intervention armée avant le direct et une intervention prévue pendant le direct sont absentes du flux et des preuves au retour en H24.
 - Après installation du plugin 0.6.0, redémarrer les stations concernées pour générer la source dédiée dans leur configuration Liquidsoap.
+
+### Essai de superposition (0.24.3, Liquidsoap 2.4.7, étape 13b)
+
+Station de test isolée, le 27/12/2026. Chaque son est une fréquence pure (titres de 12 s, voix de 5 s) ; le flux Icecast est enregistré puis mesuré par tranches de 0,1 s. Le son sorti fait foi, pas les réponses de Liquidsoap. Le script passe par `WriteLiquidsoapConfiguration`, sans toucher au cœur.
+
+| Essai | Observation |
+|---|---|
+| Titre, voix, titre à la suite | Ordre exact, aucun titre intercalé, aucun blanc entre les trois. Trois lignes d'historique, aux durées réelles |
+| Voix par-dessus la fin et l'intro, musique baissée de 12 dB | **Possible.** Voix 3 s sur la fin du premier titre et 2 s sur le début du second, baisse mesurée sur les deux |
+| Historique pendant la superposition | Trois lignes, mais **raccourcies** : AzuraCast ferme une ligne quand la suivante s'ouvre. Premier titre : 8,9 s pour 12 s. Voix : 3 s pour 5 s. Second titre : entier |
+| Direct pendant le premier titre, la voix, le second titre, ou la superposition | Le son en cours s'arrête, l'AutoDJ reprend environ 4 s, puis le direct. Rien de l'enchaînement ne revient après |
+| Voix introuvable | Réponse `unavailable`, l'AutoDJ continue sans blanc |
+| Superposition refusée, puis envoi à la suite dans la foulée | Les trois sons passent à la suite, sans blanc |
+| Heure stricte pendant le second titre | Elle le coupe. L'enchaînement ne reprend pas |
+| Écran souple dû pendant l'enchaînement | Il attend : l'enchaînement n'est pas coupé |
+
+- **Métadonnées** : `add` ne transmet que celles de sa première source. Celles de la voix doivent être réinsérées (`insert_metadata`), sinon la voix n'a pas de ligne d'historique.
+- **Départ** : la marque de début d'un mélange n'arrive pas toujours. Le suivi s'accroche au premier son, pas au mélange.
+- **Retour à l'AutoDJ** : le titre suivant garde son fondu d'entrée. Il est sous -50 dB pendant 0,3 s.
+- **Pour 13d** : une voix superposée serait jugée « partielle » avec la règle actuelle, sa ligne d'historique étant plus courte qu'elle. Il faudra une règle de preuve propre à la superposition.
+
+### Enchaînement choisi (VT-03, plugin 0.9.0)
+
+- `media` contient trois identifiants : titre, voix, titre. Un plugin sans `voice_chain` refuserait le plan entier : le portail ne lui envoie pas l'élément, marqué `voice_track_unavailable`.
+- Les trois sons sont préparés avant le départ. Un son absent d'AzuraCast ou illisible : rien ne part, et le plugin réessaie chaque minute jusqu'à `windowEnd`. La voix ne passe jamais contre un autre titre.
+- L'enchaînement passe par la source dédiée des interventions : mêmes règles pour le direct, l'heure stricte et l'heure prévue. Coupé, il ne reprend pas.
+- Les titres gardent leur entrée et leur sortie. Il n'y a pas de fondu entre les trois sons. La voix est jouée en entier.
+- Chaque son a sa ligne dans `/plays`, avec `planItemId` et `mediaPosition` de 0 à 2.
+- Vérifié de bout en bout sur la 0.24.3 par `PUT /plan/items/{id}` : trois sons à la suite, trois preuves rattachées. Direct pendant la voix : deux preuves, le second titre n'est jamais passé. Titre supprimé d'AzuraCast 12 s avant la minute de départ : rien n'est passé, pas même la voix, et l'AutoDJ a continué sans blanc.
+- **AutoCue activé** (titres de 210 s jamais analysés) : l'analyse prend environ 3 s par titre avant le départ, puis les silences de début sont coupés. Le délai de préparation est celui d'AzuraCast (20 s par son).
+- **Volume** : la source des interventions est placée après la correction de volume de l'AutoDJ. Sans traitement, un titre choisi sortait 12 dB trop bas avec AutoCue. Le plugin applique donc `azuracast.apply_amplify` à cette source ; mesuré ensuite au même niveau que l'AutoDJ. Vaut aussi pour une voix seule.
+- Pas testé : serveur lent ou titre très long, dont l'analyse dépasserait 20 s. L'élément serait alors manqué et signalé, sans blanc.
+- Après installation du plugin 0.9.0, redémarrer les stations pour générer la nouvelle configuration Liquidsoap.
 
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.

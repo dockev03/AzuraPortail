@@ -69,27 +69,26 @@ final class VoiceTrackTask extends AbstractTask
             },
             voice: true
         );
-        $row = $rows[0] ?? null;
-        if ($row === null || !$item instanceof PlanItem) {
+        if ($rows === [] || !$item instanceof PlanItem) {
             return;
         }
 
-        $event = AnnotateNextSong::fromStationQueue($row, true);
-        $this->dispatcher->dispatch($event);
-        // Le passage ne doit pas faire marquer « joués » les titres ordinaires en attente.
-        $row->timestamp_cued = Time::nowUtc()->subDay();
-        $this->em->persist($row);
+        $length = 0.0;
+        $uris = [];
+        foreach ($rows as $row) {
+            $event = AnnotateNextSong::fromStationQueue($row, true);
+            $this->dispatcher->dispatch($event);
+            // Le passage ne doit pas faire marquer « joués » les titres ordinaires en attente.
+            $row->timestamp_cued = Time::nowUtc()->subDay();
+            $this->em->persist($row);
+            $length += $row->media?->length ?? $row->duration ?? 0;
+            $uris[] = $event->buildAnnotations();
+        }
         $this->em->flush();
-        $command = sprintf(
-            'portail_voice.add %d %d %d %s',
-            strtotime($item->dueAt . ' UTC'),
-            strtotime($item->windowEnd . ' UTC'),
-            (int)ceil(($row->media?->length ?? $row->duration ?? 0) * 1000),
-            $event->buildAnnotations()
-        );
+        $command = VoiceTrackCommand::build($item, $length, $uris);
         $response = $backend->command($station, $command)[0] ?? '';
         if ($response === 'busy' || $response === 'unavailable') {
-            $store->discard([$row->id]);
+            $store->discard(array_map(static fn(StationQueue $row): int => $row->id, $rows));
         } elseif ($response !== 'accepted' && $response !== 'expired_or_live') {
             $this->logger->warning('Portail : réponse Liquidsoap inattendue pour une intervention.', ['item' => $item->id]);
         }

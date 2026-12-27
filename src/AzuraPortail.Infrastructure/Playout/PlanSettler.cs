@@ -127,19 +127,14 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
         return isTaken;
     }
 
-    /// <summary>Durée d'un titre d'horloge selon ses repères actuels (MUS-06). Nul : autre élément, ou titre inconnu.</summary>
-    private async Task<int?> AiredMsAsync(PlayoutItem item, CancellationToken cancellationToken)
+    /// <summary>Durée des titres de la bibliothèque selon leurs repères actuels (MUS-06). Un titre inconnu est absent.</summary>
+    private async Task<Dictionary<string, int>> AiredMsAsync(PlayoutItem item, CancellationToken cancellationToken)
     {
-        if (item.Source != PlayoutSource.Clock || item.Media is not [var media])
-        {
-            return null;
-        }
-
-        var track = await db.Tracks.AsNoTracking().SingleOrDefaultAsync(
-            t => t.StationId == item.StationId && db.TrackMedia.Any(m =>
-                m.StationId == t.StationId && m.TrackId == t.Id && m.MediaRef == media.MediaRef),
-            cancellationToken);
-        return track?.AiredMs;
+        var refs = item.Media.Where(item.IsMusic).Select(m => m.MediaRef).ToList();
+        return refs.Count == 0 ? [] : await db.TrackMedia.AsNoTracking()
+            .Where(m => m.StationId == item.StationId && refs.Contains(m.MediaRef))
+            .Join(db.Tracks, m => m.TrackId, t => t.Id, (m, t) => new { m.MediaRef, Track = t })
+            .ToDictionaryAsync(p => p.MediaRef, p => p.Track.AiredMs, cancellationToken);
     }
 
     /// <summary>

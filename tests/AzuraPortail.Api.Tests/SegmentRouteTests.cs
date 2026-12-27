@@ -5,6 +5,7 @@ using AzuraPortail.Api.Tests.Accounts;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Audio;
+using AzuraPortail.Core.Music;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -76,15 +77,97 @@ public sealed partial class SegmentRouteTests
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync("/api/voice-tracks", request)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/voice-tracks", request)).StatusCode);
         Assert.Empty((await client.JsonAsync("/api/segments")).EnumerateArray());
-        Assert.Empty((await stranger.JsonAsync("/api/voice-tracks")).EnumerateArray());
+        Assert.Empty((await stranger.JsonAsync("/api/voice-tracks")).GetProperty("items").EnumerateArray());
 
-        var voice = Assert.Single((await client.JsonAsync("/api/voice-tracks")).EnumerateArray());
+        var voice = Assert.Single((await client.JsonAsync("/api/voice-tracks")).GetProperty("items").EnumerateArray());
         Assert.Equal("thursday", voice.GetProperty("days")[0].GetString());
         Assert.True(voice.GetProperty("canCancel").GetBoolean());
         var id = voice.GetProperty("id").GetGuid();
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/voice-tracks/{id}")).StatusCode);
-        voice = Assert.Single((await client.JsonAsync("/api/voice-tracks")).EnumerateArray());
+        voice = Assert.Single((await client.JsonAsync("/api/voice-tracks")).GetProperty("items").EnumerateArray());
         Assert.NotEqual(JsonValueKind.Null, voice.GetProperty("cancelledAt").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_chain_needs_the_show_and_the_library_and_is_logged()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var show = await host.AddShowAsync("Interventions");
+        var other = await host.AddShowAsync("Nocturne");
+        var contributor = await host.AddUserAsync("voix@example.test", otp: false, new Grant(Role.Contributor, show));
+        var owner = await host.AddUserAsync("anim@example.test", otp: false, new Grant(Role.Host, show));
+        await host.AddUserAsync("ailleurs@example.test", otp: false, new Grant(Role.Host, other));
+        await host.AddUserAsync("musique@example.test", otp: false, new Grant(Role.MusicProgrammer, null));
+        var (first, second, gone) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await host.WithDbAsync(async db =>
+        {
+            var station = await db.Stations.Select(s => s.Id).SingleAsync(Token);
+            db.Tracks.AddRange(Song(first, 1), Song(second, 2), Song(gone, 3, retired: true));
+            await db.SaveChangesAsync(Token);
+
+            Track Song(Guid id, int number, bool retired = false) => new()
+            {
+                Id = id,
+                StationId = station,
+                AzuraCastId = number,
+                MediaRef = $"titre-{number}",
+                Path = $"{number}.mp3",
+                Title = $"Titre {number}",
+                Artist = "Groupe",
+                LengthMs = 200_000,
+                RetiredAt = retired ? new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero) : null,
+            };
+        });
+        var voice = await host.SignInAsync("voix@example.test");
+        var presenter = await host.SignInAsync("anim@example.test");
+        var stranger = await host.SignInAsync("ailleurs@example.test");
+        var programmer = await host.SignInAsync("musique@example.test");
+        var sound = await SoundAsync(host, show, owner);
+        var ownSound = await SoundAsync(host, show, contributor);
+
+        // Le chroniqueur ne voit pas la bibliothèque ; les autres n'ont pas l'émission.
+        await RefusedAsync(voice, Chain(ownSound, first, second), HttpStatusCode.Forbidden, "voice_track_songs_forbidden");
+        await RefusedAsync(stranger, Chain(sound, first, second), HttpStatusCode.NotFound, "playout_not_found");
+        await RefusedAsync(programmer, Chain(sound, first, second), HttpStatusCode.NotFound, "playout_not_found");
+        await RefusedAsync(presenter, Chain(sound, first, null), HttpStatusCode.UnprocessableEntity, "voice_track_invalid");
+        await RefusedAsync(presenter, Chain(sound, first, first), HttpStatusCode.UnprocessableEntity, "voice_track_invalid");
+        await RefusedAsync(presenter, Chain(sound, first, gone), HttpStatusCode.UnprocessableEntity, "voice_track_song_unavailable");
+        await RefusedAsync(presenter, Chain(sound, first, Guid.NewGuid()), HttpStatusCode.UnprocessableEntity, "voice_track_song_unavailable");
+        Assert.False((await voice.JsonAsync("/api/voice-tracks")).GetProperty("canChain").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await presenter.PostAsync("/api/voice-tracks", Chain(sound, first, second))).StatusCode);
+        var list = await presenter.JsonAsync("/api/voice-tracks");
+        Assert.True(list.GetProperty("canChain").GetBoolean());
+        var item = Assert.Single(list.GetProperty("items").EnumerateArray());
+        Assert.Equal(("Groupe - Titre 1", "Groupe - Titre 2"),
+            (item.GetProperty("previousSong").GetString(), item.GetProperty("nextSong").GetString()));
+        await host.WithDbAsync(async db =>
+        {
+            var entry = await db.AuditEntries.SingleAsync(e => e.Action == "voice_track.scheduled", Token);
+            Assert.Equal(owner, entry.ActorId);
+            Assert.Contains(first.ToString(), entry.After, StringComparison.Ordinal);
+        });
+
+        static object Chain(Guid sound, Guid? previous, Guid? next) => new
+        {
+            soundId = sound,
+            date = "2026-06-11",
+            time = "07:30:00",
+            validTo = "2026-06-11",
+            days = Array.Empty<string>(),
+            previousTrackId = previous,
+            nextTrackId = next,
+        };
+
+        static async Task RefusedAsync(PortalClient client, object request, HttpStatusCode status, string code)
+        {
+            foreach (var path in (string[])["/api/voice-tracks/check", "/api/voice-tracks"])
+            {
+                var response = await client.PostAsync(path, request);
+                Assert.Equal((status, code), (response.StatusCode, await PortalClient.CodeAsync(response)));
+            }
+        }
     }
 
     [Fact]

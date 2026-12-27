@@ -125,8 +125,8 @@ final class PlanDocument
         if (!is_array($media) || $media === [] || !array_is_list($media)) {
             throw self::invalid("Élément $id : aucun média.");
         }
-        if ($raw['kind'] === PlanItem::VOICE_TRACK && ($mode !== PlanItem::SOFT || count($media) !== 1)) {
-            throw self::invalid("Élément $id : une intervention contient un seul média en mode souple.");
+        if ($raw['kind'] === PlanItem::VOICE_TRACK && ($mode !== PlanItem::SOFT || !in_array(count($media), [1, 3], true))) {
+            throw self::invalid("Élément $id : une intervention contient une voix, ou un titre, une voix et un titre, en mode souple.");
         }
         foreach ($media as $unique) {
             if (!is_string($unique) || $unique === '') {

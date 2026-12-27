@@ -3969,6 +3969,14 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<Guid?>("NextTrackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("next_track_id");
+
+                    b.Property<Guid?>("PreviousTrackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_track_id");
+
                     b.Property<Guid>("ShowId")
                         .HasColumnType("uuid")
                         .HasColumnName("show_id");
@@ -4001,10 +4009,19 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("AudioAssetId")
                         .HasDatabaseName("ix_voice_track_audio_asset_id");
 
+                    b.HasIndex("NextTrackId")
+                        .HasDatabaseName("ix_voice_track_next_track_id");
+
+                    b.HasIndex("PreviousTrackId")
+                        .HasDatabaseName("ix_voice_track_previous_track_id");
+
                     b.HasIndex("StationId", "ValidTo")
                         .HasDatabaseName("ix_voice_track_station_id_valid_to");
 
-                    b.ToTable("voice_track", (string)null);
+                    b.ToTable("voice_track", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_voice_track_chain", "(previous_track_id IS NULL) = (next_track_id IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Plays.ListenerSample", b =>
@@ -6742,6 +6759,21 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_studio_span_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Playout.VoiceTrack", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Music.Track", null)
+                        .WithMany()
+                        .HasForeignKey("NextTrackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_voice_track_tracks_next_track_id");
+
+                    b.HasOne("AzuraPortail.Core.Music.Track", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousTrackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_voice_track_tracks_previous_track_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Plays.ListenerSample", b =>

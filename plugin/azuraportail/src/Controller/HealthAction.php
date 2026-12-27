@@ -29,7 +29,7 @@ final class HealthAction implements SingleActionInterface
         $version = $this->version->getVersion();
         $capabilities = Plugin::CAPABILITIES;
         if (in_array($version, Plugin::TESTED_AZURACAST, true) && $station->supportsAutoDjQueue()) {
-            $capabilities[] = 'voice_track';
+            array_push($capabilities, 'voice_track', 'voice_chain');
         }
         return $response->withJson([
             'pluginVersion' => Plugin::VERSION,

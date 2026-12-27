@@ -75,6 +75,10 @@ public sealed class PlayoutItem : StationEntity
 
     public List<PlayoutItemMedia> Media { get; } = [];
 
+    /// <summary>Titre de la bibliothèque, joué avec ses repères : horloge, ou titre d'un enchaînement (VT-03).</summary>
+    public bool IsMusic(PlayoutItemMedia media) =>
+        Source == PlayoutSource.Clock || (Source == PlayoutSource.VoiceTrack && media.AudioVersionId is null);
+
     public TimeSpan Duration => TimeSpan.FromMilliseconds(Media.Sum(m => (long)m.DurationMs));
 }
 

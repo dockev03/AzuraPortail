@@ -2,22 +2,25 @@
   import { invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import {
-    cancelVoiceTrack,
-    checkVoiceTrack,
-    scheduleVoiceTrack,
-    type VoiceTrackPlacement,
-    type Weekday
-  } from '#lib/api.ts';
+  import { cancelVoiceTrack, checkVoiceTrack, scheduleVoiceTrack, type Weekday } from '#lib/api.ts';
   import ConfirmButton from '#lib/components/ConfirmButton.svelte';
   import Empty from '#lib/components/Empty.svelte';
   import Messages from '#lib/components/Messages.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import SoundPlayer from '#lib/components/SoundPlayer.svelte';
-  import { t } from '#lib/i18n/index.ts';
+  import TrackPicker from '#lib/components/TrackPicker.svelte';
+  import { t, type MessageKey } from '#lib/i18n/index.ts';
   import { WEEK } from '#lib/schedule.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
   import { pageTitle } from '#lib/title.ts';
+  import {
+    blocker,
+    placementOf,
+    songOf,
+    stateOf,
+    warningsOf,
+    type Song
+  } from '#lib/voice-tracks.ts';
 
   let { data } = $props();
   const actions = new Actions();
@@ -27,31 +30,35 @@
   let validTo = $state('');
   let repeat = $state(false);
   let days = $state<Weekday[]>([]);
-  let liveConfirmation = $state('');
+  let chain = $state(false);
+  let songs = $state<{ previous: Song | null; next: Song | null }>({ previous: null, next: null });
+  let picking = $state<'previous' | 'next' | null>(null);
+  let confirmation = $state<{ of: string; warnings: MessageKey[] }>({ of: '', warnings: [] });
   const selected = $derived(data.sounds.find((sound) => sound.id === soundId));
   const version = $derived(selected?.versions.find((item) => item.id === selected?.versionId));
-  const selection = $derived<VoiceTrackPlacement>({
-    soundId,
-    date,
-    time: time ? `${time}:00` : '',
-    validTo: repeat ? validTo : date,
-    days: repeat ? days : []
-  });
+  const form = $derived({ soundId, date, time, validTo, repeat, days, chain, ...songs });
+  const selection = $derived(placementOf(form));
+  const missing = $derived(blocker(form));
   const fingerprint = $derived(JSON.stringify(selection));
+  const toConfirm = $derived(confirmation.of === fingerprint);
   const dayLabel = (day: Weekday) => t(`schedule.${day}`);
 
   async function submit() {
     const placement = $state.snapshot(selection);
-    const confirmed = liveConfirmation === fingerprint;
+    const confirmed = toConfirm;
     let saved = false;
     await actions.run(async () => {
-      if (!confirmed && (await checkVoiceTrack(placement)).scheduledLive) {
-        liveConfirmation = JSON.stringify(placement);
-        return;
+      if (!confirmed) {
+        const warnings = warningsOf(await checkVoiceTrack(placement));
+        if (warnings.length) {
+          confirmation = { of: JSON.stringify(placement), warnings };
+          return;
+        }
       }
       await scheduleVoiceTrack(placement);
-      liveConfirmation = '';
+      confirmation = { of: '', warnings: [] };
       soundId = '';
+      songs = { previous: null, next: null };
       await invalidateAll();
       saved = true;
     });
@@ -76,6 +83,40 @@
   <Messages {actions} />
 
   {#if data.sounds.length}
+    {#if data.canChain}
+      <section class="card flow">
+        <label class="row">
+          <input type="checkbox" bind:checked={chain} />
+          {t('voice_track.chain')}
+        </label>
+        {#if chain}
+          <p class="muted">{t('voice_track.chain_hint')}</p>
+          {#each ['previous', 'next'] as const as side (side)}
+            <div class="row">
+              <span>
+                {t(`voice_track.${side}`)} :
+                <strong>{songs[side]?.label ?? t('voice_track.song_none')}</strong>
+              </span>
+              {#if picking !== side}
+                <button type="button" class="ghost" onclick={() => (picking = side)}>
+                  {t(songs[side] ? 'voice_track.song_change' : 'voice_track.song_choose')}
+                </button>
+              {/if}
+            </div>
+            {#if picking === side}
+              <TrackPicker
+                {actions}
+                onpick={(_, track) => {
+                  songs[side] = songOf(track);
+                  picking = null;
+                }}
+                oncancel={() => (picking = null)}
+              />
+            {/if}
+          {/each}
+        {/if}
+      </section>
+    {/if}
     <form
       class="card flow"
       onsubmit={(event) => {
@@ -101,11 +142,13 @@
         <label>{t('voice_track.date')} <input type="date" required bind:value={date} /></label>
         <label>{t('voice_track.time')} <input type="time" required bind:value={time} /></label>
       </div>
-      <label class="row">
-        <input type="checkbox" bind:checked={repeat} />
-        {t('voice_track.repeat')}
-      </label>
-      {#if repeat}
+      {#if !chain}
+        <label class="row">
+          <input type="checkbox" bind:checked={repeat} />
+          {t('voice_track.repeat')}
+        </label>
+      {/if}
+      {#if repeat && !chain}
         <fieldset>
           <legend>{t('voice_track.days')}</legend>
           <div class="row">
@@ -121,11 +164,16 @@
           {t('voice_track.valid_to')} <input type="date" required min={date} bind:value={validTo} />
         </label>
       {/if}
-      {#if liveConfirmation === fingerprint}
-        <p role="status">{t('voice_track.live_warning')}</p>
+      {#if toConfirm}
+        {#each confirmation.warnings as warning (warning)}
+          <p role="status">{t(warning)}</p>
+        {/each}
       {/if}
-      <button type="submit" disabled={actions.busy || !soundId || (repeat && !days.length)}>
-        {t(liveConfirmation === fingerprint ? 'voice_track.confirm' : 'voice_track.schedule')}
+      {#if missing}
+        <p class="muted">{t(missing)}</p>
+      {/if}
+      <button type="submit" disabled={actions.busy || missing !== null}>
+        {t(toConfirm ? 'voice_track.confirm' : 'voice_track.schedule')}
       </button>
     </form>
   {:else}
@@ -136,6 +184,7 @@
   {#if data.items.length}
     <ul class="list-plain">
       {#each data.items as item (item.id)}
+        {const state = $derived(stateOf(item))}
         <li class="card flow">
           <strong>{item.title}</strong>
           <span>
@@ -151,20 +200,23 @@
               )}
             {/if}
           </span>
-          {#if item.cancelledAt}
-            <span>{t('voice_track.cancelled')}</span>
-          {:else}
-            {#if item.lastOutcome === 'aired' || item.lastOutcome === 'partial' || item.lastOutcome === 'missed'}
-              <span>{t(`segments.state_${item.lastOutcome}`)}</span>
-            {/if}
-            {#if item.canCancel}
-              <ConfirmButton
-                label={t('voice_track.cancel')}
-                warning={t('voice_track.cancel_confirm')}
-                disabled={actions.busy}
-                onconfirm={() => void cancel(item.id)}
-              />
-            {/if}
+          {#if item.previousSong && item.nextSong}
+            <span>
+              {t('voice_track.sequence')
+                .replace('{previous}', () => item.previousSong ?? '')
+                .replace('{next}', () => item.nextSong ?? '')}
+            </span>
+          {/if}
+          {#if state}
+            <span>{t(state)}</span>
+          {/if}
+          {#if item.canCancel}
+            <ConfirmButton
+              label={t('voice_track.cancel')}
+              warning={t('voice_track.cancel_confirm')}
+              disabled={actions.busy}
+              onconfirm={() => void cancel(item.id)}
+            />
           {/if}
         </li>
       {/each}

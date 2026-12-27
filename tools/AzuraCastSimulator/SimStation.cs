@@ -119,6 +119,11 @@ public sealed class SimStation
             Finish(Clock.Now);
             _interrupted = null;
             LiveSince = Clock.Now;
+
+            // Une intervention coupée ne revient pas : le plugin invalide sa source.
+            var others = _queue.Where(track => !track.VoiceTrack).ToList();
+            _queue.Clear();
+            others.ForEach(_queue.Enqueue);
         }
         else if (!live && IsLive)
         {
@@ -306,7 +311,7 @@ public sealed class SimStation
                 .Where(entry => !entry.Started && entry.Item.Mode == PlanItemMode.Soft
                     && entry.Item.DueAt <= at && at <= entry.Item.WindowEnd)
                 .Where(entry => entry.Item.Kind != PlanItemKind.VoiceTrack
-                    || !_liveHistory.Any(live => live.Start <= at && live.End > entry.Item.DueAt))
+                    || (entry.Item.Media.All(id => Library.Find(id) is not null) && !_liveHistory.Any(live => live.Start <= at && live.End > entry.Item.DueAt)))
                 .OrderByDescending(entry => entry.Item.Priority)
                 .ThenBy(entry => entry.Item.DueAt)
                 .FirstOrDefault();
@@ -335,6 +340,7 @@ public sealed class SimStation
                 ItemId = entry.Item.Id,
                 Position = position,
                 Strict = entry.Item.Mode == PlanItemMode.Strict,
+                VoiceTrack = entry.Item.Kind == PlanItemKind.VoiceTrack,
                 WindowEnd = entry.Item.WindowEnd,
             });
         }
@@ -387,6 +393,8 @@ public sealed class SimStation
         public int? Position { get; init; }
 
         public bool Strict { get; init; }
+
+        public bool VoiceTrack { get; init; }
 
         /// <summary>Durée restante d'un titre coupé ; sinon celle du son.</summary>
         public double? Seconds { get; init; }

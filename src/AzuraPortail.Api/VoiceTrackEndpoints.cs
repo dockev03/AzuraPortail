@@ -13,7 +13,10 @@ public static class VoiceTrackEndpoints
 {
     public sealed record VoiceTrackView(
         Guid Id, Guid SoundId, Guid VersionId, string Title, DateOnly Date, TimeOnly Time, DateOnly ValidTo,
-        DayOfWeek[] Days, DateTimeOffset? CancelledAt, string? LastOutcome, bool CanCancel);
+        DayOfWeek[] Days, DateTimeOffset? CancelledAt, string? LastOutcome, bool CanCancel,
+        string? PreviousSong, string? NextSong, string? Issue);
+
+    public sealed record VoiceTrackList(IReadOnlyList<VoiceTrackView> Items, bool CanChain);
 
     public static void MapVoiceTracks(this IEndpointRouteBuilder routes)
     {
@@ -31,9 +34,15 @@ public static class VoiceTrackEndpoints
                     db.PlayoutItems.Where(i => i.VoiceTrackId == v.Id && i.SettledAt != null)
                         .OrderByDescending(i => i.DueAt).Select(i => i.Status).FirstOrDefault(),
                     v.CancelledAt == null && (managed.Contains(v.ShowId)
-                        || db.AudioAssets.Any(a => a.Id == v.AudioAssetId && a.OwnerId == actor.UserId))))
+                        || db.AudioAssets.Any(a => a.Id == v.AudioAssetId && a.OwnerId == actor.UserId)),
+                    db.Tracks.Where(t => t.Id == v.PreviousTrackId)
+                        .Select(t => t.Artist == "" ? t.Title : t.Artist + " - " + t.Title).FirstOrDefault(),
+                    db.Tracks.Where(t => t.Id == v.NextTrackId)
+                        .Select(t => t.Artist == "" ? t.Title : t.Artist + " - " + t.Title).FirstOrDefault(),
+                    db.PlayoutItems.Where(i => i.VoiceTrackId == v.Id && i.SettledAt == null && i.Issue != null)
+                        .OrderBy(i => i.DueAt).Select(i => i.Issue).FirstOrDefault()))
                 .ToListAsync(cancellationToken);
-            return Results.Ok(items);
+            return Results.Ok(new VoiceTrackList(items, VoiceTrackService.CanChain(actor)));
         }).RequireActiveAccount();
 
         group.MapPost("/check", async (
@@ -66,7 +75,14 @@ public static class VoiceTrackEndpoints
     }
 
     private static IResult Problem(string code) =>
-        ApiErrors.Problem(code == PlayoutErrors.NotFound ? StatusCodes.Status404NotFound : StatusCodes.Status422UnprocessableEntity, code);
+        ApiErrors.Problem(
+            code switch
+            {
+                PlayoutErrors.NotFound => StatusCodes.Status404NotFound,
+                VoiceTrackService.SongsForbidden => StatusCodes.Status403Forbidden,
+                _ => StatusCodes.Status422UnprocessableEntity,
+            },
+            code);
 
     private static SegmentActor Actor(HttpContext context)
     {

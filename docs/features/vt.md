@@ -18,9 +18,14 @@ Deux niveaux : **A**, l'intervention jouée entre deux sons (VT-01, VT-02) ; **B
   - ✅ Les trois sons passent dans l'ordre, sans titre intercalé.
   - ✅ Titre retiré d'AzuraCast avant l'heure : alerte, la voix n'est pas jouée contre un autre titre.
   - ✅ Les deux titres comptent dans le journal unique comme tout passage musical.
+  - Une seule date, sans récurrence. Départ à la fin du titre en cours, au plus 5 min après l'heure prévue.
+  - Droits : programmer une intervention sur l'émission **et** lire la bibliothèque. Un chroniqueur seul ne peut donc pas en créer.
+  - L'alerte part aux admins, aux responsables d'antenne et à l'auteur de la voix. Le plan est contrôlé toutes les 5 min : un titre retiré juste avant l'heure empêche le départ, mais l'alerte peut arriver après.
+  - Un écran publicitaire pendant l'enchaînement est signalé avant l'enregistrement, sans blocage : souple, il attend la fin ; strict, il coupe l'enchaînement, qui ne reprend pas.
+  - Preuve : les titres à 80 % de leur durée à l'antenne (ADR-57), la voix en entier.
 - **VT-04** (Cx 4) **Repères et écoute** : fin de la partie chantée du titre précédent, fin de l'intro du titre suivant, position de la voix, niveau de la musique sous la voix. Écoute de l'enchaînement avant programmation.
   - ✅ Les repères d'un titre sont saisis une fois puis réutilisés.
 - **VT-05** (Cx 5) **Diffusion superposée** : la voix passe par-dessus la fin et l'intro, musique baissée.
-  - ⚠️ Faisabilité dans Liquidsoap, sans modifier le cœur d'AzuraCast, à prouver sur une vraie instance avant tout code (QO-12).
+  - ⚠️ Faisabilité dans Liquidsoap, sans modifier le cœur d'AzuraCast, prouvée en 13b sur AzuraCast 0.24.3 et Liquidsoap 2.4.7. Reste à décider comment prouver une voix superposée, dont la ligne d'historique est raccourcie (QO-12).
   - ✅ Superposition impossible au moment de jouer : les trois sons passent à la suite, jamais de blanc.
   - 🚫 Pas de multipiste libre ni d'effets : une voix, deux titres.

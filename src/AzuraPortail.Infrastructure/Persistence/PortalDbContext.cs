@@ -1190,10 +1190,13 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     {
         modelBuilder.Entity<VoiceTrack>(voice =>
         {
-            voice.ToTable("voice_track");
+            voice.ToTable("voice_track", table => table.HasCheckConstraint(
+                "ck_voice_track_chain", "(previous_track_id IS NULL) = (next_track_id IS NULL)"));
             voice.Property(v => v.Title).HasMaxLength(PlayoutRules.MaxLabelLength);
             voice.HasIndex(v => new { v.StationId, v.ValidTo });
             voice.HasIndex(v => v.AudioAssetId);
+            voice.HasOne<Track>().WithMany().HasForeignKey(v => v.PreviousTrackId).OnDelete(DeleteBehavior.Restrict);
+            voice.HasOne<Track>().WithMany().HasForeignKey(v => v.NextTrackId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PlayoutItem>(item =>

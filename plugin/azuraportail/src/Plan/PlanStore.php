@@ -190,16 +190,20 @@ final class PlanStore
         ]);
     }
 
-    /** Nature de l'élément dont vient cette ligne de file, ou null si elle vient de l'AutoDJ. */
-    public function kindOf(int $queueId): ?string
+    /** Ce son est-il de la musique : titre d'horloge ou d'un enchaînement ? Nul : il ne vient pas du plan. */
+    public function isMusic(int $queueId): ?bool
     {
-        $kind = $this->db->fetchOne(
-            'SELECT i.kind FROM portail_plan_queue l
+        $row = $this->db->fetchAssociative(
+            'SELECT i.*, l.position FROM portail_plan_queue l
              JOIN portail_plan_item i ON i.station_id = l.station_id AND i.id = l.item_id
              WHERE l.queue_id = ?',
             [$queueId]
         );
-        return $kind === false ? null : (string)$kind;
+        if ($row === false) {
+            return null;
+        }
+        $item = PlanItem::fromRow($row);
+        return $item->kind === PlanItem::CLOCK || $item->isChosenSong((int)$row['position']);
     }
 
     /**

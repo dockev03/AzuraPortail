@@ -18,7 +18,7 @@ public static class PlayoutProof
     public static readonly TimeSpan Tolerance = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Part d'un titre d'horloge qui suffit à le dire diffusé, comptée de son entrée au départ du suivant : les
+    /// Part d'un titre d'horloge ou d'enchaînement qui suffit à le dire diffusé, comptée de son entrée au départ du suivant : les
     /// fondus de la station en rognent une partie (ADR-57 et ADR-58).
     /// </summary>
     public const double MusicShare = 0.8;
@@ -27,17 +27,20 @@ public static class PlayoutProof
     /// <param name="journal">Passages autour de l'élément, tous titres compris.</param>
     /// <param name="strictItems">Éléments du journal en heure stricte.</param>
     /// <param name="airedMs">
-    /// Durée à l'antenne d'un titre d'horloge selon ses repères d'aujourd'hui. Ils ont pu changer depuis la
+    /// Durée à l'antenne des titres (par son) selon leurs repères d'aujourd'hui. Ils ont pu changer depuis la
     /// génération : la plus courte des deux compte.
     /// </param>
     public static ItemProof Judge(
-        PlayoutItem item, IEnumerable<Play> journal, IReadOnlySet<Guid> strictItems, int? airedMs = null)
+        PlayoutItem item, IEnumerable<Play> journal, IReadOnlySet<Guid> strictItems,
+        IReadOnlyDictionary<string, int>? airedMs = null)
     {
         List<Play> plays = [.. journal.OrderBy(p => p.StartedAt).ThenBy(p => p.EndedAt)];
         List<Play> h24 = [.. plays.Where(p => p.Origin == PlayOrigin.H24)];
         List<SoundProof> sounds = [.. item.Media.OrderBy(m => m.Position).Select(media => plays
             .Where(p => p.PlanItemId == item.Id && p.MediaPosition == media.Position)
-            .Select(play => JudgeSound(media, Parts(play, h24, strictItems), item.Source == PlayoutSource.Clock, airedMs))
+            .Select(play => JudgeSound(
+                media, Parts(play, h24, strictItems), item.IsMusic(media),
+                airedMs is not null && airedMs.TryGetValue(media.MediaRef, out var aired) ? aired : null))
             .DefaultIfEmpty(new SoundProof(PlayoutStatus.Missed, TimeSpan.Zero, false))
             .OrderByDescending(proof => proof.Status == PlayoutStatus.Aired)
             .ThenByDescending(proof => proof.Played)

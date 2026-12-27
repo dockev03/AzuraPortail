@@ -68,6 +68,21 @@ public sealed class PlayoutRulesTests
     }
 
     [Fact]
+    public void A_voice_track_is_a_voice_alone_or_between_two_titles()
+    {
+        var voice = Sound("Voix") with { AudioVersionId = Guid.NewGuid() };
+        string? Check(params PlayoutSound[] media) => PlayoutRules.Check(
+            Request(media) with { Source = PlayoutSource.VoiceTrack, VoiceTrackId = Guid.NewGuid() }, _now);
+
+        Assert.Null(Check(voice));
+        Assert.Null(Check(Sound("A"), voice, Sound("B")));
+        Assert.Equal(PlayoutErrors.InvalidMedia, Check(Sound("A"), voice));
+        Assert.Equal(PlayoutErrors.InvalidMedia, Check(voice, Sound("A"), Sound("B")));
+        Assert.Equal(PlayoutErrors.InvalidMedia, Check(Sound("A"), Sound("B"), Sound("C")));
+        Assert.Equal(PlayoutErrors.InvalidMedia, Check(Sound("A"), voice, Sound("B"), Sound("C")));
+    }
+
+    [Fact]
     public void Two_identical_titles_in_a_row_are_refused_but_not_apart()
     {
         // AzuraCast n'inscrirait pas le second : il resterait sans preuve.

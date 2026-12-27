@@ -172,7 +172,38 @@ public sealed class PlayoutProofTests
         item.Media.Add(new() { Position = 0, MediaRef = "titre", Title = "Titre", DurationMs = planned * 1000 });
 
         var proof = PlayoutProof.Judge(
-            item, [Play(0, heard, "titre", 0, item.Id)], new HashSet<Guid>(), today * 1000);
+            item, [Play(0, heard, "titre", 0, item.Id)], new HashSet<Guid>(),
+            today is { } seconds ? new Dictionary<string, int> { ["titre"] = seconds * 1000 } : null);
+
+        Assert.Equal(expected, proof.Status);
+    }
+
+    [Theory]
+    [InlineData(165, 30, PlayoutStatus.Aired)] // Les titres à 80 %, la voix en entier.
+    [InlineData(165, 25, PlayoutStatus.Partial)]
+    [InlineData(100, 30, PlayoutStatus.Partial)]
+    public void A_chain_judges_its_titles_as_music_and_its_voice_in_full(int song, int voice, string expected)
+    {
+        var item = new PlayoutItem
+        {
+            StationId = Guid.Empty,
+            Source = PlayoutSource.VoiceTrack,
+            Label = "Enchaînement",
+            DueAt = _start,
+            WindowEnd = _start.AddMinutes(5),
+            Mode = PlayoutMode.Soft,
+            Priority = 40,
+        };
+        item.Media.Add(new() { Position = 0, MediaRef = "a", Title = "A", DurationMs = 200_000 });
+        item.Media.Add(new() { Position = 1, MediaRef = "v", Title = "V", DurationMs = 30_000, AudioVersionId = Guid.NewGuid() });
+        item.Media.Add(new() { Position = 2, MediaRef = "b", Title = "B", DurationMs = 200_000 });
+
+        var proof = PlayoutProof.Judge(item,
+            [
+                Play(0, 200, "a", 0, item.Id), Play(200, 200 + voice, "v", 1, item.Id),
+                Play(200 + voice, 200 + voice + song, "b", 2, item.Id),
+            ],
+            new HashSet<Guid>());
 
         Assert.Equal(expected, proof.Status);
     }

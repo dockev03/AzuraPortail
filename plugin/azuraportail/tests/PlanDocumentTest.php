@@ -86,8 +86,21 @@ final class PlanDocumentTest extends TestCase
         self::assertSame(['a'], $plan->mediaIds());
     }
 
+    public function testUnEnchainementContientTitreVoixTitreDansLOrdre(): void
+    {
+        $item = self::item(['kind' => 'voice_track', 'media' => ['titre', 'voix', 'suivant']]);
+
+        self::assertSame(['titre', 'voix', 'suivant'], PlanDocument::parse(self::plan([$item]))->items[self::ID]->media);
+    }
+
     public static function invalid(): iterable
     {
+        yield 'enchaînement sans titre suivant' =>
+            [self::plan([self::item(['kind' => 'voice_track', 'media' => ['a', 'b']])]), 400, 'invalid_plan'];
+        yield 'enchaînement trop long' =>
+            [self::plan([self::item(['kind' => 'voice_track', 'media' => ['a', 'b', 'c', 'd']])]), 400, 'invalid_plan'];
+        yield 'enchaînement strict' =>
+            [self::plan([self::item(['kind' => 'voice_track', 'mode' => 'strict', 'media' => ['a', 'b', 'c']])]), 400, 'invalid_plan'];
         yield 'json' => ['{', 400, 'invalid_plan'];
         yield 'version' => [self::plan([], ['version' => 2]), 400, 'invalid_plan'];
         yield 'révision' => [self::plan([], ['revision' => '5']), 400, 'invalid_plan'];

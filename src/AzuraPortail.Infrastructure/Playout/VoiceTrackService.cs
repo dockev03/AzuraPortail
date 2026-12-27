@@ -13,18 +13,26 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Infrastructure.Playout;
 
-public sealed record VoiceTrackRequest(Guid SoundId, DateOnly Date, TimeOnly Time, DateOnly ValidTo, DayOfWeek[]? Days);
+public sealed record VoiceTrackRequest(Guid SoundId, DateOnly Date, TimeOnly Time, DateOnly ValidTo, DayOfWeek[]? Days,
+    Guid? PreviousTrackId = null, Guid? NextTrackId = null);
 
-public sealed record VoiceTrackCheck(bool ScheduledLive, DateTimeOffset FirstOccurrence);
+/// <param name="DelaysAds">Un écran publicitaire tombe pendant l'enchaînement : il attendra la fin, ou le coupera.</param>
+public sealed record VoiceTrackCheck(bool ScheduledLive, DateTimeOffset FirstOccurrence, bool DelaysAds = false);
 
 public sealed class VoiceTrackService(
     PortalDbContext db, ScheduleService schedules, AuditLog audit, PlayoutPlan plan, JobQueue jobs, TimeProvider time)
 {
     public const string Invalid = "voice_track_invalid";
     public const string Expired = "voice_track_expired";
+    public const string SongUnavailable = "voice_track_song_unavailable";
+    public const string SongsForbidden = "voice_track_songs_forbidden";
 
     public static bool CanSchedule(SegmentActor actor, Guid showId) =>
         actor.Rights.Allows(PortalAction.SubmitSegments, AccessLevel.Write, showId);
+
+    /// <summary>Choisir deux titres demande aussi de voir la bibliothèque.</summary>
+    public static bool CanChain(SegmentActor actor) =>
+        actor.Rights.AllowsSomewhere(PortalAction.MusicLibrary, AccessLevel.Read);
 
     public async Task<SegmentResult<VoiceTrackCheck>> CheckAsync(
         SegmentActor actor, VoiceTrackRequest request, CancellationToken cancellationToken)
@@ -34,7 +42,7 @@ public sealed class VoiceTrackService(
             return SegmentResult<VoiceTrackCheck>.Fail(PlayoutErrors.NotFound);
         }
 
-        return await CheckTimingAsync(request, sound, cancellationToken);
+        return await CheckRequestAsync(actor, request, sound, cancellationToken);
     }
 
     public async Task<SegmentResult<VoiceTrack>> CreateAsync(
@@ -52,7 +60,7 @@ public sealed class VoiceTrackService(
             return SegmentResult<VoiceTrack>.Fail(PlayoutErrors.NotFound);
         }
 
-        var check = await CheckTimingAsync(request, current, cancellationToken);
+        var check = await CheckRequestAsync(actor, request, current, cancellationToken);
         if (check.Error is { } error)
         {
             return SegmentResult<VoiceTrack>.Fail(error);
@@ -69,10 +77,22 @@ public sealed class VoiceTrackService(
             Time = request.Time,
             ValidTo = request.ValidTo,
             Days = request.Days?.Distinct().Order().ToArray() ?? [],
+            PreviousTrackId = request.PreviousTrackId,
+            NextTrackId = request.NextTrackId,
         };
         db.VoiceTracks.Add(voice);
         audit.Add(voice.StationId, AuditActions.VoiceTrackScheduled, "voice_track", voice.Id, voice.Title,
-            after: new { voice.ShowId, voice.AudioVersionId, voice.Date, voice.Time, voice.ValidTo, voice.Days });
+            after: new
+            {
+                voice.ShowId,
+                voice.AudioVersionId,
+                voice.Date,
+                voice.Time,
+                voice.ValidTo,
+                voice.Days,
+                voice.PreviousTrackId,
+                voice.NextTrackId
+            });
         await jobs.EnqueueAsync(SendVoiceTracks.Type, new { }, voice.StationId, cancellationToken: cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return SegmentResult<VoiceTrack>.Ok(voice);
@@ -155,6 +175,45 @@ public sealed class VoiceTrackService(
                 && a.CurrentVersionId != null, cancellationToken);
         return sound?.ShowId is { } showId && CanSchedule(actor, showId)
             && (sound.OwnerId == actor.UserId || SegmentService.CanPlaceStrict(actor, showId)) ? sound : null;
+    }
+
+    private async Task<SegmentResult<VoiceTrackCheck>> CheckRequestAsync(
+        SegmentActor actor, VoiceTrackRequest request, AudioAsset sound, CancellationToken cancellationToken)
+    {
+        var (previous, next) = (request.PreviousTrackId, request.NextTrackId);
+        if (!VoiceTrack.IsValidChain(previous, next, request.Days ?? []))
+        {
+            return SegmentResult<VoiceTrackCheck>.Fail(Invalid);
+        }
+
+        var timing = await CheckTimingAsync(request, sound, cancellationToken);
+        if (previous is null || timing.Value is not { } check)
+        {
+            return timing;
+        }
+
+        if (!CanChain(actor))
+        {
+            return SegmentResult<VoiceTrackCheck>.Fail(SongsForbidden);
+        }
+
+        var songs = await db.Tracks.AsNoTracking()
+            .Where(t => t.StationId == sound.StationId && (t.Id == previous || t.Id == next)
+                && t.RetiredAt == null && t.MissingSince == null)
+            .ToListAsync(cancellationToken);
+        if (songs.Count != 2 || songs.Any(t => t.AiredMs <= 0))
+        {
+            return SegmentResult<VoiceTrackCheck>.Fail(SongUnavailable);
+        }
+
+        var voiceMs = await db.AudioVersions.Where(v => v.Id == sound.CurrentVersionId)
+            .Select(v => v.DurationMs).SingleAsync(cancellationToken) ?? 0;
+        var latestEnd = check.FirstOccurrence + SendVoiceTracks.Window
+            + TimeSpan.FromMilliseconds(songs.Sum(t => (long)t.AiredMs) + voiceMs);
+        var delaysAds = await db.AdBreaks.AnyAsync(
+            b => b.StationId == sound.StationId && b.Issue == null
+                && b.DueAt >= check.FirstOccurrence && b.DueAt < latestEnd, cancellationToken);
+        return SegmentResult<VoiceTrackCheck>.Ok(check with { DelaysAds = delaysAds });
     }
 
     private async Task<SegmentResult<VoiceTrackCheck>> CheckTimingAsync(
