@@ -30,6 +30,7 @@ public sealed partial class PlanPusher(
 
     private const int MaxTries = 4;
     private const string VoiceTrackCapability = "voice_track";
+    private const string VoiceChainCapability = "voice_chain";
     private const string VoiceTrackUnavailable = "voice_track_unavailable";
 
     public async Task HandleAsync(Job job, CancellationToken cancellationToken)
@@ -82,19 +83,22 @@ public sealed partial class PlanPusher(
         List<PlayoutItem> items = [.. open.Where(i => i.StudioStartedAt is null && i.StudioHeldAt is null
             && !inStudio.Contains(i.Id) && i.Status is (PlayoutStatus.Planned or PlayoutStatus.Synced))];
         HashSet<string> unknown = new(StringComparer.Ordinal);
-        var supportsVoice = !items.Any(i => i.Source == PlayoutSource.VoiceTrack)
-            || (await plugin.GetHealthAsync(cancellationToken)).Capabilities.Contains(VoiceTrackCapability);
+        // Un plugin trop ancien refuserait le plan entier : l'élément qu'il ne connaît pas n'est pas envoyé.
+        IReadOnlyList<string> capabilities = items.Any(i => i.Source == PlayoutSource.VoiceTrack)
+            ? (await plugin.GetHealthAsync(cancellationToken)).Capabilities : [];
+        HashSet<Guid> unsupported = [.. items.Where(i => i.Source == PlayoutSource.VoiceTrack
+            && !capabilities.Contains(i.Media.Count > 1 ? VoiceChainCapability : VoiceTrackCapability)).Select(i => i.Id)];
 
         for (var tries = 1; ; tries++)
         {
-            List<PlayoutItem> sent = [.. items.Where(i => (supportsVoice || i.Source != PlayoutSource.VoiceTrack)
+            List<PlayoutItem> sent = [.. items.Where(i => !unsupported.Contains(i.Id)
                 && !i.Media.Any(m => unknown.Contains(m.MediaRef)))];
             state.Revision++;
             try
             {
                 await plugin.PutPlanAsync(
                     new BroadcastPlan(1, state.Revision, from, to, [.. sent.Select(ToContract)]), cancellationToken);
-                await RecordAsync(state, items, sent, supportsVoice, cancellationToken);
+                await RecordAsync(state, items, sent, unsupported, cancellationToken);
                 return;
             }
             catch (AzuraCastException exception) when (tries < MaxTries)
@@ -136,7 +140,7 @@ public sealed partial class PlanPusher(
         PlayoutState state,
         List<PlayoutItem> items,
         List<PlayoutItem> sent,
-        bool supportsVoice,
+        HashSet<Guid> unsupported,
         CancellationToken cancellationToken)
     {
         foreach (var item in sent)
@@ -150,7 +154,7 @@ public sealed partial class PlanPusher(
         {
             var before = item.Issue;
             item.Status = PlayoutStatus.Planned;
-            item.Issue = !supportsVoice && item.Source == PlayoutSource.VoiceTrack
+            item.Issue = unsupported.Contains(item.Id)
                 ? VoiceTrackUnavailable : AzuraCastErrors.UnknownMedia;
             // Un titre d'horloge est remplacé par la génération : rien à faire à la main.
             if (item.Issue == AzuraCastErrors.UnknownMedia && before != item.Issue && item.Source != PlayoutSource.Clock)
@@ -169,7 +173,9 @@ public sealed partial class PlanPusher(
         };
         var recipients = await db.Users
             .Where(u => u.StationId == item.StationId && u.IsActive
-                && u.Grants.Any(g => g.Role == Role.Admin || g.Role == Role.StationManager))
+                && (u.Grants.Any(g => g.Role == Role.Admin || g.Role == Role.StationManager)
+                    || db.VoiceTracks.Any(v => v.Id == item.VoiceTrackId
+                        && db.AudioAssets.Any(a => a.Id == v.AudioAssetId && a.OwnerId == u.Id))))
             .ToListAsync(cancellationToken);
         foreach (var user in recipients)
         {

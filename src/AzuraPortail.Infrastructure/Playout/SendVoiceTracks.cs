@@ -1,4 +1,5 @@
 using AzuraPortail.Core.Audio;
+using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Jobs;
@@ -14,7 +15,7 @@ public sealed partial class SendVoiceTracks(
 {
     public const string Type = "voice_track.send";
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan _window = TimeSpan.FromMinutes(5);
+    internal static readonly TimeSpan Window = TimeSpan.FromMinutes(5);
 
     public async Task HandleAsync(Job job, CancellationToken cancellationToken)
     {
@@ -78,7 +79,14 @@ public sealed partial class SendVoiceTracks(
             return;
         }
 
+        // Un titre retiré part quand même dans le plan : AzuraCast le refuse, ce qui écarte l'élément et prévient.
+        if (await SongsAsync(voice, cancellationToken) is not { } songs)
+        {
+            return;
+        }
+
         var sound = await sounds.SendAsync(version, asset, artist, cancellationToken);
+        PlayoutSound[] media = songs is [var previous, var next] ? [previous, sound, next] : [sound];
         await using var scope = await PlayoutLock.TakeAsync(db, voice.StationId, cancellationToken);
         if (!await db.VoiceTracks.AnyAsync(v => v.Id == voice.Id && v.CancelledAt == null, cancellationToken))
         {
@@ -95,7 +103,7 @@ public sealed partial class SendVoiceTracks(
         var cutoff = current.ExpiresAt is { } expires && expires < validUntil ? expires : validUntil;
         foreach (var dueAt in pending)
         {
-            var end = dueAt + _window < cutoff ? dueAt + _window : cutoff.AddSeconds(-1);
+            var end = dueAt + Window < cutoff ? dueAt + Window : cutoff.AddSeconds(-1);
             if (dueAt <= time.GetUtcNow() || end < dueAt
                 || await db.PlayoutItems.AnyAsync(i => i.VoiceTrackId == voice.Id && i.DueAt == dueAt, cancellationToken))
             {
@@ -103,10 +111,28 @@ public sealed partial class SendVoiceTracks(
             }
 
             await plan.PublishAsync(voice.StationId,
-                new(PlayoutSource.VoiceTrack, voice.Title, dueAt, end, PlayoutMode.Soft, [sound], voice.Id), cancellationToken);
+                new(PlayoutSource.VoiceTrack, voice.Title, dueAt, end, PlayoutMode.Soft, media, voice.Id), cancellationToken);
         }
 
         await scope.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Titres avant et après la voix. Vide : voix seule. Nul : un titre n'a plus de durée connue.</summary>
+    private async Task<PlayoutSound[]?> SongsAsync(VoiceTrack voice, CancellationToken cancellationToken)
+    {
+        if (voice is not { PreviousTrackId: { } previousId, NextTrackId: { } nextId })
+        {
+            return [];
+        }
+
+        var tracks = await db.Tracks.AsNoTracking().Where(t => t.Id == previousId || t.Id == nextId)
+            .ToDictionaryAsync(t => t.Id, cancellationToken);
+        Track[] pair = [tracks[previousId], tracks[nextId]];
+        return pair.All(t => t.AiredMs > 0)
+            ? [.. pair.Select(t => new PlayoutSound(
+                t.MediaRef, t.Title.Length > 0 ? t.Title : t.Path, t.Artist.Length > 0 ? t.Artist : null,
+                TimeSpan.FromMilliseconds(t.AiredMs)))]
+            : null;
     }
 
     [LoggerMessage(LogLevel.Warning, "Intervention {VoiceId} non envoyée dans le plan : {Code}.")]

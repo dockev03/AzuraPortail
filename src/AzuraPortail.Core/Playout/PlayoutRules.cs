@@ -81,7 +81,7 @@ public static class PlayoutRules
             return PlayoutErrors.NoMedia;
         }
 
-        if (request.Source == PlayoutSource.VoiceTrack && (request.Media.Count != 1 || request.VoiceTrackId is null))
+        if (request.Source == PlayoutSource.VoiceTrack && (request.VoiceTrackId is null || !IsVoiceTrack(request.Media)))
         {
             return PlayoutErrors.InvalidMedia;
         }
@@ -122,6 +122,10 @@ public static class PlayoutRules
         && a.Priority == b.Priority
         && a.DueAt < b.DueAt + b.Duration
         && b.DueAt < a.DueAt + a.Duration;
+
+    /// <summary>Une voix, ou un titre, une voix et un titre. Seule la voix vient du portail.</summary>
+    private static bool IsVoiceTrack(IReadOnlyList<PlayoutSound> media) =>
+        media is [_] or [{ AudioVersionId: null }, { AudioVersionId: not null }, { AudioVersionId: null }];
 
     private static bool SameTitle(PlayoutSound a, PlayoutSound b) => Key(a) == Key(b);
 
