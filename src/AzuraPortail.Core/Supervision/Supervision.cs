@@ -1,3 +1,5 @@
+using AzuraPortail.Core.Statistics;
+
 namespace AzuraPortail.Core.Supervision;
 
 /// <summary>Ce qui est surveillé (STU-07). <see cref="Portal"/> ne sert qu'à dater les contrôles.</summary>
@@ -9,6 +11,9 @@ public static class Components
     public const string Disk = "disk";
     public const string AntennaLive = "antenna_live";
     public const string Encoder = "encoder";
+
+    /// <summary>Réglages d'AzuraCast dont dépend l'historique d'audience (PIL-06).</summary>
+    public const string Audience = "audience";
 }
 
 public static class ComponentStatus
@@ -30,6 +35,9 @@ public static class ComponentReasons
     public const string Offline = "offline";
     public const string NotStreaming = "not_streaming";
     public const string Silence = "silence";
+    public const string AudienceOff = "audience_off";
+    public const string AudienceShort = "audience_short";
+    public const string PluginOutdated = "plugin_outdated";
 }
 
 /// <param name="Value">Pourcentage d'occupation pour le disque.</param>
@@ -112,6 +120,17 @@ public static class SupervisionRules
         seenAt.All(seen => IsSilent(seen, now))
             ? new(ComponentStatus.Offline, ComponentReasons.Offline)
             : ComponentCheck.Ok;
+
+    /// <param name="collects">Nul : le plugin est trop ancien pour le dire.</param>
+    /// <param name="keepDays">0 : sans limite.</param>
+    public static ComponentCheck Audience(bool? collects, int keepDays) => collects switch
+    {
+        null => new(ComponentStatus.Down, ComponentReasons.PluginOutdated),
+        false => new(ComponentStatus.Down, ComponentReasons.AudienceOff),
+        _ when keepDays is not 0 and < ListenerStatRules.MinKeepDays =>
+            new(ComponentStatus.Down, ComponentReasons.AudienceShort),
+        _ => ComponentCheck.Ok,
+    };
 
     /// <summary>Un seul encodeur qui diffuse du son suffit : le secours couvre le principal.</summary>
     public static ComponentCheck Encoder(IEnumerable<EncoderState> states, DateTimeOffset now)

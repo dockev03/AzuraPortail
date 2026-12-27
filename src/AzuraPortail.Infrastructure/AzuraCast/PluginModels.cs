@@ -49,13 +49,23 @@ public sealed record BroadcastPlan(
     DateTimeOffset To,
     IReadOnlyList<PlanItem> Items);
 
+/// <summary>Réglages des statistiques d'AzuraCast.</summary>
+/// <param name="Level"><c>all</c>, sinon les écoutes sont effacées.</param>
+/// <param name="KeepDays">0 : sans limite.</param>
+public sealed record PluginAudienceSettings(string Level, int KeepDays)
+{
+    public const string All = "all";
+}
+
 /// <param name="AutoCue">AutoCue actif sur la station. Nul : plugin d'avant la 0.7.0.</param>
+/// <param name="Audience">Nul : plugin d'avant la 0.8.0.</param>
 public sealed record PluginHealth(
     string PluginVersion,
     string AzuracastVersion,
     long PlanRevision,
     IReadOnlyList<string> Capabilities,
-    bool? AutoCue = null);
+    bool? AutoCue = null,
+    PluginAudienceSettings? Audience = null);
 
 /// <summary>
 /// Passage terminé. <paramref name="MediaPosition"/> commence à 0. <paramref name="MediaId"/> est nul pour un
@@ -81,3 +91,22 @@ public sealed record PluginQueueItem(
     string? Title, string? Artist, DateTimeOffset ExpectedAt, int DurationSeconds, Guid? PlanItemId);
 
 public sealed record PluginQueue(IReadOnlyList<PluginQueueItem> Items);
+
+public sealed record AudienceWindow(DateTimeOffset From, DateTimeOffset To);
+
+public sealed record AudienceRequest(IReadOnlyList<AudienceWindow> Windows);
+
+public sealed record PluginAudienceTotals(int Listeners, int Connections, long Seconds);
+
+/// <param name="Value">Vide : inconnu d'AzuraCast.</param>
+public sealed record PluginAudienceLine(
+    string Dimension, string? Country, string? Region, string Value, int Listeners, int Connections, long Seconds);
+
+/// <summary>Totaux calculés dans AzuraCast (PIL-06) : aucune adresse IP n'en sort.</summary>
+/// <param name="Since">Plus ancienne écoute encore gardée.</param>
+public sealed record PluginAudience(
+    int KeepDays,
+    DateTimeOffset? Since,
+    PluginAudienceTotals Totals,
+    PluginAudienceTotals Bots,
+    IReadOnlyList<PluginAudienceLine> Breakdown);

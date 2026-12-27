@@ -37,8 +37,11 @@ export const WATCH_STALE_AFTER = 300;
 /** AzuraCast et le plugin ont déjà leur ligne, plus fraîche. */
 export const watchedRows = (components: SupervisedComponent[]) =>
   components.filter(
-    (c): c is SupervisedComponent & { component: 'disk' | 'antenna_live' | 'encoder' } =>
-      c.component !== 'azuracast' && c.component !== 'plugin'
+    (
+      c
+    ): c is SupervisedComponent & {
+      component: 'disk' | 'antenna_live' | 'encoder' | 'audience';
+    } => c.component !== 'azuracast' && c.component !== 'plugin'
   );
 
 /**

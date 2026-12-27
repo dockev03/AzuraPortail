@@ -529,7 +529,7 @@ export interface OnAirView {
 }
 
 export interface SupervisedComponent {
-  component: 'azuracast' | 'plugin' | 'disk' | 'antenna_live' | 'encoder';
+  component: 'azuracast' | 'plugin' | 'disk' | 'antenna_live' | 'encoder' | 'audience';
   status: 'ok' | 'down' | 'offline';
   reason:
     | 'unreachable'
@@ -539,6 +539,9 @@ export interface SupervisedComponent {
     | 'offline'
     | 'not_streaming'
     | 'silence'
+    | 'audience_off'
+    | 'audience_short'
+    | 'plugin_outdated'
     | null;
   /** Occupation du disque, en pourcentage. */
   value: number | null;

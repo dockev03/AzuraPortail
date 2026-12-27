@@ -102,6 +102,29 @@ public sealed class SupervisionTests
     }
 
     [Fact]
+    public async Task Settings_that_erase_the_audience_alert_and_a_silent_plugin_changes_nothing()
+    {
+        await using var test = await Test.StartAsync();
+        test.Plugin.Audience = new("no_ip", 60);
+        await test.RunAsync(minutes: 0);
+        await test.RunAsync(minutes: 4);
+        await test.RunAsync(minutes: 1);
+
+        Assert.Contains("analytics", Assert.Single(await test.NotificationsAsync("supervision.component_down")),
+            StringComparison.Ordinal);
+
+        test.Plugin.Down = true;
+        await test.RunAsync(minutes: 1);
+        Assert.Equal(("down", true), await test.ComponentAsync(Components.Audience));
+
+        test.Plugin.Down = false;
+        test.Plugin.Audience = new(PluginAudienceSettings.All, 60);
+        await test.RunAsync(minutes: 1);
+        Assert.Contains("Historique", Assert.Single(await test.NotificationsAsync("supervision.component_recovered")),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Full_disk_alerts_and_recovers()
     {
         await using var test = await Test.StartAsync();
@@ -341,6 +364,8 @@ public sealed class SupervisionTests
     {
         public bool Down { get; set; }
 
+        public PluginAudienceSettings? Audience { get; set; } = new(PluginAudienceSettings.All, 60);
+
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             var failure = new AzuraCastException(AzuraCastErrors.Unreachable, "Hors ligne.");
@@ -351,7 +376,7 @@ public sealed class SupervisionTests
                     : Task.FromResult(OnAir()),
                 nameof(IAzuraCastPluginClient.GetHealthAsync) => Down
                     ? Task.FromException<PluginHealth>(failure)
-                    : Task.FromResult(new PluginHealth("0.5.0", "0.24.3", 0, [])),
+                    : Task.FromResult(new PluginHealth("0.8.0", "0.24.3", 0, [], Audience: Audience)),
                 nameof(IAzuraCastPluginClient.GetQueueAsync) => Task.FromException<PluginQueue>(failure),
                 _ => throw new NotSupportedException(targetMethod.Name),
             };

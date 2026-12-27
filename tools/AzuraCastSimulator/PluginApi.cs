@@ -11,7 +11,7 @@ public static class PluginApi
         var group = routes.MapGroup($"/api/station/{stationId}/portail");
 
         group.MapGet("/health", (SimStation station) => station.Read(s =>
-            new PluginHealth("simulateur", "0.24.3", s.Revision, ["plan", "plays", "strict", "items", "queue", "voice_track"], s.AutoCue)));
+            new PluginHealth("simulateur", "0.24.3", s.Revision, ["plan", "plays", "strict", "items", "queue", "audience", "voice_track"], s.AutoCue, s.Audience.Settings)));
 
         group.MapPut("/plan", (BroadcastPlan plan, SimStation station) =>
         {
@@ -37,6 +37,9 @@ public static class PluginApi
         });
 
         group.MapGet("/queue", (SimStation station) => station.Read(s => s.Upcoming()));
+
+        group.MapPost("/audience", (AudienceRequest request, SimStation station) =>
+            station.Read(s => s.Audience.Measure(request.Windows, s.Clock.Now)));
 
         group.MapGet("/plays", (SimStation station, string? after, int limit = AzuraCastPluginClient.MaxPlays) =>
         {

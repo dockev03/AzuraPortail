@@ -47,7 +47,7 @@ public sealed class SupervisionWatcher(
 
         // Lectures distantes avant la transaction : une source muette ne doit pas la tenir ouverte.
         var azuraCastCheck = await ReadAzuraCastAsync(cancellationToken);
-        var pluginCheck = await ReadPluginAsync(cancellationToken);
+        var (pluginCheck, audienceCheck) = await ReadPluginAsync(cancellationToken);
         var disk = ReadDisk();
 
         var now = timeProvider.GetUtcNow();
@@ -68,6 +68,11 @@ public sealed class SupervisionWatcher(
         if (pluginCheck is not null)
         {
             checks[Components.Plugin] = pluginCheck;
+        }
+
+        if (audienceCheck is not null)
+        {
+            checks[Components.Audience] = audienceCheck;
         }
 
         var devices = await db.Devices.AsNoTracking()
@@ -124,9 +129,10 @@ public sealed class SupervisionWatcher(
 
         portal.CheckedAt = now;
 
-        // Ce qui n'est plus configuré n'est plus montré.
+        // Ce qui n'est plus configuré n'est plus montré. Plugin muet : ses réglages restent ceux qu'on connaît.
         db.ComponentStates.RemoveRange(
-            rows.Values.Where(r => r.Component != Components.Portal && !checks.ContainsKey(r.Component)));
+            rows.Values.Where(r => r.Component != Components.Portal && !checks.ContainsKey(r.Component)
+                && (r.Component != Components.Audience || pluginCheck is null)));
 
         var azuraCastDown = azuraCastCheck is { Status: not ComponentStatus.Ok };
         foreach (var (component, check) in checks)
@@ -203,16 +209,17 @@ public sealed class SupervisionWatcher(
         }
     }
 
-    private async Task<ComponentCheck?> ReadPluginAsync(CancellationToken cancellationToken)
+    private async Task<(ComponentCheck? Plugin, ComponentCheck? Audience)> ReadPluginAsync(CancellationToken cancellationToken)
     {
         try
         {
-            await plugin.GetHealthAsync(cancellationToken);
-            return ComponentCheck.Ok;
+            var audience = (await plugin.GetHealthAsync(cancellationToken)).Audience;
+            return (ComponentCheck.Ok, SupervisionRules.Audience(
+                audience is null ? null : audience.Level == PluginAudienceSettings.All, audience?.KeepDays ?? 0));
         }
         catch (AzuraCastException exception)
         {
-            return Failed(exception);
+            return (Failed(exception), null);
         }
     }
 
