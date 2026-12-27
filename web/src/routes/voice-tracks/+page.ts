@@ -10,7 +10,8 @@ export async function load() {
     programmes.filter((show) => show.isActive && show.canDeposit).map((show) => show.id)
   );
   return {
-    items: list,
+    items: list.items,
+    canChain: list.canChain,
     sounds: library.filter(
       (sound) =>
         sound.canEdit &&

@@ -5,7 +5,7 @@
 
   interface Props {
     actions: Actions;
-    onpick: (trackId: string) => void;
+    onpick: (trackId: string, track: Track) => void;
     oncancel: () => void;
   }
 
@@ -39,7 +39,7 @@
           type="button"
           class="ghost"
           disabled={actions.busy}
-          onclick={() => onpick(track.id)}
+          onclick={() => onpick(track.id, track)}
         >
           {t('clocks.pick')}
         </button>

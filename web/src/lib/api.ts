@@ -1422,23 +1422,36 @@ export interface VoiceTrackPlacement {
   time: string;
   validTo: string;
   days: Weekday[];
+  /** Enchaînement (VT-03) : les deux titres, ou aucun. */
+  previousTrackId: string | null;
+  nextTrackId: string | null;
 }
 
-export interface VoiceTrack extends VoiceTrackPlacement {
+export interface VoiceTrackCheck {
+  scheduledLive: boolean;
+  delaysAds: boolean;
+}
+
+export interface VoiceTrack extends Omit<VoiceTrackPlacement, 'previousTrackId' | 'nextTrackId'> {
   id: string;
   versionId: string;
   title: string;
   cancelledAt: string | null;
   lastOutcome: string | null;
   canCancel: boolean;
+  previousSong: string | null;
+  nextSong: string | null;
+  /** Pourquoi le prochain passage est écarté du plan. */
+  issue: string | null;
 }
 
 export const checkVoiceTrack = (placement: VoiceTrackPlacement) =>
-  request<{ scheduledLive: boolean }>('POST', '/api/voice-tracks/check', placement);
+  request<VoiceTrackCheck>('POST', '/api/voice-tracks/check', placement);
 
 export const scheduleVoiceTrack = (placement: VoiceTrackPlacement) =>
   request<void>('POST', '/api/voice-tracks', placement);
 
 export const cancelVoiceTrack = (id: string) => request<void>('DELETE', `/api/voice-tracks/${id}`);
 
-export const voiceTracks = () => request<VoiceTrack[]>('GET', '/api/voice-tracks');
+export const voiceTracks = () =>
+  request<{ items: VoiceTrack[]; canChain: boolean }>('GET', '/api/voice-tracks');
