@@ -180,6 +180,7 @@ public sealed class PluginClientTests
         var client = new AzuraCastPluginClient(http, Options.Create(new AzuraCastOptions
         {
             BaseUrl = "http://azuracast.test",
+            AllowHttp = true,
             StationId = 1,
             ApiKey = "cle",
         }));

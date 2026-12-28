@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -50,7 +51,7 @@ public sealed partial class JobRunner(
         {
             null => queue.CompleteAsync(job, CancellationToken.None),
             _ when isStopping => queue.ReleaseAsync(job, CancellationToken.None),
-            _ => queue.FailAsync(job, $"{error.GetType().Name}: {error.Message}", CancellationToken.None),
+            _ => queue.FailAsync(job, Redacted($"{error.GetType().Name}: {error.Message}"), CancellationToken.None),
         });
 
         if (!recorded)
@@ -59,7 +60,7 @@ public sealed partial class JobRunner(
         }
         else if (error is not null && !isStopping)
         {
-            LogFailure(error, job.Id, job.Type, job.Attempts, job.MaxAttempts);
+            LogFailure(job.Id, job.Type, job.Attempts, job.MaxAttempts, Redacted(error.ToString()));
         }
 
         return true;
@@ -105,8 +106,15 @@ public sealed partial class JobRunner(
         return await action(scope.ServiceProvider.GetRequiredService<JobQueue>());
     }
 
-    [LoggerMessage(LogLevel.Error, "Travail {JobId} ({JobType}) en erreur, tentative {Attempt} sur {MaxAttempts}.")]
-    private partial void LogFailure(Exception exception, Guid jobId, string jobType, int attempt, int maxAttempts);
+    /// <summary>Un message d'erreur, celui d'un serveur de messagerie surtout, peut citer une adresse.</summary>
+    private static string Redacted(string text) => MailAddress().Replace(text, "[adresse]");
+
+    [GeneratedRegex(@"[^\s<>""'()\[\],;:=]+@[^\s<>""'()\[\],;:=]+", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex MailAddress();
+
+    [LoggerMessage(LogLevel.Error,
+        "Travail {JobId} ({JobType}) en erreur, tentative {Attempt} sur {MaxAttempts}. {Detail}")]
+    private partial void LogFailure(Guid jobId, string jobType, int attempt, int maxAttempts, string detail);
 
     [LoggerMessage(LogLevel.Warning, "Bail perdu pour le travail {JobId} ({JobType}), résultat ignoré.")]
     private partial void LogLeaseLost(Guid jobId, string jobType);

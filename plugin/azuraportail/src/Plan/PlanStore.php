@@ -134,10 +134,11 @@ final class PlanStore
     /** @return list<PlanItem> éléments de ce mode dus à cette heure et jamais mis en file, le prioritaire d'abord */
     public function due(int $stationId, string $at, string $mode, bool $voice = false): array
     {
+        // Heures UTC des deux côtés : les directs d'AzuraCast sont des colonnes DATETIME, pas des secondes.
         $kind = $voice ? "i.kind = 'voice_track'
              AND NOT EXISTS (SELECT 1 FROM station_streamer_broadcasts b
-                 WHERE b.station_id = i.station_id AND b.timestamp_start <= UNIX_TIMESTAMP(:at)
-                 AND (b.timestamp_end IS NULL OR b.timestamp_end > UNIX_TIMESTAMP(i.due_at)))"
+                 WHERE b.station_id = i.station_id AND b.timestamp_start <= :at
+                 AND (b.timestamp_end IS NULL OR b.timestamp_end > i.due_at))"
             : "i.kind <> 'voice_track'";
 
         return array_map(PlanItem::fromRow(...), $this->db->fetchAllAssociative(

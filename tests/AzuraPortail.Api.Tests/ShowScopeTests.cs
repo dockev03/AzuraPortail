@@ -79,7 +79,9 @@ public sealed class ShowScopeTests
             new { soundId = sound, instructions = $"{Secret} consignes", date = "2026-06-20", time = "18:00:00" }));
         var slot = await IdAsync(await manager.PostAsync($"/api/shows/{other}/slots",
             new { days = new[] { "monday" }, time = "07:30:00" }));
-        var voiceRequest = new { soundId = sound, date = "2026-06-12", time = "09:00:00", validTo = "2026-06-12", days = Array.Empty<string>() };
+        // Un son à part : celui d'une chronique en attente ne peut pas être une intervention.
+        var voiceSound = await SoundAsync(host, other, ownerId);
+        var voiceRequest = new { soundId = voiceSound, date = "2026-06-12", time = "09:00:00", validTo = "2026-06-12", days = Array.Empty<string>() };
         var voice = await owner.PostAsync("/api/voice-tracks", voiceRequest);
         Assert.Equal(HttpStatusCode.NoContent, voice.StatusCode);
         var voiceId = await IdFromDbAsync(host, db => db.VoiceTracks.Select(v => v.Id));

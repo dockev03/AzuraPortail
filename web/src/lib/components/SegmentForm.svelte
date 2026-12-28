@@ -201,7 +201,12 @@
         <div>{t('segments.conflicts')}</div>
         <ul>
           {#each check.conflicts as conflict, index (index)}
-            <li>{conflict.label}, {localTime(conflict.date, conflict.time)}</li>
+            <li>
+              {conflict.label ?? t('segments.conflict_hidden')}, {localTime(
+                conflict.date,
+                conflict.time
+              )}
+            </li>
           {/each}
         </ul>
         {#if check.freeTimes.length > 0}
