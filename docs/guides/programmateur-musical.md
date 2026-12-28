@@ -2,6 +2,8 @@
 
 Vous gérez la musique. Lisez d'abord [Premiers pas](premiers-pas.md). La bibliothèque est une copie de celle d'AzuraCast, le logiciel qui diffuse.
 
+Le menu **Émissions préparées** permet aussi de préparer les titres d'un créneau musique sans émission : voir [le guide animateur](animateur.md#préparer-une-émission-à-lavance).
+
 ## La bibliothèque
 ![Bibliothèque](images/musique-bibliotheque.png)
 

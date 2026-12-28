@@ -24,23 +24,25 @@
 
   interface Props {
     soundId: string;
-    version: SoundVersion;
+    version: Pick<SoundVersion, 'id' | 'durationMs'>;
     previous: Song;
     next: Song;
     /** Absent : repères en cours de lecture. Nul : illisibles, les trois sons iront à la suite. */
     mix: VoiceMix | null | undefined;
+    /** Calage déjà enregistré, repris à l’ouverture. */
+    saved?: VoiceMix | null;
   }
 
   /** Remonté à chaque changement de son ou de titre. */
-  let { soundId, version, previous, next, mix = $bindable() }: Props = $props();
+  let { soundId, version, previous, next, mix = $bindable(), saved = null }: Props = $props();
 
   let chain = $state.raw<Chain>();
   let unreadable = $state(false);
   let sound = $state<'preparing' | 'ready' | 'failed'>('preparing');
   let player: ChainPlayer | undefined;
   /** Avance choisie. Nulle : celle des repères. */
-  let lead = $state<number | null>(null);
-  let duck = $state(defaultDuckDb);
+  let lead = $state<number | null>(untrack(() => saved?.voiceLeadMs ?? null));
+  let duck = $state(untrack(() => saved?.musicDuckDb ?? defaultDuckDb));
   let playing = $state<'sequence' | 'overlap' | null>(null);
   let position = $state(0);
 

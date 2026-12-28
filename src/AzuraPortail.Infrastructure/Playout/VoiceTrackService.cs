@@ -184,7 +184,7 @@ public sealed class VoiceTrackService(
         }
     }
 
-    private async Task<AudioAsset?> SoundAsync(SegmentActor actor, Guid id, CancellationToken cancellationToken)
+    internal async Task<AudioAsset?> SoundAsync(SegmentActor actor, Guid id, CancellationToken cancellationToken)
     {
         var sound = await db.AudioAssets.AsNoTracking()
             .SingleOrDefaultAsync(a => a.Id == id && a.Kind == AudioKind.Segment && a.Status == AudioStatus.Ready

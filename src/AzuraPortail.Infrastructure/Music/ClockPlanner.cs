@@ -34,7 +34,7 @@ public static class ClockErrors
 /// change plus, sauf réglage modifié, titre disparu ou écart rompu par ce qui est réellement passé, directs compris.
 /// Sans heure type, sans titre ou en panne : rien n'est envoyé et l'AutoDJ d'AzuraCast joue (ADR-57).
 /// </summary>
-public sealed class ClockPlanner(
+public sealed partial class ClockPlanner(
     PortalDbContext db, AuditLog audit, JobQueue queue, TimeProvider timeProvider) : IJobHandler
 {
     public const string Type = "clock.generate";
@@ -101,6 +101,8 @@ public sealed class ClockPlanner(
 
         var limit = timeProvider.GetUtcNow() - _retention;
         await db.ClockHours.Where(h => h.StationId == stationId && h.EndsAt < limit)
+            .ExecuteDeleteAsync(cancellationToken);
+        await db.PreparedShows.Where(s => s.StationId == stationId && s.EndsAt < limit)
             .ExecuteDeleteAsync(cancellationToken);
         await RunAsync(stationId, null, cancellationToken);
     }

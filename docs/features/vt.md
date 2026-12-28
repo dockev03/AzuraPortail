@@ -46,9 +46,13 @@ Un créneau « musique » préparé à l'avance comme un conducteur : titres pro
   - La liste vient de l'horloge du portail, pas des playlists d'AzuraCast. Les règles d'écart (MUS-03) s'appliquent ; un titre imposé qui les enfreint est signalé.
   - Les heures affichées sont des estimations.
   - La part francophone (MUS-05) est affichée, jamais corrigée d'office.
+  - Fait en 17b (ADR-81), écran **Émissions préparées** : la préparation n'est pas diffusée, l'AutoDJ remplit le créneau comme avant. Elle se ferme au début du créneau.
+  - Un titre indisponible ou interdit à l'heure prévue est refusé à l'ajout et au remplacement. S'il le devient après coup, la liste le signale sans le retirer.
+  - La grille changée après la préparation est signalée sur la liste, qui reste telle quelle.
 - **VT-07** (Cx 3) **Voix** : insertion d'interventions entre deux titres de la liste, repères et écoute (VT-04).
   - Droits : ceux de VT-03. Aucune validation (ADR-40).
   - Déplacer ou remplacer un titre voisin d'une voix le signale avant d'enregistrer.
+  - Fait en 17b : après confirmation la voix reste à sa place, son calage est recalculé depuis les repères des nouveaux voisins et elle est marquée « à réécouter ». Une voix reste toujours entre deux titres.
 - **VT-08** (Cx 5) **Diffusion** : envoi au plugin, preuve de chaque son, alertes.
   - ✅ Direct en cours : rien ne part, rien n'est rattrapé.
   - ✅ Plugin muet ou liste inutilisable : l'AutoDJ d'AzuraCast prend le relais, jamais de blanc.

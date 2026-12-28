@@ -1,3 +1,5 @@
+using AzuraPortail.Core.Music;
+
 namespace AzuraPortail.Core.Playout;
 
 /// <summary>
@@ -10,6 +12,19 @@ namespace AzuraPortail.Core.Playout;
 public sealed record VoiceMix(int VoiceLeadMs, int NextLeadMs, int MusicDuckDb)
 {
     public const int MinDuckDb = -24;
+    public const int DefaultDuckDb = -12;
+
+    /// <summary>
+    /// Calage d'après les repères, comme celui que propose l'écran : la voix part à la fin de la partie chantée et
+    /// l'intro du titre suivant finit avec elle.
+    /// </summary>
+    public static VoiceMix FromCues(
+        CuePoints previous, int previousLengthMs, CuePoints next, int nextLengthMs, int voiceMs,
+        int duckDb = DefaultDuckDb)
+    {
+        var lead = previous.OutroMs(previousLengthMs);
+        return new(lead, Math.Min(next.IntroMs(nextLengthMs), Math.Max(voiceMs - lead, 0)), duckDb);
+    }
 
     /// <param name="previousMs">Durée jouée du titre précédent, entre son entrée et sa sortie.</param>
     /// <param name="nextMs">Durée jouée du titre suivant.</param>

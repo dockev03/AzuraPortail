@@ -185,6 +185,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<ClockPick> ClockPicks => Set<ClockPick>();
 
+    public DbSet<PreparedShow> PreparedShows => Set<PreparedShow>();
+
+    public DbSet<PreparedItem> PreparedItems => Set<PreparedItem>();
+
     public DbSet<LibraryState> LibraryStates => Set<LibraryState>();
 
     /// <summary>La station de l'installation (ADR-9), ou null avant sa création.</summary>
@@ -271,6 +275,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         ConfigureOtp(modelBuilder);
         ConfigureNotifications(modelBuilder);
         ConfigureDevices(modelBuilder);
+        ConfigurePreparedShows(modelBuilder);
         ConfigurePlays(modelBuilder);
         ConfigurePlayout(modelBuilder);
         ConfigureMusic(modelBuilder);
@@ -593,6 +598,42 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             pick.HasOne<PlayoutItem>().WithMany().HasForeignKey(p => p.PlayoutItemId)
                 .OnDelete(DeleteBehavior.SetNull);
             pick.HasIndex(p => new { p.HourId, p.Position }).IsUnique();
+        });
+    }
+
+    private static void ConfigurePreparedShows(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<PreparedShow>(show =>
+        {
+            show.ToTable("prepared_show", table =>
+                table.HasCheckConstraint("ck_prepared_show_order", "ends_at > starts_at"));
+            show.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
+            show.HasOne<MusicClock>().WithMany().HasForeignKey(s => s.ClockId).OnDelete(DeleteBehavior.Restrict);
+            show.HasMany(s => s.Items).WithOne().HasForeignKey(i => i.PreparedShowId)
+                .OnDelete(DeleteBehavior.Cascade);
+            show.HasIndex(s => new { s.StationId, s.Date, s.BlockKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<PreparedItem>(item =>
+        {
+            item.ToTable("prepared_item", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_prepared_item_voice",
+                    "num_nulls(sound_id, sound_version_id, voice_title, voice_ms) IN (0, 4) "
+                    + "AND (sound_id IS NULL OR (track_id IS NULL AND gap IS NULL))");
+                table.HasCheckConstraint(
+                    "ck_prepared_item_mix",
+                    "num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 3 OR (sound_id IS NOT NULL "
+                    + "AND num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 0 "
+                    + "AND voice_lead_ms >= 0 AND next_lead_ms >= 0 AND music_duck_db BETWEEN -24 AND 0)");
+            });
+            item.Ignore(i => i.IsVoice);
+            item.Ignore(i => i.Mix);
+            item.Property(i => i.Gap).HasMaxLength(16);
+            item.Property(i => i.VoiceTitle).HasMaxLength(PlayoutRules.MaxLabelLength);
+            item.HasOne<Track>().WithMany().HasForeignKey(i => i.TrackId).OnDelete(DeleteBehavior.SetNull);
+            item.HasIndex(i => new { i.PreparedShowId, i.Position });
         });
     }
 

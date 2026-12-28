@@ -41,13 +41,15 @@ public readonly record struct Interruption(DateTimeOffset At, TimeSpan Duration)
 /// <param name="At">Heure estimée connue : les titres placés avant lui en tiennent compte.</param>
 public readonly record struct FixedPick(ClockCandidate Track, bool Pinned, DateTimeOffset At);
 
+/// <param name="Reserve">Titres ajoutés après la fin. Zéro : l'heure s'arrête à sa fin.</param>
 /// <param name="Categories">Un élément par emplacement de l'heure type ; nul : catégorie supprimée.</param>
 public sealed record HourRequest(
     DateTimeOffset Start,
     DateTimeOffset End,
     IReadOnlyList<ClockCategory?> Categories,
     IReadOnlyList<Interruption> Interruptions,
-    IReadOnlyDictionary<int, FixedPick> Fixed);
+    IReadOnlyDictionary<int, FixedPick> Fixed,
+    int Reserve = HourGenerator.ReserveTracks);
 
 public sealed record HourPick(
     int Position,
@@ -197,11 +199,17 @@ public static class HourGenerator
         }
 
         // Une heure type trop courte recommence ; un tour complet sans aucun titre arrête tout.
-        while (picks.Count < MaxPicks && reserve < ReserveTracks && empty < request.Categories.Count)
+        while (picks.Count < MaxPicks && (request.Reserve == 0 ? at < request.End : reserve < request.Reserve)
+            && empty < request.Categories.Count)
         {
             while (interruptions.TryPeek(out var next) && next.At <= at)
             {
                 at += interruptions.Dequeue().Duration;
+            }
+
+            if (request.Reserve == 0 && at >= request.End)
+            {
+                break;
             }
 
             var position = picks.Count;

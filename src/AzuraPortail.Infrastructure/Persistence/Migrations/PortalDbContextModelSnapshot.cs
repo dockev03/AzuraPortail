@@ -2549,6 +2549,175 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Music.PreparedItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Gap")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("gap");
+
+                    b.Property<bool>("Manual")
+                        .HasColumnType("boolean")
+                        .HasColumnName("manual");
+
+                    b.Property<int?>("MusicDuckDb")
+                        .HasColumnType("integer")
+                        .HasColumnName("music_duck_db");
+
+                    b.Property<bool>("NeedsListening")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_listening");
+
+                    b.Property<int?>("NextLeadMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("next_lead_ms");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("PreparedShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("prepared_show_id");
+
+                    b.Property<bool>("Reserve")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reserve");
+
+                    b.Property<Guid?>("SoundId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sound_id");
+
+                    b.Property<Guid?>("SoundVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sound_version_id");
+
+                    b.Property<Guid?>("TrackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("track_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int?>("VoiceLeadMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("voice_lead_ms");
+
+                    b.Property<int?>("VoiceMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("voice_ms");
+
+                    b.Property<string>("VoiceTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("voice_title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_prepared_item");
+
+                    b.HasIndex("TrackId")
+                        .HasDatabaseName("ix_prepared_item_track_id");
+
+                    b.HasIndex("PreparedShowId", "Position")
+                        .HasDatabaseName("ix_prepared_item_prepared_show_id_position");
+
+                    b.ToTable("prepared_item", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_prepared_item_mix", "num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 3 OR (sound_id IS NOT NULL AND num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 0 AND voice_lead_ms >= 0 AND next_lead_ms >= 0 AND music_duck_db BETWEEN -24 AND 0)");
+
+                            t.HasCheckConstraint("ck_prepared_item_voice", "num_nulls(sound_id, sound_version_id, voice_title, voice_ms) IN (0, 4) AND (sound_id IS NULL OR (track_id IS NULL AND gap IS NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.PreparedShow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BlockKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("block_key");
+
+                    b.Property<Guid>("ClockId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clock_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<Guid>("PreparedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("prepared_by_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<Guid?>("ShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("show_id");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_prepared_show");
+
+                    b.HasIndex("ClockId")
+                        .HasDatabaseName("ix_prepared_show_clock_id");
+
+                    b.HasIndex("StationId", "Date", "BlockKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_prepared_show_station_id_date_block_key");
+
+                    b.ToTable("prepared_show", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_prepared_show_order", "ends_at > starts_at");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Music.QuotaSlot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6479,6 +6648,39 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_playlist_station_station_id");
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Music.PreparedItem", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Music.PreparedShow", null)
+                        .WithMany("Items")
+                        .HasForeignKey("PreparedShowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_prepared_item_prepared_show_prepared_show_id");
+
+                    b.HasOne("AzuraPortail.Core.Music.Track", null)
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_prepared_item_tracks_track_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.PreparedShow", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Music.MusicClock", null)
+                        .WithMany()
+                        .HasForeignKey("ClockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_prepared_show_music_clocks_clock_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_prepared_show_station_station_id");
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Music.QuotaSlot", b =>
                 {
                     b.HasOne("AzuraPortail.Core.Station", null)
@@ -7254,6 +7456,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("AzuraPortail.Core.Music.MusicClock", b =>
                 {
                     b.Navigation("Slots");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Music.PreparedShow", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Playout.PlayoutItem", b =>

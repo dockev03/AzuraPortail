@@ -188,6 +188,7 @@ public static class DependencyInjection
         services.AddScoped<AirLogReport>();
         services.AddScoped<ClockEditor>();
         services.AddScoped<ClockPlanner>();
+        services.AddScoped<PreparedShowService>();
         services.AddJobHandler<ClockPlanner>(ClockPlanner.Type);
         services.AddSingleton(PeriodicJob.Every(ClockPlanner.Type, ClockPlanner.Interval));
         services.AddJobHandler<PlaylistFeed>(PlaylistFeed.Type);
