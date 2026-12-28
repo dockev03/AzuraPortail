@@ -101,6 +101,7 @@ Coquille (menu, barre du haut, barre mobile), composants et pages existantes en 
 |---|---|
 | Mes chroniques | À rendre, en attente, programmées, diffusées |
 | Dépôt | Fichier ou micro, contrôle, texte de lancement, créneau, envoi : une seule page |
+| Émissions préparées | Créneaux musique des 7 prochains jours ; liste des titres avec heures estimées, écrans et chroniques ; monter, descendre, remplacer, ajouter, retirer ; voix entre deux titres avec calage et écoutes (VT-06, VT-07). Bandeau : pas encore diffusée |
 | Interventions H24 | Son, date et heure, répétition ; ou « entre deux titres choisis » dans la bibliothèque (VT-03), avec le calage de la voix et deux écoutes : à la suite, superposée (VT-04). Direct ou écran prévu : à confirmer. Liste avec preuve, ou raison pour laquelle rien ne passera |
 | Découpe | En grand, par-dessus la page (plein écran au téléphone) : vue d'ensemble, forme d'onde avec zoom, poignées de début, de fin et de coupe (44 px) avec leur heure, sauts de 5 s, fondus, annuler / rétablir ; chaque point aussi au clavier et en champ. Échap ne ferme pas une découpe commencée |
 | Validation | Lecture, forme d'onde, valider / refuser avec motif, au clavier |

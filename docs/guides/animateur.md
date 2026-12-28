@@ -32,6 +32,30 @@ Plus bas : vos **absences** (des jours entiers, sans motif), vos **disponibilit�
 ## Placer votre voix entre deux titres
 Menu **Interventions H24**, case « Placer la voix entre deux titres choisis » : choisissez le titre d'avant et le titre d'après dans la bibliothèque. La voix peut passer par-dessus la fin du premier et l'intro du second : **Écouter superposé (antenne)** avant de programmer. Les trois sons passent une seule fois.
 
+## Préparer une émission à l'avance
+Menu **Émissions préparées** (rubrique Production). Vous préparez les musiques et vos voix d'un créneau jusqu'à 7 jours avant.
+
+**Important :** pour l'instant, cette préparation n'est **pas encore diffusée**. À l'antenne, la musique se choisit toute seule, comme d'habitude.
+
+1. Sur votre créneau, cliquez **Préparer** (**①**). La liste des musiques est créée pour vous.
+
+![Créneaux à préparer](images/animateur-preparee-creneaux.png)
+
+2. Changez la liste comme vous voulez : monter ou descendre (**①**), **Remplacer** (**②**), **Ajouter un titre après** (**③**), **Retirer** (**⑤**). Les heures affichées sont approximatives.
+
+![La liste des titres](images/animateur-preparee-liste.png)
+
+3. Pour parler entre deux musiques, déposez d'abord votre enregistrement dans **Sons**. Puis cliquez **Placer une voix après** (**④** sur l'image au-dessus).
+4. Choisissez votre enregistrement (**①**), écoutez le résultat (**②**), puis **Enregistrer la voix** (**③**).
+
+![Placer une voix](images/animateur-preparee-voix.png)
+
+5. Si vous changez une musique juste à côté de votre voix, le portail vous demande de confirmer. La voix reste en place, avec la mention **à réécouter** : cliquez **Écouter et régler** (**①**).
+
+![Voix à réécouter](images/animateur-preparee-reecouter.png)
+
+La liste ne change plus une fois le créneau commencé.
+
 ## Valider les chroniques
 Seulement si l'admin vous a donné ce droit sur une fiche. Menu **Chroniques** : écoutez, puis **Valider** ou **Refuser** avec un motif. Vous ne pouvez pas valider votre propre son.
 
