@@ -1,17 +1,17 @@
 # Interface
 
-Style de référence : tableau de bord coloré et aéré, menu clair à libellés, tuiles en dégradé (ADR-68), d'après la maquette validée le 27/12/2026. On reprend l'esprit d'une capture fournie par le responsable du dépôt, pas son logo, ses textes ni ses illustrations.
+Style de référence : tableau de bord clair et aéré, rail d'icônes par rubrique, onglets, cartes blanches (ADR-74, qui remplace ADR-68 sur ces points), d'après les maquettes validées le 28/12/2026. On reprend l'esprit d'une capture fournie par le responsable du dépôt, pas son logo, ses textes ni ses illustrations.
 
 ## Style de référence
 | Élément | Ce qu'on reprend |
 |---|---|
 | Fond | Gris lavande très clair, uni |
-| Menu | Colonne claire avec libellés, groupés par rubrique. Repliable en icônes seules, choix mémorisé |
-| Page active | Pilule pleine de la couleur principale, légère lueur |
-| Barre du haut | Date et nom de la page à gauche ; recherche (`Ctrl K`), heure, notifications, réglages et compte à droite |
+| Menu | Rail étroit : une icône et un libellé court par rubrique. Les pages de la rubrique sont des onglets dans la barre du haut |
+| Page active | Rubrique en relief dans le rail, onglet en couleur principale |
+| Barre du haut | Carte : onglets à gauche ; antenne, recherche (`Ctrl K`), heure, « Déposer un son », notifications, réglages et compte à droite |
 | Titre de page | Grand, graisse 600, sous-titre gris |
 | Cartes | Blanches, sans bordure, ombre douce, rayon de 20 px. Cliquables : montée de 4 px au survol |
-| Tuiles | Dégradé et texte blanc, pour les chiffres qui demandent une action (4 teintes) |
+| Cartes de chiffre | Blanches, pastille d'icône teintée et grand chiffre ; anneau seulement quand le total est connu |
 | Chiffres | Grands, graisse 600 |
 | Boutons | Pilules de la couleur secondaire |
 | Badges | Petites pilules à fond pastel |
@@ -35,6 +35,7 @@ Style de référence : tableau de bord coloré et aéré, menu clair à libellé
 - Rayons : 20 px pour les cartes, 14 px pour les blocs internes, pilule pour boutons, champs et filtres. Espacement de 16 à 24 px entre cartes.
 
 ### Animations
+- Animations recherchées (ADR-74) : cartes, lignes de liste, boutons, cases, anneaux, barres, courbes, réussite (coche dessinée).
 - Entrée de page : cartes en fondu et montée de 8 px, décalées de 30 ms, 250 ms au plus.
 - Survol d'une carte cliquable : montée de 3 px. Compteurs animés au premier affichage seulement.
 - Révélation circulaire après la connexion : une fois par session, 600 ms au plus.
