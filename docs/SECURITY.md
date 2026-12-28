@@ -114,6 +114,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - SVG refusé pour le logo : PNG ou WebP, réencodé côté serveur, 2 Mo et 4096 pixels de côté au plus.
 - Le nom, le slogan, le fuseau, le logo et la feuille du thème sont publics : la page de connexion les affiche.
 - Fichier de thème importé : 4 Ko au plus, champs connus seulement, couleurs `#RRGGBB`, rien n'est enregistré avant validation.
+- Un envoi est relu et verrouillé avant chaque écriture, la clôture et l'abandon prennent le même verrou. L'empreinte SHA-256 relevée à l'analyse est vérifiée avant tout envoi à AzuraCast : un fichier différent ne part pas.
+- L'image repose sur Debian, dont FFmpeg est suivi par une équipe de sécurité, avec le runtime .NET officiel par-dessus. Ne pas revenir à un paquet sans correctifs : l'analyse de l'image en CI (`ignore-unfixed`) ne le signalerait pas. La reconstruction applique les correctifs publiés.
 - Aucun quota par personne (ADR-29). Un envoi ou un morceau qui laisserait moins de 1 Go libre est refusé, et les admins sont prévenus chaque nuit au-delà de 80 % d'occupation.
 - Prise au micro : WebM, MP4 et Ogg (Opus, Vorbis ou AAC, un seul flux audio) ne sont ouverts que pour un envoi déclaré comme prise, puis convertis en FLAC. Ce drapeau vient du navigateur : il évite les fichiers hors liste, pas un envoi forgé, qui passe par les mêmes brides.
 - Copie locale d'une prise : dans le navigateur, sans chiffrement, proposée au seul compte qui l'a faite, effacée à l'envoi confirmé ou à l'abandon.

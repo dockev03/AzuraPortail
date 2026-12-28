@@ -625,6 +625,7 @@ public static class AudioEndpoints
         UploadError.OffsetMismatch => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.UploadOffset),
         UploadError.ChunkCorrupted => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.UploadCorrupted),
         UploadError.Incomplete => ApiErrors.Problem(StatusCodes.Status409Conflict, ApiErrors.UploadIncomplete),
+        UploadError.Closed => NotFound(),
         _ => ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest),
     };
 

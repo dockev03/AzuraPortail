@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
@@ -27,6 +28,22 @@ public sealed partial class SegmentTests
     private static readonly DateOnly Today = new(2026, 6, 10);
 
     private static DateTimeOffset At(int hour, int minute) => new(2026, 6, 10, hour, minute, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task A_file_changed_since_its_analysis_is_not_sent()
+    {
+        await using var test = await Test.StartAsync();
+        var sound = await test.SoundAsync(test.Author);
+        var segment = await test.CreateAsync(test.Author, sound, new(14, 1));
+        Assert.Null(await test.ApproveAsync(test.Manager, segment.Id));
+        test.ChangeFiles();
+        var library = test.Simulator.Station.Read(s => s.Library.All.Count);
+
+        await test.SendAsync();
+
+        Assert.Null((await test.SegmentAsync(segment.Id)).PlayoutItemId);
+        Assert.Equal(library, test.Simulator.Station.Read(s => s.Library.All.Count));
+    }
 
     [Fact]
     public async Task Reviewed_segment_is_approved_sent_and_proven()
@@ -350,6 +367,7 @@ public sealed partial class SegmentTests
         {
             var version = new AudioVersion
             {
+                Sha256 = Convert.ToHexStringLower(SHA256.HashData(new byte[100])),
                 AssetId = assetId,
                 Number = number,
                 Origin = AudioOrigin.Upload,
@@ -362,6 +380,14 @@ public sealed partial class SegmentTests
             var originals = Directory.CreateDirectory(Path.Combine(_audio, "originals"));
             File.WriteAllBytes(Path.Combine(originals.FullName, version.FileId.ToString("N")), new byte[100]);
             return version;
+        }
+
+        public void ChangeFiles()
+        {
+            foreach (var path in Directory.EnumerateFiles(Path.Combine(_audio, "originals")))
+            {
+                File.WriteAllBytes(path, [.. Enumerable.Repeat((byte)1, 100)]);
+            }
         }
 
         /// <summary>Nouvelle version retenue, comme le fait la route du portail.</summary>

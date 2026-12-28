@@ -239,17 +239,23 @@ public sealed class MontageService(
     public async Task<(string? Error, Guid AssetId)> UploadedAsync(
         SegmentActor actor, AudioUpload upload, CancellationToken cancellationToken)
     {
-        if (upload.ReceivedBytes != upload.SizeBytes)
-        {
-            return ("upload_incomplete", default);
-        }
-
         Guid assetId = default;
         var error = await ChangeAsync(actor, upload.MontageTaskId!.Value, async (task, asset, _) =>
         {
             if (CannotWork(actor, task) is { } refused)
             {
                 return refused;
+            }
+
+            // Même verrou que l'écriture d'un morceau : le rendu ne part que d'un fichier qui ne bouge plus.
+            if (!await AudioUploads.LockAsync(db, upload, cancellationToken))
+            {
+                return MontageErrors.NotFound;
+            }
+
+            if (upload.ReceivedBytes != upload.SizeBytes)
+            {
+                return "upload_incomplete";
             }
 
             assetId = asset.Id;

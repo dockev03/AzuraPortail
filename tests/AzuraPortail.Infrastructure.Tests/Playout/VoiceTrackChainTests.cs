@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
@@ -284,6 +285,7 @@ public sealed class VoiceTrackChainTests
                 await db.SaveChangesAsync(Token);
                 var version = new AudioVersion
                 {
+                    Sha256 = Convert.ToHexStringLower(SHA256.HashData(new byte[100])),
                     AssetId = asset.Id,
                     Number = 1,
                     Origin = AudioOrigin.Upload,

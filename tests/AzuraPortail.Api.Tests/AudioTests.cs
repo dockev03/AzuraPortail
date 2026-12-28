@@ -328,6 +328,57 @@ public sealed class AudioTests
         Assert.Equal(0, (await client.JsonAsync($"/api/uploads/{upload}")).GetProperty("received").GetInt64());
     }
 
+    [Fact]
+    public async Task A_late_chunk_does_not_change_a_closed_upload()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var (client, show) = await ContributorAsync(host);
+        var file = await ToneAsync("wav", seconds: 2);
+        var upload = (await StartAsync(client, show, "flash.wav", file)).GetProperty("id").GetGuid();
+        var other = new byte[file.Length];
+        using var held = new HeldContent(other);
+        var late = client.SendAsync(HttpMethod.Put, $"/api/uploads/{upload}?offset=0", held, Hash(other));
+        await held.Started;
+
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, upload, file, 0)).StatusCode);
+        await CompleteAsync(client, upload);
+        held.Release();
+
+        var response = await late;
+        var stored = await File.ReadAllBytesAsync(
+            host.Services.GetRequiredService<AudioStorage>().OriginalPath(upload), Token);
+        Assert.Equal(Hash(file), Hash(stored));
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    /// <summary>Corps lent : le serveur commence à le lire, la fin n'arrive qu'à la demande.</summary>
+    private sealed class HeldContent(byte[] data) : HttpContent
+    {
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Started => _started.Task;
+
+        public void Release() => _released.TrySetResult();
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            // Plus que la mémoire tampon du serveur de test : l'écriture attend qu'il lise.
+            var first = data.Length - 1;
+            await stream.WriteAsync(data.AsMemory(0, first));
+            await stream.FlushAsync();
+            _started.TrySetResult();
+            await _released.Task;
+            await stream.WriteAsync(data.AsMemory(first));
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = data.Length;
+            return true;
+        }
+    }
+
     private sealed class Disk
     {
         public long Free { get; set; }
