@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 # Image unique : API (par défaut), worker (dotnet AzuraPortail.Worker.dll), site statique.
 
-FROM node:24-alpine AS web
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY web/ ./
 RUN npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/ src/
@@ -16,10 +16,10 @@ RUN dotnet publish src/AzuraPortail.Worker -c Release -o /app \
     && dotnet publish src/AzuraPortail.Api -c Release -o /app
 
 # Runtime .NET officiel, repris tel quel : Microsoft ne publie pas d'image .NET 10 sous Debian.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS dotnet
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS dotnet
 
 # FFmpeg doit venir d'une distribution qui le maintient : celui de Debian est suivi par son équipe de sécurité.
-FROM debian:trixie-slim
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # FFmpeg (paquet de la distribution, GPL) : lancé comme programme séparé, pour vérifier les sons.
 # Le dossier des sons appartient à l'utilisateur non root : un volume neuf hérite de ce droit.
 RUN apt-get update \
