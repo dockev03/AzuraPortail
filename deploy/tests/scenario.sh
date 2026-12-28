@@ -37,6 +37,10 @@ finish() {
     tail -n 30 "$root/out" >&2 || true
     compose logs --tail 20 api worker >&2 || true
     docker logs --tail 20 azuraportail-proxy-caddy-1 >&2 || true
+    # Qui tient les ports de Caddy, et son tout premier démarrage.
+    ss -ltnp '( sport = :80 or sport = :443 )' >&2 || true
+    docker ps -a --format '{{.Names}} | {{.Status}} | {{.Ports}}' >&2 || true
+    docker logs azuraportail-proxy-caddy-1 2>&1 | head -n 25 >&2 || true
   fi
   PORTAL_VERSION=1.0.0 compose down -v --remove-orphans >/dev/null 2>&1 || true
   docker compose -p azuraportail-proxy down -v >/dev/null 2>&1 || true
