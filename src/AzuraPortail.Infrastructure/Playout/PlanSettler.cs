@@ -80,7 +80,7 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
         CancellationToken cancellationToken)
     {
         var journal = await JournalAsync(item, cancellationToken);
-        if (item.Source == PlayoutSource.VoiceTrack)
+        if (item.Source is PlayoutSource.VoiceTrack or PlayoutSource.Show)
         {
             journal = [.. journal.Where(p => p.Origin == PlayOrigin.H24)];
         }
@@ -102,10 +102,25 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
             item.VoiceTrackId is { } voice ? mixes.GetValueOrDefault(voice) : null);
 
         var isOpen = item.Status is PlayoutStatus.Planned or PlayoutStatus.Synced;
-        var closesAt = item.WindowEnd + item.Duration + Grace;
+        // La liste d'une émission déborde de son créneau : seul le titre en cours finit après.
+        var isShow = item.Source == PlayoutSource.Show;
+        var closesAt = item.WindowEnd + (isShow ? TimeSpan.Zero : item.Duration) + Grace;
+        if (isShow && isOpen && !(journalUntil >= closesAt))
+        {
+            // Pendant l'émission : ce qui est déjà passé se voit, le reste attend la fin.
+            foreach (var (media, sound) in item.Media.OrderBy(m => m.Position).Zip(proof.Sounds))
+            {
+                var isHeard = sound.Status is PlayoutStatus.Aired or PlayoutStatus.Partial;
+                media.Status = isHeard ? sound.Status : null;
+                media.PlayedMs = isHeard ? (int)sound.Played.TotalMilliseconds : null;
+            }
+
+            return isTaken;
+        }
+
         if (isOpen && proof.Status != PlayoutStatus.Aired
             && (!(journalUntil >= closesAt)
-                || (item.Source != PlayoutSource.VoiceTrack && await AwaitsStudioAsync(item, closesAt, now, cancellationToken))))
+                || (item.Source is not (PlayoutSource.VoiceTrack or PlayoutSource.Show) && await AwaitsStudioAsync(item, closesAt, now, cancellationToken))))
         {
             return isTaken;
         }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using AzuraPortail.Core.Music;
 using AzuraPortail.Infrastructure.AzuraCast;
 
 namespace AzuraCastSimulator;
@@ -115,6 +116,12 @@ public sealed class SimStation
     {
         if (live && !IsLive)
         {
+            // Un direct arrête l'émission préparée, sans reprise.
+            if (CurrentShow(Clock.Now) is { } show)
+            {
+                show.ShowState = PreparedAirState.Live;
+            }
+
             // Le titre coupé finit à la connexion ; le reste de l'élément attend la fin du direct.
             Finish(Clock.Now);
             _interrupted = null;
@@ -128,6 +135,11 @@ public sealed class SimStation
         else if (!live && IsLive)
         {
             _idleSince = Clock.Now;
+            if (CurrentShow(Clock.Now) is { } show)
+            {
+                show.ShowState = PreparedAirState.Live;
+            }
+
             if (LiveSince is { } began)
             {
                 _liveHistory.Add((began, Clock.Now));
@@ -170,6 +182,7 @@ public sealed class SimStation
         foreach (var id in _items
             .Where(pair => !pair.Value.Started && pair.Value.Item.DueAt >= plan.From && pair.Value.Item.DueAt < plan.To)
             .Select(pair => pair.Key)
+            .Except(plan.Items.Select(item => item.Id))
             .ToList())
         {
             _items.Remove(id);
@@ -208,7 +221,9 @@ public sealed class SimStation
 
     private void Store(PlanItem item)
     {
-        if (!_items.TryGetValue(item.Id, out var entry) || !entry.Started)
+        // Inchangé : il garde son état, comme dans le plugin.
+        if (!_items.TryGetValue(item.Id, out var entry)
+            || (!entry.Started && JsonSerializer.Serialize(entry.Item) != JsonSerializer.Serialize(item)))
         {
             _items[item.Id] = new Entry(item);
         }
@@ -221,7 +236,8 @@ public sealed class SimStation
             throw new SimException(400, "invalid_plan", "Élément sans média.");
         }
 
-        List<string> unknown = [.. items.SelectMany(item => item.Media).Where(id => Library.Find(id) is null).Distinct()];
+        List<string> unknown = [.. items.Where(item => item.Kind != PlanItemKind.Show)
+            .SelectMany(item => item.Media).Where(id => Library.Find(id) is null).Distinct()];
         if (unknown.Count > 0)
         {
             throw new SimException(422, AzuraCastErrors.UnknownMedia, "Médias inconnus.", unknown);
@@ -305,11 +321,18 @@ public sealed class SimStation
             return interrupted;
         }
 
+        var show = CurrentShow(at);
+        if (_queue.Count == 0 && show is not null && NextInShow(show, at) is { } sound)
+        {
+            return sound;
+        }
+
         if (_queue.Count == 0)
         {
             var due = _items.Values
                 .Where(entry => !entry.Started && entry.Item.Mode == PlanItemMode.Soft
                     && entry.Item.DueAt <= at && at <= entry.Item.WindowEnd)
+                .Where(entry => entry.Item.Kind != PlanItemKind.Show)
                 .Where(entry => entry.Item.Kind != PlanItemKind.VoiceTrack
                     || (entry.Item.Media.All(id => Library.Find(id) is not null) && !_liveHistory.Any(live => live.Start <= at && live.End > entry.Item.DueAt)))
                 .OrderByDescending(entry => entry.Item.Priority)
@@ -328,6 +351,64 @@ public sealed class SimStation
 
         var rotation = Library.Rotation;
         return new Track(rotation[_rotation++ % rotation.Count]);
+    }
+
+    /// <summary>États donnés par <c>health</c>.</summary>
+    public IReadOnlyList<PluginShow> Shows() =>
+    [
+        .. _items.Values.Where(entry => entry.Item.Kind == PlanItemKind.Show)
+            .Select(entry => new PluginShow(entry.Item.Id, entry.ShowState
+                ?? (Clock.Now >= entry.Item.WindowEnd ? PreparedAirState.Ended
+                    : entry.Started ? PreparedAirState.Open : PreparedAirState.Waiting))),
+    ];
+
+    private Entry? CurrentShow(DateTimeOffset at) => _items.Values.FirstOrDefault(entry =>
+        entry.Item.Kind == PlanItemKind.Show && entry.ShowState is null
+        && entry.Item.DueAt <= at && at < entry.Item.WindowEnd);
+
+    /// <summary>
+    /// Émission préparée : un écran ou une chronique dû passe entre deux titres, sinon le son suivant. Un son absent
+    /// d'AzuraCast est sauté, avec la voix qu'il entoure.
+    /// </summary>
+    private Track? NextInShow(Entry show, DateTimeOffset at)
+    {
+        var item = show.Item;
+        var voices = (item.Voices ?? []).ToDictionary(voice => voice.Position, voice => voice.Mix);
+        bool IsKnown(int position) => position < item.Media.Count && Library.Find(item.Media[position]) is not null;
+        while (show.Next < item.Media.Count && (!IsKnown(show.Next)
+            || (voices.ContainsKey(show.Next) && !(IsKnown(show.Next - 1) && IsKnown(show.Next + 1)))))
+        {
+            show.Next++;
+        }
+
+        if (!voices.ContainsKey(show.Next) && !voices.ContainsKey(show.Next - 1)
+            && _items.Values.Where(entry => !entry.Started && entry.Item.Mode == PlanItemMode.Soft
+                    && (entry.Item.Kind is PlanItemKind.AdBreak or PlanItemKind.Segment or PlanItemKind.Fallback)
+                    && entry.Item.DueAt <= at && at <= entry.Item.WindowEnd)
+                .MaxBy(entry => entry.Item.Priority) is { } due)
+        {
+            Enqueue(due, _queue);
+            return _queue.Dequeue();
+        }
+
+        if (show.Next >= item.Media.Count)
+        {
+            show.ShowState = PreparedAirState.Ended;
+            return null;
+        }
+
+        show.Started = true;
+        var position = show.Next++;
+        var media = Library.Find(item.Media[position])!;
+        var under = voices.TryGetValue(position, out var own) ? own?.NextLeadMs ?? 0
+            : voices.GetValueOrDefault(position + 1)?.VoiceLeadMs ?? 0;
+        return new Track(media)
+        {
+            ItemId = item.Id,
+            Position = position,
+            WindowEnd = item.WindowEnd,
+            Seconds = media.AiredSeconds - (under / 1000.0),
+        };
     }
 
     private void Enqueue(Entry entry, Queue<Track> queue)
@@ -408,6 +489,12 @@ public sealed class SimStation
         public PlanItem Item { get; } = item;
 
         public bool Started { get; set; }
+
+        /// <summary>Prochain son d'une émission préparée.</summary>
+        public int Next { get; set; }
+
+        /// <summary>Arrêtée ou finie. Nul : déduit de l'heure.</summary>
+        public string? ShowState { get; set; }
     }
 
     private sealed record Track(SimMedia Media)

@@ -294,4 +294,58 @@ public sealed class PlayoutProofTests
     [Fact]
     public void A_first_song_stopped_before_the_voice_is_partial() =>
         Assert.Equal(PlayoutStatus.Partial, JudgeChain(_mix, (0, 0, 60)).Sounds[0].Status);
+
+    // Émission préparée (VT-08) : titre, voix, titre, titre, voix, titre, titre. Chaque voix a son calage.
+    private ItemProof JudgeShow(params (int Position, int From, int To)[] lines)
+    {
+        var item = CreateItem(100, 30, 100, 100, 20, 100, 100);
+        item.Source = PlayoutSource.Show;
+        foreach (var (position, mix) in new (int, VoiceMix?)[] { (1, _mix), (4, new(5_000, 10_000, -12)) })
+        {
+            item.Media[position] = new PlayoutItemMedia
+            {
+                Position = position,
+                MediaRef = $"son{position}",
+                Title = $"Voix {position}",
+                DurationMs = item.Media[position].DurationMs,
+                AudioVersionId = Guid.NewGuid(),
+                Mix = mix,
+            };
+        }
+
+        return PlayoutProof.Judge(
+            item, lines.Select(l => Play(l.From, l.To, $"son{l.Position}", l.Position, item.Id)), new HashSet<Guid>());
+    }
+
+    [Fact]
+    public void Each_voice_of_a_show_is_judged_with_its_own_mix_and_leftover_titles_are_cancelled()
+    {
+        var proof = JudgeShow((0, 0, 88), (1, 88, 110), (2, 110, 210), (3, 210, 305), (4, 305, 315), (5, 315, 415));
+
+        Assert.Equal(PlayoutStatus.Aired, proof.Status);
+        Assert.Equal([88, 30, 100, 95, 20, 100, 0], proof.Sounds.Select(s => s.Played.TotalSeconds));
+        Assert.Equal(PlayoutStatus.Cancelled, proof.Sounds[6].Status);
+    }
+
+    [Fact]
+    public void A_voice_followed_by_a_break_is_whole_from_its_own_line() =>
+        // L'écran passe juste après la voix (118 à 148), puis le titre suivant sans superposition.
+        Assert.Equal(PlayoutStatus.Aired, JudgeShow((0, 0, 88), (1, 88, 118), (2, 148, 248)).Sounds[1].Status);
+
+    [Fact]
+    public void A_voice_never_aired_is_missed_even_at_the_end_and_a_skipped_title_too()
+    {
+        var proof = JudgeShow((0, 0, 100), (3, 100, 200));
+
+        Assert.Equal(PlayoutStatus.Partial, proof.Status);
+        Assert.Equal(
+            [
+                PlayoutStatus.Aired, PlayoutStatus.Missed, PlayoutStatus.Missed, PlayoutStatus.Aired,
+                PlayoutStatus.Missed, PlayoutStatus.Cancelled, PlayoutStatus.Cancelled,
+            ],
+            proof.Sounds.Select(s => s.Status));
+    }
+
+    [Fact]
+    public void A_show_without_any_sound_is_missed() => Assert.Equal(PlayoutStatus.Missed, JudgeShow().Status);
 }

@@ -1,15 +1,22 @@
 using AzuraPortail.Core.Playout;
+using AzuraPortail.Core.Schedules;
 
 namespace AzuraPortail.Core.Music;
 
 /// <summary>
 /// Émission voice-trackée préparée à l'avance (VT-06) : la liste des titres et des voix d'un créneau « musique »,
-/// figée à la préparation. Sa diffusion (VT-08) n'est pas encore faite.
+/// figée à la préparation, puis diffusée à la place de l'AutoDJ (VT-08).
 /// </summary>
 public sealed class PreparedShow : StationEntity
 {
     /// <summary>Préparation possible jusqu'à ce nombre de jours après aujourd'hui.</summary>
     public const int MaxDaysAhead = 7;
+
+    /// <summary>
+    /// La liste ne change plus à partir de ce délai avant le créneau : AzuraCast reçoit ses premiers sons trois
+    /// minutes avant l'heure, un changement plus tardif ne passerait pas.
+    /// </summary>
+    public static readonly TimeSpan Settled = TimeSpan.FromMinutes(5);
 
     /// <summary>Clé du créneau de la grille, ou de l'exception qui l'ajoute.</summary>
     public required Guid BlockKey { get; init; }
@@ -31,10 +38,57 @@ public sealed class PreparedShow : StationEntity
     /// <summary>Augmente à chaque modification : une écriture sur une liste déjà changée est refusée.</summary>
     public int Revision { get; set; }
 
+    /// <summary>Dernier état donné par AzuraCast, voir <see cref="PreparedAirState"/>. Nul : pas encore à l'antenne.</summary>
+    public string? AirState { get; set; }
+
+    /// <summary>Pourquoi la liste n'est pas envoyée, voir <see cref="PreparedHold"/>.</summary>
+    public string? Hold { get; set; }
+
+    /// <summary>Responsables et préparateur prévenus que l'émission s'est arrêtée ou n'est pas passée en entier.</summary>
+    public DateTimeOffset? AlertedAt { get; set; }
+
     public List<PreparedItem> Items { get; } = [];
 
     public static bool CanPrepare(DateOnly date, DateTimeOffset startsAt, DateOnly today, DateTimeOffset now) =>
-        startsAt > now && date <= today.AddDays(MaxDaysAhead);
+        CanEdit(startsAt, now) && date <= today.AddDays(MaxDaysAhead);
+
+    /// <summary>
+    /// La grille porte encore ce créneau « musique », aux mêmes heures. Une autre heure type ne compte pas : la liste
+    /// est figée.
+    /// </summary>
+    public bool IsIn(AiringBlock block) =>
+        block.Planned.Kind == ScheduleKind.Music && block.Planned.Key == BlockKey && block.Planned.Date == Date
+        && block.StartUtc == StartsAt && block.EndUtc == EndsAt;
+
+    public static bool CanEdit(DateTimeOffset startsAt, DateTimeOffset now) => startsAt > now + Settled;
+}
+
+/// <summary>État d'une émission préparée dans AzuraCast (contrat du plugin, <c>health.shows</c>).</summary>
+public static class PreparedAirState
+{
+    public const string Waiting = "waiting";
+    public const string Open = "open";
+
+    /// <summary>Arrêtée par un direct, sans reprise.</summary>
+    public const string Live = "live";
+
+    /// <summary>Station à redémarrer, ou AutoDJ arrêté.</summary>
+    public const string Unavailable = "unavailable";
+
+    public const string Ended = "ended";
+}
+
+/// <summary>Raison pour laquelle une liste ne part pas dans le plan. L'AutoDJ remplit alors le créneau.</summary>
+public static class PreparedHold
+{
+    /// <summary>Le créneau n'est plus dans la grille à cette heure.</summary>
+    public const string Slot = "slot";
+
+    /// <summary>Plus aucun titre disponible.</summary>
+    public const string Empty = "empty";
+
+    /// <summary>Plugin AzuraCast trop ancien pour lire une émission.</summary>
+    public const string Plugin = "plugin";
 }
 
 /// <summary>Une ligne de la liste : un titre, un emplacement resté vide, ou une voix entre deux titres.</summary>

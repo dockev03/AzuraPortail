@@ -2,7 +2,13 @@ namespace AzuraPortail.Core.Playout;
 
 /// <summary>Son demandé par un module. <paramref name="MediaRef"/> : identifiant unique AzuraCast.</summary>
 public sealed record PlayoutSound(
-    string MediaRef, string Title, string? Artist, TimeSpan Duration, Guid? AudioVersionId = null);
+    string MediaRef, string Title, string? Artist, TimeSpan Duration, Guid? AudioVersionId = null)
+{
+    /// <summary>Calage de cette voix, dans une émission préparée.</summary>
+    public VoiceMix? Mix { get; init; }
+
+    public Guid? PreparedItemId { get; init; }
+}
 
 /// <summary>Ce qu'un module (chroniques, publicité, musique) publie dans le plan.</summary>
 public sealed record PlayoutRequest(
@@ -12,7 +18,8 @@ public sealed record PlayoutRequest(
     DateTimeOffset WindowEnd,
     string Mode,
     IReadOnlyList<PlayoutSound> Media,
-    Guid? VoiceTrackId = null);
+    Guid? VoiceTrackId = null,
+    Guid? PreparedShowId = null);
 
 /// <summary>Codes d'erreur stables du plan de diffusion.</summary>
 public static class PlayoutErrors
@@ -41,6 +48,9 @@ public static class PlayoutRules
     public const int MaxTitleLength = 300;
     public const int MaxMediaRefLength = 64;
 
+    /// <summary>Limite du plugin, par élément.</summary>
+    public const int MaxMedia = 500;
+
     /// <summary>Le plugin contrôle les heures strictes une fois par minute (ADR-26).</summary>
     public static readonly TimeSpan MinStrictWindow = TimeSpan.FromMinutes(1);
 
@@ -58,6 +68,7 @@ public static class PlayoutRules
             PlayoutSource.Segment or PlayoutSource.Fallback => 60,
             PlayoutSource.Clock => 20,
             PlayoutSource.VoiceTrack when mode == PlayoutMode.Soft => 40,
+            PlayoutSource.Show when mode == PlayoutMode.Soft => 30,
             _ => null,
         };
         return mode switch
@@ -86,6 +97,11 @@ public static class PlayoutRules
             return PlayoutErrors.InvalidMedia;
         }
 
+        if (request.Source == PlayoutSource.Show && (request.PreparedShowId is null || !IsShow(request.Media)))
+        {
+            return PlayoutErrors.InvalidMedia;
+        }
+
         if (request.Media.Any(sound => sound.MediaRef.Length is 0 or > MaxMediaRefLength
             || sound.Duration < TimeSpan.FromMilliseconds(1) || sound.Duration > _maxDuration))
         {
@@ -108,7 +124,7 @@ public static class PlayoutRules
         }
 
         // AzuraCast n'inscrit pas dans l'historique un titre identique au précédent : il serait sans preuve.
-        return request.Media.Zip(request.Media.Skip(1)).Any(pair => SameTitle(pair.First, pair.Second))
+        return request.Media.Zip(request.Media.Skip(1)).Any(pair => IsSameTitle(pair.First, pair.Second))
             ? PlayoutErrors.RepeatedTitle
             : null;
     }
@@ -127,7 +143,13 @@ public static class PlayoutRules
     private static bool IsVoiceTrack(IReadOnlyList<PlayoutSound> media) =>
         media is [_] or [{ AudioVersionId: null }, { AudioVersionId: not null }, { AudioVersionId: null }];
 
-    private static bool SameTitle(PlayoutSound a, PlayoutSound b) => Key(a) == Key(b);
+    /// <summary>Des titres, et des voix chacune entre deux titres.</summary>
+    private static bool IsShow(IReadOnlyList<PlayoutSound> media) =>
+        media.Count <= MaxMedia
+        && media[0].AudioVersionId is null && media[^1].AudioVersionId is null
+        && !media.Zip(media.Skip(1)).Any(p => p.First.AudioVersionId is not null && p.Second.AudioVersionId is not null);
+
+    public static bool IsSameTitle(PlayoutSound a, PlayoutSound b) => Key(a) == Key(b);
 
     // Plus large que la comparaison d'AzuraCast : casse, espaces et ponctuation ne distinguent pas deux titres.
     private static (string Title, string Artist) Key(PlayoutSound sound) =>
