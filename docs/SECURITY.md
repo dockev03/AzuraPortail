@@ -128,9 +128,16 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - **Docker contourne `ufw`** pour les ports publiés : filtrer dans la chaîne `DOCKER-USER`.
 - En-têtes, posés par l'API (ADR-67) : CSP (tout vient du portail, seul le script de la page est admis par son empreinte ; les attributs `style` restent permis), HSTS d'un an sur les appels HTTPS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`. HSTS demande que Caddy figure dans `Portal:TrustedProxies`, comme la limitation par adresse.
 - Conteneurs : utilisateur non root (en place dans l'image).
-- **À faire en 12e**, rien n'existe encore dans le dépôt : Caddy, compose de production (système de fichiers en lecture seule, `cap_drop: ALL`, `no-new-privileges`, limite de mémoire), règles `DOCKER-USER`.
+- **À faire en 12e**, Caddy, durcissement de `deploy/compose.yml` (système de fichiers en lecture seule, `cap_drop: ALL`, `no-new-privileges`, limite de mémoire), règles `DOCKER-USER`.
 - **À faire en 12e** aussi : réduire l'API d'AzuraCast ouverte sur Internet au strict nécessaire, au reverse proxy. Le portail passe par le réseau interne ; restent à recenser les besoins des auditeurs (titre en cours, lecteur public) et d'AntennaLive, puis à essayer sur une vraie instance ⚠️.
 - CI : Trivy (image et dépendances), recherche de secrets, `dotnet list package --vulnerable`.
+
+## Sauvegardes
+- Chiffrées et authentifiées avec `age`. `Portal:SecretKey` n'y est jamais : seule son empreinte, pour refuser une restauration avec une autre clé.
+- La clé de lecture est aussi sur le serveur (`/etc/azuraportail/backup.key`, 600, root), sans quoi l'essai automatique est impossible (ADR-70). Les copies distantes sont protégées, pas contre une personne déjà root sur le serveur.
+- Après restauration ou retour à la base d'avant : sessions, appareils de confiance et invitations effacés, e-mails en attente abandonnés, entrée au journal. L'OTP reste exigé. Comptes, appareils et clés d'API révoqués entre-temps redeviennent valables : à revoir à la main.
+- Une donnée personnelle effacée du portail reste dans les sauvegardes environ quatre semaines.
+- Pendant une opération, la base est écrite en clair dans un dossier réservé à root, effacé à la fin.
 
 ## Vérifications automatiques (étape 12a)
 - `MandatoryOtpTests` : chaque route servie, lue dans l'application, refuse un admin ou un responsable d'antenne sans code saisi ou sans OTP, en `Development` comme en `Production`. La liste des actions à code récent est figée.

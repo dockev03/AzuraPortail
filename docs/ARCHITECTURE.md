@@ -112,7 +112,8 @@ Heure stricte > écran pub > chronique > horloge musicale > AutoDJ d'AzuraCast. 
 | Envoi des écrans (`ad.send`) : sons vers AzuraCast, puis un élément du plan par écran des 48 h, seulement s'il diffère | 15 s |
 | Preuve des spots (`ad.settle`) : jugement de l'élément reporté sur chaque spot, nouveau placement demandé si un passage est manqué | 30 s |
 | Archive | Continu, un seul enregistreur à la fois (verrou dans le volume), base mise à jour toutes les 5 s |
-| Purges, sauvegardes | Nuit (travaux terminés : 3h40, après 7 jours ; accès expirés : 3h45 ; journal : 3h50, après 12 mois ; planning : 4h00, après 12 mois ; archive : 4h05, selon la durée réglée) |
+| Purges | Nuit (travaux terminés : 3h40, après 7 jours ; accès expirés : 3h45 ; journal : 3h50, après 12 mois ; planning : 4h00, après 12 mois ; archive : 4h05, selon la durée réglée) |
+| Sauvegarde et essai de restauration | Hors du portail, par systemd : nuit à 4h40, essai le mardi à 5h40 (`INSTALLATION.md`) |
 | Rapports d'émission (`report.send`) : après la fin d'un créneau, PDF envoyé aux animateurs (PIL-05) | 1 min |
 | Historique d'audience (`listeners.archive`) : périodes finies pas encore archivées, 300 appels au plus par passage (PIL-06) | 1 h |
 | E-mails | À la demande, 28 tentatives (environ un jour) |

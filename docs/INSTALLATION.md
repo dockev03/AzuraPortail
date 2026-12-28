@@ -1,6 +1,6 @@
 # Installation et exploitation
 
-Spécification du script livré à l'**étape 12e**, la dernière. Le script n'existe pas encore : il a besoin de l'image du portail et du plugin terminés.
+Spécification du script livré à l'**étape 12e**, la dernière. `install`, `link`, `status`, `admin-link`, `reset-otp` et `uninstall` n'existent pas encore. **En place depuis la 12c**, dans `deploy/` : `azuraportail.sh` (`backup`, `verify`, `restore`, `update`, `rollback`, `export-keys`, `import-keys`), `compose.yml` et les minuteurs systemd.
 
 ## Cible
 | Élément | Valeur |
@@ -25,10 +25,13 @@ Spécification du script livré à l'**étape 12e**, la dernière. Le script n'e
 sudo ./azuraportail.sh install       # portail et AzuraCast
 sudo ./azuraportail.sh link          # relie le portail à AzuraCast après sa première configuration
 sudo ./azuraportail.sh status        # état, versions, certificats, espace disque
-sudo ./azuraportail.sh update        # met à jour le portail et son plugin
+sudo ./azuraportail.sh update --version X.Y.Z   # met à jour le portail ; le plugin attend la 12e
 sudo ./azuraportail.sh backup
+sudo ./azuraportail.sh verify [fichier]         # essaie une sauvegarde à part
 sudo ./azuraportail.sh restore <fichier>
 sudo ./azuraportail.sh rollback
+sudo ./azuraportail.sh export-keys <fichier>    # clés à garder hors du serveur
+sudo ./azuraportail.sh import-keys <fichier>
 sudo ./azuraportail.sh admin-link <e-mail>  # nouveau lien pour un admin existant
 sudo ./azuraportail.sh reset-otp <e-mail>   # dernier recours, journalisé
 sudo ./azuraportail.sh uninstall     # garde les données, sauf --purge confirmé en toutes lettres
@@ -139,10 +142,41 @@ Mesurés sur une 0.24.3 le 27/12/2026, avec un en-tête forgé : le bloc Caddy e
 La base doit pouvoir créer l'extension `btree_gist` (migration de l'étape 09d). Elle est fournie avec l'image officielle de PostgreSQL et le propriétaire de la base peut la créer, sans être superutilisateur.
 
 ## Sauvegarde
-- Portail : base, sons originaux, réglages. Chiffrée, 7 quotidiennes et 4 hebdomadaires, copie distante conseillée.
+**Avant tout** : paquet Debian `age`, puis copier `deploy/azuraportail.sh` et `deploy/compose.yml` dans `/opt/azuraportail`, et `deploy/systemd/*` dans `/etc/systemd/system`. `/opt/azuraportail/.env` contient `PORTAL_VERSION=X.Y.Z`. Dans `azuraportail.env`, une ligne `NOM=valeur` par réglage, sans guillemets, dont `POSTGRES_PASSWORD` et `ConnectionStrings__Portal`.
+```bash
+systemctl enable --now azuraportail-backup.timer azuraportail-verify.timer
+```
+
+**Contenu** : `/var/backups/azuraportail/portail-<date UTC>.age` (base, réglages, liste des sons) et `sounds/`, où chaque son est chiffré une seule fois. **Les deux vont ensemble** : copier tout le dossier sur une autre machine (`rsync`). Exclus : l'archive d'antenne à cause de sa taille, les aperçus et formes d'onde, et `Portal__SecretKey`.
+
+**Clés, à faire dès la première sauvegarde** : `export-keys` réunit la clé des sauvegardes (`/etc/azuraportail/backup.key`) et `Portal__SecretKey` dans un fichier protégé par une phrase secrète. Le garder hors du serveur. **Serveur perdu sans ce fichier : aucune sauvegarde n'est lisible.**
+
+**Rythme** : chaque nuit à 4h40, après les purges. Restent 7 quotidiennes, 4 hebdomadaires, toutes celles des dernières 24 h et celle d'avant la dernière mise à jour. Un son quitte le dossier quand plus aucune sauvegarde ne le cite.
+
+**Essai** : chaque mardi à 5h40, `verify` restaure la dernière dans un PostgreSQL jetable et sans réseau, compare le nombre de lignes de chaque table et relit tous les sons. Un échec de l'un ou de l'autre part par e-mail aux admins ; si le portail lui-même est arrêté, seul `journalctl -u azuraportail-backup` le dit.
+
+**Restaurer** sur le même serveur : `restore <fichier>`. La sauvegarde est essayée d'abord, l'ancienne base est mise de côté et jamais effacée, un échec remet tout en place. Ensuite, les sessions sont fermées et les e-mails en attente abandonnés. **À revoir à la main** : un compte, un appareil ou une clé d'API révoqués depuis la sauvegarde sont de nouveau valables.
+
+**Machine neuve** : installer Docker, `age` et les deux fichiers, copier le dossier des sauvegardes, puis `import-keys <fichier>` et `restore <fichier>`. Les réglages et la version viennent de la sauvegarde. `Portal__SecretKey` perdue : `--new-secret-key`, puis codes de secours ou `reset-otp`.
+
 - AzuraCast : sa propre commande de sauvegarde, médias compris ou non selon le choix.
 - L'archive d'antenne est exclue par défaut à cause de sa taille.
 - Une restauration est essayée à la recette, puis une fois par trimestre.
+
+## Mise à jour et retour arrière
+`update --version X.Y.Z` :
+1. refuse pendant un direct, dans les 10 min avant un direct prévu, ou si AzuraCast ne répond pas. `--force` demande de taper une phrase ;
+2. télécharge l'image, sauvegarde, contrôle à nouveau le direct ;
+3. arrête le portail, copie la base, passe les migrations, puis essaie la nouvelle version **sans l'ouvrir** ;
+4. ouvre et contrôle `/health` et `/health/worker`.
+
+Échec avant l'ouverture : retour automatique, sans perte. Échec après : rien n'est défait tout seul, car le studio a pu envoyer des passages.
+
+`rollback` annule la dernière mise à jour. Si l'ancienne version sait lire la base, seule l'image change. Sinon la base d'avant revient, et celle d'après est gardée de côté : ce qui a été fait entre les deux, passages du studio compris, n'est plus dans le portail.
+
+Pendant l'arrêt, AzuraCast suit sa copie du plan (48 h) et l'archive d'antenne a un trou. Le script ne touche pas au plugin : sa mise à jour peut demander de redémarrer les stations, donc de couper le H24.
+
+Essai complet, sur une machine sans portail : `sudo deploy/tests/scenario.sh <image>`. La CI le lance à chaque PR.
 
 ## Surveillance extérieure
 Le portail ne peut pas signaler sa propre panne. Faire surveiller, depuis une autre machine (Uptime Kuma par exemple), `GET /health` (API et base) et `GET /health/worker` (tâches de fond) : 200 si tout va, 503 sinon. Juste après un redémarrage, `/health/worker` répond 503 quelques secondes.
