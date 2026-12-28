@@ -32,12 +32,19 @@
       {const current = $derived(time >= piece.start && time < piece.end)}
       <li class={{ past: time >= piece.end }}>
         <strong>{clock(piece.start)}</strong>
-        <span class="name">{blockName(piece.slot, schedule.shows)}</span>
+        <span class={['initial', piece.slot.kind]} aria-hidden="true">
+          {blockName(piece.slot, schedule.shows).slice(0, 1).toUpperCase()}
+        </span>
+        <span class="name">
+          {blockName(piece.slot, schedule.shows)}
+          <small class="muted">{t(`schedule.kind_${piece.slot.kind}`)}</small>
+        </span>
         {#if current}
           <!-- D'après la grille : ce n'est pas la preuve que cela passe. -->
           <span class="badge wait">{t('home.planned_now')}</span>
+        {:else}
+          <span class="badge">{t(time >= piece.end ? 'home.past' : 'home.later')}</span>
         {/if}
-        <span class="badge">{t(`schedule.kind_${piece.slot.kind}`)}</span>
       </li>
     {:else}
       <li class="muted">{t('home.today_empty')}</li>
@@ -52,7 +59,7 @@
   }
 
   ul {
-    max-height: 20rem;
+    max-height: 32rem;
     padding: 0;
     overflow: auto;
     list-style: none;
@@ -68,7 +75,28 @@
   }
 
   .name {
+    display: flex;
     flex: 1;
+    flex-direction: column;
+  }
+
+  .initial {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--color-primary-soft);
+    font-weight: 600;
+  }
+
+  .initial.recorded {
+    background: var(--surface-2);
+  }
+
+  .initial.music {
+    background: color-mix(in srgb, var(--state-live) 16%, var(--surface-1));
   }
 
   .past {

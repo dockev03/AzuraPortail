@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FilePicker from '#lib/components/FilePicker.svelte';
   import { invalidateAll } from '$app/navigation';
   import { untrack } from 'svelte';
   import { ApiError } from '#lib/api.ts';
@@ -172,15 +173,12 @@
     <div class="grid">
       {#each images as image (image.kind)}
         <div>
-          <label>
-            {image.label}
-            <input
-              type="file"
-              accept="image/png,image/webp"
-              disabled={busy}
-              onchange={(event) => send(image.kind, event.currentTarget)}
-            />
-          </label>
+          <FilePicker
+            label={image.label}
+            accept="image/png,image/webp"
+            disabled={busy}
+            onchange={(input) => send(image.kind, input)}
+          />
           {#if image.url}
             <p><img class="sample" src={image.url} alt={image.label} /></p>
             {#if image.kind !== 'icon' || data.station.customIcon}

@@ -6,7 +6,9 @@ import {
   mobileNav,
   navGroups,
   navItems,
-  searchPages
+  railGroups,
+  searchPages,
+  tabItems
 } from './nav.ts';
 
 const session = (roles: Session['roles'], otpSetupRequired = false): Session => ({
@@ -139,5 +141,34 @@ describe('rubriques et recherche', () => {
     const editor = navItems(session([{ role: 'editor', showId: null }]));
 
     expect(searchPages(editor, 'campagne')).toEqual([]);
+  });
+});
+
+describe('rail et onglets', () => {
+  const sections = (value: Session) => railGroups(navItems(value)).map((group) => group.section);
+
+  it('sans réglages, la rubrique du compte reste dans la barre du haut', () => {
+    expect(sections(session([{ role: 'contributor', showId: null }]))).not.toContain('admin');
+    expect(sections(session([{ role: 'admin', showId: null }]))).toContain('admin');
+  });
+
+  it('les onglets sont les pages de la rubrique ouverte', () => {
+    const items = navItems(session([{ role: 'contributor', showId: null }]));
+    const sounds = items.find((item) => item.path === '/sounds');
+    expect(tabItems(items, sounds).map((item) => item.path)).toContain('/segments');
+    expect(tabItems(items, sounds).map((item) => item.path)).not.toContain('/schedule');
+  });
+
+  it('l’accueil propose des raccourcis permis seulement', () => {
+    const items = navItems(session([{ role: 'contributor', showId: null }]));
+    expect(tabItems(items, items[0]).map((item) => item.path)).toEqual([
+      '/',
+      '/segments',
+      '/schedule'
+    ]);
+  });
+
+  it('hors menu, aucun onglet', () => {
+    expect(tabItems(navItems(session([])), undefined)).toEqual([]);
   });
 });

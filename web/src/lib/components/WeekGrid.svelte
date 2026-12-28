@@ -141,6 +141,11 @@
     }
   }
 
+  /** La grille s'ouvre à 6 h : la nuit reste au-dessus, à portée de défilement. */
+  function morning(element: HTMLElement) {
+    element.scrollTop = (element.querySelector('.hours')!.clientHeight / 24) * 6 - 8;
+  }
+
   function create(event: MouseEvent, day: Weekday) {
     if (!oncreate || event.target !== event.currentTarget || dragged) return;
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -157,69 +162,76 @@
   {/each}
 </div>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div
-  class={['week', drag && 'dragging']}
-  onpointerdowncapture={() => (dragged = false)}
-  onpointermove={move}
-  onpointerup={drop}
-  onpointercancel={() => (drag = undefined)}
->
-  <div class="hours" aria-hidden="true">
-    {#each { length: 24 }, hour (hour)}
-      <span style:top={percent(hour * 60)}>{clock(hour * 60)}</span>
-    {/each}
-  </div>
-  {#each WEEK as day (day)}
-    <section class={['day', shown === day && 'shown']} aria-label={t(`schedule.${day}`)}>
-      <h3>{t(`schedule.${day}`)}</h3>
-      <!-- Le bouton « Ajouter un créneau » fait la même chose au clavier. -->
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <div class={['column', oncreate && 'editable']} onclick={(event) => create(event, day)}>
-        {#each piecesOf(visible, day) as { slot, start: from, end, continued } (`${slot.key}|${continued}`)}
-          {const conflict = $derived(conflicts.has(slot.key))}
-          <button
-            type="button"
-            id={continued ? undefined : `slot-${slot.key}`}
-            class={['block', slot.kind, { conflict, short: end - from < 45 }]}
-            style:top={percent(from)}
-            style:height={percent(end - from)}
-            tabindex={continued ? -1 : 0}
-            aria-label={label(slot)}
-            title={label(slot)}
-            aria-disabled={!onedit}
-            onpointerdown={(event) => start(event, slot, false)}
-            onkeydown={(event) => key(event, slot)}
-            onclick={() => {
-              if (!dragged) onedit?.(slot);
-            }}
-          >
-            <span class="name">
-              {#if conflict}<TriangleAlert size={14} strokeWidth={2} aria-hidden="true" />{/if}
-              {blockName(slot, names)}
-            </span>
-            <span class="time">{slot.time.slice(0, 5)}-{endOf(slot)}</span>
-            {#if onchange && end === from + slot.durationMinutes - (continued ? DAY : 0)}
-              <span
-                class="handle"
-                aria-hidden="true"
-                onpointerdown={(event) => start(event, slot, true)}
-              ></span>
-            {/if}
-          </button>
-        {/each}
-        {#each appointments.filter((a) => a.days.includes(day)) as appointment (appointment.id)}
-          <span
-            class="appointment"
-            style:top={percent(minutes(appointment.time))}
-            title={t('schedule.appointment')
-              .replace('{name}', () => names[appointment.showId] ?? '')
-              .replace('{time}', () => appointment.time.slice(0, 5))}
-          ></span>
+<div class="scroller" {@attach morning}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class={['week', drag && 'dragging']}
+    onpointerdowncapture={() => (dragged = false)}
+    onpointermove={move}
+    onpointerup={drop}
+    onpointercancel={() => (drag = undefined)}
+  >
+    <div aria-hidden="true">
+      <div class="corner"></div>
+      <div class="hours">
+        {#each { length: 24 }, hour (hour)}
+          <span style:top={percent(hour * 60)}>{clock(hour * 60)}</span>
         {/each}
       </div>
-    </section>
-  {/each}
+    </div>
+    {#each WEEK as day (day)}
+      <section class={['day', shown === day && 'shown']} aria-label={t(`schedule.${day}`)}>
+        <h3>{t(`schedule.${day}`)}</h3>
+        <!-- Le bouton « Ajouter un créneau » fait la même chose au clavier. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <div class={['column', oncreate && 'editable']} onclick={(event) => create(event, day)}>
+          {#each piecesOf(visible, day) as { slot, start: from, end, continued } (`${slot.key}|${continued}`)}
+            {const conflict = $derived(conflicts.has(slot.key))}
+            <button
+              type="button"
+              id={continued ? undefined : `slot-${slot.key}`}
+              class={['block', slot.kind, { conflict, short: end - from < 45 }]}
+              style:top={percent(from)}
+              style:height={percent(end - from)}
+              tabindex={continued ? -1 : 0}
+              aria-label={label(slot)}
+              title={label(slot)}
+              aria-disabled={!onedit}
+              onpointerdown={(event) => start(event, slot, false)}
+              onkeydown={(event) => key(event, slot)}
+              onclick={() => {
+                if (!dragged) onedit?.(slot);
+              }}
+            >
+              <span class="name">
+                {#if conflict}<TriangleAlert size={14} strokeWidth={2} aria-hidden="true" />{/if}
+                {blockName(slot, names)}
+              </span>
+              <span class="time">
+                {slot.time.slice(0, 5)}-{endOf(slot)} · {t(`schedule.kind_${slot.kind}`)}
+              </span>
+              {#if onchange && end === from + slot.durationMinutes - (continued ? DAY : 0)}
+                <span
+                  class="handle"
+                  aria-hidden="true"
+                  onpointerdown={(event) => start(event, slot, true)}
+                ></span>
+              {/if}
+            </button>
+          {/each}
+          {#each appointments.filter((a) => a.days.includes(day)) as appointment (appointment.id)}
+            <span
+              class="appointment"
+              style:top={percent(minutes(appointment.time))}
+              title={t('schedule.appointment')
+                .replace('{name}', () => names[appointment.showId] ?? '')
+                .replace('{time}', () => appointment.time.slice(0, 5))}
+            ></span>
+          {/each}
+        </div>
+      </section>
+    {/each}
+  </div>
 </div>
 
 <ul class="legend row">
@@ -250,12 +262,26 @@
     display: none;
   }
 
+  .scroller {
+    max-height: max(28rem, 70vh);
+    overflow: hidden auto;
+    border-radius: var(--radius-block);
+  }
+
   .hours {
     position: relative;
     height: calc(24 * var(--hour));
-    margin-top: var(--head);
     color: var(--text-muted);
     font-size: 0.75rem;
+  }
+
+  /* Cache les heures qui défilent au-dessus des noms des jours. */
+  .corner {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    height: var(--head);
+    background: var(--surface-1);
   }
 
   .hours span {
@@ -268,10 +294,14 @@
   }
 
   h3 {
+    position: sticky;
+    top: 0;
+    z-index: 3;
     height: var(--head);
     margin: 0;
+    background: var(--surface-1);
     font-size: 0.9rem;
-    font-weight: 500;
+    font-weight: 600;
     text-align: center;
   }
 
@@ -280,8 +310,8 @@
   .swatch.hole {
     background: repeating-linear-gradient(
       135deg,
-      var(--surface-1) 0 6px,
-      color-mix(in srgb, var(--text-muted) 22%, var(--surface-1)) 6px 8px
+      var(--surface-1) 0 7px,
+      color-mix(in srgb, var(--text-muted) 12%, var(--surface-1)) 7px 14px
     );
   }
 
@@ -314,6 +344,26 @@
     font-size: 0.8rem;
     line-height: 1.25;
     text-align: start;
+    animation: appear 280ms ease-out backwards;
+    transition:
+      box-shadow 180ms ease,
+      filter 180ms ease;
+  }
+
+  /* Pas de déplacement au survol : le bloc ne doit pas fuir le pointeur qui le saisit. */
+  .block:not(:disabled):hover,
+  .block:not(:disabled):active {
+    z-index: 2;
+    transform: none;
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--color-secondary) 24%, transparent);
+    filter: saturate(1.2);
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
   }
 
   .block[aria-disabled='true'] {
@@ -353,12 +403,17 @@
     outline-offset: -2px;
   }
 
+  /* Le second est décalé : le créneau qu'il recouvre reste lisible. */
+  .block.conflict ~ .block.conflict {
+    inset-inline-start: 18%;
+  }
+
   .block.conflict .name {
     color: var(--state-alert);
   }
 
   .name {
-    font-weight: 500;
+    font-weight: 600;
   }
 
   .name :global(svg) {

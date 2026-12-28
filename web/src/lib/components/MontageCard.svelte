@@ -1,8 +1,8 @@
 <script lang="ts">
+  import FilePicker from '#lib/components/FilePicker.svelte';
   /* eslint-disable svelte/no-navigation-without-resolve -- fichiers servis par l'API, pas des pages */
   import Download from '@lucide/svelte/icons/download';
   import Scissors from '@lucide/svelte/icons/scissors';
-  import Upload from '@lucide/svelte/icons/upload';
   import { invalidateAll } from '$app/navigation';
   import {
     acceptMontage,
@@ -223,15 +223,12 @@
         {/if}
         <div class="row">
           {#if percent === undefined}
-            <label class="file">
-              <Upload size={18} strokeWidth={1.5} aria-hidden="true" />
-              {t('montage.send_file')}
-              <input
-                type="file"
-                accept="audio/*,.mp3,.wav,.flac,.aac,.ogg"
-                onchange={(event) => send(event.currentTarget)}
-              />
-            </label>
+            <FilePicker
+              compact
+              label={t('montage.send_file')}
+              accept="audio/*,.mp3,.wav,.flac,.aac,.ogg"
+              onchange={(input) => send(input)}
+            />
           {:else}
             <span role="status">
               {t('montage.sending').replace('{percent}', () => String(percent))}
@@ -252,6 +249,7 @@
             saved={savedEdit}
             initial={savedEdit}
             disabled={actions.busy}
+            error={actions.error}
             hint={t('montage.cut_hint')}
             onsave={cut}
             onclose={() => (cutting = false)}
@@ -432,12 +430,5 @@
   h3 {
     margin: 0;
     font-size: 1rem;
-  }
-
-  .file {
-    flex-direction: row;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
   }
 </style>

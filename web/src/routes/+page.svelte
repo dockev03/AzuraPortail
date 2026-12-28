@@ -1,12 +1,18 @@
 <script lang="ts">
+  import Bell from '@lucide/svelte/icons/bell';
+  import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
+  import Headphones from '@lucide/svelte/icons/headphones';
+  import Upload from '@lucide/svelte/icons/upload';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import AdWeekCard from '#lib/components/AdWeekCard.svelte';
   import AudienceCard from '#lib/components/AudienceCard.svelte';
   import DashboardBlocks from '#lib/components/DashboardBlocks.svelte';
+  import ListenersCard from '#lib/components/ListenersCard.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import Programme from '#lib/components/Programme.svelte';
+  import StatCard from '#lib/components/StatCard.svelte';
   import WeekOverview from '#lib/components/WeekOverview.svelte';
   import { t } from '#lib/i18n/index.ts';
   import { adRights, hasStatistics } from '#lib/nav.ts';
@@ -18,6 +24,12 @@
   const ads = $derived(adRights(data.session).read);
 
   const roles = $derived([...new Set(data.session.roles.map((grant) => grant.role))]);
+
+  const looks = {
+    toApprove: { icon: Headphones, tone: 'soon' },
+    toProvide: { icon: Upload, tone: 'primary' },
+    emptySlots: { icon: CalendarPlus, tone: 'muted' }
+  } as const;
 
   // Un bloc nul : la personne n'y a pas droit, donc pas de tuile.
   const tiles = $derived(
@@ -57,63 +69,109 @@
     </Notice>
   {/if}
 
-  <div class="tiles">
-    {#each tiles as tile, rank (tile.name)}
-      <a class={['card', 'featured', `tile-${rank + 1}`]} href="#{tile.name}">
-        {t(`dashboard.${tile.name}`)}
-        <span class="figure">{tile.count}</span>
-      </a>
-    {/each}
-    {#if page.data.unread > 0}
-      <a class="card featured tile-4" href={resolve('/notifications')}>
-        {t('home.unread')}
-        <span class="figure">{page.data.unread}</span>
-      </a>
+  <div class="dashboard">
+    {#if roles.length > 0 && !data.session.otpSetupRequired}
+      <div class={statistics ? 'third' : 'full'}><ListenersCard /></div>
+      {#if statistics}
+        <div class="two-thirds"><AudienceCard timeZone={page.data.branding.timeZone} /></div>
+      {/if}
+    {/if}
+
+    {#if tiles.length > 0 || page.data.unread > 0}
+      <div class="full stats">
+        {#each tiles as tile (tile.name)}
+          <StatCard
+            label={t(`dashboard.${tile.name}`)}
+            value={tile.count}
+            hint={t('home.pending_count')}
+            href="#{tile.name}"
+            {...looks[tile.name]}
+          />
+        {/each}
+        {#if page.data.unread > 0}
+          <StatCard
+            label={t('home.unread')}
+            value={page.data.unread}
+            hint={t('home.pending_count')}
+            href={resolve('/notifications')}
+            icon={Bell}
+          />
+        {/if}
+      </div>
+    {/if}
+
+    {#if data.schedule}
+      <div class="half">
+        <Programme schedule={data.schedule} timeZone={page.data.branding.timeZone} />
+      </div>
+    {/if}
+    {#if ads || data.board}
+      <div class={['column', data.schedule ? 'half' : 'full']}>
+        <!-- Chaque carte lit ses données : en échec, elle n'arrête pas le reste de la page. -->
+        {#if ads}<AdWeekCard />{/if}
+        {#if data.board}<DashboardBlocks board={data.board} />{/if}
+      </div>
+    {/if}
+    {#if data.schedule}
+      <div class="full"><WeekOverview schedule={data.schedule} /></div>
     {/if}
   </div>
 
-  <!-- Chaque carte lit ses données : en échec, elle n'arrête pas le reste de la page. -->
-  {#if statistics || ads}
-    <div class="grid charts">
-      {#if statistics}<AudienceCard timeZone={page.data.branding.timeZone} />{/if}
-      {#if ads}<AdWeekCard />{/if}
-    </div>
-  {/if}
-
-  {#if data.board}
-    <DashboardBlocks board={data.board} />
-  {/if}
-
-  {#if data.schedule}
-    <div class="grid">
-      <Programme schedule={data.schedule} timeZone={page.data.branding.timeZone} />
-      <WeekOverview schedule={data.schedule} />
-    </div>
-  {:else if data.board}
+  {#if !data.schedule && data.board}
     <Notice kind="warning">{t('home.schedule_unavailable')}</Notice>
   {/if}
 </main>
 
 <style>
-  .tiles {
+  .dashboard {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+    grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: var(--space);
     margin-block: var(--space);
   }
 
-  .charts {
-    margin-block: var(--space);
+  /* La hauteur d'une rangée vaut pour ses deux cartes. */
+  .dashboard > div {
+    display: grid;
+    align-content: stretch;
+    min-width: 0;
   }
 
-  /* La courbe mesure sa largeur : la colonne ne doit pas s'élargir avec elle. */
-  .charts > :global(*) {
-    min-width: 0;
+  .dashboard > div > :global(*) {
     margin-block: 0;
   }
 
-  .tiles a {
-    margin: 0;
-    text-decoration: none;
+  .full {
+    grid-column: 1 / -1;
+  }
+
+  .third {
+    grid-column: span 4;
+  }
+
+  .two-thirds {
+    grid-column: span 8;
+  }
+
+  .half {
+    grid-column: span 6;
+  }
+
+  .dashboard > .column {
+    align-content: start;
+    gap: var(--space);
+  }
+
+  .dashboard > .stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+    gap: var(--space);
+  }
+
+  @media (max-width: 70rem) {
+    .third,
+    .two-thirds,
+    .half {
+      grid-column: 1 / -1;
+    }
   }
 </style>

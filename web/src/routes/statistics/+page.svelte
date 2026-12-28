@@ -89,7 +89,7 @@
               <td>{dayOf(row.start)} {clockTime(row.start)} – {clockTime(row.end)}</td>
               {#if report.view !== 'hour'}<td>{row.label}</td>{/if}
               <td>
-                <strong>{figure(row.average, t('statistics.unknown'))}</strong>
+                <strong>{figure(row.average, '–')}</strong>
                 {#if row.incomplete && row.average !== null}
                   <span class="badge wait">
                     {t('statistics.coverage')
@@ -98,9 +98,9 @@
                   </span>
                 {/if}
               </td>
-              <td>{figure(row.maximum, t('statistics.unknown'))}</td>
+              <td>{figure(row.maximum, '–')}</td>
               <td>
-                {figure(row.reference, t('statistics.unknown'))}
+                {figure(row.reference, '–')}
                 {#if row.reference !== null}
                   <span class="muted">
                     {t('statistics.on_weeks').replace('{count}', () => String(row.referenceWeeks))}

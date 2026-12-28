@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FilePicker from '#lib/components/FilePicker.svelte';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import { invalidateAll } from '$app/navigation';
@@ -218,19 +219,16 @@
   <h2>{t('jingles.heading')}</h2>
   {#if data.canEdit}
     <div class="card">
-      <label>
-        {t('jingles.add')}
-        <input
-          type="file"
-          accept="audio/*,.mp3,.wav,.flac,.aac,.ogg"
-          disabled={percent !== undefined}
-          onchange={(event) => {
-            void add(event.currentTarget.files?.[0]);
-            event.currentTarget.value = '';
-          }}
-        />
-        <small class="muted">{t('sounds.formats')}</small>
-      </label>
+      <FilePicker
+        label={t('jingles.add')}
+        hint={t('sounds.formats')}
+        accept="audio/*,.mp3,.wav,.flac,.aac,.ogg"
+        disabled={percent !== undefined}
+        onchange={(input) => {
+          void add(input.files?.[0]);
+          input.value = '';
+        }}
+      />
       {#if percent !== undefined}
         <progress max="100" value={percent}></progress>
       {/if}
@@ -258,6 +256,7 @@
               disabled={actions.busy}
               onchoose={(versionId) => act(() => chooseJingleVersion(jingle.id, versionId))}
               onedit={(edit) => act(() => editSound(`/api/jingles/${jingle.id}`, edit))}
+              error={actions.error}
             />
           {/if}
           {#if data.canEdit && !jingle.inUse}

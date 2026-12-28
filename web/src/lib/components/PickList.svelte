@@ -13,7 +13,7 @@
   let { picks, controls }: Props = $props();
 </script>
 
-<ol class="list-plain">
+<ol class="list-plain picks">
   {#each picks as pick (pick.position)}
     <li class={{ reserve: pick.reserve }}>
       <div class="row">
@@ -40,7 +40,18 @@
 </ol>
 
 <style>
+  .picks {
+    gap: 0;
+  }
+
+  li {
+    padding-block: 0.6rem;
+    border-bottom: 1px solid var(--surface-2);
+  }
+
   .time {
+    min-width: 3rem;
+    color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }
 

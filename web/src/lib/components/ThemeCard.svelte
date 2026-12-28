@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FilePicker from '#lib/components/FilePicker.svelte';
   import { invalidateAll } from '$app/navigation';
   import Download from '@lucide/svelte/icons/download';
   import { untrack } from 'svelte';
@@ -130,15 +131,13 @@
   <h3>{t('station.theme_file')}</h3>
   <p class="muted">{t('station.theme_file_hint')}</p>
   <div class="row">
-    <label>
-      {t('station.theme_import')}
-      <input
-        type="file"
-        accept="application/json,.json"
-        disabled={busy}
-        onchange={(event) => read(event.currentTarget)}
-      />
-    </label>
+    <FilePicker
+      compact
+      label={t('station.theme_import')}
+      accept="application/json,.json"
+      disabled={busy}
+      onchange={(input) => read(input)}
+    />
     <a class="button ghost" href="/api/settings/theme/export" rel="external" download>
       <Download size={18} strokeWidth={1.5} aria-hidden="true" />
       {t('station.theme_export')}

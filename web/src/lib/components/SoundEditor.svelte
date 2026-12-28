@@ -22,6 +22,7 @@
     startHistory,
     tidy,
     undo,
+    visiblePeaks,
     wholeSound,
     zoom,
     type SoundEdit
@@ -46,9 +47,11 @@
     onclose: () => void;
     /** Ce que devient le résultat. Par défaut : une version à choisir. */
     hint?: string;
+    error?: string;
   }
 
-  let { base, title, original, saved, initial, disabled, onsave, onclose, hint }: Props = $props();
+  let { base, title, original, saved, initial, disabled, onsave, onclose, hint, error }: Props =
+    $props();
 
   const length = untrack(() => original.durationMs ?? 0);
   const whole = wholeSound(length);
@@ -69,7 +72,20 @@
   );
   let peakMs = $state(untrack(() => length / Math.max(peaks.length, 1)));
 
-  const shown = $derived<SoundEdit>(dragged ? { ...edit, [dragged.key]: dragged.ms } : edit);
+  /** « cut:2:endMs » : la fin de la troisième coupe. */
+  const cutKey = (key: string) => {
+    const [kind, index, edge] = key.split(':');
+    return kind === 'cut' ? { index: Number(index), edge: edge as 'startMs' | 'endMs' } : undefined;
+  };
+  const moved = (key: string, ms: number): Partial<SoundEdit> => {
+    const cut = cutKey(key);
+    return cut
+      ? { cuts: edit.cuts.map((c, i) => (i === cut.index ? { ...c, [cut.edge]: ms } : c)) }
+      : { [key]: ms };
+  };
+  const shown = $derived<SoundEdit>(
+    dragged ? { ...edit, ...moved(dragged.key, dragged.ms) } : edit
+  );
   const problem = $derived(problemOf(edit));
   const visible = (ms: number) => ms >= view.fromMs && ms <= view.fromMs + view.spanMs;
   const removed = $derived([
@@ -81,10 +97,38 @@
       : [{ startMs: Math.min(mark, position), endMs: Math.max(mark, position) }])
   ]);
   // Début en bas, fin en haut : jamais l'une sur l'autre.
-  const markers = $derived<Marker[]>([
-    { key: 'startMs', label: t('edit.start'), ms: edit.startMs, row: 1, max: edit.endMs },
-    { key: 'endMs', label: t('edit.end'), ms: edit.endMs, row: 0, min: edit.startMs }
-  ]);
+  const markers = $derived<Marker[]>(
+    [
+      { key: 'startMs', label: t('edit.start'), ms: edit.startMs, row: 1, max: edit.endMs },
+      { key: 'endMs', label: t('edit.end'), ms: edit.endMs, row: 0, min: edit.startMs },
+      ...edit.cuts.flatMap((cut, i) => [
+        {
+          key: `cut:${i}:startMs`,
+          label: t('edit.cut_start').replace('{n}', () => String(i + 1)),
+          ms: cut.startMs,
+          row: 1,
+          max: cut.endMs
+        },
+        {
+          key: `cut:${i}:endMs`,
+          label: t('edit.cut_end').replace('{n}', () => String(i + 1)),
+          ms: cut.endMs,
+          row: 0,
+          min: cut.startMs
+        }
+      ])
+    ].map((marker) => ({
+      ...marker,
+      tag: preciseTime(dragged?.key === marker.key ? dragged.ms : marker.ms)
+    }))
+  );
+  const overview = $derived(visiblePeaks(peaks, peakMs, { fromMs: 0, spanMs: length }, 240));
+  const loudest = $derived(overview.reduce((max, peak) => Math.max(max, peak), 0.01));
+
+  /** Échap ne fait pas perdre une découpe commencée. */
+  function open(dialog: HTMLDialogElement) {
+    untrack(() => dialog.showModal());
+  }
 
   const apply = (next: Partial<SoundEdit>) =>
     (history = change(history, tidy({ ...edit, ...next }, length)));
@@ -159,47 +203,68 @@
   });
 </script>
 
-<!-- Le raccourci vaut pour tout l'éditeur, quel que soit le bouton actif. -->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section
-  class="editor"
+<dialog
+  {@attach open}
   aria-label={t('edit.heading').replace('{title}', () => title)}
-  onkeydown={shortcut}
+  oncancel={(event) => {
+    event.preventDefault();
+    if (history.past.length === 0) onclose();
+  }}
+  {onclose}
 >
-  <div class="row">
-    <button
-      type="button"
-      class="play"
-      aria-label={t(paused ? 'edit.play' : 'edit.pause')}
-      onclick={toggle}
-    >
-      {#if paused}
-        <Play size={18} strokeWidth={1.5} aria-hidden="true" />
-      {:else}
-        <Pause size={18} strokeWidth={1.5} aria-hidden="true" />
-      {/if}
-    </button>
-    <span class="time">{preciseTime(position)}</span>
+  <!-- Le raccourci vaut pour tout l'éditeur, quel que soit le bouton actif. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <section class="editor" onkeydown={shortcut}>
+    <div class="row">
+      <h2>{t('edit.heading').replace('{title}', () => title)}</h2>
+      <span class="tools">
+        <button
+          type="button"
+          class="ghost"
+          disabled={history.past.length === 0}
+          onclick={() => (history = undo(history))}
+        >
+          <Undo2 size={18} strokeWidth={1.5} aria-hidden="true" />
+          {t('edit.undo')}
+        </button>
+        <button
+          type="button"
+          class="ghost"
+          disabled={history.future.length === 0}
+          onclick={() => (history = redo(history))}
+        >
+          <Redo2 size={18} strokeWidth={1.5} aria-hidden="true" />
+          {t('edit.redo')}
+        </button>
+      </span>
+    </div>
     <span class="muted">{t('edit.kept').replace('{time}', () => preciseTime(keptMs(edit)))}</span>
-    <span class="tools">
-      <button
-        type="button"
-        class="ghost icon"
-        aria-label={t('edit.undo')}
-        disabled={history.past.length === 0}
-        onclick={() => (history = undo(history))}
-      >
-        <Undo2 size={18} strokeWidth={1.5} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        class="ghost icon"
-        aria-label={t('edit.redo')}
-        disabled={history.future.length === 0}
-        onclick={() => (history = redo(history))}
-      >
-        <Redo2 size={18} strokeWidth={1.5} aria-hidden="true" />
-      </button>
+
+    <!-- Vue d'ensemble : le cadre montre la partie agrandie. -->
+    <svg
+      class="overview"
+      viewBox="0 0 {overview.length} 2"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {#each overview as peak, i (i)}
+        <rect
+          x={i + 0.15}
+          y={1 - Math.max(peak / loudest, 0.03)}
+          width="0.7"
+          height={2 * Math.max(peak / loudest, 0.03)}
+        />
+      {/each}
+      <rect
+        class="window"
+        x={(view.fromMs / length) * overview.length}
+        y="0"
+        width={(view.spanMs / length) * overview.length}
+        height="2"
+      />
+    </svg>
+
+    <div class="zoom">
       <button
         type="button"
         class="ghost icon"
@@ -217,131 +282,225 @@
       >
         <ZoomIn size={18} strokeWidth={1.5} aria-hidden="true" />
       </button>
-    </span>
-  </div>
+    </div>
 
-  <Waveform
-    {peaks}
-    {peakMs}
-    {length}
-    {position}
-    {removed}
-    {markers}
-    bind:view
-    bind:dragged
-    onseek={seek}
-    onmove={(edge, ms) => apply({ [edge]: ms })}
-  />
-
-  <div class="row">
-    <button type="button" class="ghost" onclick={() => apply({ startMs: position })}>
-      {t('edit.start_here')}
-    </button>
-    <button type="button" class="ghost" onclick={() => apply({ endMs: position })}>
-      {t('edit.end_here')}
-    </button>
-    {#if mark === undefined}
-      <button type="button" class="ghost" onclick={() => (mark = position)}>
-        {t('edit.cut_from')}
-      </button>
-    {:else}
-      <button type="button" disabled={mark === position} onclick={finishCut}>
-        {t('edit.cut_to')}
-      </button>
-      <button type="button" class="ghost" onclick={() => (mark = undefined)}>
-        {t('edit.cut_cancel')}
-      </button>
-    {/if}
-  </div>
-
-  <div class="fields">
-    <TimeField
-      label={t('edit.start')}
-      value={edit.startMs}
-      onchange={(startMs) => apply({ startMs })}
+    <Waveform
+      {peaks}
+      {peakMs}
+      {length}
+      {position}
+      {removed}
+      {markers}
+      bind:view
+      bind:dragged
+      onseek={seek}
+      onmove={(key, ms) => apply(moved(key, ms))}
     />
-    <TimeField label={t('edit.end')} value={edit.endMs} onchange={(endMs) => apply({ endMs })} />
-    {#each ['fadeInMs', 'fadeOutMs'] as const as fade (fade)}
-      <label>
-        {t(fade === 'fadeInMs' ? 'edit.fade_in' : 'edit.fade_out')}
-        <input
-          type="number"
-          min="0"
-          max={maxFadeMs / 1000}
-          step="0.1"
-          value={edit[fade] / 1000}
-          onchange={(event) => {
-            apply({ [fade]: (event.currentTarget.valueAsNumber || 0) * 1000 });
-            event.currentTarget.value = String(edit[fade] / 1000);
-          }}
-        />
-      </label>
-    {/each}
-  </div>
 
-  {#if edit.cuts.length > 0}
-    <ol class="list-plain" aria-label={t('edit.cuts')}>
-      {#each edit.cuts as cut, i (i)}
-        <li class="fields">
-          <TimeField
-            label={t('edit.cut_start').replace('{n}', () => String(i + 1))}
-            value={cut.startMs}
-            onchange={(startMs) => setCut(i, { startMs })}
+    <div class="transport">
+      <button type="button" class="ghost" onclick={() => seek(position - 5000)}>
+        {t('edit.earlier').replace('{seconds}', () => '5')}
+      </button>
+      <button
+        type="button"
+        class="play"
+        aria-label={t(paused ? 'edit.play' : 'edit.pause')}
+        onclick={toggle}
+      >
+        {#if paused}
+          <Play size={24} strokeWidth={1.5} aria-hidden="true" />
+        {:else}
+          <Pause size={24} strokeWidth={1.5} aria-hidden="true" />
+        {/if}
+      </button>
+      <button type="button" class="ghost" onclick={() => seek(position + 5000)}>
+        {t('edit.later').replace('{seconds}', () => '5')}
+      </button>
+      <span class="time">{preciseTime(position)}</span>
+    </div>
+
+    <div class="row">
+      <button type="button" class="ghost" onclick={() => apply({ startMs: position })}>
+        {t('edit.start_here')}
+      </button>
+      <button type="button" class="ghost" onclick={() => apply({ endMs: position })}>
+        {t('edit.end_here')}
+      </button>
+      {#if mark === undefined}
+        <button type="button" class="ghost" onclick={() => (mark = position)}>
+          {t('edit.cut_from')}
+        </button>
+      {:else}
+        <button type="button" disabled={mark === position} onclick={finishCut}>
+          {t('edit.cut_to')}
+        </button>
+        <button type="button" class="ghost" onclick={() => (mark = undefined)}>
+          {t('edit.cut_cancel')}
+        </button>
+      {/if}
+    </div>
+
+    <div class="fields">
+      <TimeField
+        label={t('edit.start')}
+        value={edit.startMs}
+        onchange={(startMs) => apply({ startMs })}
+      />
+      <TimeField label={t('edit.end')} value={edit.endMs} onchange={(endMs) => apply({ endMs })} />
+      {#each ['fadeInMs', 'fadeOutMs'] as const as fade (fade)}
+        <label>
+          {t(fade === 'fadeInMs' ? 'edit.fade_in' : 'edit.fade_out')}
+          <input
+            type="number"
+            min="0"
+            max={maxFadeMs / 1000}
+            step="0.1"
+            value={edit[fade] / 1000}
+            onchange={(event) => {
+              apply({ [fade]: (event.currentTarget.valueAsNumber || 0) * 1000 });
+              event.currentTarget.value = String(edit[fade] / 1000);
+            }}
           />
-          <TimeField
-            label={t('edit.cut_end').replace('{n}', () => String(i + 1))}
-            value={cut.endMs}
-            onchange={(endMs) => setCut(i, { endMs })}
-          />
-          <button
-            type="button"
-            class="ghost"
-            onclick={() => apply({ cuts: edit.cuts.filter((_, j) => j !== i) })}
-          >
-            {t('edit.cut_remove').replace('{n}', () => String(i + 1))}
-          </button>
-        </li>
+        </label>
       {/each}
-    </ol>
-  {/if}
+    </div>
 
-  {#if problem}
-    <Notice kind="warning">{t(`edit.problem_${problem}`)}</Notice>
-  {/if}
-  <small class="muted">{hint ?? t('edit.hint')}</small>
-  <div class="row">
-    <button
-      type="button"
-      disabled={disabled ||
-        problem !== undefined ||
-        sameEdit(edit, whole) ||
-        (saved !== null && sameEdit(edit, saved))}
-      onclick={() => onsave(edit)}
-    >
-      {t('edit.save')}
-    </button>
-    <button type="button" class="ghost" onclick={onclose}>{t('edit.close')}</button>
-  </div>
+    {#if edit.cuts.length > 0}
+      <ol class="list-plain" aria-label={t('edit.cuts')}>
+        {#each edit.cuts as cut, i (i)}
+          <li class="fields">
+            <TimeField
+              label={t('edit.cut_start').replace('{n}', () => String(i + 1))}
+              value={cut.startMs}
+              onchange={(startMs) => setCut(i, { startMs })}
+            />
+            <TimeField
+              label={t('edit.cut_end').replace('{n}', () => String(i + 1))}
+              value={cut.endMs}
+              onchange={(endMs) => setCut(i, { endMs })}
+            />
+            <button
+              type="button"
+              class="ghost"
+              onclick={() => apply({ cuts: edit.cuts.filter((_, j) => j !== i) })}
+            >
+              {t('edit.cut_remove').replace('{n}', () => String(i + 1))}
+            </button>
+          </li>
+        {/each}
+      </ol>
+    {/if}
 
-  <audio
-    bind:this={audio}
-    preload="metadata"
-    src="{base}/preview?version={original.id}"
-    onplay={() => (paused = false)}
-    onpause={() => (paused = true)}
-  ></audio>
-</section>
+    {#if problem}
+      <Notice kind="warning">{t(`edit.problem_${problem}`)}</Notice>
+    {/if}
+    {#if error}
+      <Notice kind="error">{error}</Notice>
+    {/if}
+    <small class="muted">{hint ?? t('edit.hint')}</small>
+    <div class="row">
+      <button
+        type="button"
+        disabled={disabled ||
+          problem !== undefined ||
+          sameEdit(edit, whole) ||
+          (saved !== null && sameEdit(edit, saved))}
+        onclick={() => onsave(edit)}
+      >
+        {t('edit.save')}
+      </button>
+      <button type="button" class="ghost" onclick={onclose}>{t('edit.close')}</button>
+    </div>
+
+    <audio
+      bind:this={audio}
+      preload="metadata"
+      src="{base}/preview?version={original.id}"
+      onplay={() => (paused = false)}
+      onpause={() => (paused = true)}
+    ></audio>
+  </section>
+</dialog>
 
 <style>
+  dialog {
+    box-sizing: border-box;
+    width: min(90rem, 100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+    padding: calc(var(--space) * 1.25);
+    border: none;
+    border-radius: var(--radius-card);
+    background: var(--surface-1);
+    color: var(--text);
+  }
+
+  dialog[open] {
+    animation: open 260ms cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+
+  dialog::backdrop {
+    background: color-mix(in srgb, var(--text) 45%, transparent);
+  }
+
+  @keyframes open {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(12px);
+    }
+  }
+
   .editor {
     display: grid;
-    flex: 1 1 100%;
     gap: 0.75rem;
     min-width: 0;
     margin: 0;
   }
 
-  .play,
+  h2 {
+    margin: 0;
+  }
+
+  .editor :global(.wave) {
+    height: clamp(160px, 35vh, 320px);
+  }
+
+  /* Ce qui sera retiré : hachures sur fond rouge, jamais la couleur seule. */
+  .editor :global(.removed) {
+    background-color: color-mix(in srgb, var(--state-alert) 18%, transparent);
+  }
+
+  .overview {
+    width: 100%;
+    height: 40px;
+    fill: color-mix(in srgb, var(--color-primary) 45%, var(--surface-1));
+  }
+
+  .overview .window {
+    fill: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  }
+
+  .zoom {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  .transport {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+
+  .play {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
   .icon {
     flex: none;
     width: 44px;
@@ -357,7 +516,8 @@
   }
 
   .time {
-    font-size: 1.25rem;
+    font-size: 1.5rem;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 
@@ -370,5 +530,30 @@
 
   .fields input {
     width: 7em;
+  }
+
+  @media (max-width: 48rem) {
+    dialog {
+      width: 100vw;
+      max-width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      padding: var(--space);
+      border-radius: 0;
+    }
+
+    .transport {
+      gap: 0.4rem;
+    }
+
+    .transport .ghost {
+      padding-inline: 0.6em;
+      font-size: 0.85rem;
+    }
+
+    .time {
+      flex-basis: 100%;
+      text-align: center;
+    }
   }
 </style>
