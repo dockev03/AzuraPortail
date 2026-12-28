@@ -24,10 +24,13 @@ public sealed class AudioSlots : IDisposable
 /// </summary>
 public sealed class AnalyzeAudio(
     PortalDbContext db, AudioStorage storage, AudioProbe probe, AudioSlots slots, JobQueue queue,
-    AdNotifications ads)
+    AdNotifications ads, TimeProvider timeProvider)
     : IJobHandler
 {
     public const string Type = "audio.analyze";
+
+    /// <summary>Attente avant de reprendre une prise quand le disque est plein.</summary>
+    public static readonly TimeSpan StorageRetry = TimeSpan.FromMinutes(15);
 
     public async Task HandleAsync(Job job, CancellationToken cancellationToken)
     {
@@ -49,7 +52,8 @@ public sealed class AnalyzeAudio(
         {
             var source = storage.OriginalPath(version.FileId);
             var analysis = version.Origin == AudioOrigin.Recording
-                && !await probe.ConvertTakeAsync(source, cancellationToken)
+                && !await probe.ConvertTakeAsync(
+                    source, storage.Space().Free - AudioRules.ReservedDiskBytes, cancellationToken)
                     ? AudioAnalysis.Refused(AudioRejection.NotAudio)
                     : await probe.AnalyzeAsync(source, storage.PreviewPath(version.FileId), cancellationToken);
             if (analysis.Measure is { } measure)
@@ -67,6 +71,14 @@ public sealed class AnalyzeAudio(
             {
                 Reject(asset, analysis.Rejection!);
             }
+        }
+        catch (StorageShortageException)
+        {
+            // Ni refus ni effacement : la prise est le seul exemplaire. Elle attend qu'il y ait de la place.
+            await queue.EnqueueAsync(
+                Type, payload, asset.StationId, runAt: timeProvider.GetUtcNow() + StorageRetry,
+                cancellationToken: cancellationToken);
+            return;
         }
         catch (Exception) when (job.Attempts >= job.MaxAttempts && !cancellationToken.IsCancellationRequested)
         {

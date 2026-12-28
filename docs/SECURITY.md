@@ -32,13 +32,15 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Archive : l'animateur écoute les créneaux de ses émissions selon la grille en vigueur **ce jour-là**, le chroniqueur ses passages **prouvés**, avec 10 s de marge de chaque côté. Le commercial n'a que les extraits des passages prouvés des campagnes qu'il a créées, choisis passage par passage (jamais par heures), avec la même marge ; le reste de l'archive lui est fermé. Chaque téléchargement est inscrit au journal (`archive.extracted`), l'écoute ne l'est pas.
 - Bibliothèque : elle n'appartient à aucune émission, sa lecture est donc ouverte à un rôle limité à une émission. La modifier exige le rôle sur toute la station. Écrire un tag réécrit le fichier dans AzuraCast : chaque changement va au journal avec l'avant et l'après.
 - Interventions H24 : programmer suit le droit de déposer sur l'émission. Choisir les titres d'un enchaînement (VT-03) demande en plus la lecture de la bibliothèque. Le calage (VT-04) suit les mêmes droits et n'ouvre pas la saisie des repères. Son écoute passe par les routes de pré-écoute existantes, chacune avec son contrôle.
+- Une intervention ne passe pas par une validation, mais le son d'une chronique en attente ou refusée ne peut pas en être une. Un refus retire du plan les interventions de ce son pas encore parties.
 - Points de repère : mêmes droits que la bibliothèque, écoute du titre comprise. Le son passe par le portail, jamais par une adresse d'AzuraCast ; la copie de l'original est effacée dès l'analyse, la pré-écoute après 7 jours. Le fichier est analysé comme un dépôt : 500 Mo et 3 h au plus.
 - Playlists : une playlist non rattachée est en lecture seule, quel que soit le rôle. Rattachement, réglages et contenu dicté vont au journal. La part francophone se lit avec la bibliothèque.
 - Conducteur : sans droit de lecture sur l'émission, il répond « introuvable ».
 - Personne ne valide la campagne ou le spot qu'il a saisi, admin excepté. Les spots ne s'écoutent que par les routes des campagnes.
 - Placer ou retirer un spot d'un écran à la main suit le droit d'écriture des écrans, et va au journal.
 - Les règles par secteur se lisent avec les écrans ; seul l'admin les modifie ou les confirme, avec un code récent. Valider un spot à mention obligatoire est refusé sans confirmation de la mention.
-- « À l'antenne » est ouverte à tout compte actif. Sa supervision est réservée à qui publie la grille. Les éléments pas encore à l'antenne y sont sans titre.
+- « À l'antenne » est ouverte à tout compte actif. Sa supervision est réservée à qui publie la grille. Hors supervision, les éléments du plan pas encore à l'antenne y sont sans titre, ceux de la file compris ; la musique des horloges garde le sien.
+- Contrôle d'un placement : un créneau occupé n'est nommé qu'à qui voit son émission, ou à la supervision pour le reste du plan. Exclure un passage du contrôle demande le droit de le modifier.
 - `/health` et `/health/worker` sont sans authentification et ne disent que « en état » ou un code. L'état de l'encodeur n'est accepté que d'un appareil `encoder` et n'est montré qu'à la supervision.
 - Montage (CHR-09) : le monteur passe par `/api/montage` seulement, les routes des sons lui restent fermées. Sur une tâche ouverte à tous (rôle Monteur couvrant l'émission), il lit les consignes et écoute le brut. Sur la sienne : brut écoutable et téléchargeable (chaque téléchargement au journal, `montage.source_downloaded`), rendus, commentaires. Acceptée : titre, émission et dates seulement. Réattribuée ou annulée : « introuvable ». Décider (accepter, renvoyer, réattribuer, annuler) suit le droit de choisir la version du son.
 - Personne ne valide une chronique dont il a monté la version retenue, admin excepté.
@@ -62,6 +64,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Création sur invitation (lien à usage unique, 48 h). Pas d'inscription libre. Le jeton suit `#` dans le lien : il n'arrive pas dans les journaux du serveur.
 - Mot de passe oublié : un admin crée un nouveau lien, ce qui ferme les sessions de la personne. L'ancien mot de passe reste valable jusqu'à l'utilisation du lien. L'OTP reste en place : un nouveau mot de passe n'en dispense jamais.
 - Argon2id (64 Mio, 3 passes), 12 à 200 caractères, refus des mots de passe courants, des répétitions et de l'adresse e-mail.
+- Corps des routes ouvertes sans session (connexion, invitation, association) : 4 Ko. Tout corps de requête : 6 Mo au plus, juste au-dessus d'un morceau d'envoi.
 - Cookie `HttpOnly`, `Secure`, `SameSite=Lax`, en-tête `X-CSRF-Token` pour toute écriture, session de 12 h, révocable. Compte et droits relus en base à chaque requête.
 - Limitation sur 15 min : 10 tentatives par compte, 50 par adresse (par réseau /64 en IPv6). Réponse identique que le compte existe ou non. Compteurs en mémoire : remis à zéro au redémarrage.
 - Adresse du visiteur lue dans `X-Forwarded-For` seulement si l'appel vient d'un réseau de `Portal:TrustedProxies`.
@@ -114,11 +117,14 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - SVG refusé pour le logo : PNG ou WebP, réencodé côté serveur, 2 Mo et 4096 pixels de côté au plus.
 - Le nom, le slogan, le fuseau, le logo et la feuille du thème sont publics : la page de connexion les affiche.
 - Fichier de thème importé : 4 Ko au plus, champs connus seulement, couleurs `#RRGGBB`, rien n'est enregistré avant validation.
+- Un envoi est relu et verrouillé avant chaque écriture, la clôture et l'abandon prennent le même verrou. L'empreinte SHA-256 relevée à l'analyse est vérifiée avant tout envoi à AzuraCast : un fichier différent ne part pas.
+- L'image repose sur Debian, dont FFmpeg est suivi par une équipe de sécurité, avec le runtime .NET officiel par-dessus. Ne pas revenir à un paquet sans correctifs : l'analyse de l'image en CI (`ignore-unfixed`) ne le signalerait pas. La reconstruction applique les correctifs publiés.
 - Aucun quota par personne (ADR-29). Un envoi ou un morceau qui laisserait moins de 1 Go libre est refusé, et les admins sont prévenus chaque nuit au-delà de 80 % d'occupation.
+- La conversion d'une prise n'entame pas la réserve du disque. Faute de place, la prise est gardée telle quelle et reprise 15 min plus tard.
 - Prise au micro : WebM, MP4 et Ogg (Opus, Vorbis ou AAC, un seul flux audio) ne sont ouverts que pour un envoi déclaré comme prise, puis convertis en FLAC. Ce drapeau vient du navigateur : il évite les fichiers hors liste, pas un envoi forgé, qui passe par les mêmes brides.
 - Copie locale d'une prise : dans le navigateur, sans chiffrement, proposée au seul compte qui l'a faite, effacée à l'envoi confirmé ou à l'abandon.
 - Découpe : mêmes droits que choisir la version d'un son (son auteur s'il peut encore déposer, ou un responsable ; campagnes en écriture pour un spot, écrans pour un jingle). Les points sont des entiers bornés côté serveur avant d'entrer dans un filtre FFmpeg, et chaque demande est au journal (`audio.edited`).
-- FFmpeg : formats et codecs d'une liste fermée, protocoles `file` et `pipe` seulement, mémoire bridée (`-max_alloc`), 10 min au plus, arguments en liste. Ses messages ne sont pas journalisés.
+- FFmpeg : formats et codecs d'une liste fermée, protocoles `file` et `pipe` seulement, mémoire bridée (`-max_alloc`), 10 min au plus (30 pour le seul rendu d'une version), arguments en liste. Ses messages ne sont pas journalisés.
 - Image d'une fiche : PNG, JPEG ou WebP, 2 Mo et 4096 px au plus, réencodée en WebP sans métadonnées, visible des seules personnes qui voient la fiche.
 - Ajouter une personne à une fiche lui donne un rôle : admin et code récent exigés, comme pour les comptes.
 
@@ -132,7 +138,12 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - 8080 et 8443 d'AzuraCast fermés à l'extérieur par la chaîne `AZURAPORTAIL` (`DOCKER-USER` et `INPUT`), reposée à chaque démarrage de Docker. Aucun pare-feu n'est activé, SSH n'est pas touché.
 - Caddy : aucun journal d'accès ; dans ses erreurs, l'adresse du calendrier personnel est masquée et `X-Api-Key` retiré.
 - Au reverse proxy, seules les routes du plugin sont fermées à l'extérieur. Le reste de l'API d'AzuraCast reste ouvert, car son interface et AntennaLive en ont besoin : à réduire après essai sur une vraie instance ⚠️.
-- CI : Trivy (image et dépendances), recherche de secrets, `dotnet list package --vulnerable`.
+- CI : Trivy (image et dépendances), recherche de secrets, `dotnet list package --vulnerable`. Seul le travail de publication, sur les étiquettes de version, peut écrire dans le registre.
+- Images épinglées par empreinte, mises à jour par Dependabot. À relever à la main : Caddy (`deploy/proxy.yml`) et les services de la CI.
+
+- La clé d'API d'AzuraCast ne circule qu'en `https`, sauf vers la machine même ou un réseau interne autorisé par `AzuraCast:AllowHttp`.
+- La clé de développement du dépôt est refusée au démarrage hors `Development`. `Portal:TrustedProxies` vide y est signalé au journal.
+- Les adresses e-mail sont retirées des erreurs de tâches de fond, au journal comme en base.
 
 ## Sauvegardes
 - Chiffrées et authentifiées avec `age`. `Portal:SecretKey` n'y est jamais : seule son empreinte, pour refuser une restauration avec une autre clé.

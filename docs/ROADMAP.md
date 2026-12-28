@@ -146,7 +146,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [ ] | 15c 🧠 ⚠️ | Programmation des playlists : types, horaires, jingles, suppression | MUS-07 |
 | [ ] | 15d | Impact d'un titre sur l'audience | PIL-07 |
 
-15a à 15c demandent le lot 10, 15d demande 11a. Voir ADR-74 et ADR-75 avant 15c et 15a.
+15a à 15c demandent le lot 10, 15d demande 11a. Voir ADR-75 et ADR-76 avant 15c et 15a.
 
 ## Lot 16 : exploitation de l'antenne
 | | Étape | Contenu | IDs |

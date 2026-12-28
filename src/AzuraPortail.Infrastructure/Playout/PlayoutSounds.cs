@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Time;
@@ -23,6 +24,13 @@ public sealed class PlayoutSounds(
         if (version.AzuracastMediaId is null)
         {
             await using var file = File.OpenRead(storage.SourcePath(version));
+            // Seul part à l'antenne le fichier qui a été analysé. Empreinte lue sur le flux envoyé ensuite.
+            if (Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken)) != version.Sha256)
+            {
+                throw new IOException($"Le fichier du son {version.Id} a changé depuis son analyse.");
+            }
+
+            file.Position = 0;
             var media = await azuraCast.UploadAsync(
                 PortalPaths.Root, $"{version.Id:N}.{Extension(version)}", file, cancellationToken);
 

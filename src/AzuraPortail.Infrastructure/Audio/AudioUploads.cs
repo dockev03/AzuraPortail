@@ -22,6 +22,9 @@ public enum UploadError
     ChunkCorrupted,
 
     Incomplete,
+
+    /// <summary>L'envoi a été clos ou abandonné entre-temps.</summary>
+    Closed,
 }
 
 /// <summary>Où va le son envoyé : une émission ou une campagne, jamais les deux.</summary>
@@ -102,6 +105,14 @@ public sealed class AudioUploads(
         string hash,
         CancellationToken cancellationToken)
     {
+        // Le corps de la requête a pu mettre du temps à arriver : l'envoi est relu sous verrou, gardé jusqu'à
+        // l'enregistrement. Une clôture attend l'écriture en cours, et inversement.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await LockAsync(upload, cancellationToken))
+        {
+            return (UploadError.Closed, 0);
+        }
+
         if (offset != upload.ReceivedBytes)
         {
             return (UploadError.OffsetMismatch, upload.ReceivedBytes);
@@ -134,6 +145,7 @@ public sealed class AudioUploads(
                 // Fichier perdu : l'envoi repart de ce qui est vraiment là.
                 upload.ReceivedBytes = file.Length;
                 await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
                 return (UploadError.OffsetMismatch, upload.ReceivedBytes);
             }
 
@@ -143,6 +155,7 @@ public sealed class AudioUploads(
             await file.FlushAsync(cancellationToken);
             upload.ReceivedBytes = offset + chunk.Length;
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return (null, upload.ReceivedBytes);
         }
         catch (IOException)
@@ -155,6 +168,12 @@ public sealed class AudioUploads(
     public async Task<(UploadError? Error, AudioAsset? Asset)> CompleteAsync(
         AudioUpload upload, CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (!await LockAsync(upload, cancellationToken))
+        {
+            return (UploadError.Closed, null);
+        }
+
         if (upload.ReceivedBytes != upload.SizeBytes)
         {
             return (UploadError.Incomplete, null);
@@ -188,7 +207,6 @@ public sealed class AudioUploads(
         };
         asset.Versions.Add(version);
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.AudioAssets.Add(asset);
         db.AudioUploads.Remove(upload);
         audit.Add(asset.StationId, AuditActions.AudioUploaded, "audio", asset.Id, asset.Title,
@@ -220,10 +238,37 @@ public sealed class AudioUploads(
 
     public async Task AbortAsync(AudioUpload upload, CancellationToken cancellationToken)
     {
-        db.AudioUploads.Remove(upload);
-        await db.SaveChangesAsync(cancellationToken);
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            // Déjà clos : le fichier appartient à un son, il reste.
+            if (!await LockAsync(upload, cancellationToken))
+            {
+                return;
+            }
+
+            db.AudioUploads.Remove(upload);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         storage.Delete(upload.Id);
     }
+
+    /// <summary>
+    /// Verrouille la ligne d'envoi jusqu'à la fin de la transaction en cours et la relit. Faux : elle n'existe
+    /// plus.
+    /// </summary>
+    internal static async Task<bool> LockAsync(
+        PortalDbContext db, AudioUpload upload, CancellationToken cancellationToken)
+    {
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM audio_upload WHERE id = {upload.Id} FOR UPDATE", cancellationToken);
+        await db.Entry(upload).ReloadAsync(cancellationToken);
+        return db.Entry(upload).State != EntityState.Detached;
+    }
+
+    private Task<bool> LockAsync(AudioUpload upload, CancellationToken cancellationToken) =>
+        LockAsync(db, upload, cancellationToken);
 
     /// <summary>Corbeille : les fichiers restent, un passage passé peut y renvoyer.</summary>
     public async Task DeleteAsync(AudioAsset asset, CancellationToken cancellationToken)

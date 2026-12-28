@@ -50,6 +50,10 @@ public sealed partial class SendSegments(
             {
                 LogNotSent(id, exception.Code);
             }
+            catch (IOException exception)
+            {
+                LogNoFile(exception, id);
+            }
             catch (PlayoutException exception)
             {
                 LogNotSent(id, exception.Code);
@@ -140,4 +144,7 @@ public sealed partial class SendSegments(
 
     [LoggerMessage(LogLevel.Warning, "Chronique {Id} non envoyée : {Code}. Nouvel essai au passage suivant.")]
     private partial void LogNotSent(Guid id, string code);
+
+    [LoggerMessage(LogLevel.Error, "Chronique {Id} non envoyée : fichier illisible ou modifié.")]
+    private partial void LogNoFile(Exception exception, Guid id);
 }

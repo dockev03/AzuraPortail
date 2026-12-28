@@ -30,7 +30,7 @@
   - ✅ Seule une playlist rattachée est modifiée ou supprimée. Le portail relit avant d'écrire et refuse d'écraser un changement fait dans AzuraCast.
   - ✅ Avant d'enregistrer, l'écran dit ce qui change à l'antenne, et signale les créneaux à horloge recouverts.
   - ⚠️ Écriture des horaires, de l'ordre et des options par l'API, effet d'une playlist qui interrompt sur l'heure stricte (ADR-26) : à vérifier sur une vraie instance.
-  - Amende ADR-56 (voir ADR-74).
+  - Amende ADR-56 (voir ADR-75).
 - **MUS-08** (ajouté le 28/12/2026, Cx 3) **Contenu des playlists** : voir les titres d'une playlist, en ajouter et en retirer à la main, un par un ou en masse, ordonner une playlist séquentielle.
   - ✅ Une playlist dictée par une catégorie n'est pas modifiable à la main.
   - ✅ Un titre présent par un dossier rattaché est signalé, car le portail ne peut pas le retirer.
@@ -42,7 +42,7 @@
   - ✅ Un fichier supprimé reste récupérable 30 jours (corbeille), et son historique de diffusion reste.
   - ✅ Le dossier `portail/` n'est pas géré ici : ses sons suivent leurs propres écrans.
   - ⚠️ Déplacement par l'API (identifiants conservés ou non), comportement de la corbeille face à l'AutoDJ : à vérifier.
-  - Amende la règle de `INTEGRATIONS.md` sur les fichiers hors de `portail/` (voir ADR-75).
+  - Amende la règle de `INTEGRATIONS.md` sur les fichiers hors de `portail/` (voir ADR-76).
 - **MUS-10** (ajouté le 28/12/2026, Cx 3) **Dates de validité** : début, fin et retour chaque année, sur les titres, jingles et habillages (exemple : titres de Noël).
   - ✅ Hors validité, un son n'est plus choisi par les horloges et sort des playlists rattachées ; il y revient à la période suivante.
   - ✅ Ce qui ne peut pas être retiré (dossier rattaché, playlist non rattachée) est signalé avant l'échéance.

@@ -3,7 +3,7 @@ name: azuraportail-dev
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     environment:
       POSTGRES_USER: azuraportail
       POSTGRES_DB: azuraportail
@@ -18,7 +18,7 @@ services:
       retries: 10
 
   mailpit:
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.35@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
