@@ -1,15 +1,21 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import AdWeekCard from '#lib/components/AdWeekCard.svelte';
+  import AudienceCard from '#lib/components/AudienceCard.svelte';
   import DashboardBlocks from '#lib/components/DashboardBlocks.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import Programme from '#lib/components/Programme.svelte';
   import WeekOverview from '#lib/components/WeekOverview.svelte';
   import { t } from '#lib/i18n/index.ts';
+  import { adRights, hasStatistics } from '#lib/nav.ts';
   import { pageTitle } from '#lib/title.ts';
 
   let { data } = $props();
+
+  const statistics = $derived(hasStatistics(data.session));
+  const ads = $derived(adRights(data.session).read);
 
   const roles = $derived([...new Set(data.session.roles.map((grant) => grant.role))]);
 
@@ -59,6 +65,14 @@
     {/if}
   </div>
 
+  <!-- Chaque carte lit ses données : en échec, elle n'arrête pas le reste de la page. -->
+  {#if statistics || ads}
+    <div class="grid charts">
+      {#if statistics}<AudienceCard timeZone={page.data.branding.timeZone} />{/if}
+      {#if ads}<AdWeekCard />{/if}
+    </div>
+  {/if}
+
   {#if data.board}
     <DashboardBlocks board={data.board} />
   {/if}
@@ -79,6 +93,16 @@
     grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
     gap: var(--space);
     margin-block: var(--space);
+  }
+
+  .charts {
+    margin-block: var(--space);
+  }
+
+  /* La courbe mesure sa largeur : la colonne ne doit pas s'élargir avec elle. */
+  .charts > :global(*) {
+    min-width: 0;
+    margin-block: 0;
   }
 
   .tiles a {

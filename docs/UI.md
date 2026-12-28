@@ -49,6 +49,9 @@ Style de référence : tableau de bord coloré et aéré, menu clair à libellé
 ### Accueil
 Uniquement des chiffres lus dans l'API, selon les droits de la personne.
 - Tuiles : sons à valider, sons à rendre, créneaux à remplir, notifications non lues.
+- Audience (PIL-06), pour les rôles qui ont les statistiques : auditeurs uniques des 7 derniers jours finis, la semaine précédente en pointillé. Responsable et admin : toute la station ; animateur : une de ses émissions ou chroniques à la fois.
+- Publicité (PUB-06), pour les rôles qui la lisent : passages de la semaine (lundi à dimanche) par jour, diffusés, prévus ou en attente de preuve, manqués.
+- Graphiques en SVG maison : légende, motif en plus de la couleur, jour choisi aux flèches. Chaque carte lit ses données à part (chargement, vide, erreur avec « Réessayer »).
 - À l'antenne maintenant.
 - Programme du jour, d'après la grille publiée et ses exceptions.
 - Semaine type : répartition en anneau et heures de programmes par jour.

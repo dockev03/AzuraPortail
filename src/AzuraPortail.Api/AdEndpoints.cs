@@ -3,6 +3,7 @@ using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
+using AzuraPortail.Core.Statistics;
 using AzuraPortail.Infrastructure.Accounts;
 using AzuraPortail.Infrastructure.Ads;
 using AzuraPortail.Infrastructure.Audio;
@@ -90,6 +91,13 @@ public static partial class AdEndpoints
     public sealed record ApproveSpotRequest(Guid VersionId, bool MentionConfirmed = false);
 
     public sealed record RejectSpotRequest(string Reason);
+
+    /// <param name="Aired">Prouvés à l'antenne, jamais déduits du planning.</param>
+    /// <param name="Planned">À venir, ou passés en attente de preuve.</param>
+    /// <param name="Missed">Manqués, rattrapés ou non : le remplaçant compte le jour où il passe.</param>
+    public sealed record AiringDay(DateOnly Date, int Aired, int Planned, int Missed);
+
+    public sealed record AiringWeek(DateOnly Today, IReadOnlyList<AiringDay> Days);
 
     public static void MapAds(this IEndpointRouteBuilder routes)
     {
@@ -266,6 +274,33 @@ public static partial class AdEndpoints
                 .Take(MaxListed)
                 .ToListAsync(cancellationToken);
             return await SummariesAsync(db, time, all, cancellationToken);
+        }).RequireAccess(PortalAction.Campaigns, AccessLevel.Read);
+
+        // La semaine en cours à la station, du lundi au dimanche, toutes campagnes réunies (PUB-06).
+        campaigns.MapGet("/activity", async (
+            PortalDbContext db, TimeProvider time, CancellationToken cancellationToken) =>
+        {
+            var today = (await SegmentEndpoints.ClockAsync(db, time, cancellationToken)).Today;
+            var monday = StatSpan.Starts(StatSpan.Week, today, today).First();
+            var end = monday.AddDays(7);
+            var counts = await db.AdBreaks.AsNoTracking()
+                .Where(b => b.Date >= monday && b.Date < end)
+                .SelectMany(b => b.Placements, (b, p) => new { b.Date, p.Status })
+                .GroupBy(p => new { p.Date, p.Status })
+                .Select(g => new { g.Key.Date, g.Key.Status, Count = g.Count() })
+                .ToListAsync(cancellationToken);
+
+            // Retiré (« cancelled », « excluded ») : ni prévu ni manqué.
+            int Count(DateOnly date, params string[] statuses) =>
+                counts.Where(c => c.Date == date && statuses.Contains(c.Status)).Sum(c => c.Count);
+            return Results.Ok(new AiringWeek(today,
+            [
+                .. Enumerable.Range(0, 7).Select(monday.AddDays).Select(date => new AiringDay(
+                    date,
+                    Count(date, AdPlacementStatus.Aired),
+                    Count(date, AdPlacementStatus.Planned),
+                    Count(date, AdPlacementStatus.Missed, AdPlacementStatus.MadeGood))),
+            ]));
         }).RequireAccess(PortalAction.Campaigns, AccessLevel.Read);
 
         campaigns.MapGet("/{id:guid}", async (

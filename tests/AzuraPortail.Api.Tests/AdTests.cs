@@ -207,10 +207,10 @@ public sealed class AdTests
         return (await host.SignInAsync("commercial@example.test"), await host.SignInAsync("antenne@example.test"));
     }
 
-    private static async Task<Guid> AdvertiserAsync(PortalClient client) =>
+    internal static async Task<Guid> AdvertiserAsync(PortalClient client) =>
         await IdAsync(await client.PostAsync("/api/advertisers", new { name = "Boulangerie", sector = "other" }));
 
-    private static async Task<Guid> CampaignAsync(
+    internal static async Task<Guid> CampaignAsync(
         PortalClient client, Guid advertiser, string start = "2026-06-01", string end = "2026-06-30") =>
         await IdAsync(await client.PostAsync("/api/campaigns", Campaign(advertiser, start: start, end: end)));
 

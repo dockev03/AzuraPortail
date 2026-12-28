@@ -133,6 +133,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [x] | 14a | Thème coloré : couleurs par défaut, tuiles calculées, cartes (ADR-68) | THE-01 THE-02 |
 | [x] | 14b | Menu clair groupé, recherche d'une page `Ctrl K` | |
 | [x] | 14c | Accueil : tuiles, programme du jour, semaine type | SOC-02 |
+| [x] | 14d | Accueil : graphiques d’audience (7 jours) et de publicité (semaine) | PIL-06 PUB-06 |
 
 14a à 14c ont été menées en une seule session et une seule PR, à la demande du responsable du dépôt.
 
