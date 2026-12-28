@@ -1,0 +1,6 @@
+[Unit]
+Description=Alerte aux admins d'AzuraPortail (%i)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/azuraportail/azuraportail.sh alert %i

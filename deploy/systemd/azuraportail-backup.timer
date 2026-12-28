@@ -1,0 +1,9 @@
+[Unit]
+Description=Sauvegarde d'AzuraPortail, chaque nuit après les purges
+
+[Timer]
+OnCalendar=*-*-* 04:40
+Persistent=true
+
+[Install]
+WantedBy=timers.target

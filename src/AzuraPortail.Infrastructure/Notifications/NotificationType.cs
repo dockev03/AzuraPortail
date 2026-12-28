@@ -27,6 +27,10 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string DiskAlmostFull = "storage.disk_almost_full";
 
+    public const string BackupFailed = "backup.failed";
+
+    public const string BackupUnusable = "backup.unusable";
+
     public const string ArchiveInterrupted = "archive.interrupted";
 
     public const string SegmentSubmitted = "segment.submitted";

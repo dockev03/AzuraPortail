@@ -1,0 +1,12 @@
+[Unit]
+Description=Essai de restauration d'AzuraPortail
+After=docker.service
+Requires=docker.service
+OnFailure=azuraportail-alert@verify.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/azuraportail/azuraportail.sh verify
+# L'antenne d'abord : le serveur est partagé avec AzuraCast.
+Nice=19
+IOSchedulingClass=idle

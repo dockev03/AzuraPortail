@@ -9,6 +9,7 @@ using AzuraPortail.Infrastructure.Branding;
 using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Mail;
+using AzuraPortail.Infrastructure.Maintenance;
 using AzuraPortail.Infrastructure.Montage;
 using AzuraPortail.Infrastructure.Music;
 using AzuraPortail.Infrastructure.Notifications;
@@ -96,12 +97,13 @@ public static class DependencyInjection
         foreach (var type in new[]
         {
             NotificationType.ComponentDown, NotificationType.ComponentRecovered,
-            NotificationType.SupervisionStopped,
+            NotificationType.SupervisionStopped, NotificationType.BackupFailed, NotificationType.BackupUnusable,
         })
         {
             services.AddSingleton(NotificationType.FromTexts(type, alwaysImmediate: true));
         }
 
+        services.AddScoped<MaintenanceService>();
         services.AddJobHandler<SupervisionWatcher>(SupervisionWatcher.Type);
         services.AddSingleton(PeriodicJob.Every(SupervisionWatcher.Type, SupervisionWatcher.Interval));
     }

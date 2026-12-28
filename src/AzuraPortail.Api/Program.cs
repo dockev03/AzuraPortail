@@ -77,6 +77,11 @@ if (args is [ResetOtpCommand.Name, .. var target])
     return await ResetOtpCommand.RunAsync(app.Services, target, Console.Error);
 }
 
+if (args is [var command, ..] && MaintenanceCommands.Knows(command))
+{
+    return await MaintenanceCommands.RunAsync(app.Services, args, Console.Error);
+}
+
 // Réglage absent : refus de démarrer, plutôt qu'une erreur à la première invitation ou connexion.
 app.Services.GetRequiredService<SecretProtector>();
 _ = app.Services.GetRequiredService<IOptions<PortalOptions>>().Value.Link("/");
