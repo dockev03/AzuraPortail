@@ -118,6 +118,7 @@ esac
 CLI
 printf '#!/bin/sh\nexit 0\n' >bin/supervisorctl
 chmod -R a+rX bin && chmod 755 bin/*
+# HTTPS sur la seule boucle locale : un « outbound-proxy » de CI tient parfois 127.0.0.2:443.
 cat >docker-compose.yml <<'YML'
 name: azuracast
 services:
@@ -127,7 +128,7 @@ services:
     user: root
     environment:
       Simulator__ApiKey: cle-d-essai
-    ports: ["${AZURACAST_HTTP_PORT:-80}:8080", "${AZURACAST_HTTPS_PORT:-443}:8443"]
+    ports: ["${AZURACAST_HTTP_PORT:-80}:8080", "127.0.0.1:${AZURACAST_HTTPS_PORT:-443}:8443"]
     volumes:
       - ./etat:/etat
       - ./bin/azuracast_cli:/usr/local/bin/azuracast_cli:ro
