@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Essai complet d'azuraportail.sh avec de vrais conteneurs : sauvegarde, sinistre, restauration, mise à jour.
+# Essai complet d'azuraportail.sh avec de vrais conteneurs et un faux AzuraCast : installation, sauvegarde,
+# sinistre, restauration, mise à jour, désinstallation.
 #   sudo deploy/tests/scenario.sh <image déjà construite>
 # Crée puis EFFACE le projet Docker « azuraportail » : refuse de démarrer s'il existe déjà.
 set -Eeuo pipefail
@@ -11,11 +12,20 @@ if [ -n "$(docker volume ls -q --filter name='^azuraportail_')" ]; then
   exit 1
 fi
 
+if [ -n "$(docker ps -aq --filter name='^azuracast$')" ]; then
+  echo "Un AzuraCast existe sur cette machine : essai refusé." >&2
+  exit 1
+fi
+
 root=$(mktemp -d)
-export AZP_HOME=$root/home AZP_ETC=$root/etc AZP_BACKUPS=$root/backups
+export AZP_HOME=$root/home AZP_ETC=$root/etc AZP_BACKUPS=$root/backups AZP_LOGS=$root/logs
+export AZP_AZURACAST=$root/azuracast AZP_SYSTEMD=$root/systemd
+# Ni paquets ni systemd ici, et des certificats internes à la place de Let's Encrypt.
+export AZP_TEST_SYSTEM=skip AZP_TLS="tls internal" AZP_DOCKER_SH_URL=file://$root/docker.sh
 export PORTAL_IMAGE=azuraportail-scenario PORTAL_PORT=${PORTAL_PORT:-18090} PORTAL_ENV_FILE=$AZP_ETC/azuraportail.env
-mkdir -p "$AZP_HOME" "$AZP_ETC"
-cp "$here/azuraportail.sh" "$here/compose.yml" "$AZP_HOME/"
+mkdir -p "$root/depart" "$AZP_SYSTEMD"
+cp "$here/azuraportail.sh" "$root/depart/" # sur un serveur neuf, ce seul fichier suffit
+
 step=préparation
 
 compose() { docker compose --progress quiet --project-directory "$AZP_HOME" -f "$AZP_HOME/compose.yml" "$@"; }
@@ -25,8 +35,16 @@ finish() {
     echo "ÉCHEC pendant : $step" >&2
     tail -n 30 "$root/out" >&2 || true
     compose logs --tail 20 api worker >&2 || true
+    docker logs --tail 20 azuraportail-proxy-caddy-1 >&2 || true
   fi
   PORTAL_VERSION=1.0.0 compose down -v --remove-orphans >/dev/null 2>&1 || true
+  docker compose -p azuraportail-proxy down -v >/dev/null 2>&1 || true
+  docker compose -p azuracast down -v >/dev/null 2>&1 || true
+  ip netns del azpessai 2>/dev/null || true
+  for tables in iptables ip6tables; do
+    for chain in DOCKER-USER INPUT; do "$tables" -w -D $chain -j AZURAPORTAIL 2>/dev/null || true; done
+    { "$tables" -w -F AZURAPORTAIL && "$tables" -w -X AZURAPORTAIL; } 2>/dev/null || true
+  done
   docker rmi -f "$PORTAL_IMAGE":{1.0.0,1.1.0,1.2.0} >/dev/null 2>&1 || true
   rm -rf -- "$root"
 }
@@ -59,22 +77,143 @@ RUN printf '#!/bin/bash\n[ "\$*" != AzuraPortail.Api.dll ] || exit 1\nexec /usr/
 USER 1654
 DOCKER
 
-begin "installation"
-secret=$(head -c 32 /dev/urandom | base64)
+# Faux AzuraCast : un conteneur qui répond, avec les deux commandes dont configure.sh a besoin.
+cat >"$root/docker.sh" <<'FAKE'
+#!/usr/bin/env bash
+set -eu
+read -r _ # une question, réponse par défaut
+mkdir -p bin
+cat >bin/azuracast_cli <<'CLI'
+#!/bin/sh
+s=/tmp/reglages
+[ -f $s ] || printf 'analytics all\nhistory_keep_days 14\nip_source local\n' >$s
+case "$1" in
+  azuracast:settings:list) cat $s ;;
+  azuracast:settings:set) sed -i "s/^$2 .*/$2 $3/" $s ;;
+esac
+CLI
+printf '#!/bin/sh\nexit 0\n' >bin/supervisorctl
+chmod -R a+rX bin && chmod 755 bin/*
+cat >docker-compose.yml <<'YML'
+name: azuracast
+services:
+  web:
+    image: caddy:2.11.9-alpine
+    container_name: azuracast
+    command: caddy respond --listen :8080 faux-azuracast
+    ports: ["8080:8080", "8443:8443"]
+    volumes:
+      - ./bin/azuracast_cli:/usr/local/bin/azuracast_cli:ro
+      - ./bin/supervisorctl:/usr/local/bin/supervisorctl:ro
+YML
+docker compose up -d
+FAKE
+
 # shellcheck disable=SC2016 # un « $ » littéral, exprès
 password='mot$de{passe}#1'
-cat >"$PORTAL_ENV_FILE" <<ENV
-POSTGRES_PASSWORD=$password
-ConnectionStrings__Portal=Host=postgres;Username=azuraportail;Password=$password;Database=azuraportail
-Portal__PublicUrl=https://portail.example
-Portal__SecretKey=$secret
-ENV
-echo PORTAL_VERSION=1.0.0 >"$AZP_HOME/.env"
-compose up -d --wait postgres
-compose run --rm --no-deps -T api dotnet AzuraPortail.Api.dll migrate >/dev/null
-compose run --rm --no-deps -T api dotnet AzuraPortail.Api.dll create-admin admin@example.test \
-  --name Admin --station-name Essai --time-zone Europe/Paris >/dev/null 2>&1
-compose up -d api worker
+cat >"$root/reponses" <<CONF
+PORTAL_DOMAIN=portail.test
+RADIO_DOMAIN=radio.test
+ACME_EMAIL=admin@example.test
+STATION_NAME=Essai
+ADMIN_EMAIL=admin@example.test
+ADMIN_NAME=Admin
+TIME_ZONE=Europe/Paris
+SMTP_HOST=smtp.invalid
+SMTP_PORT=587
+SMTP_SECURITY=StartTls
+SMTP_USER=portail
+SMTP_FROM=portail@example.test
+SMTP_PASSWORD=$password
+CONF
+setup() { "$root/depart/azuraportail.sh" install --version 1.0.0 "$@" >"$root/out" 2>&1; }
+https() { curl -sk --noproxy '*' --max-time 10 --resolve "$1:443:127.0.0.1" -o "$root/page" -w '%{http_code}' "https://$1$2"; }
+
+begin "installation : essai à blanc, puis AzuraCast inconnu respecté"
+setup --config "$root/reponses" --dry-run
+[ ! -e "$AZP_HOME" ] && [ ! -e "$AZP_ETC" ]
+mkdir -p "$AZP_AZURACAST" && echo "name: azuracast" >"$AZP_AZURACAST/docker-compose.yml"
+if setup --config "$root/reponses" --yes; then echo "AzuraCast inconnu modifié" >&2; exit 1; fi
+grep -q "déjà présent" "$root/out"
+[ ! -e "$AZP_ETC" ]
+rm -rf "$AZP_AZURACAST"
+
+begin "installation sur une machine neuve"
+setup --config "$root/reponses" --yes
+grep -q "https://portail.test/.*#" "$root/out"
+secret=$(sed -n 's/^Portal__SecretKey=//p' "$PORTAL_ENV_FILE")
+database_password=$(sed -n 's/^POSTGRES_PASSWORD=//p' "$PORTAL_ENV_FILE")
+# Aucun secret ni lien au journal.
+absent -rqF -e "$secret" -e "$database_password" -e "$password" -e "/#" "$AZP_LOGS"
+absent -qF "$password" "$AZP_ETC/install.conf"
+is "mot de passe SMTP intact" "$(compose exec -T api printenv Smtp__Password)" "$password"
+is "droits des réglages" "$(stat -c %a "$PORTAL_ENV_FILE")" 600
+is "réglage d'AzuraCast" "$(docker exec azuracast azuracast_cli azuracast:settings:list | grep -c -e 'history_keep_days 60' -e 'ip_source xff')" 2
+docker exec azuracast test -f /var/azuracast/www/plugins/azuraportail/events.php
+
+begin "conteneurs durcis"
+for container in azuraportail-api-1 azuraportail-worker-1 azuraportail-postgres-1 azuraportail-proxy-caddy-1; do
+  is "$container" "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}} {{gt .HostConfig.Memory 0}}' "$container")" "true [ALL] true"
+done
+is "utilisateur de l'API" "$(docker exec azuraportail-api-1 id -u)" 1654
+
+begin "HTTPS par Caddy"
+for _ in $(seq 30); do [ "$(https portail.test /health || true)" = 200 ] && break; sleep 1; done
+is "portail" "$(https portail.test /health)" 200
+is "AzuraCast" "$(https radio.test /)" 200
+is "routes du plugin fermées" "$(https radio.test /api/station/1/portail/health)" 404
+# HSTS n'est posé que si l'API reconnaît Caddy, donc l'adresse réelle des visiteurs.
+curl -sk --noproxy '*' --resolve portail.test:443:127.0.0.1 -D - -o /dev/null https://portail.test/ | grep -qi '^strict-transport-security'
+compose stop api >/dev/null
+is "portail arrêté" "$(https portail.test /api/calendar/jeton-secret.ics)" 502
+is "AzuraCast répond quand même" "$(https radio.test /)" 200
+docker logs azuraportail-proxy-caddy-1 >"$root/caddy" 2>&1
+grep -q "/api/calendar/masque" "$root/caddy"
+absent -qF jeton-secret "$root/caddy"
+compose start api >/dev/null
+
+begin "deuxième installation : rien ne change"
+containers() { docker ps -q --no-trunc --filter name=azura | sort; }
+before="$(containers)$(sha256sum "$PORTAL_ENV_FILE" "$AZP_ETC/proxy.env")"
+setup --yes
+is "conteneurs et réglages" "$(containers)$(sha256sum "$PORTAL_ENV_FILE" "$AZP_ETC/proxy.env")" "$before"
+
+begin "état et comptes"
+run status || { cat "$root/out" >&2; exit 1; }
+grep -q "portail.test .*jusqu'au" "$root/out"
+run admin-link admin@example.test
+grep -q "https://portail.test/.*#" "$root/out"
+refused "n'est pas un admin" admin-link inconnu@example.test
+refused "réinitialisation refusée" reset-otp admin@example.test --yes
+is "comptes" "$(sql 'SELECT count(*) FROM app_user')" 1
+
+begin "pare-feu : 8080 fermé à l'extérieur, ouvert à la machine"
+ip netns add azpessai
+ip link add azpessai0 type veth peer name azpessai1
+ip link set azpessai1 netns azpessai
+ip addr add 10.231.99.1/24 dev azpessai0 && ip link set azpessai0 up
+ip netns exec azpessai ip addr add 10.231.99.2/24 dev azpessai1
+ip netns exec azpessai ip link set azpessai1 up
+outside() { ip netns exec azpessai timeout 3 bash -c "exec 3<>/dev/tcp/10.231.99.1/$1" 2>/dev/null; }
+outside 8080
+run firewall
+run firewall # relançable
+if outside 8080; then echo "8080 joignable de l'extérieur" >&2; exit 1; fi
+outside 443
+timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'
+compose exec -T api bash -c 'exec 3<>/dev/tcp/host.docker.internal/8080'
+ip netns del azpessai
+
+begin "autre version par install : refusée"
+refused "déjà installée" install --version 1.1.0 --yes
+
+begin "désinstallation, données gardées, puis réinstallation"
+run uninstall --yes
+is "AzuraCast et Caddy restent" "$(docker ps -q --filter name=azura | wc -l)" 2
+setup --yes
+is "station gardée" "$(sql 'SELECT name FROM station')" Essai
+
+begin "sauvegarde : un son"
 audio=$(docker volume inspect -f '{{.Mountpoint}}' azuraportail_audio)
 file=11111111111111111111111111111111
 draft=22222222222222222222222222222222
@@ -127,7 +266,9 @@ refused "n'est pas celle de cette sauvegarde" restore "$backup" --yes
 cp "$root/env" "$PORTAL_ENV_FILE"
 damaged=$root/portail-20260101T000000Z.age
 cp "$backup" "$damaged"
-printf 'X' | dd of="$damaged" bs=1 seek=$(($(stat -c %s "$damaged") / 2)) conv=notrunc status=none
+middle=$(($(stat -c %s "$damaged") / 2))
+byte=$(od -An -tu1 -j "$middle" -N1 "$damaged")
+printf '%b' "\\$(printf '%03o' $((byte ^ 255)))" | dd of="$damaged" bs=1 seek="$middle" conv=notrunc status=none
 refused "sauvegarde illisible" restore "$damaged" --yes
 stored=$(find "$AZP_BACKUPS/sounds" -name '*.age')
 mv "$stored" "$root/son.age"
@@ -175,5 +316,11 @@ kept=$(find "$AZP_BACKUPS" -maxdepth 1 -name 'portail-*T023000Z.age' | wc -l)
 if [ "$kept" -lt 6 ] || [ "$kept" -gt 10 ]; then echo "$kept anciennes sauvegardes gardées" >&2; exit 1; fi
 is "son orphelin effacé, son utile gardé" "$(find "$AZP_BACKUPS/sounds" -name '*.age')" "$stored"
 is "aucun fichier de travail laissé" "$(find "$AZP_BACKUPS" -maxdepth 1 -name '.work.*' | wc -l)" 0
+
+begin "désinstallation avec effacement, sur confirmation écrite"
+refused "Confirmation impossible" uninstall --purge --yes
+printf 'EFFACER LES DONNEES\n' | script -qec "$AZP_HOME/azuraportail.sh uninstall --purge" /dev/null >"$root/out"
+is "volumes effacés" "$(docker volume ls -q --filter name='^azuraportail_' | wc -l)" 0
+[ ! -e "$PORTAL_ENV_FILE" ] && [ -f "$AZP_ETC/backup.key" ]
 
 echo "Tout est vert en ${SECONDS}s."

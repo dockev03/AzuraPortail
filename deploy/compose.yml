@@ -1,9 +1,17 @@
 # Portail en production : base, API et tâches de fond. Piloté par azuraportail.sh.
-# L'étape 12e y ajoutera Caddy et le durcissement des conteneurs (docs/SECURITY.md).
-# PORTAL_VERSION vient du fichier .env voisin, écrit par le script ; les réglages, de PORTAL_ENV_FILE.
+# Caddy est dans un projet à part (proxy.yml) : arrêter le portail ne coupe pas le flux public.
+# PORTAL_VERSION et PORTAL_PORT viennent du fichier .env voisin, écrit par le script ; les réglages, de PORTAL_ENV_FILE.
 name: azuraportail
 
+# Aucun processus ne peut gagner de droit, et le système de fichiers des conteneurs est en lecture seule.
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 x-portal: &portal
+  <<: *hardened
   image: ${PORTAL_IMAGE:-ghcr.io/dockev03/azuraportail}:${PORTAL_VERSION:?version absente}
   env_file:
     - path: ${PORTAL_ENV_FILE:-/etc/azuraportail/azuraportail.env}
@@ -11,13 +19,15 @@ x-portal: &portal
   volumes:
     - audio:/data/audio
     - archive:/data/archive
-  restart: unless-stopped
+  tmpfs: ["/tmp:size=256m,mode=1777"]
+  extra_hosts: ["host.docker.internal:host-gateway"] # AzuraCast, par la machine et non par Internet
   depends_on:
     postgres:
       condition: service_healthy
 
 services:
   postgres:
+    <<: *hardened
     image: postgres:18-alpine
     env_file:
       - path: ${PORTAL_ENV_FILE:-/etc/azuraportail/azuraportail.env}
@@ -27,7 +37,11 @@ services:
       POSTGRES_DB: azuraportail
     volumes:
       - postgres:/var/lib/postgresql
-    restart: unless-stopped
+    tmpfs: ["/tmp:size=64m,mode=1777", "/run/postgresql:size=8m,mode=1777"]
+    # Le démarrage de l'image reprend les droits de ses fichiers, puis quitte root.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    mem_limit: 1g
+    shm_size: 256m
     healthcheck:
       # Par le réseau : pendant sa première initialisation, le serveur n'écoute que sur sa socket.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "azuraportail"]
@@ -36,12 +50,21 @@ services:
 
   api:
     <<: *portal
+    mem_limit: 1g
     ports:
-      - "127.0.0.1:${PORTAL_PORT:-8090}:8080" # pour le reverse proxy de la machine
+      - "127.0.0.1:${PORTAL_PORT:-8081}:8080" # pour Caddy. 8090 est un port de flux d'AzuraCast.
 
   worker:
     <<: *portal
     command: ["dotnet", "AzuraPortail.Worker.dll"]
+    mem_limit: 2g
+
+# Réseau à adresse fixe : l'API doit connaître celle d'où lui parle Caddy (Portal__TrustedProxies__0).
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${PORTAL_SUBNET:-172.31.250.0/24}
 
 volumes:
   postgres:

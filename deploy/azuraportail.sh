@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Exploitation du portail : sauvegarde, restauration, mise à jour, retour arrière (INS-03, INS-04).
-# Mode d'emploi : docs/INSTALLATION.md. L'installation elle-même arrive à l'étape 12e.
+# SC1091 : /etc/os-release. SC2153 : les réponses de l'installation sont posées par leur nom.
+# shellcheck disable=SC1091,SC2153
+# Installation et exploitation du portail (INS-03, INS-04, INS-06).
+# Mode d'emploi : docs/INSTALLATION.md. Sur un serveur neuf, ce seul fichier suffit pour commencer.
 set -Eeuo pipefail
 umask 077
 
@@ -16,6 +18,15 @@ database=azuraportail
 keep_days=7
 keep_weeks=4
 export PORTAL_ENV_FILE=$env_file
+logs=${AZP_LOGS:-/var/log/azuraportail}
+azuracast=${AZP_AZURACAST:-/var/azuracast}
+units=${AZP_SYSTEMD:-/etc/systemd/system}
+docker_sh_url=${AZP_DOCKER_SH_URL:-https://raw.githubusercontent.com/AzuraCast/AzuraCast/stable/docker.sh}
+docker_key=9DC858229FC7DD38854AE2D88D81803C0EBFCD88 # empreinte publiée par Docker
+portal_port=${PORTAL_PORT:-8081}
+radio_port=8080
+answers_names="PORTAL_DOMAIN RADIO_DOMAIN ACME_EMAIL STATION_NAME ADMIN_EMAIL ADMIN_NAME TIME_ZONE \
+SMTP_HOST SMTP_PORT SMTP_SECURITY SMTP_USER SMTP_FROM"
 
 trial=azuraportail-essai-$$
 reserve=$((2 * 1024 * 1024 * 1024)) # laissés libres : le disque est partagé avec AzuraCast
@@ -25,14 +36,32 @@ yes=false
 force=false
 new_secret=false
 version=
+config=
+image_file=
+dry_run=false
+purge=false
+log=
+admin_link=
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'Attention : %s\n' "$*" >&2; }
-die() { printf 'Erreur : %s\n' "$*" >&2; exit 1; }
+die() {
+  printf 'Erreur : %s\n' "$*" >&2
+  if [ -n "$log" ]; then
+    printf 'Erreur : %s\n' "$*" >>"$log"
+    printf 'Journal : %s. Relancer la même commande pour reprendre.\n' "$log" >&2
+  fi
+  exit 1
+}
 
 usage() {
   cat <<'USAGE'
 Usage : azuraportail.sh <commande> [options]
+  install --version X.Y.Z     installe AzuraCast et le portail sur un serveur Debian neuf
+  status                      versions, santé, certificats, disque, sauvegarde
+  admin-link <e-mail>         nouveau lien pour un admin existant
+  reset-otp <e-mail>          dernier recours : retire la double authentification d'un compte
+  uninstall [--purge]         désinstalle le portail, garde les données sauf --purge
   backup                      sauvegarde chiffrée : base, sons, réglages
   verify [fichier]            essaie de restaurer une sauvegarde à part (la dernière par défaut)
   restore <fichier>           remet le portail dans l'état d'une sauvegarde
@@ -41,8 +70,10 @@ Usage : azuraportail.sh <commande> [options]
   export-keys <fichier>       clés à garder hors du serveur, protégées par une phrase secrète
   import-keys <fichier>       les remet en place sur une machine neuve
   alert <backup|verify>       prévient les admins d'un échec (appelé par systemd)
+  firewall                    ferme 8080 et 8443 à l'extérieur (appelé par systemd)
 Options : --yes (sans question), --force (malgré un direct, demande confirmation),
           --new-secret-key (restore : la clé Portal__SecretKey d'origine est perdue)
+          install : --config <fichier> (réponses, NOM=valeur), --dry-run, --image-file <fichier>
 USAGE
 }
 
@@ -176,19 +207,19 @@ recipient() {
 dump_database() { # <dossier>
   room_for "$(sql "SELECT pg_database_size('$database')")" "$1"
   # L'export et les comptages voient le même instant, grâce au même instantané.
-  compose exec -T postgres rm -f /tmp/portail.dump </dev/null
+  compose exec -T postgres rm -f /var/lib/postgresql/portail.dump </dev/null
   compose exec -T postgres psql -X -q -At -F ' ' -v ON_ERROR_STOP=1 -U azuraportail -d "$database" >"$1/counts" <<'SQL'
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT pg_export_snapshot() AS snapshot \gset
 \setenv SNAPSHOT :snapshot
-\! pg_dump -U azuraportail -d azuraportail --snapshot="$SNAPSHOT" -Fc -f /tmp/portail.part && mv /tmp/portail.part /tmp/portail.dump
+\! pg_dump -U azuraportail -d azuraportail --snapshot="$SNAPSHOT" -Fc -f /var/lib/postgresql/portail.part && mv /var/lib/postgresql/portail.part /var/lib/postgresql/portail.dump
 SELECT format('SELECT %L, count(*) FROM %I.%I', relname, nspname, relname)
 FROM pg_class c JOIN pg_namespace n ON n.oid = relnamespace
 WHERE relkind = 'r' AND nspname = 'public' ORDER BY relname \gexec
 COMMIT;
 SQL
-  compose exec -T postgres cat /tmp/portail.dump </dev/null >"$1/db.dump" || die "l'export de la base a échoué."
-  compose exec -T postgres rm -f /tmp/portail.dump </dev/null
+  compose exec -T postgres cat /var/lib/postgresql/portail.dump </dev/null >"$1/db.dump" || die "l'export de la base a échoué."
+  compose exec -T postgres rm -f /var/lib/postgresql/portail.dump </dev/null
   [ -s "$1/counts" ] || die "comptage de la base vide."
 }
 
@@ -490,6 +521,36 @@ fetch() { # <version> : une version publiée ne change pas, présente elle suffi
     die "version $1 introuvable."
 }
 
+# Les fichiers d'installation de la nouvelle version, s'ils sont dans l'image.
+new_files() { # <version>
+  local image
+  image=$(PORTAL_VERSION=$1 compose config --images api | grep ":${1//./\\.}\$")
+  docker run --rm --network none --entrypoint test "$image" -f /app/deploy/compose.yml || return 0
+  extract "$image" "$work/image"
+}
+
+restore_compose() { [ ! -f "$1" ] || place "$1" "$home/compose.yml" 644; }
+
+# Une fois la mise à jour acquise : script, tâches planifiées et Caddy. Le compose d'avant sert au retour arrière.
+apply_files() {
+  local from=$work/image/deploy
+  [ -d "$from" ] || return 0
+  [ ! -f "$work/compose.yml" ] || install -m 644 "$work/compose.yml" "$home/compose.previous.yml"
+  place "$from/azuraportail.sh" "$home/azuraportail.sh" 755
+  install_units "$from"
+  [ -f "$etc/proxy.env" ] || return 0
+  export PROXY_ENV_FILE=$etc/proxy.env
+  if ! cmp -s "$from/Caddyfile" "$home/Caddyfile"; then
+    place "$from/Caddyfile" "$home/Caddyfile" 644
+    proxy exec -T caddy caddy reload --config /etc/caddy/Caddyfile --address unix//config/admin.sock >/dev/null 2>&1 ||
+      warn "Caddy garde son ancienne configuration : voir « docker logs azuraportail-proxy-caddy-1 »."
+  fi
+  if ! cmp -s "$from/proxy.yml" "$home/proxy.yml"; then
+    place "$from/proxy.yml" "$home/proxy.yml" 644
+    warn "Caddy a changé. L'appliquer coupe les auditeurs quelques secondes : docker compose -p azuraportail-proxy -f $home/proxy.yml up -d"
+  fi
+}
+
 # L'essai se fait avant d'ouvrir : le studio n'a encore rien pu envoyer, la copie de la base est exacte.
 undo_update() {
   docker rm -fv "$trial" >/dev/null 2>&1
@@ -501,6 +562,7 @@ undo_update() {
       sql "DROP DATABASE azuraportail_echec" postgres
   fi
   set_version "$previous"
+  restore_compose "$work/compose.yml"
   opened && warn "retour à la version $previous, aucune donnée perdue."
 }
 
@@ -517,6 +579,7 @@ cmd_update() {
   aside=azuraportail_avant_$now
   live_check
   fetch "$version"
+  new_files "$version"
   PORTAL_VERSION=$version portal schema-check || die "la version $version ne convient pas à cette base. Pour revenir en arrière : rollback."
   confirm "Mise à jour de $previous vers $version. Le portail s'arrête quelques minutes, l'antenne continue." OUI
   make_backup -avant-maj
@@ -524,6 +587,10 @@ cmd_update() {
   live_check # la sauvegarde a pu durer
 
   undo=undo_update
+  [ ! -f "$work/image/deploy/compose.yml" ] || {
+    cp "$home/compose.yml" "$work/compose.yml"
+    place "$work/image/deploy/compose.yml" "$home/compose.yml" 644
+  }
   compose stop api worker >/dev/null
   sql "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = '$database'" postgres >/dev/null
   sql "CREATE DATABASE $aside TEMPLATE $database" postgres
@@ -538,6 +605,7 @@ cmd_update() {
   set_version "$version"
   mv "$work/state" "$state_file"
   undo=
+  apply_files
   if [ -n "$old_copy" ] && [ "$old_copy" != "$aside" ]; then
     sql "DROP DATABASE IF EXISTS $old_copy" postgres # remplacée par la nouvelle copie
   fi
@@ -581,6 +649,7 @@ cmd_rollback() {
     PORTAL_VERSION=$previous portal after-restore
   fi
   set_version "$previous"
+  restore_compose "$home/compose.previous.yml"
   opened || die "la version $previous ne répond pas."
   undo=
   rm -f "$state_file"
@@ -604,7 +673,11 @@ cmd_export_keys() {
 
 cmd_import_keys() {
   [ -f "${1:-}" ] || die "fichier de clés introuvable."
-  need
+  # Sur une machine neuve, les clés se posent avant l'installation : ni Docker ni portail ici.
+  [ "$(id -u)" -eq 0 ] || die "à lancer en root."
+  if ! command -v age >/dev/null || ! command -v age-keygen >/dev/null; then
+    die "« age » est absent : apt-get install age"
+  fi
   lock
   age -d "$1" >"$work/keys"
   grep '^AGE-SECRET-KEY-' "$work/keys" >"$work/key" || die "ce fichier ne vient pas d'export-keys."
@@ -626,6 +699,549 @@ cmd_alert() {
   portal backup-alert "$1"
 }
 
+# --- Installation (INS-06) --------------------------------------------------
+
+# Tout ce qui s'affiche pendant l'installation va aussi au journal. Aucun secret n'y passe :
+# ils ne sont ni affichés, ni donnés en argument d'une commande.
+open_log() {
+  mkdir -p "$logs"
+  log=$logs/install-$(stamp).log
+  : >"$log"
+  say "Journal : $log"
+}
+step() { say "== $*"; [ -z "$log" ] || printf '== %s\n' "$*" >>"$log"; }
+# Une commande bavarde : sa sortie va au journal seulement.
+quiet() {
+  "$@" >>"${log:-/dev/null}" 2>&1 || die "échec de « $1 ${2:-} »."
+}
+
+# Essais automatiques seulement : ni paquets, ni systemd, ni pare-feu, ni contrôle de la machine.
+skip_system() { [ "${AZP_TEST_SYSTEM:-}" = skip ]; }
+
+# Lit NOM=valeur sans jamais exécuter le fichier.
+load_config() {
+  local line name
+  [ -f "$1" ] || die "$1 est introuvable."
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in '' | '#'*) continue ;; esac
+    name=${line%%=*}
+    [[ "$line" == *=* && " $answers_names SMTP_PASSWORD " == *" $name "* ]] || die "$1 : ligne inconnue « ${name:0:40} »."
+    printf -v "$name" '%s' "${line#*=}"
+  done <"$1"
+}
+
+ask() { # <variable> <question> [défaut]
+  local answer
+  [ -z "${!1:-}" ] || return 0
+  if [ -t 0 ] && ! $yes; then
+    read -r -p "$2${3:+ [$3]} : " answer
+  else
+    answer=
+  fi
+  printf -v "$1" '%s' "${answer:-${3:-}}"
+}
+
+domain_ok() { [[ "$1" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]]; }
+email_ok() { [[ "$1" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; }
+
+questions() {
+  ask PORTAL_DOMAIN "Nom de domaine du portail (par exemple portail.mondomaine.fr)"
+  ask RADIO_DOMAIN "Nom de domaine d'AzuraCast (par exemple radio.mondomaine.fr)"
+  ask ACME_EMAIL "E-mail pour les certificats HTTPS"
+  ask STATION_NAME "Nom de la station"
+  ask ADMIN_EMAIL "E-mail du premier admin" "${ACME_EMAIL:-}"
+  ask ADMIN_NAME "Nom du premier admin" "${ADMIN_EMAIL:-}"
+  ask TIME_ZONE "Fuseau horaire de la station" Europe/Paris
+  ask SMTP_HOST "Serveur SMTP (vide : à régler plus tard)"
+  if [ -n "$SMTP_HOST" ]; then
+    ask SMTP_PORT "Port SMTP" 587
+    ask SMTP_SECURITY "Chiffrement SMTP (StartTls ou Tls)" StartTls
+    ask SMTP_USER "Identifiant SMTP (vide : aucun)"
+    ask SMTP_FROM "Adresse d'expéditeur" "$ADMIN_EMAIL"
+    if [ -n "$SMTP_USER" ] && [ -z "${SMTP_PASSWORD:-}" ] && [ ! -f "$env_file" ] && [ -t 0 ] && ! $yes; then
+      read -r -s -p "Mot de passe SMTP (saisie masquée) : " SMTP_PASSWORD
+      echo
+    fi
+  fi
+
+  local problems=()
+  domain_ok "$PORTAL_DOMAIN" || problems+=("nom de domaine du portail absent ou invalide")
+  domain_ok "$RADIO_DOMAIN" || problems+=("nom de domaine d'AzuraCast absent ou invalide")
+  [ "$PORTAL_DOMAIN" != "$RADIO_DOMAIN" ] || problems+=("il faut deux noms de domaine différents")
+  email_ok "$ACME_EMAIL" || problems+=("e-mail des certificats absent ou invalide")
+  email_ok "$ADMIN_EMAIL" || problems+=("e-mail du premier admin absent ou invalide")
+  [ -n "$STATION_NAME" ] || problems+=("nom de la station absent")
+  report "${problems[@]}"
+}
+
+report() { # <problème...> : tous à la fois, puis arrêt
+  [ $# -gt 0 ] || return 0
+  printf 'Problème : %s\n' "$@" >&2
+  die "rien n'a été modifié."
+}
+
+# Le port est-il pris par autre chose que ce que ce script a installé ?
+port_taken() {
+  [ -n "$(ss -Hltn "sport = :$1" 2>/dev/null)" ]
+}
+
+running() { [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ]; }
+
+check_machine() {
+  local problems=() os arch memory free port
+  [ "$(id -u)" -eq 0 ] || die "à lancer en root."
+  if skip_system; then return 0; fi
+  os=$(. /etc/os-release && echo "$ID $VERSION_ID")
+  case "$os" in 'debian 12' | 'debian 13') ;; *) problems+=("système « $os » : Debian 12 ou 13 attendu") ;; esac
+  arch=$(dpkg --print-architecture)
+  case "$arch" in
+    amd64) ;;
+    arm64) warn "arm64 n'a pas été essayé." ;;
+    *) problems+=("architecture $arch non prise en charge") ;;
+  esac
+  memory=$(($(sed -n 's/^MemTotal: *\([0-9]*\) kB/\1/p' /proc/meminfo) / 1024))
+  [ "$memory" -ge 3700 ] || problems+=("mémoire : $memory Mo, 4 Go au minimum")
+  [ "$memory" -ge 7400 ] || warn "mémoire : $memory Mo, 8 Go conseillés."
+  free=$(($(free_bytes /var) / 1073741824))
+  [ "$free" -ge 20 ] || problems+=("disque : $free Go libres dans /var, 20 Go au minimum")
+  [ "$free" -ge 40 ] || warn "disque : $free Go libres, 40 Go conseillés, plus la musique et l'archive."
+  [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] ||
+    warn "l'heure de la machine n'est pas synchronisée : activer systemd-timesyncd, la grille en dépend."
+  for port in 80 443; do
+    ! port_taken "$port" || running azuraportail-proxy-caddy-1 || problems+=("le port $port est déjà pris")
+  done
+  for port in "$radio_port" 8443; do
+    ! port_taken "$port" || running azuracast || problems+=("le port $port est déjà pris")
+  done
+  ! port_taken "$portal_port" || running azuraportail-api-1 || problems+=("le port $portal_port est déjà pris")
+  report "${problems[@]}"
+}
+
+check_domains() {
+  local problems=() domain address mine
+  if skip_system || [ -n "${AZP_TLS:-}" ]; then return 0; fi
+  mine=$(ip -o addr show scope global | awk '{print $4}' | cut -d/ -f1)
+  for domain in "$PORTAL_DOMAIN" "$RADIO_DOMAIN"; do
+    address=$(getent ahosts "$domain" | awk '{print $1}' | sort -u)
+    if [ -z "$address" ]; then
+      problems+=("$domain n'existe pas dans le DNS : sans lui, pas de certificat HTTPS")
+    elif ! grep -qxFf <(printf '%s\n' "$mine") <<<"$address"; then
+      warn "$domain pointe vers ${address//$'\n'/, }, qui n'est pas une adresse de cette machine. Correct derrière une box ou une translation d'adresse, avec les ports 80 et 443 renvoyés ici."
+    fi
+  done
+  report "${problems[@]}"
+}
+
+# Un AzuraCast que ce script n'a pas installé n'est jamais modifié d'office.
+check_existing_azuracast() {
+  [ ! -f "$etc/azuracast.installed" ] && [ ! -f "$etc/azuracast.pending" ] || return 0
+  if [ -f "$azuracast/docker-compose.yml" ] || docker inspect azuracast >/dev/null 2>&1; then
+    die "un AzuraCast est déjà présent. Ce script ne sait pas encore s'y ajouter : rien n'a été modifié."
+  fi
+}
+
+install_packages() {
+  skip_system && return 0
+  step "Paquets : Docker (dépôt officiel), age"
+  export DEBIAN_FRONTEND=noninteractive
+  quiet apt-get update
+  quiet apt-get install -y --no-install-recommends ca-certificates curl gpg age iproute2 iptables openssl
+  if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
+    local key=/etc/apt/keyrings/docker.asc found
+    install -d -m 755 /etc/apt/keyrings
+    quiet curl -fsSL --proto '=https' -o "$key" https://download.docker.com/linux/debian/gpg
+    found=$(gpg --show-keys --with-colons "$key" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')
+    [ "$found" = "$docker_key" ] || { rm -f "$key"; die "la clé du dépôt Docker n'est pas celle attendue."; }
+    chmod 644 "$key"
+    printf 'deb [arch=%s signed-by=%s] https://download.docker.com/linux/debian %s stable\n' \
+      "$(dpkg --print-architecture)" "$key" "$(. /etc/os-release && echo "$VERSION_CODENAME")" \
+      >/etc/apt/sources.list.d/docker.list
+    chmod 644 /etc/apt/sources.list.d/docker.list
+    quiet apt-get update
+    quiet apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+    quiet systemctl enable --now docker
+  fi
+}
+
+# L'image du dépôt privé : déjà là, chargée d'un fichier, ou téléchargée avec un jeton de lecture.
+get_image() {
+  local image=${PORTAL_IMAGE:-ghcr.io/dockev03/azuraportail} user token
+  step "Image du portail, version $version"
+  if [ -n "$image_file" ]; then
+    quiet docker load -i "$image_file"
+  fi
+  docker image inspect "$image:$version" >/dev/null 2>&1 && return 0
+  [ -z "$image_file" ] || die "$image_file ne contient pas $image:$version."
+  docker pull -q "$image:$version" >>"$log" 2>&1 && return 0
+  { [ -t 0 ] && ! $yes; } ||
+    die "image $image:$version inaccessible. Lancer « docker login ghcr.io » avec un jeton « read:packages », ou --image-file."
+  say "L'image est privée : il faut un jeton GitHub limité à « read:packages »."
+  read -r -p "Compte GitHub : " user
+  read -r -s -p "Jeton (saisie masquée) : " token
+  echo
+  printf '%s' "$token" | docker login "${image%%/*}" -u "$user" --password-stdin >>"$log" 2>&1 ||
+    die "connexion au registre refusée."
+  token=
+  quiet docker pull -q "$image:$version"
+}
+
+# Fichiers d'installation et plugin contenus dans l'image : la même version que le portail.
+extract() { # <image> <dossier>
+  local id
+  id=$(docker create "$1") || die "image $1 illisible."
+  mkdir -p "$2"
+  if ! { docker cp "$id:/app/deploy" "$2/" && docker cp "$id:/app/plugin" "$2/"; } >/dev/null; then
+    docker rm "$id" >/dev/null
+    die "l'image $1 ne contient pas les fichiers d'installation."
+  fi
+  docker rm "$id" >/dev/null
+}
+
+install_units() { # <dossier deploy>
+  skip_system && return 0
+  install -m 644 "$1"/systemd/* "$units/"
+  quiet systemctl daemon-reload
+}
+
+# Remplacé par renommage : le script en cours d'exécution n'est pas modifié sous ses pieds.
+place() { # <source> <destination> <droits>
+  cmp -s "$1" "$2" && return 0
+  install -m "$3" "$1" "$2.new"
+  mv "$2.new" "$2"
+}
+
+install_files() {
+  local from=$work/image
+  step "Fichiers dans $home"
+  extract "${PORTAL_IMAGE:-ghcr.io/dockev03/azuraportail}:$version" "$from"
+  install -d -m 755 "$home" "$home/plugin"
+  place "$from/deploy/azuraportail.sh" "$home/azuraportail.sh" 755
+  place "$from/deploy/compose.yml" "$home/compose.yml" 644
+  place "$from/deploy/proxy.yml" "$home/proxy.yml" 644
+  place "$from/deploy/Caddyfile" "$home/Caddyfile" 644
+  install_plugin "$from/plugin"
+  install_units "$from/deploy"
+}
+
+# Lu par les conteneurs d'AzuraCast, donc lisible par tous.
+install_plugin() { # <dossier plugin de l'image>
+  [ ! -d "$home/plugin/azuraportail" ] || return 0 # sa mise à jour redémarre AzuraCast : jamais ici
+  cp -r "$1/azuraportail" "$home/plugin/"
+  chmod -R u=rwX,go=rX "$home/plugin"
+}
+
+write_dotenv() {
+  [ -f "$home/.env" ] && [ -n "$(current_version)" ] && return 0
+  printf 'PORTAL_VERSION=%s\nPORTAL_PORT=%s\n' "$version" "$portal_port" >"$home/.env"
+  chmod 644 "$home/.env"
+}
+
+# Secrets tirés au hasard, écrits une seule fois et jamais remplacés.
+write_settings() {
+  step "Réglages : $env_file"
+  install -d -m 700 "$etc"
+  local name password secret
+  for name in $answers_names; do printf '%s=%s\n' "$name" "${!name:-}"; done >"$work/install.conf"
+  install -m 600 "$work/install.conf" "$etc/install.conf"
+  printf 'PORTAL_DOMAIN=%s\nRADIO_DOMAIN=%s\nACME_EMAIL=%s\nPORTAL_PORT=%s\nAZURACAST_PORT=%s\nAZP_TLS=%s\n' \
+    "$PORTAL_DOMAIN" "$RADIO_DOMAIN" "$ACME_EMAIL" "$portal_port" "$radio_port" "${AZP_TLS:-}" >"$work/proxy.env"
+  place "$work/proxy.env" "$etc/proxy.env" 600
+  [ ! -f "$env_file" ] || return 0
+
+  password=$(head -c 32 /dev/urandom | sha256sum | cut -c1-48)
+  secret=$(secret_of "$secret_file") # posé par import-keys sur une machine qui reprend des sauvegardes
+  [ -n "$secret" ] || secret=$(head -c 32 /dev/urandom | base64)
+  {
+    printf 'POSTGRES_PASSWORD=%s\n' "$password"
+    printf 'ConnectionStrings__Portal=Host=postgres;Username=azuraportail;Password=%s;Database=azuraportail\n' "$password"
+    printf 'Portal__PublicUrl=https://%s\n' "$PORTAL_DOMAIN"
+    printf 'Portal__SecretKey=%s\n' "$secret"
+    printf 'Portal__TrustedProxies__0=%s\n' 172.31.250.1/32
+    printf 'AzuraCast__BaseUrl=http://host.docker.internal:%s\n' "$radio_port"
+    if [ -n "$SMTP_HOST" ]; then
+      printf 'Smtp__Host=%s\nSmtp__Port=%s\nSmtp__Security=%s\nSmtp__From=%s\n' \
+        "$SMTP_HOST" "$SMTP_PORT" "$SMTP_SECURITY" "$SMTP_FROM"
+      [ -z "$SMTP_USER" ] || printf 'Smtp__User=%s\nSmtp__Password=%s\n' "$SMTP_USER" "${SMTP_PASSWORD:-}"
+    fi
+  } >"$work/env"
+  install -m 600 "$work/env" "$env_file"
+  [ -n "$SMTP_HOST" ] || warn "aucun SMTP : aucun e-mail ne partira. Ajouter les lignes Smtp__ dans $env_file."
+}
+
+# Installation officielle d'AzuraCast. Ses questions reçoivent la réponse par défaut.
+install_azuracast() {
+  if [ ! -f "$etc/azuracast.installed" ]; then
+    step "AzuraCast, canal stable (plusieurs minutes)"
+    : >"$etc/azuracast.pending" # une coupure reprend ici, sans prendre cet AzuraCast pour un autre
+    install -d -m 755 "$azuracast"
+    quiet curl -fsSL -o "$azuracast/docker.sh.new" "$docker_sh_url"
+    mv "$azuracast/docker.sh.new" "$azuracast/docker.sh"
+    chmod 755 "$azuracast/docker.sh"
+    printf 'Empreinte de docker.sh : %s\n' "$(sha256sum <"$azuracast/docker.sh")" >>"$log"
+    # Caddy occupe 80 et 443.
+    if [ ! -f "$azuracast/.env" ]; then
+      printf 'AZURACAST_VERSION=stable\nAZURACAST_HTTP_PORT=%s\nAZURACAST_HTTPS_PORT=8443\n' "$radio_port" \
+        >"$azuracast/.env"
+      chmod 644 "$azuracast/.env"
+    fi
+    # Ses fichiers gardent les droits habituels, pas ceux, fermés, de ce script.
+    (cd "$azuracast" && umask 022 && ./docker.sh install < <(yes '')) >>"$log" 2>&1 ||
+      die "l'installation d'AzuraCast a échoué. La relancer reprend où elle s'est arrêtée."
+    mv "$etc/azuracast.pending" "$etc/azuracast.installed"
+  fi
+  connect_plugin
+}
+
+azuracast_compose() { (cd "$azuracast" && docker compose "$@"); }
+
+# Un fichier à part, qu'AzuraCast ne gère pas. Recréer son conteneur coupe l'antenne : seulement s'il manque.
+connect_plugin() {
+  local override=$azuracast/docker-compose.override.yml end
+  if [ ! -f "$override" ]; then
+    printf '# AzuraPortail : le plugin, en lecture seule.\nservices:\n  web:\n    volumes:\n      - %s:/var/azuracast/www/plugins/azuraportail:ro\n' \
+      "$home/plugin/azuraportail" >"$work/override"
+    install -m 644 "$work/override" "$override"
+    step "Plugin AzuraCast"
+    quiet azuracast_compose up -d
+  elif ! grep -qF "/var/azuracast/www/plugins/azuraportail" "$override"; then
+    die "$override existe sans le plugin : ajouter le volume à la main (docs/INSTALLATION.md)."
+  elif ! running azuracast; then
+    quiet azuracast_compose up -d
+  fi
+  [ ! -f "$etc/azuracast.configured" ] || return 0
+  end=$((SECONDS + 300))
+  until docker exec azuracast azuracast_cli azuracast:settings:list >/dev/null 2>&1; do
+    [ "$SECONDS" -lt "$end" ] || { warn "AzuraCast ne répond pas encore : la commande « link » terminera."; return 0; }
+    sleep 5
+  done
+  if "$home/plugin/azuraportail/configure.sh" --apply --behind-proxy >>"$log" 2>&1; then
+    : >"$etc/azuracast.configured"
+  else
+    warn "réglage d'AzuraCast incomplet (voir le journal) : la commande « link » terminera."
+  fi
+}
+
+install_portal() {
+  step "Portail : base, migrations, premier admin"
+  quiet compose up -d --wait postgres
+  quiet compose run --rm --no-deps -T api dotnet AzuraPortail.Api.dll migrate
+  # Le lien est la seule ligne de la sortie standard : il ne va pas au journal.
+  admin_link=$(portal create-admin "$ADMIN_EMAIL" --name "$ADMIN_NAME" --station-name "$STATION_NAME" \
+    --time-zone "$TIME_ZONE" 2>>"$log") || die "création du premier admin refusée (voir le journal)."
+  opened || die "le portail ne répond pas. « docker compose -f $home/compose.yml logs » dit pourquoi."
+}
+
+proxy() {
+  docker compose --progress quiet -p azuraportail-proxy --project-directory "$home" -f "$home/proxy.yml" "$@"
+}
+
+install_proxy() {
+  step "Caddy : HTTPS"
+  export PROXY_ENV_FILE=$etc/proxy.env
+  quiet proxy up -d
+}
+
+install_system() {
+  skip_system && return 0
+  step "Pare-feu et tâches planifiées"
+  quiet systemctl enable --now azuraportail-firewall.service
+  quiet systemctl enable --now azuraportail-backup.timer azuraportail-verify.timer
+}
+
+# 8080 et 8443 acceptent une adresse d'auditeur forgée : ils ne répondent qu'à la machine et aux conteneurs.
+# SSH et les autres ports ne sont pas touchés, et aucun pare-feu n'est activé.
+cmd_firewall() {
+  local tables name inside chain
+  [ "$(id -u)" -eq 0 ] || die "à lancer en root."
+  for tables in iptables ip6tables; do
+    command -v "$tables" >/dev/null || die "« $tables » est absent."
+    name=AZURAPORTAIL
+    "$tables" -w -N $name 2>/dev/null || "$tables" -w -F $name
+    for inside in lo docker+ br-+; do "$tables" -w -A $name -i "$inside" -j RETURN; done
+    for chain in "tcp $radio_port" "tcp 8443" "udp 8443"; do
+      "$tables" -w -A $name -p "${chain% *}" -m conntrack --ctorigdstport "${chain#* }" --ctdir ORIGINAL -j DROP
+    done
+    # DOCKER-USER : les ports publiés par Docker. INPUT : quand Docker les sert par son relais (IPv6).
+    for chain in DOCKER-USER INPUT; do
+      "$tables" -w -nL $chain >/dev/null 2>&1 || continue
+      "$tables" -w -C $chain -j $name 2>/dev/null || "$tables" -w -I $chain -j $name
+    done
+  done
+}
+
+summary() {
+  cat <<SUMMARY
+
+Installation prévue :
+  portail        https://$PORTAL_DOMAIN (version $version)
+  AzuraCast      https://$RADIO_DOMAIN (canal stable)
+  station        $STATION_NAME, fuseau $TIME_ZONE
+  premier admin  $ADMIN_NAME <$ADMIN_EMAIL>
+  e-mails        ${SMTP_HOST:-à régler plus tard}
+
+Seront modifiés : paquets Docker et age, $home, $etc, $azuracast, ports 80 et 443 (Caddy),
+pare-feu (8080 et 8443 fermés à l'extérieur), minuteurs de sauvegarde.
+SUMMARY
+}
+
+cmd_install() {
+  local name
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] ||
+    die "indiquer la version à installer : install --version X.Y.Z"
+  [ -z "$image_file" ] || [ -f "$image_file" ] || die "$image_file est introuvable."
+  for name in $answers_names SMTP_PASSWORD; do printf -v "$name" '%s' ""; done
+  # Les réponses d'un premier passage sont reprises, celles de --config passent devant.
+  [ ! -f "$etc/install.conf" ] || load_config "$etc/install.conf"
+  if [ -n "$config" ]; then
+    load_config "$config"
+    [ -z "${SMTP_PASSWORD:-}" ] || [ "$(($(stat -c %a "$config") % 100))" -eq 0 ] ||
+      warn "$config porte un mot de passe et d'autres comptes peuvent le lire : chmod 600."
+  fi
+  [ -z "$(current_version)" ] || [ "$(current_version)" = "$version" ] ||
+    die "la version $(current_version) est déjà installée. Pour en changer : update --version $version"
+
+  check_machine
+  check_existing_azuracast
+  questions
+  check_domains
+  summary
+  if $dry_run; then
+    say "Essai à blanc : rien n'a été modifié."
+    return 0
+  fi
+  confirm "Installer ?" OUI
+
+  open_log
+  install_packages
+  lock
+  check_existing_azuracast
+  get_image
+  install_files
+  write_dotenv
+  write_settings
+  install_azuracast
+  install_portal
+  install_proxy
+  install_system
+  rm -f "$secret_file"
+
+  say ""
+  say "Installation terminée."
+  say "1. Ouvrir https://$RADIO_DOMAIN : créer l'administrateur d'AzuraCast et la station."
+  if [ -n "$admin_link" ]; then
+    say "2. Premier admin du portail (mot de passe, puis double authentification), lien valable 48 h :"
+    printf '   %s\n' "$admin_link" # à l'écran seulement, jamais au journal
+  else
+    say "2. Le portail a déjà un admin : https://$PORTAL_DOMAIN"
+  fi
+  say "3. Sauvegarder, puis garder les clés hors du serveur : azuraportail.sh backup, puis export-keys."
+}
+
+# --- État, comptes, désinstallation -----------------------------------------
+
+state() { # <libellé> <commande...>
+  local label=$1
+  shift
+  if "$@" >/dev/null 2>&1; then
+    printf '  %-28s en état\n' "$label"
+  else
+    printf '  %-28s EN DÉFAUT\n' "$label"
+    faults=$((faults + 1))
+  fi
+}
+
+certificate() { # <domaine>
+  local end
+  end=$(openssl s_client -connect 127.0.0.1:443 -servername "$1" </dev/null 2>/dev/null |
+    openssl x509 -noout -enddate 2>/dev/null) || true
+  if [ -n "$end" ]; then
+    printf '  %-28s jusqu'\''au %s\n' "$1" "${end#notAfter=}"
+  else
+    printf '  %-28s AUCUN CERTIFICAT\n' "$1"
+    faults=$((faults + 1))
+  fi
+}
+
+cmd_status() {
+  local api last domain
+  faults=0
+  need
+  say "Portail $(current_version)"
+  api=$(compose ps -q api 2>/dev/null)
+  state "base" sql "SELECT 1"
+  state "API" answers "${api:-absent}" /health
+  state "tâches de fond" answers "${api:-absent}" /health/worker
+  say "AzuraCast"
+  state "conteneur" running azuracast
+  state "réglages et plugin" "$home/plugin/azuraportail/configure.sh" --behind-proxy
+  say "HTTPS"
+  if [ -f "$etc/proxy.env" ]; then
+    state "Caddy" running azuraportail-proxy-caddy-1
+    for domain in "$(setting PORTAL_DOMAIN "$etc/proxy.env")" "$(setting RADIO_DOMAIN "$etc/proxy.env")"; do
+      certificate "$domain"
+    done
+  fi
+  say "Machine"
+  printf '  %-28s %s Go\n' "disque libre" "$(($(free_bytes "$home") / 1073741824))"
+  if ! skip_system; then
+    state "pare-feu 8080 et 8443" iptables -w -C DOCKER-USER -j AZURAPORTAIL
+    state "sauvegarde chaque nuit" systemctl is-active azuraportail-backup.timer
+  fi
+  last=$(list_backups 2>/dev/null | sed -n 1p)
+  printf '  %-28s %s\n' "dernière sauvegarde" "${last:-AUCUNE}"
+  [ "$faults" -eq 0 ] || die "$faults point(s) en défaut."
+}
+
+# Seulement pour un admin qui existe : avant le premier mot de passe, le portail en créerait un autre.
+cmd_admin_link() {
+  local email=${1:-} known link
+  email_ok "$email" || { usage >&2; exit 2; }
+  need
+  known=$(compose exec -T postgres psql -X -q -At -v ON_ERROR_STOP=1 -v "email=${email,,}" \
+    -U azuraportail -d "$database" <<'SQL'
+SELECT count(*) FROM app_user u JOIN role_grant g ON g.user_id = u.id AND g.role = 'admin' AND g.deleted_at IS NULL
+WHERE u.email = :'email' AND u.is_active AND u.deleted_at IS NULL;
+SQL
+  ) || die "la base ne répond pas."
+  [ "$known" != 0 ] || die "$email n'est pas un admin actif du portail."
+  link=$(portal create-admin "$email" --new-link) || die "lien refusé."
+  [ -n "$link" ] || die "aucun lien produit."
+  say "Lien à usage unique, valable 48 h :"
+  printf '%s\n' "$link"
+}
+
+cmd_reset_otp() {
+  local email=${1:-}
+  email_ok "$email" || { usage >&2; exit 2; }
+  need
+  confirm "La double authentification de $email sera retirée et ses sessions fermées." OUI
+  portal reset-otp "$email" || die "réinitialisation refusée."
+}
+
+# L'antenne d'abord : AzuraCast, son plugin, Caddy (le flux public y passe) et le pare-feu restent.
+cmd_uninstall() {
+  need
+  lock
+  live_check
+  if $purge; then
+    yes=false confirm "La base, les sons et l'archive d'antenne seront EFFACÉS pour de bon." "EFFACER LES DONNEES"
+  else
+    confirm "Le portail va être désinstallé, ses données gardées." OUI
+  fi
+  if ! skip_system; then
+    systemctl disable --now azuraportail-backup.timer azuraportail-verify.timer >/dev/null 2>&1 || true
+  fi
+  if $purge; then
+    compose down -v --remove-orphans
+    rm -f -- "$env_file" "$etc/install.conf" "$state_file"
+    say "Données effacées. Les sauvegardes restent dans $backups, avec leur clé $key_file."
+  else
+    compose down --remove-orphans
+    say "Portail désinstallé. Base, sons, archive, réglages et sauvegardes sont gardés : « install » les reprend."
+  fi
+  say "Restent en place : AzuraCast et son plugin, Caddy et le pare-feu, pour ne pas couper l'antenne."
+}
+
 # --- Lancement --------------------------------------------------------------
 
 arguments=()
@@ -635,6 +1251,10 @@ while [ $# -gt 0 ]; do
     --force) force=true ;;
     --new-secret-key) new_secret=true ;;
     --version) version=${2:-}; [ $# -lt 2 ] || shift ;;
+    --config) config=${2:-}; [ $# -lt 2 ] || shift ;;
+    --image-file) image_file=${2:-}; [ $# -lt 2 ] || shift ;;
+    --dry-run) dry_run=true ;;
+    --purge) purge=true ;;
     -h | --help) usage; exit 0 ;;
     -*) printf 'Option inconnue : %s\n' "$1" >&2; exit 2 ;;
     *) arguments+=("$1") ;;
@@ -652,5 +1272,11 @@ case "${arguments[0]:-}" in
   export-keys) cmd_export_keys "$target" ;;
   import-keys) cmd_import_keys "$target" ;;
   alert) cmd_alert "$target" ;;
+  install) cmd_install ;;
+  status) cmd_status ;;
+  admin-link) cmd_admin_link "$target" ;;
+  reset-otp) cmd_reset_otp "$target" ;;
+  uninstall) cmd_uninstall ;;
+  firewall) cmd_firewall ;;
   *) usage >&2; exit 2 ;;
 esac

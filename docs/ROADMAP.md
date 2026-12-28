@@ -125,7 +125,8 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [x] | 12b | Assistant de première configuration | INS-05 |
 | [x] | 12c | Sauvegarde, restauration, mise à jour, retour arrière ; le plugin AzuraCast se met à jour en 12e | INS-03 INS-04 |
 | [x] | 12d | Guides par rôle, licence (QO-2), **recette finale** | [Guides](guides/README.md), AGPL (ADR-71), [recette](RECETTE.md) : partie A jouée, **partie B à jouer** sur AzuraCast réel et au studio |
-| [ ] | **12e** 🧠 | **Dernière étape : script d'installation du portail et d'AzuraCast sur Debian** | INS-06 |
+| [x] | 12e 🧠 | Script d'installation sur un serveur neuf : AzuraCast, portail, Caddy, durcissement, pare-feu, `status`, `admin-link`, `reset-otp`, `uninstall` ; **à jouer sur une vraie Debian** ([recette](RECETTE.md), B.7) | INS-06 |
+| [ ] | **12f** 🧠 | **Dernière étape** : `link`, mise à jour du plugin, installation à côté d'un AzuraCast existant | INS-06 |
 
 ## Lot 14 : nouvelle interface (avant 12d)
 | | Étape | Contenu | IDs |
@@ -137,7 +138,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 
 14a à 14c ont été menées en une seule session et une seule PR, à la demande du responsable du dépôt.
 
-Tag `v0.N.0` à la fin de chaque lot. Tag `v1.0.0` quand 12e est validée sur un Debian neuf.
+Tag `v0.N.0` à la fin de chaque lot. Tag `v1.0.0` quand 12e et 12f sont validées sur un Debian neuf.
 
 ## Dépendances
 ```

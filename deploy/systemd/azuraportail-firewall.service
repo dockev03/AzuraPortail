@@ -1,0 +1,13 @@
+[Unit]
+Description=Ports 8080 et 8443 d'AzuraCast fermés à l'extérieur (AzuraPortail)
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/azuraportail/azuraportail.sh firewall
+
+[Install]
+WantedBy=multi-user.target docker.service

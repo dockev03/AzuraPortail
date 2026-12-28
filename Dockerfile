@@ -32,6 +32,14 @@ COPY --from=web /src/web/build ./wwwroot
 # Licence du portail et notices des composants livrés.
 COPY LICENSE THIRD-PARTY-NOTICES.md ./
 COPY licenses/ ./licenses/
+# Fichiers d'installation et plugin AzuraCast : le script les reprend de l'image, à la même version.
+COPY --chmod=755 deploy/azuraportail.sh ./deploy/
+COPY deploy/compose.yml deploy/proxy.yml deploy/Caddyfile ./deploy/
+COPY deploy/systemd/ ./deploy/systemd/
+COPY --chmod=755 plugin/azuraportail/configure.sh ./plugin/azuraportail/
+COPY plugin/azuraportail/events.php plugin/azuraportail/composer.json plugin/azuraportail/LICENSE ./plugin/azuraportail/
+COPY plugin/azuraportail/src/ ./plugin/azuraportail/src/
+COPY plugin/azuraportail/liquidsoap/ ./plugin/azuraportail/liquidsoap/
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT []
