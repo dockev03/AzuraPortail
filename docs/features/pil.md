@@ -52,3 +52,9 @@
   - Le temps de parole est le temps micro ouvert, toutes voix confondues : ce n'est pas un décompte par personne.
   - ⚠️ À vérifier sur une vraie instance : AntennaLive annonce un `micOpen` fidèle.
   - Un blanc signalé par l'encodeur n'y figure pas : la supervision ne garde aucun historique.
+- **PIL-07** (ajouté le 28/12/2026, Cx 3) **Impact d'un titre sur l'audience** : auditeurs au début et à la fin de chaque passage, écart moyen par titre sur une période, classement de ceux qui font partir et de ceux qui retiennent, export CSV.
+  - ✅ Calculé sur les seuls relevés du portail (ADR-59), enregistreur déduit. Sans relevé : « non disponible ».
+  - ✅ Les valeurs réelles et le nombre de passages sont toujours montrés. Sous un nombre minimal de passages, le titre n'est pas classé.
+  - ✅ L'écran dit que c'est une tendance, pas une cause (heure, écran publicitaire, petite audience).
+  - H24 seulement. Passages touchés par un direct ou un trou exclus. Le retard des relevés (environ 15 s) est à compenser.
+  - Droits : programmateur musical, responsable d'antenne et admin.

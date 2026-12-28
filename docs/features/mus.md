@@ -26,3 +26,20 @@
   - Un titre déjà dans la file garde ses anciens points pour ce passage. L'enchaînement est limité si le titre suivant n'a aucun repère. Une heure déjà générée garde ses titres : ses deux réserves absorbent l'écart.
   - Un point en désordre, hors du titre, ou qui laisserait moins d'une seconde à l'antenne est refusé.
   - Transmettre l'intro et l'outro à AntennaLive modifie un autre dépôt : reste à faire, hors de cette étape.
+- **MUS-07** (ajouté le 28/12/2026, Cx 4) **Programmation des playlists** : type (rotation au poids, toutes les N chansons, toutes les N minutes, une fois par heure), jingle, ordre (mélangé, aléatoire, séquentiel), options d'interruption, jours, heures et dates, suppression.
+  - ✅ Seule une playlist rattachée est modifiée ou supprimée. Le portail relit avant d'écrire et refuse d'écraser un changement fait dans AzuraCast.
+  - ✅ Avant d'enregistrer, l'écran dit ce qui change à l'antenne, et signale les créneaux à horloge recouverts.
+  - ⚠️ Écriture des horaires, de l'ordre et des options par l'API, effet d'une playlist qui interrompt sur l'heure stricte (ADR-26) : à vérifier sur une vraie instance.
+  - Amende ADR-56 (voir ADR-74).
+- **MUS-08** (ajouté le 28/12/2026, Cx 3) **Contenu des playlists** : voir les titres d'une playlist, en ajouter et en retirer à la main, un par un ou en masse, ordonner une playlist séquentielle.
+  - ✅ Une playlist dictée par une catégorie n'est pas modifiable à la main.
+  - ✅ Un titre présent par un dossier rattaché est signalé, car le portail ne peut pas le retirer.
+  - ✅ Ajouter ou retirer un titre ne le sort jamais d'une autre playlist.
+  - ⚠️ Ordre d'une playlist séquentielle par l'API : à vérifier.
+- **MUS-09** (ajouté le 28/12/2026, Cx 4) **Fichiers de la station** : envoi de musiques, jingles et habillages dans AzuraCast, dossiers, renommage, déplacement, pochette, suppression.
+  - ✅ Un fichier envoyé est contrôlé comme un dépôt de chronique (format, taille, analyse). Son volume n'est pas corrigé sans demande.
+  - ✅ La suppression est refusée tant que le titre est au plan, dans une heure générée ou dans un enchaînement. L'écran dit où il est utilisé.
+  - ✅ Un fichier supprimé reste récupérable 30 jours (corbeille), et son historique de diffusion reste.
+  - ✅ Le dossier `portail/` n'est pas géré ici : ses sons suivent leurs propres écrans.
+  - ⚠️ Déplacement par l'API (identifiants conservés ou non), comportement de la corbeille face à l'AutoDJ : à vérifier.
+  - Amende la règle de `INTEGRATIONS.md` sur les fichiers hors de `portail/` (voir ADR-75).

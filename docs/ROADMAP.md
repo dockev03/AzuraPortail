@@ -138,6 +138,16 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 
 14a à 14c ont été menées en une seule session et une seule PR, à la demande du responsable du dépôt.
 
+## Lot 15 : antenne complète depuis le portail
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 15a 🧠 ⚠️ | Fichiers de la station : envoi, dossiers, suppression avec corbeille | MUS-09 |
+| [ ] | 15b ⚠️ | Contenu des playlists à la main | MUS-08 |
+| [ ] | 15c 🧠 ⚠️ | Programmation des playlists : types, horaires, jingles, suppression | MUS-07 |
+| [ ] | 15d | Impact d'un titre sur l'audience | PIL-07 |
+
+15a à 15c demandent le lot 10, 15d demande 11a. Voir ADR-74 et ADR-75 avant 15c et 15a.
+
 Tag `v0.N.0` à la fin de chaque lot. Tag `v1.0.0` quand 12e et 12f sont validées sur un Debian neuf.
 
 ## Dépendances
