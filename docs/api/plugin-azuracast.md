@@ -257,5 +257,26 @@ Constats du 27/12/2026 sur la 0.24.3, mesurés sur la sortie de Liquidsoap (titr
 - **`sequence` dans un mélange** : une séquence des deux titres, additionnée à la voix, écartait le premier titre, pas encore prêt au premier instant. Chaque son est donc décalé par son propre silence.
 - **Mesure** : le flux Icecast capté par `ffmpeg` était troué dans ce conteneur. La mesure porte sur un `output.file` ajouté à la station d'essai.
 
+## Essai préalable sur l'émission voice-trackée (0.24.3, Liquidsoap 2.4.7, étape 17a)
+
+Station de test isolée, le 28/12/2026. Fréquences pures (titres de 20 s, voix de 5 s, écran de 8 s), sortie mesurée par tranches de 0,1 s sur un `output.file`, preuves relues par `/plays`. Dans la copie d'essai seulement, le plugin acceptait une intervention de plus de 3 sons. Prototypes : [essai-17a.liq](essai-17a.liq).
+
+| Essai | Observation |
+|---|---|
+| **A, une seule suite** (commande `chain` actuelle) de 12 sons | Ordre exact, aucun blanc, 12 preuves sur 12 |
+| Suite de 60 puis de 200 sons, sans AutoCue | Commande acceptée, départ 7 s après l'heure prévue |
+| Suite de 40 titres de 210 s, AutoCue actif | Départ à 20 s. **Non probant** : les titres annotés comme des sons entiers ne sont sans doute pas analysés. L'essai 13b donne environ 3 s d'analyse par titre |
+| Écran **souple** pendant la suite | Il attend la fin de la suite, puis les titres déjà dans la file (ici 50 s de plus) |
+| Écran **strict** pendant la suite | Il coupe ; la fin de la suite est **perdue** |
+| Direct pendant la suite | Tout s'arrête, rien ne revient |
+| Redémarrage de la station à +40 s | La suite n'est pas reprise |
+| **B, blocs** titre-voix-titre, écran souple entre deux blocs | Un titre de l'AutoDJ s'intercale entre les blocs, et l'écran passe **après** le second bloc |
+| Plusieurs voix superposées (titre, voix, titre, voix, titre, voix, titre), prototype `multi` | Avances de 3 s et 2 s tenues, aucun blanc, 7 lignes d'historique |
+| **C, son par son** (`request.dynamic`), 6 sons | Ordre exact, aucun blanc, 6 preuves sur 6 |
+| C, écran strict pendant la suite | L'écran passe à l'heure, puis l'émission **reprend au milieu du son coupé**, sans titre intercalé ni son perdu |
+| C, direct | Tout s'arrête, rien ne revient |
+
+**Non essayé** : C avec superposition, C avec un écran souple (la source ne rend pas la main entre deux sons : il attendrait comme en A), reprise après redémarrage, AutoCue sur une longue suite, preuve d'un écran placé dans la suite, durée réelle de 2 h.
+
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.

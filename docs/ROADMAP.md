@@ -119,6 +119,15 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 
 13a ne dépend que des lots 4 et 5 et peut être avancée. 13b demande la bibliothèque (10a).
 
+## Lot 17 : émission voice-trackée
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [x] | 17a 🧠 ⚠️ | Essai sur un AzuraCast de test : longue suite de titres et de voix, écran pub, direct, preuve de diffusion (QO-14) | VT-08 (essai) |
+| [ ] | 17b | Préparation : liste générée et figée jusqu'à 7 jours, modifications, insertion des voix | VT-06 VT-07 |
+| [ ] | 17c 🧠 ⚠️ | Diffusion son par son (ADR-80) : script, contrat du plugin, superposition, écrans dans la liste, preuves, alertes | VT-08 |
+
+17a demande les lots 10 et 13. Son résultat peut changer le contenu de 17b et 17c.
+
 ## Lot 12 : mise en production
 | | Étape | Contenu | IDs |
 |---|---|---|---|
