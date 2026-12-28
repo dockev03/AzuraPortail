@@ -85,7 +85,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Désactivation refusée tant qu'un rôle exige l'OTP.
 - Code redemandé s'il date de plus de 10 min dans la session, connexion comprise (`RequireRecentCode`, ADR-20), pour : gérer les comptes et les droits, associer un appareil, voir ou créer une clé d'API, désactiver l'OTP.
 - Appareil de confiance : 30 jours au plus, révocable, jamais pour les actions ci-dessus. Oublié aussi quand les sessions de la personne sont fermées : nouveau lien, nouveau mot de passe, compte désactivé, OTP réinitialisé.
-- Téléphone perdu : réinitialisation par un **autre** admin, journalisée, avec e-mail à l'intéressé. Elle ferme ses sessions. Dernier recours sur le serveur : `azuraportail.sh reset-otp <e-mail>`.
+- Téléphone perdu : réinitialisation par un **autre** admin, journalisée, avec e-mail à l'intéressé. Elle ferme ses sessions. Dernier recours sur le serveur : `dotnet AzuraPortail.Api.dll reset-otp <e-mail>` dans le conteneur (le raccourci `azuraportail.sh reset-otp` arrive en 12e). Voir [exploitation](guides/exploitation.md#seul-admin-bloqué).
 - Les appareils du studio utilisent leur jeton, pas l'OTP.
 
 ## Appareils du studio
