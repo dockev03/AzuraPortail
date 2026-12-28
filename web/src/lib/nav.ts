@@ -1,5 +1,5 @@
 import type { Session } from '#lib/api.ts';
-import type { MessageKey } from '#lib/i18n/index.ts';
+import { type MessageKey, t } from '#lib/i18n/index.ts';
 import { hasPlanning } from '#lib/planning.ts';
 
 export interface NavItem {
@@ -162,4 +162,49 @@ export function navItems(session: Session): NavItem[] {
 /** Barre du bas : trois entrées, la quatrième étant « Plus ». */
 export function mobileNav(items: NavItem[]) {
   return { bar: items.slice(0, 3), more: items.slice(3) };
+}
+
+export type NavSection = 'antenna' | 'production' | 'ads' | 'admin';
+
+export interface NavGroup {
+  /** `null` : l'accueil, sans titre. */
+  section: NavSection | null;
+  items: NavItem[];
+}
+
+const sections: Record<NavSection, NavItem['path'][]> = {
+  antenna: [
+    '/schedule',
+    '/planning',
+    '/studio',
+    '/rundowns',
+    '/on-air',
+    '/archive',
+    '/statistics',
+    '/reports',
+    '/air-log'
+  ],
+  production: ['/sounds', '/segments', '/voice-tracks', '/montage', '/library'],
+  ads: ads.map((item) => item.path),
+  admin: ['/notifications', '/security', ...admin.map((item) => item.path)]
+};
+
+/** Les entrées permises, rangées par rubrique. Une rubrique vide n'apparaît pas. */
+export function navGroups(items: NavItem[]): NavGroup[] {
+  const named = (Object.keys(sections) as NavSection[]).map((section) => ({
+    section,
+    items: items.filter((item) => sections[section].includes(item.path))
+  }));
+  return [{ section: null, items: items.filter((item) => item.path === '/') }, ...named].filter(
+    (group) => group.items.length > 0
+  );
+}
+
+/** Sans accents ni majuscules : « bibliotheque » trouve « Bibliothèque ». */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Les pages dont le nom contient chacun des mots cherchés. */
+export function searchPages(items: NavItem[], query: string): NavItem[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  return items.filter((item) => words.every((word) => fold(t(item.label)).includes(word)));
 }

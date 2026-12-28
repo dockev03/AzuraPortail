@@ -30,7 +30,7 @@ public sealed record ThemeSettings(
     Density Density)
 {
     public static readonly ThemeSettings Default =
-        new("#FA7168", "#252027", Appearance.Auto, CornerRadius.Large, Density.Comfortable);
+        new("#5B50E8", "#4338CA", Appearance.Auto, CornerRadius.Large, Density.Comfortable);
 
     public bool IsValid => Rgb.TryParse(Primary, out _) && Rgb.TryParse(Secondary, out _)
         && Enum.IsDefined(Appearance) && Enum.IsDefined(Radius) && Enum.IsDefined(Density);

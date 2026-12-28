@@ -39,8 +39,9 @@
   import AppearanceSelect from '#lib/components/AppearanceSelect.svelte';
   import Brand from '#lib/components/Brand.svelte';
   import Notice from '#lib/components/Notice.svelte';
+  import PageSearch from '#lib/components/PageSearch.svelte';
   import { errorMessage, t } from '#lib/i18n/index.ts';
-  import { isAdmin, mobileNav, navItems, type NavItem, route } from '#lib/nav.ts';
+  import { isAdmin, mobileNav, navGroups, navItems, type NavItem, route } from '#lib/nav.ts';
   import type { Branding } from '#lib/station.ts';
 
   interface Props {
@@ -85,9 +86,9 @@
   const key = 'rail';
   const remembered = () => {
     try {
-      return localStorage.getItem(key) === 'wide';
+      return localStorage.getItem(key) !== 'narrow';
     } catch {
-      return false;
+      return true;
     }
   };
 
@@ -98,6 +99,7 @@
 
   const items = $derived(navItems(session));
   const mobile = $derived(mobileNav(items));
+  const groups = $derived(navGroups(items));
   // Une page sous une rubrique (playlists de la bibliothèque) garde la rubrique allumée.
   const active = $derived(
     items.findIndex((item) => {
@@ -155,14 +157,16 @@
 {/snippet}
 
 <div class={['shell', { wide }]} {@attach reveal}>
-  <nav class="rail" style:--count={items.length + 3} aria-label={t('nav.label')}>
+  <nav class="rail" aria-label={t('nav.label')}>
     <a class="home" href={resolve('/')}><Brand {branding} compact /></a>
     <div class="entries">
-      {#if active >= 0}
-        <span class="pill" style:--index={active} aria-hidden="true"></span>
-      {/if}
-      {#each items as item (item.path)}
-        {@render link(item)}
+      {#each groups as group (group.section)}
+        {#if group.section}
+          <p class="section">{t(`nav.section_${group.section}`)}</p>
+        {/if}
+        {#each group.items as item (item.path)}
+          {@render link(item)}
+        {/each}
       {/each}
     </div>
     <div class="bottom">
@@ -196,6 +200,7 @@
         <strong>{active >= 0 ? t(items[active].label) : branding.name}</strong>
       </div>
       <div class="tools">
+        <PageSearch {items} />
         <span class="time">
           {clock.time}
           {#if clock.elsewhere}
@@ -261,8 +266,6 @@
 
 <style>
   .shell {
-    --item: 44px;
-    --gap: 4px;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space);
@@ -283,26 +286,23 @@
   }
 
   .rail {
-    /* Les entrées se serrent quand l'écran est bas, pour que toutes restent dans le rail. */
-    --item: clamp(30px, calc((100vh - 160px) / var(--count) - var(--gap)), 44px);
     position: sticky;
     top: var(--space);
     z-index: 2;
     display: flex;
     flex-direction: column;
     gap: var(--space);
-    width: calc(var(--item) + 16px);
+    width: 60px;
     height: calc(100vh - 2 * var(--space));
     box-sizing: border-box;
     padding: 8px;
-    border-radius: 32px;
-    background: var(--rail);
-    color: var(--on-secondary);
+    border-radius: var(--radius-card);
+    background: var(--surface-1);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-secondary) 8%, transparent);
   }
 
   .wide .rail {
-    width: 15rem;
-    overflow: hidden auto;
+    width: 16rem;
   }
 
   .home {
@@ -313,39 +313,42 @@
 
   .entries,
   .bottom {
-    position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--gap);
+    gap: 4px;
+  }
+
+  /* Le menu déplié défile ; replié, les bulles des libellés doivent pouvoir en sortir. */
+  .wide .entries {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+  }
+
+  .shell:not(.wide) .rail {
+    height: auto;
+    min-height: calc(100vh - 2 * var(--space));
+    align-self: start;
+    position: static;
   }
 
   .bottom {
     margin-top: auto;
   }
 
-  .pill {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: var(--item);
-    border-radius: 999px;
-    background: var(--color-primary-strong);
-    box-shadow: 0 0 16px color-mix(in srgb, var(--color-primary) 60%, transparent);
-    transform: translateY(calc(var(--index) * (var(--item) + var(--gap))));
-    transition: transform 250ms ease;
+  .section {
+    margin: var(--space) 0 0;
+    padding-inline: 11px;
+    color: var(--text-muted);
+    font-size: 0.8rem;
   }
 
-  /* Repère sur le bord droit du rail. */
-  .pill::after {
-    content: '';
-    position: absolute;
-    top: 30%;
-    right: -8px;
-    width: 3px;
-    height: 40%;
-    border-radius: 999px;
-    background: var(--color-primary);
+  .shell:not(.wide) .section {
+    height: 1px;
+    margin-block: 6px;
+    overflow: hidden;
+    background: var(--surface-2);
+    color: transparent;
   }
 
   .rail a:not(.home),
@@ -354,23 +357,26 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: none;
     gap: 0.75rem;
-    min-height: var(--item);
-    height: var(--item);
+    min-height: 44px;
     padding: 0;
     border: none;
     border-radius: 999px;
     background: transparent;
-    color: var(--on-secondary);
+    color: var(--text-muted);
     text-decoration: none;
   }
 
-  .rail a[aria-current='page'] {
-    color: var(--on-primary);
+  .rail a:not(.home):hover,
+  .rail button:hover {
+    background: var(--surface-2);
   }
 
-  .rail :focus-visible {
-    outline-color: var(--on-secondary);
+  .rail a[aria-current='page'] {
+    background: var(--color-primary-strong);
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--color-primary) 40%, transparent);
+    color: var(--on-primary);
   }
 
   .wide .rail a:not(.home),
@@ -385,7 +391,7 @@
     left: calc(100% + 16px);
     padding: 0.3em 0.7em;
     border-radius: var(--radius-block);
-    background: var(--rail);
+    background: var(--color-secondary);
     color: var(--on-secondary);
     white-space: nowrap;
     opacity: 0;
@@ -512,7 +518,8 @@
       grid-auto-columns: 1fr;
       padding: 6px;
       border-radius: 28px;
-      background: var(--rail);
+      background: var(--surface-1);
+      box-shadow: 0 8px 24px color-mix(in srgb, var(--color-secondary) 20%, transparent);
     }
 
     .bar :is(a, button) {
@@ -526,7 +533,7 @@
       border: none;
       border-radius: 999px;
       background: transparent;
-      color: var(--on-secondary);
+      color: var(--text-muted);
       font-size: 0.7rem;
       text-align: center;
       text-decoration: none;

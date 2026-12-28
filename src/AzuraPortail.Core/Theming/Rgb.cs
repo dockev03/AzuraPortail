@@ -42,6 +42,30 @@ public readonly record struct Rgb(byte R, byte G, byte B)
         Channel(G, other.G, amount),
         Channel(B, other.B, amount));
 
+    /// <summary>Même saturation et même clarté (TSL), teinte tournée. Un gris reste gris.</summary>
+    public Rgb RotateHue(double degrees)
+    {
+        double max = Math.Max(R, Math.Max(G, B)), min = Math.Min(R, Math.Min(G, B)), chroma = max - min;
+        if (chroma == 0)
+        {
+            return this;
+        }
+
+        var sector = max == R ? (G - B) / chroma : max == G ? (B - R) / chroma + 2 : (R - G) / chroma + 4;
+        var hue = ((sector + degrees / 60) % 6 + 6) % 6;
+        var middle = chroma * (1 - Math.Abs(hue % 2 - 1));
+        var (r, g, b) = (int)hue switch
+        {
+            0 => (chroma, middle, 0d),
+            1 => (middle, chroma, 0d),
+            2 => (0d, chroma, middle),
+            3 => (0d, middle, chroma),
+            4 => (middle, 0d, chroma),
+            _ => (chroma, 0d, middle),
+        };
+        return new((byte)Math.Round(r + min), (byte)Math.Round(g + min), (byte)Math.Round(b + min));
+    }
+
     /// <summary>
     /// La couleur la plus proche, tirée vers <paramref name="toward"/>, qui atteint le contraste voulu avec
     /// chacun des <paramref name="backgrounds"/>.

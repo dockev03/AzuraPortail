@@ -46,8 +46,8 @@
   .rail {
     width: 2.5rem;
     padding-block: var(--space);
-    border-radius: var(--radius-control);
-    background: var(--rail);
+    border-radius: var(--radius-block);
+    background: var(--surface-1);
     text-align: center;
   }
 
@@ -67,7 +67,7 @@
   .featured {
     padding: var(--space);
     border-radius: var(--radius-card);
-    background: var(--color-primary-strong);
+    background: linear-gradient(135deg, var(--tile-1-from), var(--tile-1-to));
     color: var(--on-primary);
   }
 

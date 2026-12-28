@@ -1,41 +1,35 @@
 # Interface
 
-Style de référence : tableau de bord clair, aéré, à grandes cartes arrondies, avec un rail de navigation sombre et une seule couleur vive. Relevé dans la vidéo fournie par le responsable produit le 23/12/2026 (ADR-15). On reprend l'esprit, pas le logo, les textes ni les illustrations.
+Style de référence : tableau de bord coloré et aéré, menu clair à libellés, tuiles en dégradé (ADR-68), d'après la maquette validée le 27/12/2026. On reprend l'esprit d'une capture fournie par le responsable du dépôt, pas son logo, ses textes ni ses illustrations.
 
 ## Style de référence
 | Élément | Ce qu'on reprend |
 |---|---|
 | Fond | Gris lavande très clair, uni |
-| Rail | Vertical, sombre, en forme de pilule, détaché du bord. Icônes seules, logo en haut, recherche, apparence et déconnexion en bas |
-| Page active | Pastille ronde de la couleur principale, légère lueur, petit repère sur le bord droit du rail |
-| Barre du haut | Date en petit et nom de la page à gauche ; recherche en pilule (`Ctrl K`), notifications, réglages et photo à droite |
-| Titre de page | Grand, graisse normale, sous-titre gris avec les chiffres clés (« 10 ouvertes · 2 en retard ») |
-| Cartes | Blanches, sans bordure, ombre presque invisible, rayon de 20 px environ |
-| Carte vedette | **Une seule par écran**, pleine couleur principale, pour le chiffre qui demande une action |
-| Carte sombre | Une au plus, même teinte que le rail, pour un contenu mis en avant |
-| Chiffres | Grands et légers, libellé petit au-dessus |
-| Filtres | Pilules avec compteur ; l'active est sombre, les autres transparentes |
-| Bouton principal | Pilule sombre avec icône. La couleur vive reste réservée à l'accent |
-| Badges | Petites pilules à fond pastel : rose, jaune, vert |
-| Progression | Barres fines arrondies, repère d'objectif en bulle sombre |
-| Sons | Vignette avec forme d'onde et bouton lecture rond |
-| Listes | Icône ronde, titre, détail gris, badges, photo, action au bout |
+| Menu | Colonne claire avec libellés, groupés par rubrique. Repliable en icônes seules, choix mémorisé |
+| Page active | Pilule pleine de la couleur principale, légère lueur |
+| Barre du haut | Date et nom de la page à gauche ; recherche (`Ctrl K`), heure, notifications, réglages et compte à droite |
+| Titre de page | Grand, graisse 600, sous-titre gris |
+| Cartes | Blanches, sans bordure, ombre douce, rayon de 20 px. Cliquables : montée de 4 px au survol |
+| Tuiles | Dégradé et texte blanc, pour les chiffres qui demandent une action (4 teintes) |
+| Chiffres | Grands, graisse 600 |
+| Boutons | Pilules de la couleur secondaire |
+| Badges | Petites pilules à fond pastel |
+| Listes | Icône ronde, titre, détail gris, badges, action au bout |
 
 ### Valeurs de départ (sans thème de station)
 | Variable | Clair | Sombre (proposé) |
 |---|---|---|
-| `--bg` | `#F2EFF6` | `#17141A` |
-| `--surface-1` | `#FFFFFF` | `#211D25` |
-| `--surface-2` | `#F7F5FA` | `#2B2630` |
-| `--rail` | `#252027` | `#0F0D11` |
-| `--text` | `#252027` | `#F5F2F8` |
-| `--text-muted` | `#6B6570` | `#A8A2AE` |
-| `--color-primary` | `#FA7168` | `#FA7168` |
-| `--color-primary-strong` | `#C8423A` | `#C8423A` |
-| `--color-primary-soft` | `#FBD9D9` | `#3B2527` |
+| `--bg` | `#ECEDF7` | `#13121C` |
+| `--surface-1` | `#FFFFFF` | `#1E1C2B` |
+| `--surface-2` | `#F4F4FB` | `#282538` |
+| `--text` | `#1F1D33` | `#F3F2FA` |
+| `--text-muted` | `#5F5C77` | `#ADA9C4` |
+| `--color-primary` | `#5B50E8` | `#5B50E8` |
+| `--color-secondary` | `#4338CA` | `#4338CA` |
+| `--tile-1-from` à `--tile-4-to` | calculées | calculées |
 
-- Couleurs claires relevées à l'image dans une vidéo compressée, donc approchées. Le mode sombre n'apparaît pas dans la vidéo : il est proposé.
-- Le blanc sur `#FA7168` n'atteint que 2,75:1. Tout **texte** blanc va donc sur `--color-primary-strong`. La couleur vive sert aux barres, pastilles et grandes surfaces. Sur fond clair, une icône ou un trait qui porte une information utilise aussi la version foncée (la couleur vive n'y atteint que 2,42:1).
+- Tuiles : teinte principale tournée de -28°, 28°, 100° et 145°, assombrie jusqu'à 4,5:1 avec le blanc.
 - Police : Outfit (licence OFL), hébergée par le portail, avec chiffres alignés dans les tableaux. Choix fait à l'œil, la police de la vidéo n'étant pas identifiée avec certitude.
 - Icônes : Lucide (licence ISC), trait de 1,5 px.
 - Rayons : 20 px pour les cartes, 14 px pour les blocs internes, pilule pour boutons, champs et filtres. Espacement de 16 à 24 px entre cartes.
@@ -44,23 +38,20 @@ Style de référence : tableau de bord clair, aéré, à grandes cartes arrondie
 - Entrée de page : cartes en fondu et montée de 8 px, décalées de 30 ms, 250 ms au plus.
 - Survol d'une carte cliquable : montée de 3 px. Compteurs animés au premier affichage seulement.
 - Révélation circulaire après la connexion : une fois par session, 600 ms au plus.
-- Navigation : la pastille du rail glisse vers la nouvelle page. **Jamais de page vide** : l'ancienne reste, ou un squelette s'affiche.
+- Navigation : **jamais de page vide** : l'ancienne reste, ou un squelette s'affiche.
 - `prefers-reduced-motion` : tout est remplacé par un fondu court. Aucune animation sur les données d'antenne en direct.
 
 ### Adaptations pour la radio
-- Le rail seul est difficile à apprendre : bulle au survol **et** au clavier, et rail élargi avec libellés, choix mémorisé par personne.
+- Menu replié : bulle au survol **et** au clavier.
 - Écrans denses (grille, bibliothèque, conducteur) : mêmes couleurs et arrondis, densité « compacte » d'office, pas d'ombre par ligne.
-- La carte vedette ne sert jamais à signaler une panne : les alertes ont leur propre bandeau.
+- Une tuile ne sert jamais à signaler une panne : les alertes ont leur propre bandeau.
 
-### Accueil selon le rôle
-| Rôle | Carte vedette | À côté |
-|---|---|---|
-| Chroniqueur | Chroniques à rendre | Semaine en pastilles, dernières diffusées, retours |
-| Monteur | Sons à monter | Échéances, commentaires récents |
-| Animateur | Prochaine émission | Conducteur, messages, studio |
-| Responsable d'antenne | Sons à valider | À l'antenne, créneaux vides, équipe du jour |
-| Commercial | Passages diffusés sur prévus | Campagnes, spots manqués, écrans à remplir |
-| Programmateur | Titres à compléter | Part francophone, rotations |
+### Accueil
+Uniquement des chiffres lus dans l'API, selon les droits de la personne.
+- Tuiles : sons à valider, sons à rendre, créneaux à remplir, notifications non lues.
+- À l'antenne maintenant.
+- Programme du jour, d'après la grille publiée et ses exceptions.
+- Semaine type : répartition en anneau et heures de programmes par jour.
 
 ## Thème de la station (THE-01 à THE-04)
 Réglable par un admin dans **Réglages → Station**, avec aperçu avant enregistrement.
@@ -69,8 +60,8 @@ Réglable par un admin dans **Réglages → Station**, avec aperçu avant enregi
 |---|---|
 | Nom, slogan | Titre des pages, connexion, e-mails, PDF |
 | Logo | Clair et sombre, PNG ou WebP. Icône d'onglet générée, remplaçable |
-| Couleur principale | L'accent : page active, carte vedette, progression, graphiques |
-| Couleur secondaire | Le rail, les boutons principaux et la carte sombre. Assombrie d'office si le blanc y est illisible |
+| Couleur principale | L'accent : page active, tuiles, progression, graphiques |
+| Couleur secondaire | Les boutons principaux et les ombres. Assombrie d'office si le blanc y est illisible |
 | Apparence | Clair, sombre ou automatique ; chacun peut choisir pour lui |
 | Arrondis, densité | 3 niveaux chacun |
 | Import / export | JSON au format d'OnAir-Desk |
@@ -95,10 +86,10 @@ Réglable par un admin dans **Réglages → Station**, avec aperçu avant enregi
 - Thème servi avant l'affichage : pas de flash d'une autre charte.
 
 ## État après 01c
-Coquille (rail, barre du haut, barre mobile), composants et pages existantes en place. Restent à venir avec leurs données : recherche (`Ctrl K`), titre à l'antenne et état du direct, photo de profil, compteurs animés, squelettes de chargement.
+Coquille (menu, barre du haut, barre mobile), composants et pages existantes en place. Restent à venir avec leurs données : titre à l'antenne et état du direct, photo de profil, compteurs animés, squelettes de chargement.
 
 ## Structure
-- **Bureau** : rail à gauche selon les rôles. Barre du haut : page, titre à l'antenne et état du direct, heure de la station, recherche, notifications, profil.
+- **Bureau** : menu à gauche selon les rôles. Barre du haut : page, titre à l'antenne et état du direct, heure de la station, recherche d'une page, notifications, profil.
 - **Mobile** : barre du bas à 4 entrées. Le dépôt et l'enregistrement d'une chronique doivent se faire d'une main.
 - Accueil = tableau de bord du rôle.
 

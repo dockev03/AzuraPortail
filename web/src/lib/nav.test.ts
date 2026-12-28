@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '#lib/api.ts';
-import { adRights, canPublishSchedule, mobileNav, navItems } from './nav.ts';
+import {
+  adRights,
+  canPublishSchedule,
+  mobileNav,
+  navGroups,
+  navItems,
+  searchPages
+} from './nav.ts';
 
 const session = (roles: Session['roles'], otpSetupRequired = false): Session => ({
   userId: 'u',
@@ -104,5 +111,33 @@ describe('statistiques et relevé', () => {
     expect(host).not.toContain('/air-log');
     expect(programmer).toContain('/air-log');
     expect(programmer).not.toContain('/statistics');
+  });
+});
+
+describe('rubriques et recherche', () => {
+  const admin = navItems(session([{ role: 'admin', showId: null }]));
+
+  it('chaque entrée du menu est rangée dans une rubrique, une seule fois', () => {
+    const grouped = navGroups(admin).flatMap((group) => group.items.map((item) => item.path));
+
+    expect(grouped.toSorted()).toEqual(admin.map((item) => item.path).toSorted());
+  });
+
+  it('une rubrique sans entrée permise n’apparaît pas', () => {
+    const groups = navGroups(navItems(session([{ role: 'editor', showId: null }])));
+
+    expect(groups.map((group) => group.section)).not.toContain('ads');
+  });
+
+  it('la recherche ignore accents, majuscules et ordre des mots', () => {
+    expect(searchPages(admin, 'BIBLIOTHEQUE').map((item) => item.path)).toEqual(['/library']);
+    expect(searchPages(admin, '')).toHaveLength(admin.length);
+    expect(searchPages(admin, 'introuvable')).toEqual([]);
+  });
+
+  it('la recherche ne propose que les pages permises', () => {
+    const editor = navItems(session([{ role: 'editor', showId: null }]));
+
+    expect(searchPages(editor, 'campagne')).toEqual([]);
   });
 });
