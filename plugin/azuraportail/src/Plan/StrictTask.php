@@ -89,7 +89,7 @@ final class StrictTask extends AbstractTask
     /** @param list<StationQueue> $rows */
     private function send(PlanStore $store, Liquidsoap $backend, Station $station, array $rows): void
     {
-        $sent = 0;
+        $delivery = new Delivery();
         try {
             // Tout est annoté avant le premier envoi : un échec ici ne laisse rien à l'antenne.
             $tracks = [];
@@ -104,14 +104,15 @@ final class StrictTask extends AbstractTask
             }
             $this->em->flush();
 
-            foreach ($tracks as $track) {
+            $delivery->send($tracks, static function (string $track) use ($backend, $station): void {
                 $backend->enqueue($station, LiquidsoapQueues::Interrupting, $track);
-                $sent++;
-            }
+            });
         } catch (Throwable $e) {
-            // Rien n'est parti : l'élément redevient disponible à la minute suivante.
-            $lost = array_slice($rows, $sent);
-            $store->discard(array_map(static fn(StationQueue $row): int => $row->id, $lost));
+            // Ce qui n'a pas été présenté est oublié : rien de présenté, l'élément redevient disponible.
+            $lost = $delivery->unsent($rows);
+            if ($lost !== []) {
+                $store->discard(array_map(static fn(StationQueue $row): int => $row->id, $lost));
+            }
             foreach ($lost as $row) {
                 $this->em->detach($row);
             }

@@ -24,7 +24,9 @@ final class AudienceAction implements SingleActionInterface
     public function __invoke(ServerRequest $request, Response $response, array $params): ResponseInterface
     {
         try {
-            $windows = AudienceWindows::parse((string)$request->getBody());
+            $windows = AudienceWindows::parse(
+                RequestBody::read($request->getBody(), AudienceWindows::MAX_BYTES)
+            );
         } catch (InvalidArgumentException $e) {
             return $response->withStatus(400)->withJson(['code' => 'invalid_windows', 'message' => $e->getMessage()]);
         }
