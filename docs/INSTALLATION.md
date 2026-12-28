@@ -1,6 +1,6 @@
 # Installation et exploitation
 
-Le script est `deploy/azuraportail.sh`. **En place** : `install` sur un serveur neuf, `status`, `admin-link`, `reset-otp`, `uninstall` (étape 12e), `backup`, `verify`, `restore`, `update`, `rollback`, `export-keys`, `import-keys` (12c). **Reste à faire (étape 12f)** : `link`, la mise à jour du plugin et `--existing-azuracast`.
+Le script est `deploy/azuraportail.sh` : `install` (serveur neuf ou AzuraCast existant), `link`, `plugin`, `status`, `admin-link`, `reset-otp`, `uninstall`, `backup`, `verify`, `restore`, `update`, `rollback`, `export-keys`, `import-keys`. Essayé avec le simulateur AzuraCast, **pas encore sur une vraie Debian ni un vrai AzuraCast** ([recette](RECETTE.md), B.7).
 
 ## Cible
 | Élément | Valeur |
@@ -51,7 +51,7 @@ sudo ./azuraportail.sh install --version X.Y.Z
 10. **Pare-feu** : 8080 et 8443 fermés à l'extérieur, minuteurs de sauvegarde activés.
 11. **Suite affichée** : créer l'administrateur et la station dans AzuraCast, lien à usage unique du premier admin du portail (à l'écran seulement).
 
-**Relancer est sans risque** : une étape faite est passée, rien n'est recréé. Après une coupure, relancer la même commande. Tant que l'admin n'a pas choisi son mot de passe, son lien est remplacé. Un AzuraCast que le script n'a pas installé est **refusé sans rien modifier**.
+**Relancer est sans risque** : une étape faite est passée, rien n'est recréé. Après une coupure, relancer la même commande. Tant que l'admin n'a pas choisi son mot de passe, son lien est remplacé. Un AzuraCast que le script n'a pas installé est **refusé sans rien modifier** (voir plus bas).
 
 | Réglage de `configure.sh` | Valeur | Sinon |
 |---|---|---|
@@ -74,12 +74,36 @@ sudo ./azuraportail.sh uninstall --purge      # les efface, confirmation en tout
 ```
 `uninstall` retire le portail et ses minuteurs. **AzuraCast, son plugin, Caddy et le pare-feu restent** : le flux public passe par Caddy. Les sauvegardes et leur clé ne sont jamais effacées.
 
-## Déroulé de `link` (étape 12f)
-AzuraCast exige la création de son administrateur et de sa station dans son interface : cette partie reste manuelle.
-1. Demander la clé d'API d'un compte dédié, saisie masquée.
-2. Relancer `configure.sh` sans `--apply` : il doit répondre « prêt ». Vérifier la station, les droits et le plugin. Signaler un droit **en trop** comme un droit manquant.
-3. Créer le dossier `portail/`. Aucune playlist technique : l'heure stricte est une tâche du plugin (ADR-26).
-4. Planifier un son de test, avec accord car il passe à l'antenne, et vérifier que le passage remonte.
+## AzuraCast déjà en place
+```bash
+sudo ./azuraportail.sh install --version X.Y.Z --existing-azuracast
+```
+Sans l'option, un AzuraCast que le script n'a pas installé est refusé sans rien modifier. Avec elle :
+1. le portail est installé d'abord, sans toucher à AzuraCast ;
+2. AzuraCast est sauvegardé par sa propre commande (sans les médias, qui ne sont pas touchés), avec une copie de `.env` et de l'override, dans `/var/backups/azuraportail/azuracast-avant-<date>/` ;
+3. ses ports web 80 et 443 passent à 8080 et 8443, le plugin est ajouté, Caddy prend 80 et 443. **L'antenne coupe** pendant ce temps : il faut taper `COUPER L'ANTENNE`. Si Caddy ne répond pas en HTTPS, AzuraCast est remis sur ses ports ;
+4. les réglages manquants sont montrés, puis changés après accord, dont « toujours HTTPS » désactivé car Caddy s'en charge.
+
+Refusé avant toute modification : un `docker-compose.override.yml` sans le plugin (ajouter la ligne que le script affiche), ou les ports 80 et 443 tenus par autre chose qu'AzuraCast (autre reverse proxy : non pris en charge). Le domaine donné pour AzuraCast doit déjà pointer sur le serveur.
+
+## Relier le portail : `link`
+AzuraCast exige la création de son administrateur et de sa station dans son interface. Créer ensuite un compte **réservé au portail**, limité à la station, avec les droits médias, suppression des médias, rapports et « Manage Portail Playout », puis sa clé d'API.
+```bash
+sudo ./azuraportail.sh link
+```
+1. Numéro de la station et clé, en saisie masquée (`--config` : `AZURACAST_STATION_ID`, `AZURACAST_API_KEY`).
+2. `configure.sh` contrôle AzuraCast et le plugin ; ce qui manque est appliqué après accord. Refusé pendant un direct.
+3. La clé est essayée : médias, plugin, et **refus d'une clé qui ouvre l'administration**. Le dossier `portail/` est créé. Aucune playlist technique : l'heure stricte est une tâche du plugin (ADR-26).
+4. En cas d'échec, les réglages d'avant sont remis.
+
+**Reste à la main** : envoyer un son depuis le portail, le placer dans 15 minutes, le valider et vérifier qu'il est marqué « Diffusée ». Le script ne met rien à l'antenne.
+
+## Plugin : `plugin`
+`update` signale que le plugin a changé sans y toucher. Hors antenne :
+```bash
+sudo ./azuraportail.sh plugin
+```
+AzuraCast redémarre, puis les stations : **l'antenne coupe**, H24 compris. Refusé pendant un direct. Si AzuraCast ne prend pas le nouveau plugin, l'ancien est remis.
 
 ## Reverse proxy : garder l'adresse des auditeurs
 Sans elle, AzuraCast voit tous les auditeurs avec l'adresse du proxy : un seul auditeur unique, aucun pays, et l'historique d'audience est faux **sans erreur visible**. Le proxy doit donc envoyer à AzuraCast un en-tête `X-Forwarded-For` qui **commence par l'adresse réelle** de l'auditeur, en écartant celui que le visiteur aurait forgé. Vaut pour tout le site AzuraCast, `/listen/` compris.
@@ -122,7 +146,7 @@ Mesurés sur une 0.24.3 le 27/12/2026, avec un en-tête forgé : le bloc Caddy e
 - Échec : s'arrêter, dire quoi, où est le journal et comment reprendre. Aucune suppression automatique de données.
 - Aucun secret à l'écran, dans le journal ou en argument de commande.
 - Images fixées par version, empreintes des fichiers téléchargés vérifiées quand elles sont publiées.
-- AzuraCast déjà présent : `--existing-azuracast` obligatoire (12f), sauvegarde d'abord, ports et domaine modifiés seulement après accord.
+- AzuraCast déjà présent : `--existing-azuracast` obligatoire, sauvegarde d'abord, ports et domaine modifiés seulement après accord.
 - `update` refusé pendant un direct ou dans les 10 min avant un direct prévu. `--force` demande une confirmation.
 - AzuraCast garde sa propre commande de mise à jour ; le script prévient si la version n'a pas été testée avec le plugin.
 
@@ -165,7 +189,7 @@ apt-get install -y age
 
 `rollback` annule la dernière mise à jour. Si l'ancienne version sait lire la base, seule l'image change. Sinon la base d'avant revient, et celle d'après est gardée de côté : ce qui a été fait entre les deux, passages du studio compris, n'est plus dans le portail.
 
-Pendant l'arrêt, AzuraCast suit sa copie du plan (48 h) et l'archive d'antenne a un trou. `update` reprend de la nouvelle image le script, `compose.yml`, les minuteurs et le `Caddyfile` (rechargé sans coupure). Il ne touche pas au plugin : sa mise à jour redémarre les stations, donc coupe le H24.
+Pendant l'arrêt, AzuraCast suit sa copie du plan (48 h) et l'archive d'antenne a un trou. `update` reprend de la nouvelle image le script, `compose.yml`, les minuteurs et le `Caddyfile` (rechargé sans coupure). Il ne touche pas au plugin : voir `plugin`.
 
 Essai complet, sur une machine sans portail : `sudo deploy/tests/scenario.sh <image>`. La CI le lance à chaque PR.
 

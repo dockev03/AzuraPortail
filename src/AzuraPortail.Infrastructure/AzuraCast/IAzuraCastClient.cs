@@ -5,6 +5,11 @@ public interface IAzuraCastClient
 {
     Task<NowPlaying> GetNowPlayingAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// La clé ouvre-t-elle l'administration d'AzuraCast ? Le compte du portail doit être limité à la station.
+    /// </summary>
+    Task<bool> HasAdminAccessAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<AzuraCastMedia>> GetFilesAsync(CancellationToken cancellationToken);
 
     Task<AzuraCastMedia> GetFileAsync(int id, CancellationToken cancellationToken);

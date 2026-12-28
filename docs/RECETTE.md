@@ -146,3 +146,9 @@ Sur une machine virtuelle neuve, avec un instantané avant de commencer. Il faut
 | [ ] | Depuis le portail : « Tester la liaison » après avoir saisi la clé d'API | joignable par `host.docker.internal` | capture |
 | [ ] | `uninstall`, en écoutant le flux, puis `install` | le flux ne coupe pas, les données reviennent | écoute |
 | [ ] | Serveur `arm64`, seulement si la station en veut un | installation complète | sortie du script |
+| [ ] | Créer le compte du portail dans AzuraCast avec les quatre droits, puis `link` | « Portail relié », dossier `portail/` créé, clé absente du journal et de l'écran | sortie du script |
+| [ ] | `link` avec la clé d'un administrateur d'AzuraCast | refus « admin » : confirme la détection sur la vraie API | sortie du script |
+| [ ] | Retirer un droit au compte, puis `link` | refus, réglages inchangés | sortie du script |
+| [ ] | Hors antenne, avec un plugin plus récent : `update`, puis `plugin` | `update` le signale ; `plugin` redémarre, `azuracast:radio:restart` existe et les stations reviennent | écoute, sortie du script |
+| [ ] | Sur une machine avec un AzuraCast autonome (80, 443, son certificat, musique) : `install --existing-azuracast` | `azuracast:backup` produit un fichier ; médias, playlists et réglages intacts ; durée de la coupure notée | sauvegarde, captures, écoute |
+| [ ] | La même chose avec « toujours HTTPS » actif dans AzuraCast | le réglage est détecté et désactivé, aucune boucle de redirection | capture |
