@@ -37,3 +37,19 @@ Deux niveaux : **A**, l'intervention jouée entre deux sons (VT-01, VT-02) ; **B
   - Plugin 0.10.0 requis, station redémarrée après la mise à jour. Avec un plugin ou un script plus ancien : les trois sons à la suite.
   - ✅ Superposition impossible au moment de jouer : les trois sons passent à la suite, jamais de blanc.
   - 🚫 Pas de multipiste libre ni d'effets : une voix, deux titres.
+
+## Émission voice-trackée (ajoutée le 28/12/2026, ADR-74)
+
+Un créneau « musique » préparé à l'avance comme un conducteur : titres proposés par l'heure type (MUS-04), modifiables, voix placées entre eux, écrans pub à leur place. AzuraCast diffuse, uniquement en H24 (VT-02). ⚠️ La diffusion dépend de l'essai de l'étape 15a (QO-13) : rien n'est promis avant.
+
+- **VT-06** (Cx 4) **Préparation** : sur un créneau « musique » qui porte une heure type, jusqu'à 7 jours à l'avance, génération de la liste de tous les titres, figée ; remplacement, déplacement, ajout et retrait de titres ; écrans pub et chroniques affichés à leur heure.
+  - La liste vient de l'horloge du portail, pas des playlists d'AzuraCast. Les règles d'écart (MUS-03) s'appliquent ; un titre imposé qui les enfreint est signalé.
+  - Les heures affichées sont des estimations.
+  - La part francophone (MUS-05) est affichée, jamais corrigée d'office.
+- **VT-07** (Cx 3) **Voix** : insertion d'interventions entre deux titres de la liste, repères et écoute (VT-04).
+  - Droits : ceux de VT-03. Aucune validation (ADR-40).
+  - Déplacer ou remplacer un titre voisin d'une voix le signale avant d'enregistrer.
+- **VT-08** (Cx 5) **Diffusion** : envoi au plugin, preuve de chaque son, alertes.
+  - ✅ Direct en cours : rien ne part, rien n'est rattrapé.
+  - ✅ Plugin muet ou liste inutilisable : l'AutoDJ d'AzuraCast prend le relais, jamais de blanc.
+  - Comportement devant un écran pub ou une coupure : à fixer après 15a.

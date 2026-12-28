@@ -11,7 +11,7 @@ Lire **uniquement** le fichier du module concerné. « N° » renvoie à la list
 | PUB | Publicité | [pub.md](pub.md) | 10 |
 | STU | Liaison studio et journal unique | [stu.md](stu.md) | 8 |
 | PIL | Auditeurs et pilotage | [pil.md](pil.md) | 6 |
-| VT | Voice track | [vt.md](vt.md) | 5 |
+| VT | Voice track | [vt.md](vt.md) | 8 |
 | INS | Installation et exploitation | [ins.md](ins.md) | 6 |
 
 ## Correspondance avec les choix du responsable produit
@@ -34,6 +34,7 @@ Lire **uniquement** le fichier du module concerné. « N° » renvoie à la list
 | G rapport d'émission | PIL-05 |
 | Nom, logo, couleurs | THE-01 à THE-04 |
 | Voice track (ajouté le 24/12/2026) | VT-01 à VT-05 |
+| Émission voice-trackée (ajoutée le 28/12/2026) | VT-06 à VT-08 |
 
 ## Hors V1
 | N° | Fonctionnalité | Suite |
