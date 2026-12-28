@@ -12,7 +12,7 @@ use Throwable;
 /** Corps de `PUT /plan`, contrôlé. Pur : aucune dépendance à AzuraCast. */
 final class PlanDocument
 {
-    private const KINDS = ['ad_break', 'segment', 'fallback', 'clock', PlanItem::VOICE_TRACK];
+    private const KINDS = ['ad_break', 'segment', 'fallback', 'clock', PlanItem::VOICE_TRACK, PlanItem::SHOW];
     /** Bornes larges : 48 h de plan font quelques milliers d'éléments, un écran quelques dizaines de sons. */
     public const MAX_BYTES = 5 * 1024 * 1024;
     public const MAX_ITEMS = 5000;
@@ -91,7 +91,10 @@ final class PlanDocument
     {
         $ids = [];
         foreach ($this->items as $item) {
-            array_push($ids, ...$item->media);
+            // Un son absent d'une émission est sauté : il ne fait pas refuser les deux heures.
+            if ($item->kind !== PlanItem::SHOW) {
+                array_push($ids, ...$item->media);
+            }
         }
         return array_values(array_unique($ids));
     }
@@ -149,12 +152,40 @@ final class PlanDocument
             }
         }
 
+        $voices = $raw['kind'] === PlanItem::SHOW ? self::voices($raw['voices'] ?? [], count($media), $mode, $id) : [];
         $isChain = $raw['kind'] === PlanItem::VOICE_TRACK && count($media) === 3;
 
         return new PlanItem(
             $id, $raw['kind'], $dueAt, $windowEnd, $mode, $priority, $media,
-            $isChain ? self::mix($raw['mix'] ?? null) : null
+            $isChain ? self::mix($raw['mix'] ?? null) : null, $voices
         );
+    }
+
+    /**
+     * Voix d'une émission : chacune entre deux titres.
+     *
+     * @return array<int, ?string> calage par position, dans l'ordre
+     */
+    private static function voices(mixed $raw, int $count, string $mode, string $id): array
+    {
+        if ($mode !== PlanItem::SOFT || !is_array($raw) || !array_is_list($raw)) {
+            throw self::invalid("Élément $id : une émission est en mode souple, avec une liste `voices`.");
+        }
+        $voices = [];
+        foreach ($raw as $voice) {
+            $position = is_array($voice) ? ($voice['position'] ?? null) : null;
+            if (!is_int($position) || $position < 1 || $position >= $count - 1 || array_key_exists($position, $voices)) {
+                throw self::invalid("Élément $id : position de voix invalide.");
+            }
+            $voices[$position] = self::mix($voice['mix'] ?? null);
+        }
+        ksort($voices);
+        foreach (array_keys($voices) as $position) {
+            if (array_key_exists($position + 1, $voices)) {
+                throw self::invalid("Élément $id : deux voix de suite.");
+            }
+        }
+        return $voices;
     }
 
     /**

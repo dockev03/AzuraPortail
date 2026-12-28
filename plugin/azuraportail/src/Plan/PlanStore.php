@@ -15,6 +15,16 @@ final class PlanStore
 {
     private const KEEP_DAYS = 90;
 
+    /** Qui demande ce qui est dû : la file de l'AutoDJ, la source des interventions, ou celle des émissions. */
+    public const LANE_QUEUE = 'queue';
+    public const LANE_VOICE = 'voice';
+    public const LANE_SHOW = 'show';
+
+    /** Une émission est prise en charge ce nombre de secondes avant son heure. */
+    private const SHOW_NOTICE = 180;
+    /** Sans nouvelle de la tâche des émissions pendant ce temps, l'AutoDJ reprend les écrans. */
+    private const SHOW_SILENCE = 300;
+
     /** Condition SQL : l'élément `i` a au moins un son remis à Liquidsoap ou joué. */
     private const STARTED = 'EXISTS (SELECT 1 FROM portail_plan_queue l
         LEFT JOIN station_queue q ON q.id = l.queue_id
@@ -97,7 +107,7 @@ final class PlanStore
         $this->ensureState($stationId);
         $this->db->transactional(function () use ($stationId, $item): void {
             $this->lock($stationId);
-            $this->ensureKnownMedia($stationId, array_values(array_unique($item->media)));
+            $this->ensureKnownMedia($stationId, $item->kind === PlanItem::SHOW ? [] : array_values(array_unique($item->media)));
             $this->releaseLost($stationId);
             $current = $this->find($stationId, $item->id);
             if ($current !== null) {
@@ -125,6 +135,13 @@ final class PlanStore
         });
     }
 
+    /** L'élément est-il toujours dans le plan, à l'identique ? */
+    public function hasItem(int $stationId, PlanItem $item): bool
+    {
+        $row = $this->find($stationId, $item->id);
+        return $row !== null && PlanItem::fromRow($row)->toRow() === $item->toRow();
+    }
+
     /** À appeler dans une transaction. */
     public function lock(int $stationId): void
     {
@@ -132,14 +149,17 @@ final class PlanStore
     }
 
     /** @return list<PlanItem> éléments de ce mode dus à cette heure et jamais mis en file, le prioritaire d'abord */
-    public function due(int $stationId, string $at, string $mode, bool $voice = false): array
+    public function due(int $stationId, string $at, string $mode, string $lane = self::LANE_QUEUE): array
     {
         // Heures UTC des deux côtés : les directs d'AzuraCast sont des colonnes DATETIME, pas des secondes.
-        $kind = $voice ? "i.kind = 'voice_track'
+        $kind = match ($lane) {
+            self::LANE_VOICE => "i.kind = 'voice_track'
              AND NOT EXISTS (SELECT 1 FROM station_streamer_broadcasts b
                  WHERE b.station_id = i.station_id AND b.timestamp_start <= :at
-                 AND (b.timestamp_end IS NULL OR b.timestamp_end > i.due_at))"
-            : "i.kind <> 'voice_track'";
+                 AND (b.timestamp_end IS NULL OR b.timestamp_end > i.due_at))",
+            self::LANE_SHOW => "i.kind NOT IN ('voice_track', 'show', 'clock')",
+            default => "i.kind NOT IN ('voice_track', 'show')",
+        };
 
         return array_map(PlanItem::fromRow(...), $this->db->fetchAllAssociative(
             "SELECT i.* FROM portail_plan_item i
@@ -176,6 +196,9 @@ final class PlanStore
      */
     public function discard(array $queueIds): void
     {
+        if ($queueIds === []) {
+            return;
+        }
         $types = [ArrayParameterType::INTEGER];
         $this->db->executeStatement('DELETE FROM portail_plan_queue WHERE history_id IS NULL AND queue_id IN (?)', [$queueIds], $types);
         $this->db->executeStatement('DELETE FROM station_queue WHERE id IN (?)', [$queueIds], $types);
@@ -266,6 +289,113 @@ final class PlanStore
                 [$historyId, $queueId]
             );
         }
+    }
+
+    /** @return list<PlanItem> émissions à suivre maintenant, dans l'ordre */
+    public function currentShows(int $stationId, string $now): array
+    {
+        return array_map(PlanItem::fromRow(...), $this->db->fetchAllAssociative(
+            "SELECT * FROM portail_plan_item
+             WHERE station_id = :station AND kind = 'show'
+             AND due_at <= DATE_ADD(:now, INTERVAL " . self::SHOW_NOTICE . " SECOND)
+             AND window_end > DATE_SUB(:now, INTERVAL 1 HOUR)
+             AND (show_state IS NULL OR show_state NOT IN ('live', 'ended'))
+             ORDER BY due_at, id",
+            ['station' => $stationId, 'now' => $now]
+        ));
+    }
+
+    /**
+     * Une émission occupe-t-elle l'antenne à cette heure ? Elle prend alors les écrans et chroniques souples à la
+     * place de l'AutoDJ, sauf si sa tâche ne donne plus de nouvelles.
+     */
+    public function isHeldByShow(int $stationId, string $at, string $now): bool
+    {
+        return (bool)$this->db->fetchOne(
+            "SELECT EXISTS (SELECT 1 FROM portail_plan_item
+             WHERE station_id = :station AND kind = 'show' AND due_at <= :at AND window_end > :at
+             AND ((show_state IS NULL AND :now < DATE_ADD(due_at, INTERVAL " . self::SHOW_SILENCE . " SECOND))
+                 OR (show_state = 'open' AND show_state_at > DATE_SUB(:now, INTERVAL " . self::SHOW_SILENCE . ' SECOND))))',
+            ['station' => $stationId, 'at' => $at, 'now' => $now]
+        );
+    }
+
+    /** Un direct a-t-il eu lieu depuis l'heure prévue de cette émission ? */
+    public function crossedLive(int $stationId, PlanItem $item, string $now): bool
+    {
+        return $now >= $item->dueAt && ($this->isLive($stationId) || (bool)$this->db->fetchOne(
+            'SELECT EXISTS (SELECT 1 FROM station_streamer_broadcasts
+             WHERE station_id = ? AND timestamp_start <= ? AND (timestamp_end IS NULL OR timestamp_end > ?))',
+            [$stationId, $now, $item->dueAt]
+        ));
+    }
+
+    public function setShowState(int $stationId, string $itemId, string $state): void
+    {
+        $this->db->executeStatement(
+            'UPDATE portail_plan_item SET show_state = ?, show_state_at = UTC_TIMESTAMP() WHERE station_id = ? AND id = ?',
+            [$state, $stationId, $itemId]
+        );
+    }
+
+    /** @return list<array{itemId: string, state: string}> émissions de la veille au lendemain */
+    public function showStates(int $stationId): array
+    {
+        return array_map(
+            static fn(array $row): array => ['itemId' => (string)$row['id'], 'state' => (string)($row['show_state'] ?? ShowState::WAITING)],
+            $this->db->fetchAllAssociative(
+                "SELECT id, show_state FROM portail_plan_item WHERE station_id = ? AND kind = 'show'
+                 AND window_end > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY)
+                 AND due_at < DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 DAY) ORDER BY due_at, id",
+                [$stationId]
+            )
+        );
+    }
+
+    /** Sons de l'émission encore présents dans AzuraCast, avec leur durée. */
+    public function showList(int $stationId, PlanItem $item): ShowList
+    {
+        $lengths = $this->db->fetchAllKeyValue(
+            'SELECT m.unique_id, m.length FROM station_media m
+             JOIN station s ON s.media_storage_location_id = m.storage_location_id
+             WHERE s.id = ? AND m.unique_id IN (?)',
+            [$stationId, $item->media],
+            [1 => ArrayParameterType::STRING]
+        );
+        $found = [];
+        foreach ($item->media as $position => $id) {
+            if (isset($lengths[$id])) {
+                $found[$position] = (float)$lengths[$id];
+            }
+        }
+        return new ShowList(count($item->media), $item->voices, $found);
+    }
+
+    /** @param bool $played ne compte que les sons vraiment commencés */
+    public function nextShowPosition(int $stationId, string $itemId, bool $played): int
+    {
+        $last = $this->db->fetchOne(
+            'SELECT MAX(position) FROM portail_plan_queue WHERE station_id = ? AND item_id = ?'
+            . ($played ? ' AND history_id IS NOT NULL' : ''),
+            [$stationId, $itemId]
+        );
+        return $last === null || $last === false ? 0 : (int)$last + 1;
+    }
+
+    /**
+     * Oublie les sons confiés à la source des émissions et jamais commencés. Un écran redevient disponible pour
+     * l'AutoDJ. Les heures strictes et les interventions, envoyées autrement, ne sont pas touchées.
+     */
+    public function discardUnplayed(int $stationId): void
+    {
+        $this->discard(array_map('intval', $this->db->fetchFirstColumn(
+            "SELECT l.queue_id FROM portail_plan_queue l
+             JOIN portail_plan_item i ON i.station_id = l.station_id AND i.id = l.item_id
+             JOIN station_queue q ON q.id = l.queue_id
+             WHERE l.station_id = ? AND l.history_id IS NULL AND i.mode = 'soft' AND i.kind <> 'voice_track'
+             AND q.is_played = 1 AND q.timestamp_played IS NULL",
+            [$stationId]
+        )));
     }
 
     public function purge(int $stationId): void

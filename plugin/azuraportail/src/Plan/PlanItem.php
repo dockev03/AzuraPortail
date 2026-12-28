@@ -12,10 +12,13 @@ final class PlanItem
     public const VOICE_TRACK = 'voice_track';
     /** Titre d'une horloge musicale. */
     public const CLOCK = 'clock';
+    /** Émission voice-trackée préparée (VT-08). */
+    public const SHOW = 'show';
 
     /**
      * @param non-empty-list<string> $media identifiants uniques AzuraCast, dans l'ordre
      * @param ?string $mix calage d'un enchaînement (VT-05), `avance voix:avance suivant:baisse`, en ms et dB
+     * @param array<int, ?string> $voices voix d'une émission par position, avec leur calage ; `null` : à la suite
      */
     public function __construct(
         public readonly string $id,
@@ -26,12 +29,16 @@ final class PlanItem
         public readonly int $priority,
         public readonly array $media,
         public readonly ?string $mix = null,
+        public readonly array $voices = [],
     ) {
     }
 
-    /** Titre d'un enchaînement choisi (VT-03) : de la musique, de part et d'autre de la voix. */
+    /** Titre d'un enchaînement choisi (VT-03) ou d'une émission préparée (VT-08) : de la musique autour des voix. */
     public function isChosenSong(int $position): bool
     {
+        if ($this->kind === self::SHOW) {
+            return !array_key_exists($position, $this->voices);
+        }
         return $this->kind === self::VOICE_TRACK && count($this->media) === 3 && $position !== 1;
     }
 
@@ -56,6 +63,7 @@ final class PlanItem
             (int)$row['priority'],
             json_decode((string)$row['media'], true, 8, JSON_THROW_ON_ERROR),
             isset($row['mix']) ? (string)$row['mix'] : null,
+            isset($row['voices']) ? json_decode((string)$row['voices'], true, 8, JSON_THROW_ON_ERROR) : [],
         );
     }
 
@@ -71,6 +79,7 @@ final class PlanItem
             'priority' => $this->priority,
             'media' => json_encode($this->media, JSON_THROW_ON_ERROR),
             'mix' => $this->mix,
+            'voices' => $this->voices === [] ? null : json_encode((object)$this->voices, JSON_THROW_ON_ERROR),
         ];
     }
 }

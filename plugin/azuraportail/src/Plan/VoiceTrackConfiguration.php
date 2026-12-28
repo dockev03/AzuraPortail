@@ -10,7 +10,11 @@ use Plugin\AzuraPortail\Plugin;
 
 final class VoiceTrackConfiguration
 {
-    private const SCRIPT = __DIR__ . '/../../liquidsoap/voice-track.liq';
+    /** Dans cet ordre : l'émission préparée s'appuie sur les interventions. */
+    private const SCRIPTS = [
+        __DIR__ . '/../../liquidsoap/voice-track.liq',
+        __DIR__ . '/../../liquidsoap/show.liq',
+    ];
 
     public function __construct(private readonly Version $version)
     {
@@ -19,8 +23,12 @@ final class VoiceTrackConfiguration
     /** Après le fondu AutoDJ (25), avant la priorité du direct (20). */
     public function source(WriteLiquidsoapConfiguration $event): void
     {
-        if ($this->enabled($event) && ($script = file_get_contents(self::SCRIPT)) !== false) {
-            $event->appendBlock($script);
+        if (!$this->enabled($event)) {
+            return;
+        }
+        $scripts = array_map(file_get_contents(...), self::SCRIPTS);
+        if (!in_array(false, $scripts, true)) {
+            $event->appendBlock(implode("\n", $scripts));
         }
     }
 
@@ -49,6 +57,6 @@ final class VoiceTrackConfiguration
     {
         return in_array($this->version->getVersion(), Plugin::TESTED_AZURACAST, true)
             && $event->getStation()->supportsAutoDjQueue()
-            && is_readable(self::SCRIPT);
+            && array_filter(self::SCRIPTS, is_readable(...)) === self::SCRIPTS;
     }
 }

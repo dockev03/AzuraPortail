@@ -146,4 +146,3 @@ end
 portail_voice.register_command(description="Schedule a Portail voice track mixed over two chosen songs", "mix", portail_voice_mix)
 portail_voice.register_command(description="Schedule a Portail voice track", "add", portail_voice_add)
 portail_voice.register_command(description="Schedule a Portail voice track between two chosen songs", "chain", portail_voice_chain)
-radio = fallback(id="portail_voice_fallback", track_sensitive=true, [portail_voice, radio])

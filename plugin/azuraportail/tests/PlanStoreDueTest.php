@@ -29,6 +29,6 @@ final class PlanStoreDueTest extends MariaDbCase
             );
         }
 
-        self::assertCount($due, (new PlanStore($this->db))->due(1, '2026-06-10 12:10:00', 'soft', true));
+        self::assertCount($due, (new PlanStore($this->db))->due(1, '2026-06-10 12:10:00', 'soft', PlanStore::LANE_VOICE));
     }
 }

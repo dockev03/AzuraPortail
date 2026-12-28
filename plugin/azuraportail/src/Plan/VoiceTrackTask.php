@@ -43,8 +43,11 @@ final class VoiceTrackTask extends AbstractTask
     private function armDue(PlanStore $store, int $stationId): void
     {
         $at = gmdate('Y-m-d H:i:s');
-        if ($store->isLive($stationId) || $store->due($stationId, $at, PlanItem::SOFT, true) === []) {
+        if ($store->isLive($stationId) || $store->due($stationId, $at, PlanItem::SOFT, PlanStore::LANE_VOICE) === []) {
             return;
+        }
+        if ($store->isHeldByShow($stationId, $at, $at)) {
+            return; // Une émission préparée a ses propres voix.
         }
 
         $station = $this->em->find(Station::class, $stationId);
@@ -67,7 +70,7 @@ final class VoiceTrackTask extends AbstractTask
                 $row->is_played = true;
                 $row->timestamp_played = null;
             },
-            voice: true
+            lane: PlanStore::LANE_VOICE
         );
         if ($rows === [] || !$item instanceof PlanItem) {
             return;
