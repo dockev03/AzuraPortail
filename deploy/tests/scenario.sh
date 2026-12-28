@@ -37,6 +37,10 @@ finish() {
     tail -n 30 "$root/out" >&2 || true
     compose logs --tail 20 api worker >&2 || true
     docker logs --tail 20 azuraportail-proxy-caddy-1 >&2 || true
+    # Qui tient les ports de Caddy, et son tout premier démarrage.
+    ss -ltnp '( sport = :80 or sport = :443 )' >&2 || true
+    docker ps -a --format '{{.Names}} | {{.Status}} | {{.Ports}}' >&2 || true
+    docker logs azuraportail-proxy-caddy-1 2>&1 | head -n 25 >&2 || true
   fi
   PORTAL_VERSION=1.0.0 compose down -v --remove-orphans >/dev/null 2>&1 || true
   docker compose -p azuraportail-proxy down -v >/dev/null 2>&1 || true
@@ -46,7 +50,7 @@ finish() {
     for chain in DOCKER-USER INPUT; do "$tables" -w -D $chain -j AZURAPORTAIL 2>/dev/null || true; done
     { "$tables" -w -F AZURAPORTAIL && "$tables" -w -X AZURAPORTAIL; } 2>/dev/null || true
   done
-  docker rmi -f "$PORTAL_IMAGE":{1.0.0,1.1.0,1.2.0} >/dev/null 2>&1 || true
+  docker rmi -f "$PORTAL_IMAGE":{1.0.0,1.1.0,1.2.0,essai} >/dev/null 2>&1 || true
   rm -rf -- "$root"
 }
 trap finish EXIT
@@ -67,6 +71,23 @@ databases() { sql "SELECT count(*) FROM pg_database WHERE datname LIKE 'azurapor
 station() { sql "SELECT name FROM station"; }
 version() { sed -n 's/^PORTAL_VERSION=//p' "$AZP_HOME/.env"; }
 with_passphrase() { printf 'une phrase secrète\nune phrase secrète\n' | script -qec "$1" /dev/null >"$root/out"; }
+
+# Certaines machines de CI ont déjà un « outbound-proxy » sur 127.0.0.2:443 : un Caddy à l'écoute de toutes
+# les adresses n'y démarre pas. Ici seulement, il écoute sur les deux adresses que l'essai interroge,
+# dont l'adresse « extérieure » du test du pare-feu, qui doit donc exister avant l'installation.
+ip netns add azpessai
+ip link add azpessai0 type veth peer name azpessai1
+ip link set azpessai1 netns azpessai
+ip addr add 10.231.99.1/24 dev azpessai0 && ip link set azpessai0 up
+ip netns exec azpessai ip addr add 10.231.99.2/24 dev azpessai1
+ip netns exec azpessai ip link set azpessai1 up
+docker build -q -t "$PORTAL_IMAGE:essai" - >/dev/null <<DOCKER
+FROM $base_image
+USER root
+RUN sed -i '0,/^{\$/s//{\n\tdefault_bind 127.0.0.1 10.231.99.1/' /app/deploy/Caddyfile && grep -q default_bind /app/deploy/Caddyfile
+USER 1654
+DOCKER
+base_image=$PORTAL_IMAGE:essai
 
 docker tag "$base_image" "$PORTAL_IMAGE:1.0.0"
 docker tag "$base_image" "$PORTAL_IMAGE:1.1.0"
@@ -195,12 +216,6 @@ refused "réinitialisation refusée" reset-otp admin@example.test --yes
 is "comptes" "$(sql 'SELECT count(*) FROM app_user')" 1
 
 begin "pare-feu : 8080 fermé à l'extérieur, ouvert à la machine"
-ip netns add azpessai
-ip link add azpessai0 type veth peer name azpessai1
-ip link set azpessai1 netns azpessai
-ip addr add 10.231.99.1/24 dev azpessai0 && ip link set azpessai0 up
-ip netns exec azpessai ip addr add 10.231.99.2/24 dev azpessai1
-ip netns exec azpessai ip link set azpessai1 up
 outside() { ip netns exec azpessai timeout 3 bash -c "exec 3<>/dev/tcp/10.231.99.1/$1" 2>/dev/null; }
 outside 8080
 run firewall
@@ -209,7 +224,6 @@ if outside 8080; then echo "8080 joignable de l'extérieur" >&2; exit 1; fi
 outside 443
 timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'
 compose exec -T api bash -c 'exec 3<>/dev/tcp/host.docker.internal/8080'
-ip netns del azpessai
 
 begin "liaison avec AzuraCast : mauvaise clé, puis la bonne"
 link() { printf 'AZURACAST_STATION_ID=1\nAZURACAST_API_KEY=%s\n' "$1" >"$root/liaison"; }

@@ -10,7 +10,7 @@
   let { days = $bindable() }: Props = $props();
 </script>
 
-<fieldset class="row">
+<fieldset class="row chips">
   <legend>{t('slots.days')}</legend>
   {#each weekdays as key, index (key)}
     <label>
@@ -23,3 +23,10 @@
     </label>
   {/each}
 </fieldset>
+
+<style>
+  fieldset {
+    padding: 0;
+    border: none;
+  }
+</style>

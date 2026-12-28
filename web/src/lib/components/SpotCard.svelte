@@ -15,6 +15,7 @@
     onsave: (change: Pick<Spot, 'weight' | 'validFrom' | 'validUntil'>) => void;
     onchoose: (versionId: string) => void;
     onedit: (edit: SoundEdit) => void;
+    error?: string;
     /** Mention exigée par le secteur : à cocher avant de valider. */
     mention: string | null;
     onapprove: (versionId: string, mentionConfirmed: boolean) => void;
@@ -30,6 +31,7 @@
     onsave,
     onchoose,
     onedit,
+    error,
     mention,
     onapprove,
     onreject,
@@ -71,6 +73,7 @@
       {disabled}
       {onchoose}
       {onedit}
+      {error}
     />
   {:else if spot.soundStatus === 'rejected'}
     <Notice kind="error">{t(`sounds.rejected_${spot.rejection ?? 'not_audio'}`)}</Notice>

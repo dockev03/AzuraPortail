@@ -192,7 +192,7 @@
       {/if}
     {/each}
 
-    {#each runs(now) as run (run[0])}<path class="now" d={path(now, run)} />{/each}
+    {#each runs(now) as run (run[0])}<path class="now" pathLength="1" d={path(now, run)} />{/each}
     {#each periods as period, index (period.figures.startsOn)}
       {const value = $derived(now[index] ?? null)}
       {const partial = $derived(isPartial(period.figures))}
@@ -378,5 +378,17 @@
     display: inline-block;
     min-width: 1.5em;
     font-weight: 600;
+  }
+
+  /* La courbe se dessine à l'affichage. */
+  svg path.now[pathLength] {
+    stroke-dasharray: 1;
+    animation: draw-line 900ms ease-out backwards;
+  }
+
+  @keyframes draw-line {
+    from {
+      stroke-dashoffset: 1;
+    }
   }
 </style>

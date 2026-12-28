@@ -38,11 +38,11 @@ Téléphone perdu : utilisez un code de secours, ou demandez à un admin de réi
 ## 4. Se repérer
 ![La page d'accueil](images/commun-accueil.png)
 
-- **①** Le menu. Il dépend de votre rôle : vous ne voyez que ce que vous avez le droit de faire. S'il est long, faites-le défiler.
+- **①** Le menu. À gauche, une icône par rubrique (Accueil, Antenne, Production…). En haut, les onglets montrent les pages de la rubrique. Vous ne voyez que ce que vous avez le droit de faire.
 - **②** « Aller à une page » : tapez le début d'un nom (ou les touches Ctrl et K).
 - **③** Vos notifications non lues.
 
-L'accueil montre ce qui vous attend : « À rendre », « À valider », le programme du jour.
+L'accueil montre ce qui vous attend : la liste « À traiter » (à valider, à rendre, créneaux vides) et le programme du jour. Le bouton « Déposer un son », en haut, ouvre la page des sons.
 
 Toutes les heures affichées sont **celles de la station**, même si vous êtes ailleurs.
 

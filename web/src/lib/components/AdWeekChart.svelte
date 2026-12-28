@@ -205,4 +205,19 @@
     align-items: center;
     gap: 0.5rem;
   }
+
+  /* Les barres montent à l'affichage. */
+  .aired,
+  .planned,
+  .missed {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: grow 700ms cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+  }
+
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
 </style>

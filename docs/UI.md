@@ -1,17 +1,17 @@
 # Interface
 
-Style de référence : tableau de bord coloré et aéré, menu clair à libellés, tuiles en dégradé (ADR-68), d'après la maquette validée le 27/12/2026. On reprend l'esprit d'une capture fournie par le responsable du dépôt, pas son logo, ses textes ni ses illustrations.
+Style de référence : tableau de bord clair et aéré, rail d'icônes par rubrique, onglets, cartes blanches (ADR-77, qui remplace ADR-68 sur ces points), d'après les maquettes validées le 28/12/2026. On reprend l'esprit d'une capture fournie par le responsable du dépôt, pas son logo, ses textes ni ses illustrations.
 
 ## Style de référence
 | Élément | Ce qu'on reprend |
 |---|---|
 | Fond | Gris lavande très clair, uni |
-| Menu | Colonne claire avec libellés, groupés par rubrique. Repliable en icônes seules, choix mémorisé |
-| Page active | Pilule pleine de la couleur principale, légère lueur |
-| Barre du haut | Date et nom de la page à gauche ; recherche (`Ctrl K`), heure, notifications, réglages et compte à droite |
+| Menu | Rail étroit : une icône et un libellé court par rubrique. Les pages de la rubrique sont des onglets dans la barre du haut |
+| Page active | Rubrique en relief dans le rail, onglet en couleur principale |
+| Barre du haut | Carte : onglets à gauche ; antenne, recherche (`Ctrl K`), heure, « Déposer un son », notifications, réglages et compte à droite |
 | Titre de page | Grand, graisse 600, sous-titre gris |
 | Cartes | Blanches, sans bordure, ombre douce, rayon de 20 px. Cliquables : montée de 4 px au survol |
-| Tuiles | Dégradé et texte blanc, pour les chiffres qui demandent une action (4 teintes) |
+| Cartes de chiffre | Blanches, pastille d'icône teintée et grand chiffre ; anneau seulement quand le total est connu |
 | Chiffres | Grands, graisse 600 |
 | Boutons | Pilules de la couleur secondaire |
 | Badges | Petites pilules à fond pastel |
@@ -35,6 +35,7 @@ Style de référence : tableau de bord coloré et aéré, menu clair à libellé
 - Rayons : 20 px pour les cartes, 14 px pour les blocs internes, pilule pour boutons, champs et filtres. Espacement de 16 à 24 px entre cartes.
 
 ### Animations
+- Animations recherchées (ADR-77) : cartes, lignes de liste, boutons, cases, anneaux, barres, courbes, réussite (coche dessinée).
 - Entrée de page : cartes en fondu et montée de 8 px, décalées de 30 ms, 250 ms au plus.
 - Survol d'une carte cliquable : montée de 3 px. Compteurs animés au premier affichage seulement.
 - Révélation circulaire après la connexion : une fois par session, 600 ms au plus.
@@ -42,19 +43,19 @@ Style de référence : tableau de bord coloré et aéré, menu clair à libellé
 - `prefers-reduced-motion` : tout est remplacé par un fondu court. Aucune animation sur les données d'antenne en direct.
 
 ### Adaptations pour la radio
-- Menu replié : bulle au survol **et** au clavier.
+- Rail : chaque icône garde son libellé écrit.
 - Écrans denses (grille, bibliothèque, conducteur) : mêmes couleurs et arrondis, densité « compacte » d'office, pas d'ombre par ligne.
 - Une tuile ne sert jamais à signaler une panne : les alertes ont leur propre bandeau.
 
 ### Accueil
 Uniquement des chiffres lus dans l'API, selon les droits de la personne.
-- Tuiles : sons à valider, sons à rendre, créneaux à remplir, notifications non lues.
-- Audience (PIL-06), pour les rôles qui ont les statistiques : auditeurs uniques des 7 derniers jours finis, la semaine précédente en pointillé. Responsable et admin : toute la station ; animateur : une de ses émissions ou chroniques à la fois.
-- Publicité (PUB-06), pour les rôles qui la lisent : passages de la semaine (lundi à dimanche) par jour, diffusés, prévus ou en attente de preuve, manqués.
-- Graphiques en SVG maison : légende, motif en plus de la couleur, jour choisi aux flèches. Chaque carte lit ses données à part (chargement, vide, erreur avec « Réessayer »).
-- À l'antenne maintenant.
-- Programme du jour, d'après la grille publiée et ses exceptions.
-- Semaine type : répartition en anneau et heures de programmes par jour.
+- Auditeurs maintenant (relu toutes les 15 s, sans animation) et, pour les rôles qui ont les statistiques, l'audience des 7 derniers jours finis (PIL-06), la semaine précédente en pointillé.
+- Cartes de chiffres : à valider, à rendre, créneaux vides, notifications non lues. Pas d'anneau sans total connu.
+- Programme du jour (passé, prévu maintenant, à venir : d'après la grille, jamais une preuve de diffusion).
+- Publicité (PUB-06) : anneau des passages diffusés sur le programmé, puis le détail par jour.
+- À traiter : une ligne par passage, avec son action.
+- Semaine type.
+- Graphiques en SVG maison : légende, motif en plus de la couleur, jour choisi aux flèches. Chaque carte lit ses données à part.
 
 ## Thème de la station (THE-01 à THE-04)
 Réglable par un admin dans **Réglages → Station**, avec aperçu avant enregistrement.
@@ -92,7 +93,7 @@ Réglable par un admin dans **Réglages → Station**, avec aperçu avant enregi
 Coquille (menu, barre du haut, barre mobile), composants et pages existantes en place. Restent à venir avec leurs données : titre à l'antenne et état du direct, photo de profil, compteurs animés, squelettes de chargement.
 
 ## Structure
-- **Bureau** : menu à gauche selon les rôles. Barre du haut : page, titre à l'antenne et état du direct, heure de la station, recherche d'une page, notifications, profil.
+- **Bureau** : rail des rubriques à gauche, selon les rôles. Barre du haut : onglets de la rubrique, titre à l'antenne et état du direct, recherche d'une page, heure de la station, « Déposer un son », notifications, profil.
 - **Mobile** : barre du bas à 4 entrées. Le dépôt et l'enregistrement d'une chronique doivent se faire d'une main.
 - Accueil = tableau de bord du rôle.
 
@@ -101,10 +102,10 @@ Coquille (menu, barre du haut, barre mobile), composants et pages existantes en 
 | Mes chroniques | À rendre, en attente, programmées, diffusées |
 | Dépôt | Fichier ou micro, contrôle, texte de lancement, créneau, envoi : une seule page |
 | Interventions H24 | Son, date et heure, répétition ; ou « entre deux titres choisis » dans la bibliothèque (VT-03), avec le calage de la voix et deux écoutes : à la suite, superposée (VT-04). Direct ou écran prévu : à confirmer. Liste avec preuve, ou raison pour laquelle rien ne passera |
-| Découpe | Dans la carte du son : forme d'onde avec zoom, poignées de début et de fin (44 px), coupes, fondus, annuler / rétablir ; chaque point aussi au clavier et en champ |
+| Découpe | En grand, par-dessus la page (plein écran au téléphone) : vue d'ensemble, forme d'onde avec zoom, poignées de début, de fin et de coupe (44 px) avec leur heure, sauts de 5 s, fondus, annuler / rétablir ; chaque point aussi au clavier et en champ. Échap ne ferme pas une découpe commencée |
 | Validation | Lecture, forme d'onde, valider / refuser avec motif, au clavier |
 | Montage | Une carte par tâche : consignes, brut et rendu côte à côte (l'un sous l'autre au téléphone), repères des commentaires sur la forme d'onde, envoi ou découpe, décision. La demande se crée depuis la carte du son |
-| Grille | Semaine en glisser-déposer, trous hachurés, conflits en rouge, brouillon / publiée |
+| Grille | Semaine en glisser-déposer dans une zone défilante ouverte à 6 h, noms des jours fixes ; trous hachurés, conflits en rouge, brouillon / publiée ; « À vérifier » avec « Corriger » ou « Remplir » pour la semaine type |
 | Planning | Demandes reçues, remplacements à approuver, mes créneaux, absences, disponibilités, adresse d'agenda |
 | Studio | Formulaire de réservation, réservations à venir avec conflit signalé, adresse d'agenda |
 | Conducteur | Lignes colorées par type, durée totale, avance / retard |
@@ -124,6 +125,7 @@ Coquille (menu, barre du haut, barre mobile), composants et pages existantes en 
 - Heure affichée en heure de la station ; l'indiquer si le navigateur est dans un autre fuseau.
 - Trois états prévus pour chaque liste : vide (avec l'action suivante), chargement, erreur.
 - Reprise d'un envoi interrompu. Brouillons conservés.
+- Choix de fichier : un seul composant (glisser-déposer ou bouton), noms et tailles affichés. Un envoi fini reste à l'écran, coché.
 - Niveau visé : WCAG 2.2 AA. `prefers-reduced-motion` respecté.
 - Français en V1, textes prêts pour d'autres langues.
 

@@ -46,7 +46,66 @@
   {:else if airingTotal(sum) === 0}
     <p class="empty">{t('home.ads_none')}</p>
   {:else}
-    <p>{fill('home.ads_total', { total: String(airingTotal(sum)) })}</p>
+    <!-- L'anneau : la part prouvée diffusée sur le total programmé. -->
+    <div class="row">
+      <svg viewBox="0 0 42 42" aria-hidden="true">
+        <circle class="track" cx="21" cy="21" r="15.9155" />
+        <circle
+          class="aired"
+          cx="21"
+          cy="21"
+          r="15.9155"
+          stroke-dasharray="{(sum.aired / airingTotal(sum)) * 100} 100"
+        />
+        <text x="21" y="24">{sum.aired}</text>
+      </svg>
+      <div>
+        <strong>
+          {fill('home.ads_ring', { aired: String(sum.aired), total: String(airingTotal(sum)) })}
+        </strong>
+        <p class="muted">{fill('home.ads_total', { total: String(airingTotal(sum)) })}</p>
+      </div>
+    </div>
     <AdWeekChart days={week.days} {sum} {selected} onselect={(index) => (selected = index)} />
   {/if}
 </section>
+
+<style>
+  section {
+    margin-block: 0;
+  }
+
+  svg {
+    width: 7rem;
+  }
+
+  circle {
+    fill: none;
+    stroke-width: 3;
+  }
+
+  .track {
+    stroke: var(--surface-2);
+  }
+
+  .aired {
+    stroke: var(--state-live);
+    stroke-linecap: round;
+    transform: rotate(-90deg);
+    transform-origin: center;
+    animation: ring 900ms ease-out;
+  }
+
+  @keyframes ring {
+    from {
+      stroke-dasharray: 0 100;
+    }
+  }
+
+  text {
+    fill: var(--text);
+    font-size: 10px;
+    font-weight: 600;
+    text-anchor: middle;
+  }
+</style>

@@ -202,6 +202,26 @@ export function navGroups(items: NavItem[]): NavGroup[] {
   );
 }
 
+/** Raccourcis de l'accueil : les pages les plus ouvertes, parmi celles permises. */
+const shortcuts: NavItem['path'][] = ['/', '/segments', '/schedule', '/statistics'];
+
+/**
+ * Le rail : une entrée par rubrique, qui mène à sa première page. « Compte et réglages » n'y est
+ * que pour qui a des réglages : notifications et sécurité sont déjà dans la barre du haut.
+ */
+export const railGroups = (items: NavItem[]) =>
+  navGroups(items).filter(
+    (group) =>
+      group.section !== 'admin' || group.items.some((item) => item !== inbox && item !== security)
+  );
+
+/** Les onglets de la page ouverte : sa rubrique, ou les raccourcis sur l'accueil. */
+export function tabItems(items: NavItem[], current: NavItem | undefined): NavItem[] {
+  if (!current) return [];
+  if (current.path === '/') return items.filter((item) => shortcuts.includes(item.path));
+  return navGroups(items).find((group) => group.items.includes(current))?.items ?? [];
+}
+
 /** Sans accents ni majuscules : « bibliotheque » trouve « Bibliothèque ». */
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 

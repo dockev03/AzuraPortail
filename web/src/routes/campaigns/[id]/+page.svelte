@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FilePicker from '#lib/components/FilePicker.svelte';
   import { goto, invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -205,19 +206,16 @@
   {/if}
   {#if data.campaign.canEdit}
     <div class="card">
-      <label>
-        {t('spots.add')}
-        <input
-          type="file"
-          accept="audio/*,.mp3,.wav,.flac,.aac,.ogg"
-          disabled={percent !== undefined}
-          onchange={(event) => {
-            void add(event.currentTarget.files?.[0]);
-            event.currentTarget.value = '';
-          }}
-        />
-        <small class="muted">{t('sounds.formats')}</small>
-      </label>
+      <FilePicker
+        label={t('spots.add')}
+        hint={t('sounds.formats')}
+        accept="audio/*,.mp3,.wav,.flac,.aac,.ogg"
+        disabled={percent !== undefined}
+        onchange={(input) => {
+          void add(input.files?.[0]);
+          input.value = '';
+        }}
+      />
       {#if percent !== undefined}
         <progress max="100" value={percent}></progress>
       {/if}
@@ -241,6 +239,7 @@
           onchoose={(versionId) => act(() => chooseSpotVersion(id, spot.id, versionId))}
           onedit={(edit) => act(() => editSound(`/api/campaigns/${id}/spots/${spot.id}`, edit))}
           mention={data.campaign.mention}
+          error={actions.error}
           onapprove={(versionId, confirmed) =>
             act(() => approveSpot(id, spot.id, versionId, confirmed))}
           onreject={(reason) => act(() => rejectSpot(id, spot.id, reason))}

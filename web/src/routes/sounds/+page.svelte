@@ -1,5 +1,7 @@
 <script lang="ts">
-  import Upload from '@lucide/svelte/icons/upload';
+  import FilePicker from '#lib/components/FilePicker.svelte';
+  import AudioLines from '@lucide/svelte/icons/audio-lines';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import {
@@ -24,6 +26,7 @@
   import SoundVersions from '#lib/components/SoundVersions.svelte';
   import type { SoundEdit } from '#lib/edits.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
+  import { fileSize } from '#lib/files.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
   import { pageTitle } from '#lib/title.ts';
   import { uploadSound } from '#lib/upload.ts';
@@ -46,15 +49,19 @@
     file: File;
     percent: number;
     error: string;
+    done: boolean;
   }
 
   let queue = $state<Pending[]>([]);
   let sending = false;
-  let over = $state(false);
 
   function add(files: FileList | null | undefined) {
     if (!showId) return;
-    for (const file of files ?? []) queue.push({ showId, file, percent: 0, error: '' });
+    // Les envois finis de la fois d'avant s'effacent.
+    queue = queue.filter((item) => !item.done);
+    for (const file of files ?? []) {
+      queue.push({ showId, file, percent: 0, error: '', done: false });
+    }
     void send();
   }
 
@@ -63,13 +70,13 @@
     if (sending) return;
     sending = true;
     let item: Pending | undefined;
-    while ((item = queue.find((candidate) => !candidate.error))) {
+    while ((item = queue.find((candidate) => !candidate.error && !candidate.done))) {
       const current = item;
       try {
         await uploadSound({ showId: current.showId }, current.file, {
           progress: (ratio) => (current.percent = Math.floor(ratio * 100))
         });
-        queue.splice(queue.indexOf(current), 1);
+        current.done = true;
         await invalidateAll();
       } catch (cause) {
         current.error = cause instanceof ApiError ? cause.message : errorMessage(undefined);
@@ -146,73 +153,78 @@
 
   {#if targets.length === 0}
     <Notice kind="warning">{t('sounds.no_show')}</Notice>
-  {:else}
-    <div class="card">
-      <label>
-        {t('sounds.show')}
-        <select value={showId} onchange={(event) => (chosen = event.currentTarget.value)}>
-          {#each targets as show (show.id)}
-            <option value={show.id}>{show.name}</option>
-          {/each}
-        </select>
-      </label>
-      <label
-        class={['drop', { over }]}
-        ondragover={(event) => {
-          event.preventDefault();
-          over = true;
-        }}
-        ondragleave={() => (over = false)}
-        ondrop={(event) => {
-          event.preventDefault();
-          over = false;
-          add(event.dataTransfer?.files);
-        }}
-      >
-        <Upload size={28} strokeWidth={1.5} aria-hidden="true" />
-        <strong>{t('sounds.drop')}</strong>
-        <span>{t('sounds.choose')}</span>
-        <input
-          type="file"
-          multiple
-          accept="audio/*,.mp3,.wav,.flac,.aac,.ogg"
-          onchange={(event) => {
-            add(event.currentTarget.files);
-            event.currentTarget.value = '';
-          }}
-        />
-        <small class="muted">{t('sounds.formats')}</small>
-      </label>
-    </div>
-    <Recorder accountId={data.accountId} {showId} shows={targets} onsent={invalidateAll} />
   {/if}
 
-  {#if queue.length > 0}
-    <ul class="list-plain">
-      {#each queue as item, index (item)}
-        <li class="card">
-          {#if item.error}
-            <Notice kind="error">
-              {t('sounds.interrupted').replace('{name}', () => item.file.name)}
-              {item.error}
-            </Notice>
-            <div class="row">
-              <button type="button" onclick={() => resume(item)}>{t('sounds.resume')}</button>
-              <button type="button" class="ghost" onclick={() => queue.splice(index, 1)}>
-                {t('sounds.abandon')}
-              </button>
-            </div>
-          {:else}
-            <span role="status">
-              {t('sounds.uploading')
-                .replace('{name}', () => item.file.name)
-                .replace('{percent}', () => String(item.percent))}
-            </span>
-            <progress max="100" value={item.percent}></progress>
-          {/if}
-        </li>
-      {/each}
-    </ul>
+  <div class={['deposit', { busy: queue.length > 0 }]}>
+    {#if targets.length > 0}
+      <div class="card">
+        <label>
+          {t('sounds.show')}
+          <select value={showId} onchange={(event) => (chosen = event.currentTarget.value)}>
+            {#each targets as show (show.id)}
+              <option value={show.id}>{show.name}</option>
+            {/each}
+          </select>
+        </label>
+        <div class="picker">
+          <FilePicker
+            multiple
+            silent
+            label={t('sounds.drop')}
+            hint={t('sounds.formats')}
+            accept="audio/*,.mp3,.wav,.flac,.aac,.ogg"
+            onchange={(input) => {
+              add(input.files);
+              input.value = '';
+            }}
+          />
+        </div>
+      </div>
+    {/if}
+
+    {#if queue.length > 0}
+      <section class="card">
+        <h2>{t('sounds.queue')}</h2>
+        <ul class="list-plain">
+          {#each queue as item, index (item)}
+            <li class="sending">
+              <strong class="name">{item.file.name}</strong>
+              <span class="muted">{fileSize(item.file.size)}</span>
+              {#if item.done}
+                <span class="badge ok sent" role="status">
+                  <CircleCheck size={18} aria-hidden="true" />
+                  {t('sounds.done')}
+                </span>
+              {:else if item.error}
+                <Notice kind="error">
+                  {t('sounds.interrupted').replace('{name}', () => item.file.name)}
+                  {item.error}
+                </Notice>
+                <div class="row">
+                  <button type="button" onclick={() => resume(item)}>{t('sounds.resume')}</button>
+                  <button type="button" class="ghost" onclick={() => queue.splice(index, 1)}>
+                    {t('sounds.abandon')}
+                  </button>
+                </div>
+              {:else}
+                <progress
+                  max="100"
+                  value={item.percent}
+                  aria-label={t('sounds.uploading')
+                    .replace('{name}', () => item.file.name)
+                    .replace('{percent}', () => String(item.percent))}
+                ></progress>
+                <span class="percent">{item.percent} %</span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+  </div>
+
+  {#if targets.length > 0}
+    <Recorder accountId={data.accountId} {showId} shows={targets} onsent={invalidateAll} />
   {/if}
 
   {#if data.sounds.length === 0}
@@ -221,6 +233,9 @@
     <ul class="list-plain">
       {#each data.sounds as sound (sound.id)}
         <li class="card row">
+          <span class="avatar" aria-hidden="true">
+            <AudioLines size={20} strokeWidth={1.5} />
+          </span>
           <strong>{sound.title}</strong>
           <span class="badge">{showName(sound.showId)}</span>
           <span class="muted">{sound.owner} · {date.format(new Date(sound.createdAt))}</span>
@@ -251,6 +266,7 @@
               disabled={actions.busy}
               onchoose={(versionId) => choose(sound, versionId)}
               onedit={(edit) => cut(sound, edit)}
+              error={actions.error}
             />
             {#if sound.canEdit && sound.showId}
               {#if confiding === sound.id}
@@ -276,25 +292,96 @@
 </main>
 
 <style>
-  .drop {
-    align-items: center;
-    gap: 0.25rem;
-    margin-top: var(--space);
-    padding: var(--space);
-    border: 2px dashed var(--text-muted);
-    border-radius: var(--radius-block);
-    text-align: center;
+  .deposit {
+    display: grid;
+    gap: var(--space);
+    margin-block: var(--space);
   }
 
-  .drop.over {
-    border-color: var(--color-primary-strong);
-    background: var(--color-primary-soft);
+  .deposit > * {
+    min-width: 0;
+    margin: 0;
+  }
+
+  @media (min-width: 70rem) {
+    .deposit.busy {
+      grid-template-columns: 2fr 3fr;
+      align-items: start;
+    }
+  }
+
+  .picker {
+    margin-top: var(--space);
+  }
+
+  .sending {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--surface-2);
+  }
+
+  .name {
+    overflow-wrap: anywhere;
+  }
+
+  .sending :global(.notice),
+  .sending .row {
+    grid-column: 1 / -1;
+  }
+
+  /* L'envoi terminé : la pastille rebondit. */
+  .sent {
+    grid-column: 2;
+    animation: success 600ms cubic-bezier(0.2, 1.8, 0.4, 1);
+  }
+
+  @keyframes success {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
   }
 
   progress {
-    display: block;
+    appearance: none;
     width: 100%;
-    accent-color: var(--color-primary-strong);
+    height: 8px;
+    overflow: hidden;
+    border: none;
+    border-radius: 999px;
+    background: var(--surface-2);
+  }
+
+  progress::-webkit-progress-bar {
+    background: var(--surface-2);
+  }
+
+  progress::-webkit-progress-value {
+    border-radius: 999px;
+    background: var(--color-primary-strong);
+    transition: width 300ms ease;
+  }
+
+  progress::-moz-progress-bar {
+    border-radius: 999px;
+    background: var(--color-primary-strong);
+  }
+
+  .percent {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--color-primary-soft);
+    color: var(--color-accent-text);
   }
 
   .end {

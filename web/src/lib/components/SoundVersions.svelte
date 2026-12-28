@@ -18,9 +18,18 @@
     disabled: boolean;
     onchoose: (versionId: string) => void;
     onedit: (edit: SoundEdit) => void;
+    /** Refus du serveur : à montrer dans l'éditeur, qui recouvre la page. */
+    error?: string;
   }
 
-  let { sound, base = `/api/sounds/${sound.id}`, disabled, onchoose, onedit }: Props = $props();
+  let {
+    sound,
+    base = `/api/sounds/${sound.id}`,
+    disabled,
+    onchoose,
+    onedit,
+    error
+  }: Props = $props();
 
   let editing = $state(false);
   /** Derniers points envoyés : un échec ne les fait pas perdre. */
@@ -125,6 +134,7 @@
         {saved}
         initial={sound.editStatus === 'failed' ? (sent ?? saved) : saved}
         {disabled}
+        {error}
         onsave={(edit) => {
           sent = edit;
           onedit(edit);

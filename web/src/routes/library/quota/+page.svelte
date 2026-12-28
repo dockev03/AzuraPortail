@@ -6,6 +6,7 @@
   import DaysField from '#lib/components/DaysField.svelte';
   import Messages from '#lib/components/Messages.svelte';
   import MusicTabs from '#lib/components/MusicTabs.svelte';
+  import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { t } from '#lib/i18n/index.ts';
   import { percent } from '#lib/playlists.ts';
@@ -171,10 +172,18 @@
 
   <section class="card">
     <h2>{t('quota.unknown_heading')}</h2>
-    <p>
-      {t('quota.unknown_rotation').replace('{count}', () => String(report.data.unknownInRotation))}
-      <a href={resolve('/library?language=unknown')}>{t('quota.unknown_link')}</a>
-    </p>
+    {#if report.data.unknownInRotation === 0}
+      <Notice kind="success">{t('quota.unknown_none')}</Notice>
+    {:else}
+      <p>
+        {t('quota.unknown_rotation').replace('{count}', () =>
+          String(report.data.unknownInRotation)
+        )}
+      </p>
+      <a class="button ghost" href={resolve('/library?language=unknown')}>
+        {t('quota.unknown_link')} →
+      </a>
+    {/if}
     {#if report.data.unknownTracks.length > 0}
       <ul>
         {#each report.data.unknownTracks as track (track.id)}
