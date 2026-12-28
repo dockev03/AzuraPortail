@@ -4,5 +4,8 @@
 - **INS-02** (Cx 3) **Image et CI** : image unique, tests, analyse, publication sur GHCR à chaque version.
 - **INS-03** (Cx 3) **Sauvegarde et restauration** : base, sons et réglages, chiffrée, avec test de restauration.
 - **INS-04** (Cx 3) **Mise à jour et retour arrière** : sauvegarde avant, contrôle après, refus pendant un direct.
-- **INS-05** (Cx 2) **Assistant de première configuration** : admin, station, thème, liaison AzuraCast, e-mail, avec test de chaque liaison.
+- **INS-05** (Cx 2) **Assistant de première configuration** : admin, station, thème, liaison AzuraCast, e-mail, avec test de chaque liaison. Écran « Assistant de configuration », réservé à l'admin avec OTP, à reprendre quand on veut (ADR-69) :
+  - **admin** : ne crée aucun compte (le premier vient de `create-admin`). Vérifie la protection du compte et propose d'inviter un second admin ;
+  - **station** et **thème** : mêmes réglages et mêmes routes que « Réglages de la station » ;
+  - **AzuraCast** et **e-mail** : réglages lus sur le serveur et montrés sans secret, puis testés. Ces deux étapes ne sont validées que par un test réussi, et un échec les annule.
 - **INS-06** (Cx 5) **Script d'installation Debian** : portail et AzuraCast. **Dernière étape du projet.** Spécification : `docs/INSTALLATION.md`.

@@ -4,42 +4,33 @@
   import { ApiError } from '#lib/api.ts';
   import { reloadTheme } from '#lib/appearance.ts';
   import { errorMessage, t } from '#lib/i18n/index.ts';
-  import Download from '@lucide/svelte/icons/download';
+  import IdentityForm from '#lib/components/IdentityForm.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
+  import ThemeCard from '#lib/components/ThemeCard.svelte';
   import {
-    importTheme,
-    previewTheme,
     removeImage,
-    resetTheme,
     saveAdSettings,
     saveArchiveSettings,
     saveIdentity,
     saveLoudness,
     saveSegmentSettings,
-    saveTheme,
     uploadImage,
-    type ImageKind,
-    type Theme
+    type ImageKind
   } from '#lib/station.ts';
-  import ThemePreview from '#lib/ThemePreview.svelte';
   import { pageTitle } from '#lib/title.ts';
 
   let { data } = $props();
 
   // Saisies en cours, indépendantes des données tant qu'elles ne sont pas enregistrées.
-  let identity = $state(untrack(() => ({ ...data.station.identity })));
   let loudness = $state(untrack(() => ({ ...data.station.loudness })));
   let alertMinutes = $state(untrack(() => data.station.emptySlotAlertMinutes));
   let airedPercent = $state(untrack(() => data.station.adMinAiredPercent));
   let retentionDays = $state(untrack(() => data.station.archiveRetentionDays));
-  let theme = $state<Theme>(untrack(() => ({ ...data.station.theme.settings })));
-  let preview = $state.raw(untrack(() => data.station.theme));
   let error = $state('');
   let status = $state('');
   let busy = $state(false);
 
-  const timeZones = Intl.supportedValuesOf('timeZone');
   const images = $derived([
     {
       kind: 'logo-light' as ImageKind,
@@ -53,47 +44,10 @@
   const message = (cause: unknown) =>
     cause instanceof ApiError ? cause.message : errorMessage(undefined);
 
-  // Aperçu en direct : le serveur calcule les nuances. Seule la dernière réponse compte.
-  $effect(() => {
-    const draft = $state.snapshot(theme);
-    let stale = false;
-    const timer = setTimeout(async () => {
-      try {
-        const next = await previewTheme(draft);
-        if (!stale) preview = next;
-      } catch (cause) {
-        if (!stale) error = message(cause);
-      }
-    }, 150);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  });
-
-  let imported = $state.raw<{ ignoredColors: boolean }>();
-
-  async function read(input: HTMLInputElement) {
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    error = '';
-    status = '';
-    imported = undefined;
-    try {
-      const result = await importTheme(file);
-      theme = { ...result.theme.settings };
-      imported = result;
-    } catch (cause) {
-      error = message(cause);
-    }
-  }
-
   async function run(action: () => Promise<void>) {
     busy = true;
     error = '';
     status = '';
-    imported = undefined;
     try {
       await action();
       await invalidateAll();
@@ -105,13 +59,6 @@
       busy = false;
     }
   }
-
-  const reset = () =>
-    run(async () => {
-      await resetTheme();
-      await invalidateAll();
-      theme = { ...data.station.theme.settings };
-    });
 
   function send(kind: ImageKind, input: HTMLInputElement) {
     const file = input.files?.[0];
@@ -136,34 +83,11 @@
 
   <section class="card">
     <h2>{t('station.identity')}</h2>
-    <form
-      class="grid"
-      onsubmit={(event) => {
-        event.preventDefault();
-        void run(() => saveIdentity($state.snapshot(identity)));
-      }}
-    >
-      <label>
-        {t('station.name')} <input required maxlength="200" bind:value={identity.name} />
-      </label>
-      <label>{t('station.slogan')} <input maxlength="300" bind:value={identity.slogan} /></label>
-      <label>
-        {t('station.time_zone')}
-        <input required list="time-zones" bind:value={identity.timeZone} />
-      </label>
-      <datalist id="time-zones">
-        {#each timeZones as zone (zone)}
-          <option value={zone}></option>
-        {/each}
-      </datalist>
-      <label>
-        {t('station.language')}
-        <select bind:value={identity.language}>
-          <option value="fr">{t('station.language.fr')}</option>
-        </select>
-      </label>
-      <p><button disabled={busy}>{t('station.save')}</button></p>
-    </form>
+    <IdentityForm
+      initial={data.station.identity}
+      {busy}
+      onsave={(identity) => run(() => saveIdentity(identity))}
+    />
   </section>
 
   <section class="card">
@@ -277,85 +201,7 @@
     </div>
   </section>
 
-  <section class="card">
-    <h2>{t('station.colors')}</h2>
-    <form
-      class="grid"
-      onsubmit={(event) => {
-        event.preventDefault();
-        void run(() => saveTheme($state.snapshot(theme)));
-      }}
-    >
-      <label>{t('station.primary')} <input type="color" bind:value={theme.primary} /></label>
-      <label>{t('station.secondary')} <input type="color" bind:value={theme.secondary} /></label>
-      <label>
-        {t('station.appearance')}
-        <select bind:value={theme.appearance}>
-          <option value="auto">{t('appearance.auto')}</option>
-          <option value="light">{t('appearance.light')}</option>
-          <option value="dark">{t('appearance.dark')}</option>
-        </select>
-      </label>
-      <label>
-        {t('station.radius')}
-        <select bind:value={theme.radius}>
-          <option value="small">{t('station.radius.small')}</option>
-          <option value="medium">{t('station.radius.medium')}</option>
-          <option value="large">{t('station.radius.large')}</option>
-        </select>
-      </label>
-      <label>
-        {t('station.density')}
-        <select bind:value={theme.density}>
-          <option value="compact">{t('station.density.compact')}</option>
-          <option value="comfortable">{t('station.density.comfortable')}</option>
-          <option value="spacious">{t('station.density.spacious')}</option>
-        </select>
-      </label>
-      <p>
-        <button disabled={busy}>{t('station.save')}</button>
-        <button type="button" disabled={busy} onclick={reset}>{t('station.reset')}</button>
-      </p>
-    </form>
-
-    <h3>{t('station.theme_file')}</h3>
-    <p class="muted">{t('station.theme_file_hint')}</p>
-    <div class="row">
-      <label>
-        {t('station.theme_import')}
-        <input
-          type="file"
-          accept="application/json,.json"
-          disabled={busy}
-          onchange={(event) => read(event.currentTarget)}
-        />
-      </label>
-      <a class="button ghost" href="/api/settings/theme/export" rel="external" download>
-        <Download size={18} strokeWidth={1.5} aria-hidden="true" />
-        {t('station.theme_export')}
-      </a>
-    </div>
-    {#if imported}
-      <Notice kind="success">{t('station.theme_read')}</Notice>
-      {#if imported.ignoredColors}
-        <Notice kind="warning">{t('station.theme_ignored')}</Notice>
-      {/if}
-    {/if}
-
-    {#if preview.warnings.length > 0}
-      <Notice kind="warning">
-        {#each preview.warnings as warning (warning)}
-          <p>{t(`station.warning.${warning}`)}</p>
-        {/each}
-      </Notice>
-    {/if}
-
-    <h3>{t('station.preview')}</h3>
-    <div class="grid">
-      <ThemePreview variables={preview.light} label={t('appearance.light')} />
-      <ThemePreview variables={preview.dark} label={t('appearance.dark')} />
-    </div>
-  </section>
+  <ThemeCard view={data.station.theme} {busy} {run} onerror={(value) => (error = value)} />
 </main>
 
 <style>

@@ -86,6 +86,8 @@ public static class AuditActions
     public const string StationSlotAlertChanged = "station.slot_alert_changed";
     public const string StationAdThresholdChanged = "station.ad_threshold_changed";
     public const string StationArchiveChanged = "station.archive_changed";
+    public const string SetupProgressChanged = "setup.progress_changed";
+    public const string SetupLinkTested = "setup.link_tested";
     public const string ArchiveExtracted = "archive.extracted";
     public const string SchedulePublished = "schedule.published";
     public const string ScheduleRestored = "schedule.restored";
@@ -174,7 +176,7 @@ public static class AuditActions
         MontageDelivered, MontageReturned, MontageAccepted, MontageCancelled,
         AccountInvited, AccountUpdated, AccountRolesChanged, AccountDeleted, AccountLinkRenewed,
         AccountSessionsRevoked, AccountPasswordSet, OtpEnabled, OtpDisabled, OtpReset,
-        RecoveryCodesRenewed, RecoveryCodeUsed, FirstAdminLink, StationCreated, ShowCreated, ShowUpdated,
+        RecoveryCodesRenewed, RecoveryCodeUsed, FirstAdminLink, StationCreated, SetupProgressChanged, SetupLinkTested, ShowCreated, ShowUpdated,
         StationUpdated, StationThemeChanged, StationLogoChanged, StationLogoRemoved,
         DeviceCreated, DevicePaired, DeviceRevoked, AudioUploaded, AudioDeleted,
         AudioVersionChosen, AudioEdited, StationLoudnessChanged, ShowPolicyChanged, SlotCreated, SlotRemoved,
