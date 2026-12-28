@@ -23,3 +23,9 @@
   - Livré (11c, ADR-61) : contrôle toutes les 30 s d'AzuraCast, du plugin, du disque (sons et archive, 80 %), d'AntennaLive et de l'encodeur. Alerte e-mail aux admins et responsables d'antenne après 5 min (2 min pendant un direct de la grille publiée), une seule par panne, puis au retour à la normale. Studio et encodeur : alerte pendant un direct seulement. Portail ou base arrêtés : route `/health/worker` à surveiller de l'extérieur, et e-mail à la reprise. Visible sur « à l'antenne ».
 - **STU-08** (choix E, Cx 2) 🔗 **État de l'encodeur** : diffusion, niveaux, blanc, enregistrement, PC de secours.
   - Livré (11c), côté portail : réception (`PUT /encoder/state`), dernier état seulement, affiché sur « à l'antenne ». Côté encodeur : [prompt](../api/prompt-encodeur-11c.md) à dérouler dans son dépôt.
+- **STU-09** (ajouté le 28/12/2026, Cx 3) **Détection de blanc à l'antenne** : silence repéré sur le flux public, H24 et direct, par le serveur, à partir du flux de l'archive (PIL-04). Alerte, puis message au retour du son.
+  - ✅ Un blanc plus long que le seuil déclenche une seule alerte, et il est visible sur la frise de l'archive et le rapport d'émission.
+  - ✅ Un flux coupé ou le message de repli ne déclenchent pas une seconde alerte.
+  - ✅ La détection prévient, elle n'agit jamais sur l'antenne (ADR-61). Arrêtée, elle le dit et l'enregistrement continue.
+  - Seuil de niveau et durée réglables par la station.
+  - ⚠️ Coût processeur (le flux est aujourd'hui copié sans être décodé) et seuils réels (fondus, voix) : à mesurer sur une vraie instance.

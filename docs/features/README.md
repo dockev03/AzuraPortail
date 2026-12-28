@@ -6,13 +6,13 @@ Lire **uniquement** le fichier du module concerné. « N° » renvoie à la list
 |---|---|---|---|
 | SOC, THE | Socle et thème de la station | [soc.md](soc.md) | 9 |
 | CHR | Chroniques et infos | [chr.md](chr.md) | 9 |
-| GRI | Grille et antenne | [gri.md](gri.md) | 6 |
-| MUS | Musique | [mus.md](mus.md) | 9 |
+| GRI | Grille et antenne | [gri.md](gri.md) | 7 |
+| MUS | Musique | [mus.md](mus.md) | 11 |
 | PUB | Publicité | [pub.md](pub.md) | 10 |
-| STU | Liaison studio et journal unique | [stu.md](stu.md) | 8 |
+| STU | Liaison studio et journal unique | [stu.md](stu.md) | 9 |
 | PIL | Auditeurs et pilotage | [pil.md](pil.md) | 7 |
 | VT | Voice track | [vt.md](vt.md) | 5 |
-| INS | Installation et exploitation | [ins.md](ins.md) | 6 |
+| INS | Installation et exploitation | [ins.md](ins.md) | 7 |
 
 ## Correspondance avec les choix du responsable produit
 | Choix | IDs |
@@ -35,6 +35,7 @@ Lire **uniquement** le fichier du module concerné. « N° » renvoie à la list
 | Nom, logo, couleurs | THE-01 à THE-04 |
 | Voice track (ajouté le 24/12/2026) | VT-01 à VT-05 |
 | Gestion complète de l'antenne (28/12/2026) | MUS-07 à MUS-09, PIL-07 |
+| Exploitation de l'antenne (28/12/2026) | STU-09, INS-07, MUS-10, MUS-11, GRI-07 |
 
 ## Hors V1
 | N° | Fonctionnalité | Suite |

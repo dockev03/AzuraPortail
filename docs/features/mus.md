@@ -43,3 +43,13 @@
   - ✅ Le dossier `portail/` n'est pas géré ici : ses sons suivent leurs propres écrans.
   - ⚠️ Déplacement par l'API (identifiants conservés ou non), comportement de la corbeille face à l'AutoDJ : à vérifier.
   - Amende la règle de `INTEGRATIONS.md` sur les fichiers hors de `portail/` (voir ADR-75).
+- **MUS-10** (ajouté le 28/12/2026, Cx 3) **Dates de validité** : début, fin et retour chaque année, sur les titres, jingles et habillages (exemple : titres de Noël).
+  - ✅ Hors validité, un son n'est plus choisi par les horloges et sort des playlists rattachées ; il y revient à la période suivante.
+  - ✅ Ce qui ne peut pas être retiré (dossier rattaché, playlist non rattachée) est signalé avant l'échéance.
+  - ✅ Jamais de blanc : une playlist que l'échéance viderait n'est pas vidée, et une alerte part.
+  - Portail arrêté : l'AutoDJ garde les playlists en l'état. Un titre déjà dans la file passe encore.
+  - Les dates suivent le fuseau de la station. Demande MUS-08.
+- **MUS-11** (ajouté le 28/12/2026, Cx 2) **Santé de la bibliothèque** : titres jamais ou peu diffusés, ISRC, label, compositeur ou langue manquants, doublons, fichiers illisibles, durées et volumes hors norme, titres sans playlist.
+  - ✅ Chaque ligne ouvre la fiche du titre et dit quoi corriger. Rien n'est corrigé ni supprimé d'office.
+  - ✅ « Jamais diffusé » précise depuis quand le journal est complet.
+  - Le volume n'est montré que pour les titres déjà analysés.

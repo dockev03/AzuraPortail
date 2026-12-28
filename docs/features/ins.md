@@ -13,3 +13,8 @@
 - **INS-06** (Cx 5) **Script d'installation Debian** : portail et AzuraCast. **Dernière étape du projet.** Spécification : `docs/INSTALLATION.md`.
   - ✅ Serveur neuf : `install`, `status`, `admin-link`, `reset-otp`, `uninstall`, Caddy, durcissement, pare-feu (12e, ADR-72).
   - ✅ `link`, `plugin`, `install --existing-azuracast` (12f, ADR-73).
+- **INS-07** (ajouté le 28/12/2026, Cx 2) **Surveillance externe** : un outil hébergé hors du serveur vérifie le portail, le worker, le flux public et les certificats, et alerte même si le serveur entier est arrêté.
+  - ✅ Serveur éteint : une alerte part sans rien qui dépende de lui.
+  - ✅ Les routes surveillées sans authentification ne disent que « en état » ou un code, comme `/health` et `/health/worker`.
+  - ✅ La procédure de mise en place et l'essai d'alerte sont dans le guide d'exploitation et la recette.
+  - Outil à choisir (QO-13). Il ne devient pas une dépendance du portail.

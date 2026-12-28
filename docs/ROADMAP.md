@@ -148,6 +148,15 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 
 15a à 15c demandent le lot 10, 15d demande 11a. Voir ADR-74 et ADR-75 avant 15c et 15a.
 
+## Lot 16 : exploitation de l'antenne
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 16a 🧠 ⚠️ | Détection de blanc et surveillance externe (QO-13) | STU-09 INS-07 |
+| [ ] | 16b 🧠 | Dates de validité des sons | MUS-10 |
+| [ ] | 16c | Santé de la bibliothèque et bandeau « Direct en cours » | MUS-11 GRI-07 |
+
+16a et 16c ne dépendent pas du lot 15 ; 16b demande 15b.
+
 Tag `v0.N.0` à la fin de chaque lot. Tag `v1.0.0` quand 12e et 12f sont validées sur un Debian neuf.
 
 ## Dépendances

@@ -87,3 +87,4 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 | QO-9 | Installation neuve seulement, ou aussi à côté d'un AzuraCast existant ? | 12e | Tranchée le 28/12/2026 : pas d'AzuraCast aujourd'hui, installation neuve (12e) ; le mode existant est à prévoir aussi (12f) |
 | QO-10 | Noms de domaine du portail et d'AzuraCast | 12e | Pas encore choisis : demandés à l'installation, `portail.` et `radio.` en exemple |
 | QO-11 | Le nom, proche d'« AzuraCast », peut-il être utilisé publiquement ? | 12d | Tranchée pour l'usage interne : nom gardé, dépôt privé (ADR-71). Toujours à demander avant une diffusion publique |
+| QO-13 | Outil de surveillance externe, et où l'héberger ? | 16a | Un service hors du serveur ou une instance auto-hébergée ailleurs ; à choisir |
