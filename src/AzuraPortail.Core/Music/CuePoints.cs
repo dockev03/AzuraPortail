@@ -51,6 +51,20 @@ public sealed record CuePoints(
         return end - start;
     }
 
+    /// <summary>Durée de la fin sans chant. Sans repère : zéro, donc aucune superposition.</summary>
+    public int OutroMs(int lengthMs)
+    {
+        var (start, end) = Range(lengthMs);
+        return OutroStartMs is { } outro ? Math.Clamp(end - outro, 0, end - start) : 0;
+    }
+
+    /// <summary>Durée de l'intro depuis l'entrée. Sans repère : zéro.</summary>
+    public int IntroMs(int lengthMs)
+    {
+        var (start, end) = Range(lengthMs);
+        return IntroEndMs is { } intro ? Math.Clamp(intro - start, 0, end - start) : 0;
+    }
+
     private (int Start, int End) Range(int lengthMs)
     {
         var start = CueInMs is { } cueIn && cueIn <= lengthMs ? cueIn : 0;

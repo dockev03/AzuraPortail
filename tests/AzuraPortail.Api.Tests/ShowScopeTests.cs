@@ -6,6 +6,7 @@ using AzuraPortail.Api.Tests.Accounts;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Audio;
+using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Schedules;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -89,6 +90,7 @@ public sealed class ShowScopeTests
         var sheet = $"/api/rundowns/2026-06-10/{blockKey}";
         var lineId = await IdAsync(await manager.PostAsync($"{sheet}/lines",
             new { line = new { type = "mic", label = $"{Secret} ligne", durationSeconds = 60 } }));
+        var prepared = await PrepareAsync(host, ownerId, other);
         var attacker = await host.SignInAsync("voisin@example.test");
 
         var line = new { line = new { type = "mic", label = "Essai", durationSeconds = 60 } };
@@ -144,6 +146,15 @@ public sealed class ShowScopeTests
             ("POST", "/api/voice-tracks", voiceRequest),
             ("POST", "/api/voice-tracks/check", voiceRequest),
             ("DELETE", $"/api/voice-tracks/{voiceId}", null),
+            ("GET", $"/api/prepared-shows/{prepared}", null),
+            ("DELETE", $"/api/prepared-shows/{prepared}", null),
+            ("POST", $"/api/prepared-shows/{prepared}/titles", new { revision = 0, afterId = (Guid?)null, trackId = sound }),
+            ("PUT", $"/api/prepared-shows/{prepared}/titles/{sound}", new { revision = 0, trackId = sound }),
+            ("POST", $"/api/prepared-shows/{prepared}/titles/{sound}/move", new { revision = 0, step = 1 }),
+            ("DELETE", $"/api/prepared-shows/{prepared}/titles/{sound}?revision=0", null),
+            ("POST", $"/api/prepared-shows/{prepared}/voices", new { revision = 0, afterId = sound, soundId = sound }),
+            ("PUT", $"/api/prepared-shows/{prepared}/voices/{sound}", new { revision = 0 }),
+            ("DELETE", $"/api/prepared-shows/{prepared}/voices/{sound}?revision=0", null),
             ("GET", sheet, null),
             ("POST", sheet, new { }),
             ("POST", $"{sheet}/lines", line),
@@ -211,7 +222,34 @@ public sealed class ShowScopeTests
             Assert.Null((await db.SegmentSlots.SingleAsync(s => s.Id == slot, Token)).DeletedAt);
             Assert.Null((await db.VoiceTracks.SingleAsync(v => v.Id == voiceId, Token)).CancelledAt);
             Assert.Equal(1, await db.Segments.CountAsync(Token));
+            Assert.Equal(1, await db.PreparedShows.CountAsync(Token));
         });
+    }
+
+    /// <summary>Une liste préparée d'un créneau musique de cette émission.</summary>
+    private static async Task<Guid> PrepareAsync(PortalHost host, Guid author, Guid show)
+    {
+        var id = Guid.Empty;
+        await host.WithDbAsync(async db =>
+        {
+            var station = await db.Stations.Select(s => s.Id).SingleAsync(Token);
+            var clock = new MusicClock { StationId = station, Name = "Heure" };
+            var list = new PreparedShow
+            {
+                StationId = station,
+                BlockKey = Guid.NewGuid(),
+                Date = new(2026, 6, 12),
+                StartsAt = host.Time.Now.AddDays(2),
+                EndsAt = host.Time.Now.AddDays(2).AddHours(1),
+                ClockId = clock.Id,
+                ShowId = show,
+                PreparedById = author,
+            };
+            db.AddRange(clock, list);
+            await db.SaveChangesAsync(Token);
+            id = list.Id;
+        });
+        return id;
     }
 
     /// <summary>Un direct le mercredi matin pour cette émission : conducteur et rapport existent.</summary>

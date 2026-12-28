@@ -81,7 +81,8 @@ public sealed class OtpTests
                 .Replace("{spotId:guid}", id, StringComparison.Ordinal)
                 .Replace("{campaignId:guid}", id, StringComparison.Ordinal)
                 .Replace("{commentId:guid}", id, StringComparison.Ordinal)
-                .Replace("{airingId:guid}", id, StringComparison.Ordinal);
+                .Replace("{airingId:guid}", id, StringComparison.Ordinal)
+                .Replace("{itemId:guid}", id, StringComparison.Ordinal);
             await AssertProblemAsync(
                 await client.SendAsync(new HttpMethod(method), path, method is "POST" or "PUT" ? new { } : null),
                 403,
