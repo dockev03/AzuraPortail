@@ -10,7 +10,37 @@ export interface PreparedSlot {
   show: string | null;
   clock: string;
   slotChanged: boolean;
+  state: PreparedState | null;
 }
+
+/** Où en est la liste vis-à-vis de l’antenne (VT-08). */
+export type PreparedState =
+  | 'waiting'
+  | 'ready'
+  | 'on_air'
+  | 'stopped'
+  | 'unavailable'
+  | 'ended'
+  | 'hold_slot'
+  | 'hold_empty'
+  | 'hold_plugin'
+  | 'aired'
+  | 'partial'
+  | 'missed';
+
+const troubles: PreparedState[] = [
+  'stopped',
+  'unavailable',
+  'hold_slot',
+  'hold_empty',
+  'hold_plugin',
+  'partial',
+  'missed'
+];
+
+/** Faut-il attirer l’attention sur cet état ? */
+export const isTrouble = (state: PreparedState | null) =>
+  state !== null && troubles.includes(state);
 
 export type Warning =
   | 'unavailable'
@@ -40,10 +70,12 @@ export interface PreparedItem {
   versionId: string | null;
   mix: VoiceMix | null;
   warnings: Warning[];
+  /** Preuve du journal. Nul : pas encore jugé. */
+  state: 'aired' | 'partial' | 'missed' | 'cancelled' | null;
 }
 
 export interface PreparedEvent {
-  kind: 'ad' | 'segment';
+  kind: 'ad' | 'segment' | 'voice_track';
   at: string;
   label: string;
   durationMs: number;
@@ -64,6 +96,7 @@ export interface Prepared {
   frenchHighShare: number | null;
   items: PreparedItem[];
   events: PreparedEvent[];
+  state: PreparedState;
 }
 
 export type Row = { item: PreparedItem; event?: never } | { event: PreparedEvent; item?: never };

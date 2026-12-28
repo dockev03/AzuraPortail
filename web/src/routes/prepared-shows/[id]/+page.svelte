@@ -21,6 +21,7 @@
     canMove,
     canPlaceVoice,
     deletePrepared,
+    isTrouble,
     moveTitle,
     neighbours,
     removeTitle,
@@ -107,11 +108,15 @@
     <a class="button secondary" href={resolve('/prepared-shows')}>{t('prepared.back')}</a>
   </PageHeader>
   <Messages {actions} />
-  <Notice kind="warning">{t('prepared.not_aired')}</Notice>
-  {#if list.slotChanged}
+  {#if isTrouble(list.state)}
+    <Notice kind="warning">{t(`prepared.state_${list.state}`)}</Notice>
+  {:else}
+    <Notice kind="success">{t(`prepared.state_${list.state}`)}</Notice>
+  {/if}
+  {#if list.slotChanged && list.state !== 'hold_slot'}
     <Notice kind="warning">{t('prepared.slot_changed')}</Notice>
   {/if}
-  {#if !list.editable}
+  {#if !list.editable && (list.state === 'ready' || list.state === 'waiting')}
     <Notice kind="warning">{t('prepared.locked')}</Notice>
   {/if}
   {#if pending}
@@ -168,6 +173,9 @@
                 ? `, ${t('prepared.strict')}`
                 : ''})
             </span>
+            {#if row.event.kind === 'voice_track'}
+              <span class="badge wait">{t('prepared.voice_track_skipped')}</span>
+            {/if}
           </span>
         </li>
       {:else}
@@ -192,6 +200,19 @@
             <span class="muted time">{item.durationMs ? duration(item.durationMs) : ''}</span>
             {#if item.reserve}<span class="muted">{t('prepared.reserve')}</span>{/if}
             {#if item.manual}<span class="muted">{t('prepared.manual')}</span>{/if}
+            {#if item.state}
+              <span
+                class={[
+                  'badge',
+                  {
+                    ok: item.state === 'aired',
+                    wait: item.state === 'partial' || item.state === 'missed'
+                  }
+                ]}
+              >
+                {t(`prepared.item_${item.state}`)}
+              </span>
+            {/if}
           </div>
           {#each item.warnings as warning (warning)}
             <Notice kind="warning">{t(`prepared.warning_${warning}`)}</Notice>
