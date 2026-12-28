@@ -2,6 +2,7 @@ using AzuraPortail.Core.Ads;
 using AzuraPortail.Core.Archive;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Segments;
+using AzuraPortail.Core.Setup;
 
 namespace AzuraPortail.Core;
 
@@ -34,6 +35,12 @@ public sealed class Station : Entity
 
     /// <summary>Durée de conservation de l'archive d'antenne, en jours (PIL-04).</summary>
     public int ArchiveRetentionDays { get; set; } = ArchiveRules.DefaultRetentionDays;
+
+    /// <summary>Étapes validées de l'assistant de première configuration (INS-05).</summary>
+    public SetupStep SetupDone { get; set; }
+
+    /// <summary>L'admin ne veut plus du rappel sur l'accueil.</summary>
+    public bool SetupDismissed { get; set; }
 
     public LoudnessTarget Loudness => new(TargetLufs, TargetPeakDb);
 }

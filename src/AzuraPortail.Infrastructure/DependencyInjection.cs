@@ -22,6 +22,7 @@ using AzuraPortail.Infrastructure.Rundowns;
 using AzuraPortail.Infrastructure.Schedules;
 using AzuraPortail.Infrastructure.Security;
 using AzuraPortail.Infrastructure.Segments;
+using AzuraPortail.Infrastructure.Setup;
 using AzuraPortail.Infrastructure.Shows;
 using AzuraPortail.Infrastructure.Statistics;
 using AzuraPortail.Infrastructure.Supervision;
@@ -316,6 +317,8 @@ public static class DependencyInjection
         });
 
         services.AddSingleton<SecretProtector>();
+        services.AddScoped<SetupService>();
+        services.AddScoped<LinkTests>();
         services.AddSingleton<IMailSender, SmtpMailSender>();
         services.AddScoped<MailQueue>();
         services.AddJobHandler<SendMail>(SendMail.Type);

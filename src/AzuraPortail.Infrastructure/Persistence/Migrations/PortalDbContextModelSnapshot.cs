@@ -5271,6 +5271,18 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
+                    b.Property<bool>("SetupDismissed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("setup_dismissed");
+
+                    b.Property<int>("SetupDone")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("setup_done");
+
                     b.Property<string>("Slogan")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")

@@ -32,9 +32,10 @@ public static class AzuraCastRegistration
         http.Timeout = options.Timeout;
 
         // Configuration absente : le premier appel échoue avec « azuracast_not_configured ».
-        if (!string.IsNullOrEmpty(options.BaseUrl) && !string.IsNullOrEmpty(options.ApiKey))
+        // Adresse illisible : même traitement qu'absente, sans erreur à la construction du client.
+        if (options.Root is { } root && !string.IsNullOrEmpty(options.ApiKey))
         {
-            http.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
+            http.BaseAddress = root;
             http.DefaultRequestHeaders.Add(AzuraCastHttp.ApiKeyHeader, options.ApiKey);
         }
     }

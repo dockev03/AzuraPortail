@@ -19,6 +19,7 @@
   import KeyRound from '@lucide/svelte/icons/key-round';
   import History from '@lucide/svelte/icons/history';
   import House from '@lucide/svelte/icons/house';
+  import ListChecks from '@lucide/svelte/icons/list-checks';
   import ListOrdered from '@lucide/svelte/icons/list-ordered';
   import LogOut from '@lucide/svelte/icons/log-out';
   import MicVocal from '@lucide/svelte/icons/mic-vocal';
@@ -80,7 +81,8 @@
     '/devices': MonitorSpeaker,
     '/keys': KeyRound,
     '/audit': History,
-    '/settings/station': Settings
+    '/settings/station': Settings,
+    '/settings/setup': ListChecks
   };
 
   const key = 'rail';

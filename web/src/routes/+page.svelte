@@ -50,6 +50,13 @@
     <Notice kind="warning">{t('home.no_role')}</Notice>
   {/if}
 
+  {#if data.remindSetup}
+    <Notice kind="warning">
+      <p>{t('home.setup_pending')}</p>
+      <a href={resolve('/settings/setup')}>{t('home.setup_resume')}</a>
+    </Notice>
+  {/if}
+
   <div class="tiles">
     {#each tiles as tile, rank (tile.name)}
       <a class={['card', 'featured', `tile-${rank + 1}`]} href="#{tile.name}">

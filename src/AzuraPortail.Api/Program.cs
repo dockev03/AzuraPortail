@@ -44,6 +44,7 @@ builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddKeyedSingleton<LoginThrottle>(StudioEndpoints.PairThrottle);
 builder.Services.AddKeyedSingleton<LoginThrottle>(PlanningEndpoints.FeedThrottle);
+builder.Services.AddKeyedSingleton<LoginThrottle>(SetupEndpoints.TestThrottle);
 builder.Services.AddSingleton<IAuthorizationHandler, AccessRequirementHandler>();
 builder.Services.AddSingleton<IAuthorizationHandler, DeviceRequirementHandler>();
 builder.Services.AddAuthentication(SessionAuthentication.SchemeName)
@@ -109,6 +110,7 @@ app.MapDashboard();
 app.MapOnAir();
 app.MapArchive();
 app.MapStation();
+app.MapSetup();
 app.MapAudit();
 app.MapNotifications();
 app.MapDevices();

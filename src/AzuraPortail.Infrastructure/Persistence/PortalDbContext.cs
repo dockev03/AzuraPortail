@@ -18,6 +18,7 @@ using AzuraPortail.Core.Reports;
 using AzuraPortail.Core.Rundowns;
 using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Segments;
+using AzuraPortail.Core.Setup;
 using AzuraPortail.Core.Statistics;
 using AzuraPortail.Core.Supervision;
 using AzuraPortail.Infrastructure.Ads;
@@ -221,6 +222,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             station.Property(s => s.TargetPeakDb)
                 .HasDefaultValue(LoudnessTarget.DefaultPeakDb).HasSentinel(LoudnessTarget.DefaultPeakDb);
             station.Ignore(s => s.Loudness);
+            station.Property(s => s.SetupDone).HasDefaultValue(SetupStep.None);
+            station.Property(s => s.SetupDismissed).HasDefaultValue(false);
             station.Property(s => s.EmptySlotAlertMinutes)
                 .HasDefaultValue(SegmentRules.DefaultAlertMinutes).HasSentinel(SegmentRules.DefaultAlertMinutes);
             station.Property(s => s.AdMinAiredPercent)

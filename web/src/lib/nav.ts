@@ -30,7 +30,8 @@ export interface NavItem {
     | '/devices'
     | '/keys'
     | '/audit'
-    | '/settings/station';
+    | '/settings/station'
+    | '/settings/setup';
   label: MessageKey;
   /** Libellé de la barre du bas, quand le nom complet n'y tient pas. */
   short?: MessageKey;
@@ -71,7 +72,8 @@ const admin: NavItem[] = [
   { path: '/devices', label: 'devices.heading' },
   { path: '/keys', label: 'api_keys.heading' },
   { path: '/audit', label: 'audit.heading' },
-  { path: '/settings/station', label: 'station.heading' }
+  { path: '/settings/station', label: 'station.heading' },
+  { path: '/settings/setup', label: 'setup.heading' }
 ];
 
 export const isAdmin = (session: Session) =>

@@ -122,7 +122,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | | Étape | Contenu | IDs |
 |---|---|---|---|
 | [x] | 12a 🧠 | Revue de sécurité, contrôle de l'OTP obligatoire, tests de charge et de panne ; l'essai de panne sur un AzuraCast réel reste à jouer (`RECETTE_PANNES.md`) | |
-| [ ] | 12b | Assistant de première configuration | INS-05 |
+| [x] | 12b | Assistant de première configuration | INS-05 |
 | [ ] | 12c | Sauvegarde, restauration, mise à jour, retour arrière | INS-03 INS-04 |
 | [ ] | 12d | Guides par rôle, licence (QO-2), **recette finale** | |
 | [ ] | **12e** 🧠 | **Dernière étape : script d'installation du portail et d'AzuraCast sur Debian** | INS-06 |

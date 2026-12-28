@@ -57,7 +57,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Chaque route déclare sa règle d'accès. Une route sans règle est refusée à tous, et un test échoue.
 
 ## Comptes et sessions
-- Premier admin créé **à l'installation** par `create-admin`, depuis le serveur seulement. Aucune page web ne permet de le créer.
+- Premier admin créé **à l'installation** par `create-admin`, depuis le serveur seulement. Aucune page web ne permet de le créer. L'étape « admin » de l'assistant de configuration (INS-05) ne fait que vérifier.
+- Assistant de configuration : toutes ses routes exigent l'admin avec OTP. Les tests de liaison ne reçoivent aucun paramètre (seuls les réglages du serveur sont joints), AzuraCast n'est que lu, par des routes authentifiées, l'e-mail d'essai ne part qu'à l'admin connecté, 10 essais par personne sur 15 min. Ni clé, ni identifiant, ni mot de passe, ni message d'erreur distant ne sont renvoyés ou journalisés.
 - Création sur invitation (lien à usage unique, 48 h). Pas d'inscription libre. Le jeton suit `#` dans le lien : il n'arrive pas dans les journaux du serveur.
 - Mot de passe oublié : un admin crée un nouveau lien, ce qui ferme les sessions de la personne. L'ancien mot de passe reste valable jusqu'à l'utilisation du lien. L'OTP reste en place : un nouveau mot de passe n'en dispense jamais.
 - Argon2id (64 Mio, 3 passes), 12 à 200 caractères, refus des mots de passe courants, des répétitions et de l'adresse e-mail.
@@ -128,6 +129,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - En-têtes, posés par l'API (ADR-67) : CSP (tout vient du portail, seul le script de la page est admis par son empreinte ; les attributs `style` restent permis), HSTS d'un an sur les appels HTTPS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`. HSTS demande que Caddy figure dans `Portal:TrustedProxies`, comme la limitation par adresse.
 - Conteneurs : utilisateur non root (en place dans l'image).
 - **À faire en 12e**, rien n'existe encore dans le dépôt : Caddy, compose de production (système de fichiers en lecture seule, `cap_drop: ALL`, `no-new-privileges`, limite de mémoire), règles `DOCKER-USER`.
+- **À faire en 12e** aussi : réduire l'API d'AzuraCast ouverte sur Internet au strict nécessaire, au reverse proxy. Le portail passe par le réseau interne ; restent à recenser les besoins des auditeurs (titre en cours, lecteur public) et d'AntennaLive, puis à essayer sur une vraie instance ⚠️.
 - CI : Trivy (image et dépendances), recherche de secrets, `dotnet list package --vulnerable`.
 
 ## Vérifications automatiques (étape 12a)
