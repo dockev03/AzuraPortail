@@ -136,11 +136,30 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [x] | 14c | Accueil : tuiles, programme du jour, semaine type | SOC-02 |
 | [x] | 14d | Accueil : graphiques d’audience (7 jours) et de publicité (semaine) | PIL-06 PUB-06 |
 
-| [x] | 14e | Interface moderne : rail d'icônes et onglets, barre du haut, cartes blanches, liens et cases, animations, nouvel accueil (ADR-75) | THE-01 SOC-02 |
-| [x] | 14f | Dépôt des sons et des fichiers, découpe en grand, animations d'envoi (ADR-75) | |
-| [x] | 14g | Grille, choix des titres, tableaux (ADR-75) | |
+| [x] | 14e | Interface moderne : rail d'icônes et onglets, barre du haut, cartes blanches, liens et cases, animations, nouvel accueil (ADR-77) | THE-01 SOC-02 |
+| [x] | 14f | Dépôt des sons et des fichiers, découpe en grand, animations d'envoi (ADR-77) | |
+| [x] | 14g | Grille, choix des titres, tableaux (ADR-77) | |
 
 14a à 14c ont été menées en une seule session et une seule PR, à la demande du responsable du dépôt.
+
+## Lot 15 : antenne complète depuis le portail
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 15a 🧠 ⚠️ | Fichiers de la station : envoi, dossiers, suppression avec corbeille | MUS-09 |
+| [ ] | 15b ⚠️ | Contenu des playlists à la main | MUS-08 |
+| [ ] | 15c 🧠 ⚠️ | Programmation des playlists : types, horaires, jingles, suppression | MUS-07 |
+| [ ] | 15d | Impact d'un titre sur l'audience | PIL-07 |
+
+15a à 15c demandent le lot 10, 15d demande 11a. Voir ADR-75 et ADR-76 avant 15c et 15a.
+
+## Lot 16 : exploitation de l'antenne
+| | Étape | Contenu | IDs |
+|---|---|---|---|
+| [ ] | 16a 🧠 ⚠️ | Détection de blanc et surveillance externe (QO-13) | STU-09 INS-07 |
+| [ ] | 16b 🧠 | Dates de validité des sons | MUS-10 |
+| [ ] | 16c | Santé de la bibliothèque et bandeau « Direct en cours » | MUS-11 GRI-07 |
+
+16a et 16c ne dépendent pas du lot 15 ; 16b demande 15b.
 
 Tag `v0.N.0` à la fin de chaque lot. Tag `v1.0.0` quand 12e et 12f sont validées sur un Debian neuf.
 
