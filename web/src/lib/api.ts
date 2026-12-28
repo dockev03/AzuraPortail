@@ -598,6 +598,21 @@ export const dashboard = () => request<Dashboard>('GET', '/api/dashboard');
 
 export const onAir = () => request<OnAir>('GET', '/api/dashboard/on-air');
 
+export interface AiringDay {
+  date: string;
+  aired: number;
+  planned: number;
+  missed: number;
+}
+
+/** La semaine en cours à la station, du lundi au dimanche. */
+export interface AiringWeek {
+  today: string;
+  days: AiringDay[];
+}
+
+export const adActivity = () => request<AiringWeek>('GET', '/api/campaigns/activity');
+
 export const approveSegment = (id: string, versionId: string) =>
   request<void>('POST', `/api/segments/${id}/approve`, { versionId });
 

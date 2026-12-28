@@ -25,9 +25,15 @@
     metric: Metric;
     selected: number;
     onselect: (index: number) => void;
+    /** Quand le repère n'est pas l'année d'avant. Ses dates sont alors dites avec ses valeurs. */
+    labels?: { now: string; before: string; gapsBefore: string };
   }
 
-  let { periods, span, metric, selected, onselect }: Props = $props();
+  let { periods, span, metric, selected, onselect, labels }: Props = $props();
+
+  const beforeLabel = $derived(labels?.before ?? t('history.year_before'));
+  const beforeName = (figures: Figures) =>
+    labels ? `${beforeLabel}, ${periodLabel(span, figures)}` : beforeLabel;
 
   const id = $props.id();
   const height = 260;
@@ -72,7 +78,7 @@
   const sentence = (period: Period) =>
     [
       `${periodLabel(span, period.figures)} : ${say(period.figures)}`,
-      ...(period.yearBefore ? [`${t('history.year_before')} : ${say(period.yearBefore)}`] : [])
+      ...(period.yearBefore ? [`${beforeName(period.yearBefore)} : ${say(period.yearBefore)}`] : [])
     ].join('. ');
 
   const at = (event: MouseEvent) => {
@@ -211,7 +217,7 @@
       <strong>{periodLabel(span, period.figures)}</strong>
       <span>{say(period.figures)}</span>
       {#if period.yearBefore}
-        <span>{t('history.year_before')} : {say(period.yearBefore)}</span>
+        <span>{beforeName(period.yearBefore)} : {say(period.yearBefore)}</span>
       {/if}
     </div>
   {/if}
@@ -222,7 +228,7 @@
     <svg width="28" height="12" aria-hidden="true">
       <path class="now" d="M0 6H28" /><circle class="dot" cx="14" cy="6" r="4" />
     </svg>
-    {t('history.legend_now')}
+    {labels?.now ?? t('history.legend_now')}
   </li>
   {#if compared}
     <li>
@@ -230,7 +236,7 @@
         <path class="before" d="M0 6H28" />
         <rect class="square" x="11.5" y="3.5" width="5" height="5" />
       </svg>
-      {t('history.year_before')}
+      {beforeLabel}
     </li>
   {/if}
   {#if periods.some((period) => isPartial(period.figures))}
@@ -253,7 +259,7 @@
 <p class="muted" id="{id}-keys">{t('history.keys')}</p>
 
 {@render causes(t('history.gaps'), holes, true)}
-{@render causes(t('history.gaps_before'), holesBefore, false)}
+{@render causes(labels?.gapsBefore ?? t('history.gaps_before'), holesBefore, false)}
 
 <style>
   .chart {

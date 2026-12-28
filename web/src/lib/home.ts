@@ -1,4 +1,5 @@
-import type { ScheduleContent, ScheduleKind, ScheduleSlot } from '#lib/api.ts';
+import type { AiringDay, ScheduleContent, ScheduleKind, ScheduleSlot } from '#lib/api.ts';
+import type { Period } from '#lib/history.ts';
 import { DAY, piecesOf, WEEK, weekdayOf } from '#lib/schedule.ts';
 
 export const KINDS: ScheduleKind[] = ['live', 'recorded', 'music'];
@@ -12,8 +13,43 @@ export const stationDate = (now: Date, timeZone: string | null) =>
     timeZone: timeZone ?? undefined
   }).format(now);
 
-const dayBefore = (date: string) =>
-  new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+/** Sur des dates sans heure, comptées en UTC : un changement d'heure ne les déplace pas. */
+export const addDays = (date: string, days: number) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** Les 14 jours finis à la station : la semaine montrée et celle d'avant. */
+export function audienceRange(now: Date, timeZone: string | null) {
+  const today = stationDate(now, timeZone);
+  return { from: addDays(today, -14), to: addDays(today, -1) };
+}
+
+/**
+ * Les 7 derniers jours, chacun face au même jour de la semaine précédente. Ce repère prend la place
+ * de « l'année d'avant » de la courbe d'historique.
+ */
+export const againstWeekBefore = (periods: Period[]): Period[] =>
+  periods.slice(-7).map(({ figures }) => {
+    const startsOn = addDays(figures.startsOn, -7);
+    return {
+      figures,
+      yearBefore: periods.find((period) => period.figures.startsOn === startsOn)?.figures ?? null,
+      delta: null,
+      breakdown: null
+    };
+  });
+
+/** Passages programmés : les trois états ne se recoupent pas. */
+export const airingTotal = (day: Omit<AiringDay, 'date'>) => day.aired + day.planned + day.missed;
+
+export const sumAirings = (days: AiringDay[]) =>
+  days.reduce(
+    (sum, day) => ({
+      aired: sum.aired + day.aired,
+      planned: sum.planned + day.planned,
+      missed: sum.missed + day.missed
+    }),
+    { aired: 0, planned: 0, missed: 0 }
+  );
 
 /** Les créneaux qui commencent à cette date, exceptions appliquées. */
 function slotsOn(content: ScheduleContent, date: string): ScheduleSlot[] {
@@ -31,7 +67,7 @@ function slotsOn(content: ScheduleContent, date: string): ScheduleSlot[] {
 
 /** Le programme d'une date, y compris ce qui déborde de la veille. Minutes depuis minuit. */
 export const programmeOf = (content: ScheduleContent, date: string) =>
-  piecesOf([...slotsOn(content, dayBefore(date)), ...slotsOn(content, date)], weekdayOf(date));
+  piecesOf([...slotsOn(content, addDays(date, -1)), ...slotsOn(content, date)], weekdayOf(date));
 
 /** Minutes par type, jour par jour, sur la semaine type. */
 export const weekByDay = (content: ScheduleContent) =>

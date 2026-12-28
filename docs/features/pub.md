@@ -31,6 +31,7 @@ La facturation reste externe. Aucun prix, aucune TVA, aucune facture ici.
   - Rattrapage (07d-2) : l'automate replace chaque manqué dans la période, d'abord dans la même tranche, au plus tôt, un par jour avant d'en mettre deux. Il s'ajoute au rythme normal sans passer devant les autres campagnes. Le manqué devient « rattrapé » quand son remplaçant est prouvé ; un remplaçant manqué est rejoué pour le même original.
   - Plus de place avant la fin de la campagne : une alerte, une seule par passage, à qui l'a saisie (parti : aux commerciaux, à défaut aux responsables).
   - Limites : pendant un direct, AzuraCast ne joue pas l'écran ; sans preuve du studio, il est manqué. Un spot déjà remis à Liquidsoap avant un direct passe après lui, parfois hors de sa plage autorisée : les responsables sont prévenus.
+  - Livré (14d) : carte « Publicité » de l’accueil, `GET /api/campaigns/activity` (droit de lecture des campagnes) : semaine en cours à la station, par jour. Diffusé = prouvé ; prévu = à venir ou en attente de preuve ; manqué = manqué ou rattrapé (le remplaçant compte le jour où il passe) ; les retraits sont exclus.
 - **PUB-07** (Cx 4) 🔗 **Diffusion en direct** : écran complet dans AntennaLive, verrouillé, sons copiés à l'avance.
   - ✅ Internet coupé 2 h au studio : les écrans passent, les preuves remontent ensuite, sans doublon.
   - Livré côté portail (07e) : un écran est au studio **ou** au H24 (ADR-46). Pendant un direct, les écrans des 4 h à venir sont confiés au studio, qui les garde même muet.

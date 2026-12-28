@@ -27,6 +27,7 @@
     - Résumé tiré de `dailyAverage`, avec son nombre de jours. Répartition d'une seule période, celle choisie sur la courbe, sans total ni pourcentage ; robots à part.
     - Deux exports : la courbe affichée, et la répartition de la période choisie.
     - Pays nommés en français par le navigateur ; le CSV garde le code.
+  - Livré (14d) : carte « Audience » de l’accueil, sur la même route (14 jours, `span=day`). Une émission hebdomadaire n’y donne qu’un point par semaine.
   - Droits : historique de la station réservé au responsable d'antenne et à l'admin ; animateur, ses émissions et chroniques.
   - Complète PIL-01 (vue courte, relevés du portail).
 - **PIL-02** (N° 33, Cx 3) **Messages et dédicaces** : formulaire public intégrable, anti-spam sans service tiers, modération, envoi au studio (AntennaLive), effacement automatique. *En stand-by (étape 11b) : non prévu pour l'instant.*
