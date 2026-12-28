@@ -217,6 +217,29 @@ public sealed partial class PreparedShowTests
     }
 
     [Fact]
+    public async Task An_older_plugin_leaves_the_block_to_the_auto_dj_until_it_is_updated()
+    {
+        var id = await ShowWithVoiceAsync();
+        await SendAsync();
+        await SetIssueAsync("show_unavailable"); // Ce que pose l'envoi du plan sans la capacité `show`.
+        await RunAsync(SendPreparedShows.Type);
+        await RunAsync(ClockPlanner.Type);
+
+        Assert.Equal("hold_plugin", (await ViewAsync(id)).State);
+        Assert.Equal([("prepared.held", 1)], await NotifiedAsync());
+        await _host.WithDbAsync(async db => Assert.True(await db.ClockHours.AnyAsync(Token)));
+
+        await SetIssueAsync(null);
+        await RunAsync(SendPreparedShows.Type);
+        await RunAsync(ClockPlanner.Type);
+        Assert.Equal(PreparedState.Ready, (await ViewAsync(id)).State);
+        await _host.WithDbAsync(async db => Assert.False(await db.ClockHours.AnyAsync(Token)));
+
+        Task SetIssueAsync(string? issue) => _host.WithDbAsync(db => db.PlayoutItems.ExecuteUpdateAsync(
+            set => set.SetProperty(i => i.Issue, issue), Token));
+    }
+
+    [Fact]
     public async Task A_missing_voice_is_reported_to_the_station_manager_and_to_the_preparer()
     {
         await _host.WithDbAsync(async db =>
