@@ -22,6 +22,14 @@ public sealed class NativeClientTests
         Assert.Equal(10, now.NowPlayingTrack!.Elapsed);
     }
 
+    [Fact]
+    public async Task A_station_key_does_not_open_the_administration()
+    {
+        await using var host = new SimulatorHost();
+
+        Assert.False(await host.Native.HasAdminAccessAsync(Token));
+    }
+
     [Theory]
     [InlineData(100)]
     [InlineData(1024)]

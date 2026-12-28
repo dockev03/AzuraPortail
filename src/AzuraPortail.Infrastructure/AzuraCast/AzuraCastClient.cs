@@ -17,6 +17,23 @@ public sealed class AzuraCastClient(HttpClient http, IOptions<AzuraCastOptions> 
     public Task<NowPlaying> GetNowPlayingAsync(CancellationToken cancellationToken) =>
         GetAsync<NowPlaying>($"api/nowplaying/{Station}", cancellationToken);
 
+    public async Task<bool> HasAdminAccessAsync(CancellationToken cancellationToken)
+    {
+        _ = Station; // liaison incomplète : même refus que pour les autres appels
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/admin/users");
+        try
+        {
+            using var response = await AzuraCastHttp.SendAsync(
+                http, request, cancellationToken, HttpCompletionOption.ResponseHeadersRead);
+            return true;
+        }
+        catch (AzuraCastException exception)
+            when (exception.Code is not (AzuraCastErrors.Unreachable or AzuraCastErrors.Timeout))
+        {
+            return false;
+        }
+    }
+
     public async Task<IReadOnlyList<AzuraCastMedia>> GetFilesAsync(CancellationToken cancellationToken) =>
         await GetAsync<List<AzuraCastMedia>>($"api/station/{Station}/files", cancellationToken);
 

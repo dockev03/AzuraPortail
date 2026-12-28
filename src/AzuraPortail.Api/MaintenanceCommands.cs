@@ -1,6 +1,7 @@
 using AzuraPortail.Core.Maintenance;
 using AzuraPortail.Infrastructure.Maintenance;
 using AzuraPortail.Infrastructure.Notifications;
+using AzuraPortail.Infrastructure.Setup;
 
 namespace AzuraPortail.Api;
 
@@ -21,7 +22,11 @@ public static class MaintenanceCommands
 
     public const string BackupAlert = "backup-alert";
 
-    public static bool Knows(string name) => name is UpdateCheck or SchemaCheck or AfterRestore or BackupAlert;
+    /// <summary>La clé d'API saisie ouvre-t-elle ce qu'il faut, et pas plus ?</summary>
+    public const string LinkCheck = "link-check";
+
+    public static bool Knows(string name) =>
+        name is UpdateCheck or SchemaCheck or AfterRestore or BackupAlert or LinkCheck;
 
     public static async Task<int> RunAsync(
         IServiceProvider services,
@@ -59,6 +64,16 @@ public static class MaintenanceCommands
                     "Sessions fermées, appareils de confiance et invitations oubliés, e-mails en attente abandonnés.");
                 return 0;
 
+            case [LinkCheck]:
+                var checks = await scope.ServiceProvider.GetRequiredService<LinkTests>()
+                    .LinkAsync(cancellationToken);
+                foreach (var check in checks)
+                {
+                    await messages.WriteLineAsync($"{check.Name} : {check.Code ?? "ok"}");
+                }
+
+                return checks.All(check => check.Code is null) ? 0 : 1;
+
             case [BackupAlert, "backup" or "verify"]:
                 await maintenance.AlertAsync(
                     arguments[1] == "backup" ? NotificationType.BackupFailed : NotificationType.BackupUnusable,
@@ -67,7 +82,7 @@ public static class MaintenanceCommands
 
             default:
                 await messages.WriteLineAsync(
-                    $"Usage : {UpdateCheck} | {SchemaCheck} | {AfterRestore} | {BackupAlert} <backup|verify>");
+                    $"Usage : {UpdateCheck} | {SchemaCheck} | {AfterRestore} | {BackupAlert} <backup|verify> | {LinkCheck}");
                 return 2;
         }
     }

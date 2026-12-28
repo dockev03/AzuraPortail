@@ -24,7 +24,9 @@ units=${AZP_SYSTEMD:-/etc/systemd/system}
 docker_sh_url=${AZP_DOCKER_SH_URL:-https://raw.githubusercontent.com/AzuraCast/AzuraCast/stable/docker.sh}
 docker_key=9DC858229FC7DD38854AE2D88D81803C0EBFCD88 # empreinte publiée par Docker
 portal_port=${PORTAL_PORT:-8081}
+plugin_path=/var/azuracast/www/plugins/azuraportail
 radio_port=8080
+radio_https=8443
 answers_names="PORTAL_DOMAIN RADIO_DOMAIN ACME_EMAIL STATION_NAME ADMIN_EMAIL ADMIN_NAME TIME_ZONE \
 SMTP_HOST SMTP_PORT SMTP_SECURITY SMTP_USER SMTP_FROM"
 
@@ -40,6 +42,7 @@ config=
 image_file=
 dry_run=false
 purge=false
+existing=false
 log=
 admin_link=
 
@@ -58,6 +61,8 @@ usage() {
   cat <<'USAGE'
 Usage : azuraportail.sh <commande> [options]
   install --version X.Y.Z     installe AzuraCast et le portail sur un serveur Debian neuf
+  link                        relie le portail à la station, avec la clé d'API d'AzuraCast
+  plugin                      met le plugin AzuraCast à la version du portail (coupe l'antenne)
   status                      versions, santé, certificats, disque, sauvegarde
   admin-link <e-mail>         nouveau lien pour un admin existant
   reset-otp <e-mail>          dernier recours : retire la double authentification d'un compte
@@ -73,7 +78,9 @@ Usage : azuraportail.sh <commande> [options]
   firewall                    ferme 8080 et 8443 à l'extérieur (appelé par systemd)
 Options : --yes (sans question), --force (malgré un direct, demande confirmation),
           --new-secret-key (restore : la clé Portal__SecretKey d'origine est perdue)
-          install : --config <fichier> (réponses, NOM=valeur), --dry-run, --image-file <fichier>
+          install : --config <fichier> (réponses, NOM=valeur), --dry-run, --image-file <fichier>,
+                    --existing-azuracast (ajoute le portail à un AzuraCast déjà en place)
+          link    : --config <fichier> (AZURACAST_STATION_ID, AZURACAST_API_KEY)
 USAGE
 }
 
@@ -537,6 +544,8 @@ apply_files() {
   [ -d "$from" ] || return 0
   [ ! -f "$work/compose.yml" ] || install -m 644 "$work/compose.yml" "$home/compose.previous.yml"
   place "$from/azuraportail.sh" "$home/azuraportail.sh" 755
+  ! plugin_differs "$work/image/plugin" ||
+    warn "le plugin AzuraCast a changé. Hors antenne : azuraportail.sh plugin"
   install_units "$from"
   [ -f "$etc/proxy.env" ] || return 0
   export PROXY_ENV_FILE=$etc/proxy.env
@@ -612,7 +621,6 @@ cmd_update() {
   opened || die "la version $version est ouverte mais répond mal. Voir « docker compose -f $home/compose.yml logs », puis au besoin : azuraportail.sh rollback"
   prune
   say "Portail en version $version. Pour revenir à la $previous : azuraportail.sh rollback"
-  say "Vérifier aussi la version du plugin AzuraCast (docs/INSTALLATION.md) : ce script n'y touche pas."
 }
 
 undo_rollback() {
@@ -719,13 +727,13 @@ quiet() {
 skip_system() { [ "${AZP_TEST_SYSTEM:-}" = skip ]; }
 
 # Lit NOM=valeur sans jamais exécuter le fichier.
-load_config() {
-  local line name
+load_config() { # <fichier> [noms acceptés]
+  local line name allowed=${2:-$answers_names SMTP_PASSWORD}
   [ -f "$1" ] || die "$1 est introuvable."
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in '' | '#'*) continue ;; esac
     name=${line%%=*}
-    [[ "$line" == *=* && " $answers_names SMTP_PASSWORD " == *" $name "* ]] || die "$1 : ligne inconnue « ${name:0:40} »."
+    [[ "$line" == *=* && " $allowed " == *" $name "* ]] || die "$1 : ligne inconnue « ${name:0:40} »."
     printf -v "$name" '%s' "${line#*=}"
   done <"$1"
 }
@@ -808,9 +816,10 @@ check_machine() {
   [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] ||
     warn "l'heure de la machine n'est pas synchronisée : activer systemd-timesyncd, la grille en dépend."
   for port in 80 443; do
-    ! port_taken "$port" || running azuraportail-proxy-caddy-1 || problems+=("le port $port est déjà pris")
+    ! port_taken "$port" || running azuraportail-proxy-caddy-1 || { $existing && azuracast_holds "$port"; } ||
+      problems+=("le port $port est déjà pris")
   done
-  for port in "$radio_port" 8443; do
+  for port in "$radio_port" "$radio_https"; do
     ! port_taken "$port" || running azuracast || problems+=("le port $port est déjà pris")
   done
   ! port_taken "$portal_port" || running azuraportail-api-1 || problems+=("le port $portal_port est déjà pris")
@@ -832,11 +841,48 @@ check_domains() {
   report "${problems[@]}"
 }
 
+# AzuraCast publie-t-il ce port de la machine ?
+azuracast_holds() { docker port azuracast 2>/dev/null | grep -q -- ":$1\$"; }
+
 # Un AzuraCast que ce script n'a pas installé n'est jamais modifié d'office.
 check_existing_azuracast() {
-  [ ! -f "$etc/azuracast.installed" ] && [ ! -f "$etc/azuracast.pending" ] || return 0
-  if [ -f "$azuracast/docker-compose.yml" ] || docker inspect azuracast >/dev/null 2>&1; then
-    die "un AzuraCast est déjà présent. Ce script ne sait pas encore s'y ajouter : rien n'a été modifié."
+  if [ -f "$etc/azuracast.installed" ] || [ -f "$etc/azuracast.pending" ]; then
+    existing=false # le nôtre
+    return 0
+  fi
+  if [ -f "$etc/azuracast.existing" ]; then
+    existing=true
+  elif [ ! -f "$azuracast/docker-compose.yml" ] && ! docker inspect azuracast >/dev/null 2>&1; then
+    ! $existing || die "aucun AzuraCast dans $azuracast : retirer --existing-azuracast."
+    return 0
+  elif ! $existing; then
+    die "un AzuraCast est déjà présent : rien n'a été modifié. Pour lui ajouter le portail : --existing-azuracast."
+  fi
+  [ -f "$azuracast/docker-compose.yml" ] || die "$azuracast/docker-compose.yml est absent : installation d'AzuraCast non reconnue."
+  running azuracast || die "le conteneur « azuracast » ne tourne pas : le démarrer avant."
+  local override=$azuracast/docker-compose.override.yml
+  if [ -f "$override" ] && ! grep -qF "$plugin_path" "$override"; then
+    die "$override existe : le script ne le réécrit pas. Ajouter sous « services, web, volumes » la ligne
+  - $home/plugin/azuraportail:$plugin_path:ro
+puis relancer. Rien n'a été modifié."
+  fi
+}
+
+# Les ports d'AzuraCast : ceux de l'installation, ou ceux qu'il a, sauf 80 et 443 que Caddy doit prendre.
+plan_ports() {
+  local http https
+  if [ -f "$etc/proxy.env" ]; then
+    http=$(setting AZURACAST_PORT "$etc/proxy.env")
+    https=$(setting AZURACAST_HTTPS_PORT "$etc/proxy.env")
+    radio_port=${http:-$radio_port}
+    radio_https=${https:-$radio_https}
+  elif $existing; then
+    http=$(setting AZURACAST_HTTP_PORT "$azuracast/.env")
+    https=$(setting AZURACAST_HTTPS_PORT "$azuracast/.env")
+    radio_port=${http:-80}
+    radio_https=${https:-443}
+    if [ "$radio_port" = 80 ] || [ "$radio_port" = 443 ]; then radio_port=8080; fi
+    if [ "$radio_https" = 80 ] || [ "$radio_https" = 443 ]; then radio_https=8443; fi
   fi
 }
 
@@ -943,8 +989,11 @@ write_settings() {
   local name password secret
   for name in $answers_names; do printf '%s=%s\n' "$name" "${!name:-}"; done >"$work/install.conf"
   install -m 600 "$work/install.conf" "$etc/install.conf"
-  printf 'PORTAL_DOMAIN=%s\nRADIO_DOMAIN=%s\nACME_EMAIL=%s\nPORTAL_PORT=%s\nAZURACAST_PORT=%s\nAZP_TLS=%s\n' \
-    "$PORTAL_DOMAIN" "$RADIO_DOMAIN" "$ACME_EMAIL" "$portal_port" "$radio_port" "${AZP_TLS:-}" >"$work/proxy.env"
+  {
+    printf 'PORTAL_DOMAIN=%s\nRADIO_DOMAIN=%s\nACME_EMAIL=%s\n' "$PORTAL_DOMAIN" "$RADIO_DOMAIN" "$ACME_EMAIL"
+    printf 'PORTAL_PORT=%s\nAZURACAST_PORT=%s\nAZURACAST_HTTPS_PORT=%s\n' "$portal_port" "$radio_port" "$radio_https"
+    printf 'AZP_TLS=%s\n' "${AZP_TLS:-}"
+  } >"$work/proxy.env"
   place "$work/proxy.env" "$etc/proxy.env" 600
   [ ! -f "$env_file" ] || return 0
 
@@ -994,31 +1043,121 @@ install_azuracast() {
 
 azuracast_compose() { (cd "$azuracast" && docker compose "$@"); }
 
+write_override() { # échoue (1) si le plugin y est déjà
+  local override=$azuracast/docker-compose.override.yml
+  if [ -f "$override" ]; then
+    grep -qF "$plugin_path" "$override" || die "$override existe sans le plugin : voir docs/INSTALLATION.md."
+    return 1
+  fi
+  printf '# AzuraPortail : le plugin, en lecture seule.\nservices:\n  web:\n    volumes:\n      - %s:%s:ro\n' \
+    "$home/plugin/azuraportail" "$plugin_path" >"$work/override"
+  install -m 644 "$work/override" "$override"
+}
+
+wait_azuracast() { # <secondes>
+  local end=$((SECONDS + $1))
+  until docker exec azuracast azuracast_cli azuracast:settings:list >/dev/null 2>&1; do
+    [ "$SECONDS" -lt "$end" ] || return 1
+    sleep 5
+  done
+}
+
+configure() { "$home/plugin/azuraportail/configure.sh" --behind-proxy "$@"; }
+
 # Un fichier à part, qu'AzuraCast ne gère pas. Recréer son conteneur coupe l'antenne : seulement s'il manque.
 connect_plugin() {
-  local override=$azuracast/docker-compose.override.yml end
-  if [ ! -f "$override" ]; then
-    printf '# AzuraPortail : le plugin, en lecture seule.\nservices:\n  web:\n    volumes:\n      - %s:/var/azuracast/www/plugins/azuraportail:ro\n' \
-      "$home/plugin/azuraportail" >"$work/override"
-    install -m 644 "$work/override" "$override"
+  if write_override; then
     step "Plugin AzuraCast"
     quiet azuracast_compose up -d
-  elif ! grep -qF "/var/azuracast/www/plugins/azuraportail" "$override"; then
-    die "$override existe sans le plugin : ajouter le volume à la main (docs/INSTALLATION.md)."
   elif ! running azuracast; then
     quiet azuracast_compose up -d
   fi
   [ ! -f "$etc/azuracast.configured" ] || return 0
-  end=$((SECONDS + 300))
-  until docker exec azuracast azuracast_cli azuracast:settings:list >/dev/null 2>&1; do
-    [ "$SECONDS" -lt "$end" ] || { warn "AzuraCast ne répond pas encore : la commande « link » terminera."; return 0; }
-    sleep 5
-  done
-  if "$home/plugin/azuraportail/configure.sh" --apply --behind-proxy >>"$log" 2>&1; then
+  wait_azuracast 300 || { warn "AzuraCast ne répond pas encore : la commande « link » terminera."; return 0; }
+  if configure --apply >>"$log" 2>&1; then
     : >"$etc/azuracast.configured"
   else
     warn "réglage d'AzuraCast incomplet (voir le journal) : la commande « link » terminera."
   fi
+}
+
+# --- AzuraCast déjà à l'antenne ---
+
+# Sa propre sauvegarde (les médias ne sont pas touchés), et les fichiers que l'on change.
+save_azuracast() {
+  local dir inside
+  dir=$backups/azuracast-avant-$(stamp)
+  inside=/var/azuracast/backups/avant-azuraportail.zip
+  step "Sauvegarde d'AzuraCast : $dir"
+  install -d -m 700 "$dir"
+  [ ! -f "$azuracast/.env" ] || cp -p "$azuracast/.env" "$dir/env"
+  [ ! -f "$azuracast/docker-compose.override.yml" ] || cp -p "$azuracast/docker-compose.override.yml" "$dir/"
+  quiet docker exec azuracast azuracast_cli azuracast:backup "$inside" --exclude-media
+  quiet docker cp "azuracast:$inside" "$dir/azuracast.zip"
+}
+
+set_env_line() { # <fichier> <nom> <valeur>
+  { grep -v "^$2=" "$1" || true; printf '%s=%s\n' "$2" "$3"; } >"$work/line"
+  cat "$work/line" >"$1" # sur place : droits et propriétaire gardés
+}
+
+radio_answers() {
+  local options=()
+  [ -z "${AZP_TLS:-}" ] || options=(-k)
+  for _ in $(seq 45); do
+    curl -s "${options[@]}" -o /dev/null --noproxy '*' --max-time 5 \
+      --resolve "$RADIO_DOMAIN:443:127.0.0.1" "https://$RADIO_DOMAIN/" && return 0
+    sleep 2
+  done
+  return 1
+}
+
+undo_switch() {
+  proxy down >>"$log" 2>&1
+  if [ -f "$work/radio.env" ]; then cat "$work/radio.env" >"$azuracast/.env"; else rm -f "$azuracast/.env"; fi
+  [ ! -f "$work/override.added" ] || rm -f "$azuracast/docker-compose.override.yml"
+  azuracast_compose up -d >>"$log" 2>&1
+  wait_azuracast 300 || warn "AzuraCast ne répond pas encore : vérifier à l'oreille et « docker compose -f $azuracast/docker-compose.yml logs »."
+  warn "AzuraCast est remis sur ses ports d'avant."
+}
+
+# Le seul moment où l'antenne coupe : AzuraCast change de ports, reçoit le plugin, et Caddy prend sa place.
+switch_azuracast() {
+  save_azuracast
+  step "AzuraCast : ports, plugin et Caddy (l'antenne coupe quelques instants)"
+  [ ! -f "$azuracast/.env" ] || cp -p "$azuracast/.env" "$work/radio.env"
+  export PROXY_ENV_FILE=$etc/proxy.env
+  quiet proxy pull -q # avant la coupure
+  undo=undo_switch
+  [ -f "$azuracast/.env" ] || install -m 644 /dev/null "$azuracast/.env"
+  set_env_line "$azuracast/.env" AZURACAST_HTTP_PORT "$radio_port"
+  set_env_line "$azuracast/.env" AZURACAST_HTTPS_PORT "$radio_https"
+  if write_override; then : >"$work/override.added"; fi
+  quiet azuracast_compose up -d
+  quiet proxy up -d
+  wait_azuracast 300 || die "AzuraCast ne répond pas après le changement."
+  radio_answers || die "https://$RADIO_DOMAIN ne répond pas : certificat ou DNS à vérifier."
+  undo=
+}
+
+# Ce qui manque est montré avant d'être changé.
+adjust_azuracast() {
+  [ ! -f "$etc/azuracast.configured" ] || return 0
+  step "Réglages d'AzuraCast"
+  local missing=0 forced
+  configure >"$work/missing" 2>&1 || missing=$?
+  grep -v '^Relancer' "$work/missing" || true
+  cat "$work/missing" >>"$log"
+  # Derrière Caddy, AzuraCast est joint en HTTP : sa propre redirection forcée bouclerait.
+  forced=$(docker exec azuracast azuracast_cli azuracast:settings:list 2>/dev/null |
+    awk '$1 == "always_use_ssl" { print $2 }')
+  case "$forced" in 1 | true) say "- always_use_ssl : à désactiver, Caddy force déjà HTTPS" ;; *) forced= ;; esac
+  if [ "$missing" -ne 0 ] || [ -n "$forced" ]; then
+    confirm "Appliquer à AzuraCast ? Garder les écoutes, c'est garder les adresses IP des auditeurs." OUI
+    [ -z "$forced" ] || quiet docker exec azuracast azuracast_cli azuracast:settings:set always_use_ssl 0
+    quiet configure --apply
+  fi
+  : >"$etc/azuracast.configured"
 }
 
 install_portal() {
@@ -1053,12 +1192,13 @@ install_system() {
 cmd_firewall() {
   local tables name inside chain
   [ "$(id -u)" -eq 0 ] || die "à lancer en root."
+  plan_ports
   for tables in iptables ip6tables; do
     command -v "$tables" >/dev/null || die "« $tables » est absent."
     name=AZURAPORTAIL
     "$tables" -w -N $name 2>/dev/null || "$tables" -w -F $name
     for inside in lo docker+ br-+; do "$tables" -w -A $name -i "$inside" -j RETURN; done
-    for chain in "tcp $radio_port" "tcp 8443" "udp 8443"; do
+    for chain in "tcp $radio_port" "tcp $radio_https" "udp $radio_https"; do
       "$tables" -w -A $name -p "${chain% *}" -m conntrack --ctorigdstport "${chain#* }" --ctdir ORIGINAL -j DROP
     done
     # DOCKER-USER : les ports publiés par Docker. INPUT : quand Docker les sert par son relais (IPv6).
@@ -1074,13 +1214,22 @@ summary() {
 
 Installation prévue :
   portail        https://$PORTAL_DOMAIN (version $version)
-  AzuraCast      https://$RADIO_DOMAIN (canal stable)
+  AzuraCast      https://$RADIO_DOMAIN ($($existing && echo "déjà en place" || echo "canal stable"))
   station        $STATION_NAME, fuseau $TIME_ZONE
   premier admin  $ADMIN_NAME <$ADMIN_EMAIL>
   e-mails        ${SMTP_HOST:-à régler plus tard}
 
 Seront modifiés : paquets Docker et age, $home, $etc, $azuracast, ports 80 et 443 (Caddy),
-pare-feu (8080 et 8443 fermés à l'extérieur), minuteurs de sauvegarde.
+pare-feu ($radio_port et $radio_https fermés à l'extérieur), minuteurs de sauvegarde.
+SUMMARY
+  $existing || return 0
+  cat <<SUMMARY
+
+AzuraCast est déjà en place. Sa sauvegarde est faite d'abord, puis :
+  - ses ports web passent à $radio_port et $radio_https, Caddy prenant 80 et 443 ;
+  - le plugin est ajouté par docker-compose.override.yml ;
+  - ses réglages manquants sont montrés, puis changés après un second accord.
+Médias, playlists et stations ne sont pas touchés. L'ANTENNE COUPE pendant le changement.
 SUMMARY
 }
 
@@ -1100,8 +1249,10 @@ cmd_install() {
   [ -z "$(current_version)" ] || [ "$(current_version)" = "$version" ] ||
     die "la version $(current_version) est déjà installée. Pour en changer : update --version $version"
 
-  check_machine
+  [ "$(id -u)" -eq 0 ] || die "à lancer en root."
   check_existing_azuracast
+  plan_ports
+  check_machine
   questions
   check_domains
   summary
@@ -1109,7 +1260,11 @@ cmd_install() {
     say "Essai à blanc : rien n'a été modifié."
     return 0
   fi
-  confirm "Installer ?" OUI
+  if $existing && [ ! -f "$etc/azuracast.existing" ]; then
+    confirm "Installer, avec une coupure de l'antenne ?" "COUPER L'ANTENNE"
+  else
+    confirm "Installer ?" OUI
+  fi
 
   open_log
   install_packages
@@ -1119,15 +1274,31 @@ cmd_install() {
   install_files
   write_dotenv
   write_settings
-  install_azuracast
-  install_portal
-  install_proxy
+  if $existing; then
+    # Le portail d'abord, qui ne touche à rien ; la coupure d'AzuraCast ensuite, la plus courte possible.
+    install_portal
+    if running azuraportail-proxy-caddy-1 && grep -qsF "$plugin_path" "$azuracast/docker-compose.override.yml"; then
+      install_proxy
+    else
+      switch_azuracast
+    fi
+    : >"$etc/azuracast.existing"
+    adjust_azuracast
+  else
+    install_azuracast
+    install_portal
+    install_proxy
+  fi
   install_system
   rm -f "$secret_file"
 
   say ""
   say "Installation terminée."
-  say "1. Ouvrir https://$RADIO_DOMAIN : créer l'administrateur d'AzuraCast et la station."
+  if $existing; then
+    say "1. Vérifier à l'oreille que la station diffuse, puis relier le portail : azuraportail.sh link"
+  else
+    say "1. Ouvrir https://$RADIO_DOMAIN : créer l'administrateur d'AzuraCast et la station, puis : azuraportail.sh link"
+  fi
   if [ -n "$admin_link" ]; then
     say "2. Premier admin du portail (mot de passe, puis double authentification), lien valable 48 h :"
     printf '   %s\n' "$admin_link" # à l'écran seulement, jamais au journal
@@ -1218,6 +1389,94 @@ cmd_reset_otp() {
   portal reset-otp "$email" || die "réinitialisation refusée."
 }
 
+# --- Liaison et plugin ------------------------------------------------------
+
+undo_link() {
+  cat "$work/env.before" >"$env_file"
+  compose up -d --no-deps api worker >/dev/null
+  warn "les réglages d'avant sont remis."
+}
+
+cmd_link() {
+  local AZURACAST_STATION_ID='' AZURACAST_API_KEY='' missing=0
+  need
+  [ -z "$config" ] || load_config "$config" "AZURACAST_STATION_ID AZURACAST_API_KEY"
+  ask AZURACAST_STATION_ID "Numéro de la station dans AzuraCast (visible dans l'adresse de sa page)" 1
+  if [ -z "$AZURACAST_API_KEY" ]; then
+    [ -t 0 ] || die "clé d'API absente : --config avec AZURACAST_API_KEY."
+    say "Clé d'API d'un compte réservé au portail, limité à la station (droits : médias, suppression des médias,"
+    say "rapports et « Manage Portail Playout »)."
+    read -r -s -p "Clé d'API (saisie masquée) : " AZURACAST_API_KEY
+    echo
+  fi
+  [[ "$AZURACAST_STATION_ID" =~ ^[1-9][0-9]*$ ]] || die "numéro de station invalide."
+  [[ "$AZURACAST_API_KEY" =~ ^[^[:space:]]+$ ]] || die "clé d'API absente ou invalide."
+  lock
+
+  say "AzuraCast :"
+  configure || missing=$?
+  if [ "$missing" -ne 0 ]; then
+    confirm "Appliquer ce qui manque à AzuraCast ?" OUI
+    configure --apply || die "AzuraCast n'est pas prêt : voir ci-dessus."
+    configure >/dev/null || die "AzuraCast n'est pas prêt."
+  fi
+  live_check
+
+  cp "$env_file" "$work/env.before"
+  undo=undo_link
+  set_env_line "$env_file" AzuraCast__StationId "$AZURACAST_STATION_ID"
+  # Par printf, commande interne : la clé ne paraît dans aucune liste de processus.
+  set_env_line "$env_file" AzuraCast__ApiKey "$AZURACAST_API_KEY"
+  AZURACAST_API_KEY=
+  portal link-check ||
+    die "liaison refusée. media : clé ou droit « médias » ; plugin : droit « Manage Portail Playout » ou plugin absent ; admin : la clé a trop de droits."
+  opened || die "le portail ne répond pas avec ces réglages."
+  undo=
+  say "Portail relié à la station $AZURACAST_STATION_ID."
+  say "Reste un essai à l'antenne, depuis le portail : envoyer un son, le placer dans 15 minutes, le valider,"
+  say "puis vérifier qu'il passe et qu'il est marqué « Diffusée »."
+}
+
+# Contenu remplacé sur place : le dossier est monté dans AzuraCast, le renommer détacherait le montage.
+copy_plugin() { # <dossier source>
+  find "$home/plugin/azuraportail" -mindepth 1 -delete
+  cp -r "$1/." "$home/plugin/azuraportail/"
+  chmod -R u=rwX,go=rX "$home/plugin"
+}
+
+reload_plugin() {
+  docker restart azuracast >/dev/null && wait_azuracast 300 && configure --apply &&
+    docker exec azuracast azuracast_cli azuracast:radio:restart >/dev/null
+}
+
+undo_plugin() {
+  copy_plugin "$work/plugin.before"
+  reload_plugin >/dev/null && warn "ancien plugin remis."
+}
+
+plugin_differs() { # <dossier des plugins de l'image>
+  [ -d "$home/plugin/azuraportail" ] && ! diff -rq "$1/azuraportail" "$home/plugin/azuraportail" >/dev/null 2>&1
+}
+
+cmd_plugin() {
+  need
+  lock
+  extract "${PORTAL_IMAGE:-ghcr.io/dockev03/azuraportail}:$(current_version)" "$work/image"
+  if ! plugin_differs "$work/image/plugin"; then
+    say "Plugin déjà à la version du portail ($(current_version))."
+    return 0
+  fi
+  running azuracast || die "le conteneur « azuracast » ne tourne pas."
+  live_check
+  confirm "AzuraCast redémarre, puis les stations : L'ANTENNE COUPE, H24 compris." "COUPER L'ANTENNE"
+  cp -r "$home/plugin/azuraportail" "$work/plugin.before"
+  undo=undo_plugin
+  copy_plugin "$work/image/plugin/azuraportail"
+  reload_plugin || die "AzuraCast ne prend pas le nouveau plugin."
+  undo=
+  say "Plugin mis à jour. Vérifier à l'oreille que la station diffuse."
+}
+
 # L'antenne d'abord : AzuraCast, son plugin, Caddy (le flux public y passe) et le pare-feu restent.
 cmd_uninstall() {
   need
@@ -1255,6 +1514,7 @@ while [ $# -gt 0 ]; do
     --image-file) image_file=${2:-}; [ $# -lt 2 ] || shift ;;
     --dry-run) dry_run=true ;;
     --purge) purge=true ;;
+    --existing-azuracast) existing=true ;;
     -h | --help) usage; exit 0 ;;
     -*) printf 'Option inconnue : %s\n' "$1" >&2; exit 2 ;;
     *) arguments+=("$1") ;;
@@ -1273,6 +1533,8 @@ case "${arguments[0]:-}" in
   import-keys) cmd_import_keys "$target" ;;
   alert) cmd_alert "$target" ;;
   install) cmd_install ;;
+  link) cmd_link ;;
+  plugin) cmd_plugin ;;
   status) cmd_status ;;
   admin-link) cmd_admin_link "$target" ;;
   reset-otp) cmd_reset_otp "$target" ;;

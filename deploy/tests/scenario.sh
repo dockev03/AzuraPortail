@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Essai complet d'azuraportail.sh avec de vrais conteneurs et un faux AzuraCast : installation, sauvegarde,
 # sinistre, restauration, mise à jour, désinstallation.
-#   sudo deploy/tests/scenario.sh <image déjà construite>
+#   sudo deploy/tests/scenario.sh <image du portail> <image du simulateur AzuraCast>
 # Crée puis EFFACE le projet Docker « azuraportail » : refuse de démarrer s'il existe déjà.
 set -Eeuo pipefail
 
 base_image=${1:?image du portail attendue}
+export AZP_SIM_IMAGE=${2:?image du simulateur AzuraCast attendue}
 here=$(cd "$(dirname "$0")/.." && pwd)
 if [ -n "$(docker volume ls -q --filter name='^azuraportail_')" ]; then
   echo "Un portail existe sur cette machine : essai refusé." >&2
@@ -77,19 +78,21 @@ RUN printf '#!/bin/bash\n[ "\$*" != AzuraPortail.Api.dll ] || exit 1\nexec /usr/
 USER 1654
 DOCKER
 
-# Faux AzuraCast : un conteneur qui répond, avec les deux commandes dont configure.sh a besoin.
+# Faux AzuraCast : le simulateur du projet, avec les deux commandes dont les scripts ont besoin.
 cat >"$root/docker.sh" <<'FAKE'
 #!/usr/bin/env bash
 set -eu
 read -r _ # une question, réponse par défaut
-mkdir -p bin
+mkdir -p bin etat
 cat >bin/azuracast_cli <<'CLI'
 #!/bin/sh
-s=/tmp/reglages
-[ -f $s ] || printf 'analytics all\nhistory_keep_days 14\nip_source local\n' >$s
+s=/etat/reglages
+[ -f $s ] || printf 'analytics all\nhistory_keep_days 14\nip_source local\nalways_use_ssl 1\n' >$s
 case "$1" in
   azuracast:settings:list) cat $s ;;
   azuracast:settings:set) sed -i "s/^$2 .*/$2 $3/" $s ;;
+  azuracast:backup) mkdir -p "$(dirname "$2")" && cp $s "$2" ;;
+  azuracast:radio:restart) echo redémarrées >>/etat/radios ;;
 esac
 CLI
 printf '#!/bin/sh\nexit 0\n' >bin/supervisorctl
@@ -98,16 +101,20 @@ cat >docker-compose.yml <<'YML'
 name: azuracast
 services:
   web:
-    image: caddy:2.11.9-alpine
+    image: ${AZP_SIM_IMAGE}
     container_name: azuracast
-    command: caddy respond --listen :8080 faux-azuracast
-    ports: ["8080:8080", "8443:8443"]
+    user: root
+    environment:
+      Simulator__ApiKey: cle-d-essai
+    ports: ["${AZURACAST_HTTP_PORT:-80}:8080", "${AZURACAST_HTTPS_PORT:-443}:8443"]
     volumes:
+      - ./etat:/etat
       - ./bin/azuracast_cli:/usr/local/bin/azuracast_cli:ro
       - ./bin/supervisorctl:/usr/local/bin/supervisorctl:ro
 YML
 docker compose up -d
 FAKE
+setting_of() { docker exec azuracast azuracast_cli azuracast:settings:list | awk -v k="$1" '$1 == k { print $2 }'; }
 
 # shellcheck disable=SC2016 # un « $ » littéral, exprès
 password='mot$de{passe}#1'
@@ -160,13 +167,13 @@ is "utilisateur de l'API" "$(docker exec azuraportail-api-1 id -u)" 1654
 begin "HTTPS par Caddy"
 for _ in $(seq 30); do [ "$(https portail.test /health || true)" = 200 ] && break; sleep 1; done
 is "portail" "$(https portail.test /health)" 200
-is "AzuraCast" "$(https radio.test /)" 200
+is "AzuraCast" "$(https radio.test /api/nowplaying/1)" 200
 is "routes du plugin fermées" "$(https radio.test /api/station/1/portail/health)" 404
 # HSTS n'est posé que si l'API reconnaît Caddy, donc l'adresse réelle des visiteurs.
 curl -sk --noproxy '*' --resolve portail.test:443:127.0.0.1 -D - -o /dev/null https://portail.test/ | grep -qi '^strict-transport-security'
 compose stop api >/dev/null
 is "portail arrêté" "$(https portail.test /api/calendar/jeton-secret.ics)" 502
-is "AzuraCast répond quand même" "$(https radio.test /)" 200
+is "AzuraCast répond quand même" "$(https radio.test /api/nowplaying/1)" 200
 docker logs azuraportail-proxy-caddy-1 >"$root/caddy" 2>&1
 grep -q "/api/calendar/masque" "$root/caddy"
 absent -qF jeton-secret "$root/caddy"
@@ -203,6 +210,29 @@ outside 443
 timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'
 compose exec -T api bash -c 'exec 3<>/dev/tcp/host.docker.internal/8080'
 ip netns del azpessai
+
+begin "liaison avec AzuraCast : mauvaise clé, puis la bonne"
+link() { printf 'AZURACAST_STATION_ID=1\nAZURACAST_API_KEY=%s\n' "$1" >"$root/liaison"; }
+before=$(sha256sum <"$PORTAL_ENV_FILE")
+link mauvaise-cle
+refused "liaison refusée" link --config "$root/liaison"
+is "réglages inchangés" "$(sha256sum <"$PORTAL_ENV_FILE")" "$before"
+link cle-d-essai
+run link --config "$root/liaison" || { cat "$root/out" >&2; exit 1; }
+absent -qF cle-d-essai "$root/out"
+is "clé écrite" "$(sed -n 's/^AzuraCast__ApiKey=//p' "$PORTAL_ENV_FILE")" cle-d-essai
+is "clé prise en compte par l'API" "$(docker exec azuraportail-api-1 printenv AzuraCast__ApiKey)" cle-d-essai
+curl -sf --noproxy '*' -H 'X-API-Key: cle-d-essai' "http://127.0.0.1:8080/api/station/1/files/list?currentDirectory=" |
+  grep -q '"portail"'
+
+begin "plugin en retard : mis à jour, stations redémarrées"
+run plugin
+grep -q "déjà à la version" "$root/out"
+echo '// ancien' >>"$AZP_HOME/plugin/azuraportail/events.php"
+run plugin --yes || { cat "$root/out" >&2; exit 1; }
+absent -q '// ancien' "$AZP_HOME/plugin/azuraportail/events.php"
+docker exec azuracast test -f /var/azuracast/www/plugins/azuraportail/events.php
+is "stations redémarrées" "$(wc -l <"$AZP_AZURACAST/etat/radios")" 1
 
 begin "autre version par install : refusée"
 refused "déjà installée" install --version 1.1.0 --yes
@@ -277,12 +307,14 @@ mv "$root/son.age" "$stored"
 is "base intacte" "$(station)" Après
 
 begin "mise à jour refusée pendant un direct"
+compose stop worker >/dev/null # il refermerait le faux direct, qu'AzuraCast ne voit pas
 sql "INSERT INTO live_session (id, station_id, started_at, source, created_at, updated_at)
      SELECT gen_random_uuid(), id, now(), 'studio', now(), now() FROM station"
 refused "Un direct est en cours" update --version 1.1.0 --yes
 refused "Confirmation impossible" update --version 1.1.0 --yes --force
 is "version" "$(version)" 1.0.0
 sql "DELETE FROM live_session"
+compose start worker >/dev/null
 
 begin "mise à jour cassée : retour automatique"
 before=$(databases)
@@ -322,5 +354,39 @@ refused "Confirmation impossible" uninstall --purge --yes
 printf 'EFFACER LES DONNEES\n' | script -qec "$AZP_HOME/azuraportail.sh uninstall --purge" /dev/null >"$root/out"
 is "volumes effacés" "$(docker volume ls -q --filter name='^azuraportail_' | wc -l)" 0
 [ ! -e "$PORTAL_ENV_FILE" ] && [ -f "$AZP_ETC/backup.key" ]
+
+begin "AzuraCast déjà à l'antenne : rien sans le demander"
+docker compose -p azuraportail-proxy down -v >/dev/null 2>&1
+docker compose -p azuracast down -v >/dev/null 2>&1
+rm -rf "$AZP_HOME" "$AZP_ETC" "$AZP_AZURACAST" "$AZP_BACKUPS"
+mkdir -p "$AZP_AZURACAST"
+(cd "$AZP_AZURACAST" && bash "$root/docker.sh" <<<"") >/dev/null 2>&1
+radio() { curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$1/api/nowplaying/1"; }
+for _ in $(seq 30); do [ "$(radio 80 || true)" = 200 ] && break; sleep 1; done
+if setup --config "$root/reponses" --yes; then echo "AzuraCast modifié sans accord" >&2; exit 1; fi
+grep -q -- "--existing-azuracast" "$root/out"
+[ ! -e "$AZP_ETC" ]
+is "toujours sur le port 80" "$(radio 80)" 200
+
+begin "bascule ratée : AzuraCast revient sur ses ports"
+if AZP_TLS=ceci_n_existe_pas setup --config "$root/reponses" --existing-azuracast --yes; then
+  echo "la bascule aurait dû échouer" >&2
+  exit 1
+fi
+grep -q "remis sur ses ports" "$root/out"
+answering() { for _ in $(seq 30); do [ "$(radio "$1" || true)" = 200 ] && return 0; sleep 1; done; return 1; }
+answering 80
+[ ! -e "$AZP_AZURACAST/docker-compose.override.yml" ] && [ ! -e "$AZP_AZURACAST/.env" ]
+
+begin "ajout à un AzuraCast existant"
+setup --config "$root/reponses" --existing-azuracast --yes || { cat "$root/out" >&2; exit 1; }
+is "AzuraCast déplacé" "$(radio 8080)" 200
+is "HTTPS devant" "$(https radio.test /api/nowplaying/1)" 200
+is "réglages" "$(setting_of history_keep_days) $(setting_of ip_source) $(setting_of always_use_ssl)" "60 xff 0"
+saved=$(find "$AZP_BACKUPS" -name azuracast.zip | sort | tail -n 1)
+grep -q "history_keep_days 14" "$saved" # sauvegarde d'AzuraCast faite avant tout changement
+before="$(docker ps -q --no-trunc --filter name=azura | sort)"
+setup --yes || { cat "$root/out" >&2; exit 1; }
+is "deuxième passage sans effet" "$(docker ps -q --no-trunc --filter name=azura | sort)" "$before"
 
 echo "Tout est vert en ${SECONDS}s."

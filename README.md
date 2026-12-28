@@ -4,7 +4,7 @@
 
 Portail web de gestion d'antenne, installé à côté d'AzuraCast. Chacun y fait son métier sans accéder à l'administration de la diffusion : chroniqueurs, journalistes, monteurs, animateurs, programmateurs, responsables d'antenne, commerciaux.
 
-> Statut : fonctionnalités des lots 0 à 11 en place, recette finale en cours ([recette](docs/RECETTE.md), [ROADMAP](docs/ROADMAP.md)). L'installation sur un Debian neuf est en place (`deploy/azuraportail.sh`, à essayer sur une vraie machine) ; `link` et la mise à jour du plugin restent à faire (12f).
+> Statut : fonctionnalités des lots 0 à 11 en place, recette finale en cours ([recette](docs/RECETTE.md), [ROADMAP](docs/ROADMAP.md)). L'installation sur Debian est en place (`deploy/azuraportail.sh`), à essayer sur une vraie machine et un vrai AzuraCast.
 >
 > Projet indépendant, sans lien officiel avec AzuraCast.
 

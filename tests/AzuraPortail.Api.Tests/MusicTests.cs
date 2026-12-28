@@ -249,6 +249,9 @@ public sealed class MusicTests
     /// <summary>Trois titres, dont deux doublons.</summary>
     private sealed class FakeLibrary : IAzuraCastClient
     {
+        public Task<bool> HasAdminAccessAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<AzuraCastMedia>> GetFilesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<AzuraCastMedia>>(
             [

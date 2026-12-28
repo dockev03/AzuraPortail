@@ -46,6 +46,9 @@ public sealed partial class LinkTests(
 {
     public const string Media = "media";
     public const string Plugin = "plugin";
+    public const string Admin = "admin";
+    public const string Folder = "folder";
+    public const string ExcessRight = "azuracast_excess_right";
 
     public AzuraCastSettingsView AzuraCastSettings
     {
@@ -92,6 +95,39 @@ public sealed partial class LinkTests(
             new(Media, await AzuraCastFailureAsync(azuraCast.GetPlaylistsAsync, cancellationToken)),
             new(Plugin, await AzuraCastFailureAsync(plugin.GetHealthAsync, cancellationToken)),
         ];
+    }
+
+    /// <summary>
+    /// Pour la commande « link » du serveur : les deux lectures de l'assistant, un droit d'administration
+    /// en trop, puis le dossier <c>portail/</c>, créé s'il manque. Rien d'autre n'est écrit dans AzuraCast.
+    /// </summary>
+    public async Task<IReadOnlyList<LinkCheck>> LinkAsync(CancellationToken cancellationToken)
+    {
+        var checks = new List<LinkCheck>(await AzuraCastAsync(cancellationToken));
+        if (checks.Any(check => check.Code is not null))
+        {
+            return checks;
+        }
+
+        if (await azuraCast.HasAdminAccessAsync(cancellationToken))
+        {
+            checks.Add(new(Admin, ExcessRight));
+            return checks;
+        }
+
+        checks.Add(new(Folder, await AzuraCastFailureAsync(EnsureFolderAsync, cancellationToken)));
+        return checks;
+    }
+
+    private async Task<bool> EnsureFolderAsync(CancellationToken cancellationToken)
+    {
+        var entries = await azuraCast.ListDirectoryAsync(string.Empty, cancellationToken);
+        if (!entries.Any(entry => entry.Path == PortalPaths.Root))
+        {
+            await azuraCast.CreateDirectoryAsync(string.Empty, PortalPaths.Root, cancellationToken);
+        }
+
+        return true;
     }
 
     /// <summary>Envoi direct, sans file, pour rendre le résultat tout de suite.</summary>
