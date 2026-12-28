@@ -86,6 +86,7 @@ public static class AuditActions
     public const string StationSlotAlertChanged = "station.slot_alert_changed";
     public const string StationAdThresholdChanged = "station.ad_threshold_changed";
     public const string StationArchiveChanged = "station.archive_changed";
+    public const string StationDataRestored = "station.data_restored";
     public const string SetupProgressChanged = "setup.progress_changed";
     public const string SetupLinkTested = "setup.link_tested";
     public const string ArchiveExtracted = "archive.extracted";
@@ -182,7 +183,7 @@ public static class AuditActions
         AudioVersionChosen, AudioEdited, StationLoudnessChanged, ShowPolicyChanged, SlotCreated, SlotRemoved,
         SegmentSubmitted, SegmentUpdated, SegmentApproved, SegmentRejected, SegmentWithdrawn, SegmentInvalidated,
         SegmentExpired, VoiceTrackScheduled, VoiceTrackCancelled, AudioExpiryChanged, SlotFallbackChanged, StationSlotAlertChanged,
-        StationAdThresholdChanged, StationArchiveChanged, ArchiveExtracted,
+        StationAdThresholdChanged, StationArchiveChanged, StationDataRestored, ArchiveExtracted,
         SchedulePublished, ScheduleRestored, ScheduleDraftDiscarded,
         AdvertiserCreated, AdvertiserUpdated, AdvertiserDeleted, CampaignCreated, CampaignUpdated, CampaignApproved,
         CampaignPaused, CampaignResumed, CampaignCancelled, CampaignDeleted, SpotAdded, SpotUpdated, SpotApproved,
