@@ -16,7 +16,7 @@ RUN dotnet publish src/AzuraPortail.Worker -c Release -o /app \
     && dotnet publish src/AzuraPortail.Api -c Release -o /app
 
 # Runtime .NET officiel, repris tel quel : Microsoft ne publie pas d'image .NET 10 sous Debian.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS dotnet
+FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:7307feb1b08419ff3d001b9f0280fbc090f5ec31f8de3caddac5b460e9e284a9 AS dotnet
 
 # FFmpeg doit venir d'une distribution qui le maintient : celui de Debian est suivi par son équipe de sécurité.
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
