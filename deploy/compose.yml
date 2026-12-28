@@ -1,0 +1,49 @@
+# Portail en production : base, API et tâches de fond. Piloté par azuraportail.sh.
+# L'étape 12e y ajoutera Caddy et le durcissement des conteneurs (docs/SECURITY.md).
+# PORTAL_VERSION vient du fichier .env voisin, écrit par le script ; les réglages, de PORTAL_ENV_FILE.
+name: azuraportail
+
+x-portal: &portal
+  image: ${PORTAL_IMAGE:-ghcr.io/dockev03/azuraportail}:${PORTAL_VERSION:?version absente}
+  env_file:
+    - path: ${PORTAL_ENV_FILE:-/etc/azuraportail/azuraportail.env}
+      format: raw # un « $ » dans un mot de passe reste un « $ »
+  volumes:
+    - audio:/data/audio
+    - archive:/data/archive
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    env_file:
+      - path: ${PORTAL_ENV_FILE:-/etc/azuraportail/azuraportail.env}
+        format: raw # POSTGRES_PASSWORD
+    environment:
+      POSTGRES_USER: azuraportail
+      POSTGRES_DB: azuraportail
+    volumes:
+      - postgres:/var/lib/postgresql
+    restart: unless-stopped
+    healthcheck:
+      # Par le réseau : pendant sa première initialisation, le serveur n'écoute que sur sa socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "azuraportail"]
+      interval: 5s
+      retries: 20
+
+  api:
+    <<: *portal
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-8090}:8080" # pour le reverse proxy de la machine
+
+  worker:
+    <<: *portal
+    command: ["dotnet", "AzuraPortail.Worker.dll"]
+
+volumes:
+  postgres:
+  audio:
+  archive:

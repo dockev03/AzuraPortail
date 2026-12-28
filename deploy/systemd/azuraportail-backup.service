@@ -1,0 +1,12 @@
+[Unit]
+Description=Sauvegarde d'AzuraPortail
+After=docker.service
+Requires=docker.service
+OnFailure=azuraportail-alert@backup.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/azuraportail/azuraportail.sh backup
+# L'antenne d'abord : le serveur est partagé avec AzuraCast.
+Nice=19
+IOSchedulingClass=idle

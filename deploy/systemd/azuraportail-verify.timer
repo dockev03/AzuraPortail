@@ -1,0 +1,9 @@
+[Unit]
+Description=Essai de restauration d'AzuraPortail, chaque semaine
+
+[Timer]
+OnCalendar=Tue *-*-* 05:40
+Persistent=true
+
+[Install]
+WantedBy=timers.target

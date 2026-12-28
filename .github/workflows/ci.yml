@@ -84,6 +84,11 @@ jobs:
           context: .
           load: true
           tags: azuraportail:ci
+      - name: Script d'exploitation
+        run: |
+          shellcheck deploy/azuraportail.sh deploy/tests/scenario.sh
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends age
+          sudo deploy/tests/scenario.sh azuraportail:ci
       - name: Analyse de l'image et des secrets
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
