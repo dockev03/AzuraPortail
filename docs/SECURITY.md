@@ -85,7 +85,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Désactivation refusée tant qu'un rôle exige l'OTP.
 - Code redemandé s'il date de plus de 10 min dans la session, connexion comprise (`RequireRecentCode`, ADR-20), pour : gérer les comptes et les droits, associer un appareil, voir ou créer une clé d'API, désactiver l'OTP.
 - Appareil de confiance : 30 jours au plus, révocable, jamais pour les actions ci-dessus. Oublié aussi quand les sessions de la personne sont fermées : nouveau lien, nouveau mot de passe, compte désactivé, OTP réinitialisé.
-- Téléphone perdu : réinitialisation par un **autre** admin, journalisée, avec e-mail à l'intéressé. Elle ferme ses sessions. Dernier recours sur le serveur : `dotnet AzuraPortail.Api.dll reset-otp <e-mail>` dans le conteneur (le raccourci `azuraportail.sh reset-otp` arrive en 12e). Voir [exploitation](guides/exploitation.md#seul-admin-bloqué).
+- Téléphone perdu : réinitialisation par un **autre** admin, journalisée, avec e-mail à l'intéressé. Elle ferme ses sessions. Dernier recours sur le serveur : `azuraportail.sh reset-otp <e-mail>`. Voir [exploitation](guides/exploitation.md#seul-admin-bloqué).
 - Les appareils du studio utilisent leur jeton, pas l'OTP.
 
 ## Appareils du studio
@@ -128,8 +128,10 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - **Docker contourne `ufw`** pour les ports publiés : filtrer dans la chaîne `DOCKER-USER`.
 - En-têtes, posés par l'API (ADR-67) : CSP (tout vient du portail, seul le script de la page est admis par son empreinte ; les attributs `style` restent permis), HSTS d'un an sur les appels HTTPS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`. HSTS demande que Caddy figure dans `Portal:TrustedProxies`, comme la limitation par adresse.
 - Conteneurs : utilisateur non root (en place dans l'image).
-- **À faire en 12e**, Caddy, durcissement de `deploy/compose.yml` (système de fichiers en lecture seule, `cap_drop: ALL`, `no-new-privileges`, limite de mémoire), règles `DOCKER-USER`.
-- **À faire en 12e** aussi : réduire l'API d'AzuraCast ouverte sur Internet au strict nécessaire, au reverse proxy. Le portail passe par le réseau interne ; restent à recenser les besoins des auditeurs (titre en cours, lecteur public) et d'AntennaLive, puis à essayer sur une vraie instance ⚠️.
+- Conteneurs du portail et Caddy : système de fichiers en lecture seule, `cap_drop: ALL` (cinq capacités rendues à PostgreSQL, `NET_BIND_SERVICE` à Caddy), `no-new-privileges`, limites de mémoire.
+- 8080 et 8443 d'AzuraCast fermés à l'extérieur par la chaîne `AZURAPORTAIL` (`DOCKER-USER` et `INPUT`), reposée à chaque démarrage de Docker. Aucun pare-feu n'est activé, SSH n'est pas touché.
+- Caddy : aucun journal d'accès ; dans ses erreurs, l'adresse du calendrier personnel est masquée et `X-Api-Key` retiré.
+- Au reverse proxy, seules les routes du plugin sont fermées à l'extérieur. Le reste de l'API d'AzuraCast reste ouvert, car son interface et AntennaLive en ont besoin : à réduire après essai sur une vraie instance ⚠️.
 - CI : Trivy (image et dépendances), recherche de secrets, `dotnet list package --vulnerable`.
 
 ## Sauvegardes

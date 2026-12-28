@@ -86,7 +86,7 @@ jobs:
           tags: azuraportail:ci
       - name: Script d'exploitation
         run: |
-          shellcheck deploy/azuraportail.sh deploy/tests/scenario.sh
+          shellcheck deploy/azuraportail.sh deploy/tests/scenario.sh plugin/azuraportail/configure.sh
           sudo apt-get update && sudo apt-get install -y --no-install-recommends age
           sudo deploy/tests/scenario.sh azuraportail:ci
       - name: Analyse de l'image et des secrets

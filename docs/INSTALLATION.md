@@ -1,6 +1,6 @@
 # Installation et exploitation
 
-Spécification du script livré à l'**étape 12e**, la dernière. `install`, `link`, `status`, `admin-link`, `reset-otp` et `uninstall` n'existent pas encore. **En place depuis la 12c**, dans `deploy/` : `azuraportail.sh` (`backup`, `verify`, `restore`, `update`, `rollback`, `export-keys`, `import-keys`), `compose.yml` et les minuteurs systemd.
+Le script est `deploy/azuraportail.sh`. **En place** : `install` sur un serveur neuf, `status`, `admin-link`, `reset-otp`, `uninstall` (étape 12e), `backup`, `verify`, `restore`, `update`, `rollback`, `export-keys`, `import-keys` (12c). **Reste à faire (étape 12f)** : `link`, la mise à jour du plugin et `--existing-azuracast`.
 
 ## Cible
 | Élément | Valeur |
@@ -13,85 +13,72 @@ Spécification du script livré à l'**étape 12e**, la dernière. `install`, `l
 
 ## Emplacements
 ```
-/opt/azuraportail/        compose.yml, Caddyfile, plugin/, version installée
-/etc/azuraportail/        azuraportail.env (600, root)
-/var/azuracast/            installation officielle d'AzuraCast
+/opt/azuraportail/        azuraportail.sh, compose.yml, proxy.yml, Caddyfile, plugin/, .env (version)
+/etc/azuraportail/        azuraportail.env, proxy.env, install.conf, backup.key (root seul)
+/var/azuracast/           installation officielle d'AzuraCast
 /var/backups/azuraportail/
-/var/log/azuraportail/    journaux du script
+/var/log/azuraportail/    journaux d'installation
 ```
 
-## Commandes
+## Installer sur un serveur neuf
+**Avant** : un serveur Debian 12 ou 13, deux noms de domaine qui pointent dessus (par exemple `portail.` et `radio.`), les ports 80 et 443 ouverts, une version publiée du portail (tag `v*`).
+
+**1. Copier le seul script** sur le serveur, depuis un poste qui a le dépôt :
 ```bash
-sudo ./azuraportail.sh install       # portail et AzuraCast
-sudo ./azuraportail.sh link          # relie le portail à AzuraCast après sa première configuration
-sudo ./azuraportail.sh status        # état, versions, certificats, espace disque
-sudo ./azuraportail.sh update --version X.Y.Z   # met à jour le portail ; le plugin attend la 12e
-sudo ./azuraportail.sh backup
-sudo ./azuraportail.sh verify [fichier]         # essaie une sauvegarde à part
-sudo ./azuraportail.sh restore <fichier>
-sudo ./azuraportail.sh rollback
-sudo ./azuraportail.sh export-keys <fichier>    # clés à garder hors du serveur
-sudo ./azuraportail.sh import-keys <fichier>
-sudo ./azuraportail.sh admin-link <e-mail>  # nouveau lien pour un admin existant
-sudo ./azuraportail.sh reset-otp <e-mail>   # dernier recours, journalisé
-sudo ./azuraportail.sh uninstall     # garde les données, sauf --purge confirmé en toutes lettres
+scp deploy/azuraportail.sh admin@serveur:
 ```
-Options : `--config fichier` (sans question), `--dry-run`, `--existing-azuracast`, `--version X.Y.Z`.
+**2. Donner accès à l'image**, puisque le dépôt est privé. Au choix :
+- un jeton GitHub **classique** limité à `read:packages` : le script le demande en saisie masquée. Docker le garde, non chiffré, dans `/root/.docker/config.json` : le renouveler à son expiration ;
+- sans jeton : sur un poste, `docker save ghcr.io/dockev03/azuraportail:X.Y.Z -o portail.tar`, copier le fichier, puis ajouter `--image-file portail.tar`. Les images PostgreSQL, Caddy et AzuraCast restent téléchargées.
 
-## Déroulé de `install`
-1. **Contrôles, sans rien modifier** : root, Debian pris en charge, architecture, mémoire, disque, heure synchronisée, ports libres, DNS des deux domaines. Liste complète des problèmes en une fois.
-2. **Questions** : domaines, e-mail pour les certificats, nom de la station, nom et e-mail du **premier admin**, SMTP, fuseau, conservation de l'archive. Récapitulatif et accord avant la première modification.
-3. **Paquets** : Docker et Compose depuis le dépôt APT officiel de Docker, signature vérifiée. Pas de `curl | sh`.
-4. **AzuraCast** par son script officiel, canal `stable` :
-   - préparer `/var/azuracast/.env` avec `AZURACAST_VERSION=stable`, `AZURACAST_HTTP_PORT=8080`, `AZURACAST_HTTPS_PORT=8443`, car Caddy occupe 80 et 443 ;
-   - récupérer `docker.sh`, le lancer avec les réponses par défaut ;
-   - ne modifier aucun fichier géré par AzuraCast : le plugin passe par `docker-compose.override.yml`.
-5. **Plugin** monté en lecture seule :
-   ```yaml
-   services:
-     web:
-       volumes:
-         - /opt/azuraportail/plugin/azuraportail:/var/azuracast/www/plugins/azuraportail:ro
-   ```
-   Si un `docker-compose.override.yml` existe : le fusionner après sauvegarde et accord, ne jamais l'écraser.
-   Puis `plugin/azuraportail/configure.sh --apply --behind-proxy`, qui passe les migrations du plugin, recharge ses routes et règle AzuraCast :
+**3. Lancer** :
+```bash
+sudo ./azuraportail.sh install --version X.Y.Z --dry-run   # contrôles et récapitulatif, sans rien modifier
+sudo ./azuraportail.sh install --version X.Y.Z
+```
+`--config <fichier>` répond aux questions, une ligne `NOM=valeur` par réponse : `PORTAL_DOMAIN`, `RADIO_DOMAIN`, `ACME_EMAIL`, `STATION_NAME`, `ADMIN_EMAIL`, `ADMIN_NAME`, `TIME_ZONE`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_FROM`, `SMTP_PASSWORD` (dans ce cas, `chmod 600`). Avec `--yes`, aucune question.
 
-   | Réglage | Valeur | Sinon |
-   |---|---|---|
-   | `analytics` | `all` | AzuraCast efface les écoutes chaque heure : pas d'historique d'audience |
-   | `history_keep_days` | 60, ou plus, ou 0 (sans limite) | Un mois ne peut plus être calculé, une panne de quelques jours devient un trou |
-   | `ip_source` | `xff` | L'interface d'AzuraCast voit l'adresse du proxy |
+### Ce que fait `install`
+1. **Contrôles sans rien modifier** : root, Debian, architecture, mémoire (4 Go au moins), disque, heure synchronisée, ports libres, DNS des deux domaines. Tous les problèmes d'un coup.
+2. **Questions**, récapitulatif, puis `OUI` avant la première modification.
+3. **Paquets** : Docker et Compose depuis le dépôt APT officiel, clé vérifiée par son empreinte ; `age`.
+4. **Fichiers** : repris de l'image, donc à la version du portail, plugin compris.
+5. **Réglages** : secrets tirés au hasard, écrits une seule fois, jamais affichés ni journalisés.
+6. **AzuraCast** par son script officiel, canal `stable`, sur les ports 8080 et 8443. Ses questions reçoivent la réponse par défaut. L'empreinte de `docker.sh`, qui n'en publie pas, est notée au journal.
+7. **Plugin** monté en lecture seule par `docker-compose.override.yml`, le seul fichier écrit dans AzuraCast, puis `configure.sh --apply --behind-proxy`.
+8. **Portail** : base, migrations, premier admin, API et tâches de fond.
+9. **Caddy**, HTTPS automatique, dans un projet Compose à part (`azuraportail-proxy`) : arrêter le portail ne coupe pas le flux public.
+10. **Pare-feu** : 8080 et 8443 fermés à l'extérieur, minuteurs de sauvegarde activés.
+11. **Suite affichée** : créer l'administrateur et la station dans AzuraCast, lien à usage unique du premier admin du portail (à l'écran seulement).
 
-   Un réglage déjà suffisant n'est pas touché. Relançable, à refaire à chaque mise à jour du plugin. Après une mise à jour, redémarrer les stations : leur configuration Liquidsoap porte le script du plugin. **AzuraCast déjà présent** (`--existing-azuracast`) : lancer d'abord sans `--apply`, qui liste ce qui manque sans rien changer (code 1), puis appliquer après accord : garder les écoutes, c'est garder les IP des auditeurs dans AzuraCast.
-6. **Portail** : secrets aléatoires, `compose.yml`, base, migrations, API, worker.
-   - Volume `audio` monté sur `/data/audio` dans l'API **et** le worker (chemin réglable par `Audio__Path`), à inclure dans les sauvegardes. FFmpeg est déjà dans l'image.
-   - Volume `archive` monté sur `/data/archive` dans l'API **et** le worker (`Archive__Path`). `Archive__StreamUrl` remplace l'adresse du flux donnée par AzuraCast, par exemple pour passer par le réseau interne. À moins de 2 Go libres (`Archive__MinFreeBytes`), l'archive s'arrête et alerte plutôt que de remplir le disque.
-   - Le reverse proxy doit accepter des requêtes de 6 Mo (morceaux d'envoi).
-   - Réglages : `Portal__PublicUrl` (adresse publique, avec `https://`) et `Portal__TrustedProxies__0` (réseau Docker de Caddy, en CIDR). Sans le second, tous les visiteurs partagent la même limite de connexion.
-   - `Portal__SecretKey` : 32 octets aléatoires en base64 (`openssl rand -base64 32`), la même pour l'API et le worker. À sauvegarder avec la base, mais dans un fichier à part : sans elle, les e-mails en attente sont perdus et les codes OTP ne sont plus vérifiables. Il reste alors les codes de secours, ou `reset-otp` compte par compte.
-   - Liaison AzuraCast et e-mails : se vérifient dans le portail, écran « Assistant de configuration » (INS-05). Il montre les réglages sans les secrets et les teste ; il ne les saisit pas.
-   - E-mails, pour le worker et l'API : `Smtp__Host`, `Smtp__Port` (587), `Smtp__Security` (`StartTls` par défaut, ou `Tls`), `Smtp__User`, `Smtp__Password`, `Smtp__From`. Le worker a aussi besoin de `Portal__PublicUrl`.
-   - **Premier admin**, toujours créé ici, juste après les migrations :
-     ```bash
-     dotnet AzuraPortail.Api.dll create-admin <e-mail> --name <nom> --station-name <nom> --time-zone Europe/Paris
-     ```
-     Aucune question posée. Le lien est la seule ligne de la sortie standard, les messages vont sur la sortie d'erreur. Code 0 : fait, ou admin déjà en service (sortie vide) ; 1 : refusé ; 2 : arguments invalides.
-   - Relancée avant que l'admin ait choisi son mot de passe, la commande remplace le lien. `--new-link` en crée un pour un admin déjà en service.
-   - Dernier recours si le seul admin a perdu son téléphone et ses codes de secours :
-     ```bash
-     dotnet AzuraPortail.Api.dll reset-otp <e-mail>
-     ```
-     Journalisé, avec un e-mail à la personne. Code 0 : fait ; 1 : compte inconnu ou OTP inactif ; 2 : arguments invalides.
-7. **Caddy** : HTTPS automatique pour les deux domaines, WebSocket compris.
-8. **Pare-feu** : bloquer 8080 et 8443 depuis l'extérieur dans `DOCKER-USER` (ces ports acceptent une adresse d'auditeur forgée, voir « Reverse proxy »). Ne pas couper la session SSH ; ne pas activer un pare-feu absent sans accord.
-9. **Vérifications** : HTTPS, santé de chaque service, plugin chargé, redémarrage des conteneurs.
-10. **Suite affichée** : adresse d'AzuraCast pour créer son administrateur et la station, lien à usage unique du premier admin du portail (mot de passe, puis OTP obligatoire), commande `link`.
+**Relancer est sans risque** : une étape faite est passée, rien n'est recréé. Après une coupure, relancer la même commande. Tant que l'admin n'a pas choisi son mot de passe, son lien est remplacé. Un AzuraCast que le script n'a pas installé est **refusé sans rien modifier**.
 
-## Déroulé de `link`
+| Réglage de `configure.sh` | Valeur | Sinon |
+|---|---|---|
+| `analytics` | `all` | AzuraCast efface les écoutes chaque heure : pas d'historique d'audience |
+| `history_keep_days` | 60, ou plus, ou 0 (sans limite) | Un mois ne peut plus être calculé, une panne de quelques jours devient un trou |
+| `ip_source` | `xff` | L'interface d'AzuraCast voit l'adresse du proxy |
+
+Après une mise à jour du plugin, redémarrer les stations : leur configuration Liquidsoap porte le script du plugin.
+
+### Réglages du portail
+Écrits dans `azuraportail.env`. `audio` et `archive` sont des volumes Docker (`Audio__Path`, `Archive__Path`). `Archive__StreamUrl` remplace l'adresse du flux donnée par AzuraCast. À moins de 2 Go libres (`Archive__MinFreeBytes`), l'archive s'arrête et alerte. `Portal__TrustedProxies__0` est la passerelle du réseau du portail (`172.31.250.1/32`) : si `172.31.250.0/24` est déjà pris, changer `PORTAL_SUBNET` dans `/opt/azuraportail/.env` et cette ligne. E-mails : `Smtp__Host`, `Smtp__Port`, `Smtp__Security` (`StartTls` ou `Tls`), `Smtp__User`, `Smtp__Password`, `Smtp__From`. La liaison AzuraCast et les e-mails se vérifient dans le portail, « Assistant de configuration ».
+
+### Comptes, état, désinstallation
+```bash
+sudo ./azuraportail.sh status                 # santé, certificats, disque, dernière sauvegarde
+sudo ./azuraportail.sh admin-link <e-mail>    # nouveau lien, pour un admin actif seulement
+sudo ./azuraportail.sh reset-otp <e-mail>     # dernier recours, journalisé, e-mail à la personne
+sudo ./azuraportail.sh uninstall              # garde les données
+sudo ./azuraportail.sh uninstall --purge      # les efface, confirmation en toutes lettres
+```
+`uninstall` retire le portail et ses minuteurs. **AzuraCast, son plugin, Caddy et le pare-feu restent** : le flux public passe par Caddy. Les sauvegardes et leur clé ne sont jamais effacées.
+
+## Déroulé de `link` (étape 12f)
 AzuraCast exige la création de son administrateur et de sa station dans son interface : cette partie reste manuelle.
 1. Demander la clé d'API d'un compte dédié, saisie masquée.
 2. Relancer `configure.sh` sans `--apply` : il doit répondre « prêt ». Vérifier la station, les droits et le plugin. Signaler un droit **en trop** comme un droit manquant.
-3. Créer le dossier `portail/` et la playlist technique de l'heure stricte.
+3. Créer le dossier `portail/`. Aucune playlist technique : l'heure stricte est une tâche du plugin (ADR-26).
 4. Planifier un son de test, avec accord car il passe à l'antenne, et vérifier que le passage remonte.
 
 ## Reverse proxy : garder l'adresse des auditeurs
@@ -135,17 +122,14 @@ Mesurés sur une 0.24.3 le 27/12/2026, avec un en-tête forgé : le bloc Caddy e
 - Échec : s'arrêter, dire quoi, où est le journal et comment reprendre. Aucune suppression automatique de données.
 - Aucun secret à l'écran, dans le journal ou en argument de commande.
 - Images fixées par version, empreintes des fichiers téléchargés vérifiées quand elles sont publiées.
-- AzuraCast déjà présent : `--existing-azuracast` obligatoire, sauvegarde d'abord, ports et domaine modifiés seulement après accord.
+- AzuraCast déjà présent : `--existing-azuracast` obligatoire (12f), sauvegarde d'abord, ports et domaine modifiés seulement après accord.
 - `update` refusé pendant un direct ou dans les 10 min avant un direct prévu. `--force` demande une confirmation.
 - AzuraCast garde sa propre commande de mise à jour ; le script prévient si la version n'a pas été testée avec le plugin.
 
 La base doit pouvoir créer l'extension `btree_gist` (migration de l'étape 09d). Elle est fournie avec l'image officielle de PostgreSQL et le propriétaire de la base peut la créer, sans être superutilisateur.
 
 ## Sauvegarde
-**Avant tout** : Docker Compose 2.30 ou plus, paquet Debian `age`, puis copier `deploy/azuraportail.sh` et `deploy/compose.yml` dans `/opt/azuraportail`, et `deploy/systemd/*` dans `/etc/systemd/system`. `/opt/azuraportail/.env` contient `PORTAL_VERSION=X.Y.Z`. Dans `azuraportail.env`, une ligne `NOM=valeur` par réglage, sans guillemets, dont `POSTGRES_PASSWORD` et `ConnectionStrings__Portal`.
-```bash
-systemctl enable --now azuraportail-backup.timer azuraportail-verify.timer
-```
+`install` pose les fichiers et active les minuteurs.
 
 **Contenu** : `/var/backups/azuraportail/portail-<date UTC>.age` (base, réglages, liste des sons) et `sounds/`, où chaque son est chiffré une seule fois. **Les deux vont ensemble** : copier tout le dossier sur une autre machine (`rsync`). Exclus : l'archive d'antenne à cause de sa taille, les aperçus et formes d'onde, et `Portal__SecretKey`.
 
@@ -157,7 +141,14 @@ systemctl enable --now azuraportail-backup.timer azuraportail-verify.timer
 
 **Restaurer** sur le même serveur : `restore <fichier>`. La sauvegarde est essayée d'abord, l'ancienne base est mise de côté et jamais effacée, un échec remet tout en place. Ensuite, les sessions sont fermées et les e-mails en attente abandonnés. **À revoir à la main** : un compte, un appareil ou une clé d'API révoqués depuis la sauvegarde sont de nouveau valables.
 
-**Machine neuve** : installer Docker, `age` et les deux fichiers, copier le dossier des sauvegardes, puis `import-keys <fichier>` et `restore <fichier>`. Les réglages et la version viennent de la sauvegarde. `Portal__SecretKey` perdue : `--new-secret-key`, puis codes de secours ou `reset-otp`.
+**Machine neuve** : copier le dossier des sauvegardes, puis, **dans cet ordre** :
+```bash
+apt-get install -y age
+./azuraportail.sh import-keys <fichier des clés>   # avant install, qui reprend alors la même Portal__SecretKey
+./azuraportail.sh install --version X.Y.Z
+./azuraportail.sh restore /var/backups/azuraportail/<sauvegarde>.age
+```
+`Portal__SecretKey` perdue : `--new-secret-key` au `restore`, puis codes de secours ou `reset-otp`.
 
 - AzuraCast : sa propre commande de sauvegarde, médias compris ou non selon le choix.
 - L'archive d'antenne est exclue par défaut à cause de sa taille.
@@ -174,14 +165,14 @@ systemctl enable --now azuraportail-backup.timer azuraportail-verify.timer
 
 `rollback` annule la dernière mise à jour. Si l'ancienne version sait lire la base, seule l'image change. Sinon la base d'avant revient, et celle d'après est gardée de côté : ce qui a été fait entre les deux, passages du studio compris, n'est plus dans le portail.
 
-Pendant l'arrêt, AzuraCast suit sa copie du plan (48 h) et l'archive d'antenne a un trou. Le script ne touche pas au plugin : sa mise à jour peut demander de redémarrer les stations, donc de couper le H24.
+Pendant l'arrêt, AzuraCast suit sa copie du plan (48 h) et l'archive d'antenne a un trou. `update` reprend de la nouvelle image le script, `compose.yml`, les minuteurs et le `Caddyfile` (rechargé sans coupure). Il ne touche pas au plugin : sa mise à jour redémarre les stations, donc coupe le H24.
 
 Essai complet, sur une machine sans portail : `sudo deploy/tests/scenario.sh <image>`. La CI le lance à chaque PR.
 
 ## Surveillance extérieure
 Le portail ne peut pas signaler sa propre panne. Faire surveiller, depuis une autre machine (Uptime Kuma par exemple), `GET /health` (API et base) et `GET /health/worker` (tâches de fond) : 200 si tout va, 503 sinon. Juste après un redémarrage, `/health/worker` répond 503 quelques secondes.
 
-## Critères d'acceptation (étape 12e)
+## Critères d'acceptation (12e et 12f)
 - [ ] Debian 13 neuf : installation complète sans modification manuelle hors création du compte et de la station AzuraCast.
 - [ ] Même test sur Debian 12.
 - [ ] Deuxième lancement : aucun changement.

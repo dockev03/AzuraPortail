@@ -1,0 +1,30 @@
+# Écrit par AzuraPortail (étape 12e). Les deux noms viennent de /etc/azuraportail/proxy.env.
+{
+	email {$ACME_EMAIL}
+	# Rechargement sans coupure, sans port d'administration ouvert.
+	admin unix//config/admin.sock
+	# Aucun secret dans les journaux : adresse du calendrier personnel et clés d'API.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp /api/calendar/[^/?]+ /api/calendar/masque
+				request>headers>X-Api-Key delete
+			}
+		}
+	}
+}
+
+{$PORTAL_DOMAIN} {
+	{$AZP_TLS}
+	reverse_proxy 127.0.0.1:{$PORTAL_PORT}
+}
+
+# Ni en-tête à ajouter ni à retirer : Caddy remplace X-Forwarded-For par l'adresse réelle de l'auditeur.
+{$RADIO_DOMAIN} {
+	{$AZP_TLS}
+	# Les routes du plugin ne servent qu'au portail, qui passe par la machine et non par ici.
+	@plugin path_regexp ^/api/station/[^/]+/portail(/|$)
+	respond @plugin 404
+	reverse_proxy 127.0.0.1:{$AZURACAST_PORT}
+}

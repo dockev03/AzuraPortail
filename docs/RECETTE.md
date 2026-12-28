@@ -125,3 +125,24 @@ Commandes détaillées : [guide d'exploitation](guides/exploitation.md).
 | [ ] | Règle « alcool » et mentions par secteur (PUB-05) |
 | [ ] | Obligations de part francophone (MUS-05) |
 | [ ] | Format des relevés attendus par les organismes (QO-6) |
+
+### B.7 Installation (INS-06)
+
+Sur une machine virtuelle neuve, avec un instantané avant de commencer. Il faut d'abord publier une version (tag `v*`).
+
+| Fait | Action | Résultat attendu | Preuve |
+|---|---|---|---|
+| [ ] | `install --dry-run` puis `install` sur **Debian 13** neuf, avec les vrais noms de domaine | terminé sans autre geste que les questions ; AzuraCast et le portail répondent en HTTPS | sortie du script, journal |
+| [ ] | La même chose sur **Debian 12** | idem | idem |
+| [ ] | Vérifier les certificats : `status`, puis le cadenas du navigateur | certificats Let's Encrypt valides des deux noms | capture |
+| [ ] | Créer l'administrateur et la station dans AzuraCast, puis le premier admin du portail | OTP exigé avant tout réglage | captures |
+| [ ] | Relancer `install` | aucun conteneur recréé, réglages inchangés | `docker ps` avant et après |
+| [ ] | Recommencer depuis l'instantané, couper le réseau pendant le téléchargement, relancer | la reprise aboutit | journal |
+| [ ] | Chercher dans `/var/log/azuraportail` les mots de passe, clés et liens | rien | commande et résultat |
+| [ ] | Depuis une **autre machine** : joindre les ports 8080, 8443, 5432 et 8081 | tous injoignables | `nc -zv` |
+| [ ] | Redémarrer le serveur | tout revient seul, le H24 et le pare-feu compris | `status` |
+| [ ] | Écouter en 4G par l'adresse publique | AzuraCast montre l'adresse et le pays du téléphone | capture « Auditeurs » |
+| [ ] | Dans AzuraCast, avec HTTPS devant : lecteur public, adresses des flux, envoi d'un fichier | adresses en `https://`, aucune erreur | capture |
+| [ ] | Depuis le portail : « Tester la liaison » après avoir saisi la clé d'API | joignable par `host.docker.internal` | capture |
+| [ ] | `uninstall`, en écoutant le flux, puis `install` | le flux ne coupe pas, les données reviennent | écoute |
+| [ ] | Serveur `arm64`, seulement si la station en veut un | installation complète | sortie du script |
