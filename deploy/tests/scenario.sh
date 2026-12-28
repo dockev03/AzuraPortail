@@ -224,7 +224,6 @@ if outside 8080; then echo "8080 joignable de l'extérieur" >&2; exit 1; fi
 outside 443
 timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'
 compose exec -T api bash -c 'exec 3<>/dev/tcp/host.docker.internal/8080'
-ip netns del azpessai
 
 begin "liaison avec AzuraCast : mauvaise clé, puis la bonne"
 link() { printf 'AZURACAST_STATION_ID=1\nAZURACAST_API_KEY=%s\n' "$1" >"$root/liaison"; }
