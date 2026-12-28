@@ -14,7 +14,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 
 ## Réponses et erreurs
 - Bornes des corps : plan et élément 5 Mo (413 `plan_too_large`), 5000 éléments par plan, 500 médias par élément, identifiant de média de 64 caractères (400 `invalid_plan`) ; audience 256 Ko (400 `invalid_windows`).
-- `GET /health` : `{ "pluginVersion": "0.10.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "audience", "voice_track", "voice_chain"], "autoCue": false, "audience": { "level": "all", "keepDays": 60 } }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. `audience` (plugin 0.8.0) donne les réglages `analytics` et `history_keep_days` d'AzuraCast, que le compte du portail ne peut pas lire. Les capacités `voice_track` et `voice_chain` (plugin 0.9.0) sont annoncées pour une station AutoDJ sur une version AzuraCast vérifiée.
+- `GET /health` : `{ "pluginVersion": "0.11.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "audience", "voice_track", "voice_chain", "show"], "autoCue": false, "audience": { "level": "all", "keepDays": 60 }, "shows": [ { "itemId": "0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10", "state": "open" } ] }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. `audience` (plugin 0.8.0) donne les réglages `analytics` et `history_keep_days` d'AzuraCast, que le compte du portail ne peut pas lire. Les capacités `voice_track` et `voice_chain` (plugin 0.9.0) sont annoncées pour une station AutoDJ sur une version AzuraCast vérifiée. `show` et `shows` (plugin 0.11.0) : voir [Émission voice-trackée](#émission-voice-trackée-vt-08-plugin-0110).
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.
@@ -80,11 +80,11 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
   ]
 }
 ```
-- `kind` : `ad_break`, `segment`, `fallback`, `clock`. `mode` : `soft`, `strict`.
+- `kind` : `ad_break`, `segment`, `fallback`, `clock`, `voice_track`, `show`. `mode` : `soft`, `strict`.
 - `media` : identifiants uniques AzuraCast (`unique_id`), dans l'ordre.
 - Une révision plus ancienne ou égale avec un contenu différent : 409 `stale_revision`.
 - Même révision et même contenu : succès sans effet.
-- Média inconnu : 422 `unknown_media` avec la liste. **Le plan entier est refusé**, l'ancien reste actif.
+- Média inconnu : 422 `unknown_media` avec la liste. **Le plan entier est refusé**, l'ancien reste actif. Exception : les sons d'une émission (`show`) ne sont pas contrôlés, un son absent est sauté.
 - Un élément déjà commencé n'est jamais modifié : 409 `item_started`. « Commencé » : un de ses sons est remis à Liquidsoap, jusqu'à trois titres avant de passer. Absent du nouveau plan, il est conservé.
 - Un élément inchangé garde sa place dans la file. Un élément modifié ou absent, dans la fenêtre et non commencé, est retiré de la file.
 - La révision est propre à chaque station.
@@ -277,6 +277,55 @@ Station de test isolée, le 28/12/2026. Fréquences pures (titres de 20 s, voix 
 | C, direct | Tout s'arrête, rien ne revient |
 
 **Non essayé** : C avec superposition, C avec un écran souple (la source ne rend pas la main entre deux sons : il attendrait comme en A), reprise après redémarrage, AutoCue sur une longue suite, preuve d'un écran placé dans la suite, durée réelle de 2 h.
+
+## Émission voice-trackée (VT-08, plugin 0.11.0)
+
+```json
+{
+  "id": "0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10",
+  "kind": "show",
+  "dueAt": "2027-01-11T06:00:00Z",
+  "windowEnd": "2027-01-11T07:00:00Z",
+  "mode": "soft",
+  "priority": 30,
+  "media": ["titre", "voix", "titre", "titre"],
+  "voices": [ { "position": 1, "mix": { "voiceLeadMs": 3000, "nextLeadMs": 2000, "musicDuckDb": -12 } } ]
+}
+```
+- `dueAt` et `windowEnd` : début et fin du créneau. `mode` : toujours `soft`. `voices` : position de chaque voix, toujours entre deux titres ; `mix` nul ou absent : à la suite. Liste mal formée : 400 `invalid_plan`.
+- Un plugin sans `show` refuserait le plan entier : le portail ne lui envoie pas l'élément, marqué `show_unavailable`, et l'AutoDJ garde le créneau.
+- **Départ** : à la fin du titre en cours à `dueAt`. **Fin** : le titre en cours à `windowEnd` se termine, puis l'AutoDJ reprend. Le reste de la liste ne passe pas.
+- **Son par son** : le plugin tient deux à trois sons d'avance dans une source Liquidsoap dédiée. Une voix part avec le titre qui la suit, et seulement si le titre d'avant vient d'être accepté. Son absent ou illisible : il est sauté, avec sa voix.
+- **Écrans et chroniques souples** : ils restent des éléments du plan, avec leur propre identifiant. Le plugin les place à la première jonction sans voix. Si leur fenêtre se ferme avant, ils passent juste après une voix, et le titre suivant démarre sans superposition.
+- **Heure stricte** : elle suspend l'émission, qui reprend au milieu du son coupé. Le journal a alors deux lignes pour ce son, la première sans `planItemId` ; la preuve les additionne.
+- **Direct** : l'émission s'arrête pour de bon, même s'il a commencé avant elle et déborde sur son début.
+- **Redémarrage de la station** : l'émission reprend au premier son pas encore commencé. Le son coupé est perdu, jamais rejoué.
+- **Interventions H24** (`voice_track`) dues pendant l'émission : elles ne partent pas.
+- **Panne** : plus de réponse du plugin, liste vide ou script absent, la source n'a plus rien à jouer et l'AutoDJ reprend.
+- `shows` de `health` donne l'état des émissions de la veille au lendemain : `waiting` (pas commencée), `open` (prise en charge, trois minutes avant l'heure), `live` (arrêtée par un direct), `unavailable` (commande absente : station à redémarrer), `ended`. C'est un état, jamais une preuve : la preuve reste `/plays`.
+- Redémarrer les stations après l'installation du plugin 0.11.0, pour générer la source dédiée.
+
+Commandes Liquidsoap, internes au plugin : `portail_show.open`, `push`, `status`, `close`.
+
+### Constats sur une vraie instance (0.24.3, Liquidsoap 2.4.7, étape 17c)
+
+Station de test isolée, le 28/12/2026. Fréquences pures (titres de 20 s, voix de 5 s, écran de deux sons de 4 s), sortie mesurée par tranches de 0,1 s sur un `output.file`, preuves relues par `/plays`.
+
+| Essai | Observation |
+|---|---|
+| Émission de titres et de deux voix superposées, -12 dB | Ordre exact, avances tenues, baisse de 12 dB, aucun blanc, un passage par son |
+| La même, AutoCue actif | Même résultat, repères d'AutoCue respectés |
+| Écran souple de deux sons dû pendant titre, voix, titre | Il passe à la jonction suivante sans voix. Deux lignes à son identifiant, positions 0 et 1, puis l'émission continue |
+| Écran souple dont la fenêtre se ferme avant une jonction libre | Il passe juste après la voix, prouvé ; le titre suivant démarre sans superposition |
+| Heure stricte pendant une voix | L'écran passe à l'heure, la voix reprend où elle était, aucun titre étranger |
+| Redémarrage de la station pendant la voix | Reprise en moins d'une minute au titre suivant. L'AutoDJ joue entre-temps |
+| Direct pendant l'émission | Tout s'arrête, rien ne revient, état `live` |
+| Fin de liste | L'AutoDJ reprend sans blanc, état `ended` |
+
+- **Après l'émission**, les titres déjà dans la file de l'AutoDJ passent d'abord : un écran dû à ce moment attend.
+- Le bouton « Passer au titre suivant » d'AzuraCast n'agit pas sur un son de l'émission.
+- **Fin d'un direct** : environ 3 s de silence avant le retour de la musique. Mesuré à l'identique avec le plugin 0.10.0 : ce n'est pas lié à l'émission.
+- **Non essayé** : émission de 2 h en durée réelle, serveur lent.
 
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.

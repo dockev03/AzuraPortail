@@ -40,13 +40,13 @@ Deux niveaux : **A**, l'intervention jouée entre deux sons (VT-01, VT-02) ; **B
 
 ## Émission voice-trackée (ajoutée le 28/12/2026, ADR-79)
 
-Un créneau « musique » préparé à l'avance comme un conducteur : titres proposés par l'heure type (MUS-04), modifiables, voix placées entre eux, écrans pub à leur place. AzuraCast diffuse, uniquement en H24 (VT-02). ⚠️ La diffusion dépend de l'essai de l'étape 17a (QO-14) : rien n'est promis avant.
+Un créneau « musique » préparé à l'avance comme un conducteur : titres proposés par l'heure type (MUS-04), modifiables, voix placées entre eux, écrans pub à leur place. AzuraCast diffuse, uniquement en H24 (VT-02).
 
 - **VT-06** (Cx 4) **Préparation** : sur un créneau « musique » qui porte une heure type, jusqu'à 7 jours à l'avance, génération de la liste de tous les titres, figée ; remplacement, déplacement, ajout et retrait de titres ; écrans pub et chroniques affichés à leur heure.
   - La liste vient de l'horloge du portail, pas des playlists d'AzuraCast. Les règles d'écart (MUS-03) s'appliquent ; un titre imposé qui les enfreint est signalé.
   - Les heures affichées sont des estimations.
   - La part francophone (MUS-05) est affichée, jamais corrigée d'office.
-  - Fait en 17b (ADR-81), écran **Émissions préparées** : la préparation n'est pas diffusée, l'AutoDJ remplit le créneau comme avant. Elle se ferme au début du créneau.
+  - Fait en 17b (ADR-81), écran **Émissions préparées**. La liste se ferme 5 minutes avant le créneau (VT-08).
   - Un titre indisponible ou interdit à l'heure prévue est refusé à l'ajout et au remplacement. S'il le devient après coup, la liste le signale sans le retirer.
   - La grille changée après la préparation est signalée sur la liste, qui reste telle quelle.
 - **VT-07** (Cx 3) **Voix** : insertion d'interventions entre deux titres de la liste, repères et écoute (VT-04).
@@ -56,4 +56,13 @@ Un créneau « musique » préparé à l'avance comme un conducteur : titres pro
 - **VT-08** (Cx 5) **Diffusion** : envoi au plugin, preuve de chaque son, alertes.
   - ✅ Direct en cours : rien ne part, rien n'est rattrapé.
   - ✅ Plugin muet ou liste inutilisable : l'AutoDJ d'AzuraCast prend le relais, jamais de blanc.
-  - Essai 17a, ADR-80 : les écrans pub font partie de la liste et passent entre deux sons ; une autre heure stricte suspend l'émission, qui reprend ; un redémarrage de la station la perd, sauf reprise à concevoir en 17c.
+  - Toute liste préparée passe à l'antenne sans validation (ADR-40). Envoyée 48 h avant, tenue à jour, figée 5 min avant l'heure (ADR-82).
+  - Son par son, voix superposées comme VT-05. Plugin 0.11.0 requis, station redémarrée après la mise à jour. Vérifié sur AzuraCast 0.24.3, voir le [contrat du plugin](../api/plugin-azuracast.md).
+  - ✅ Écran ou chronique souple : à la première jonction sans voix, avec sa propre preuve. Heure stricte : l'émission est suspendue, puis reprend.
+  - ✅ Direct : l'émission s'arrête et ne reprend pas. Redémarrage de la station : reprise au son suivant.
+  - ✅ Titre indisponible ou voix inutilisable : sauté, le reste passe. Une voix dont un titre voisin manque ne passe pas.
+  - ✅ Chaque ligne porte sa preuve : diffusée, en partie, pas diffusée. Les titres restants à la fin du créneau sont « annulés », pas manqués.
+  - Les heures types voisines tiennent compte des titres de la liste ; celles du créneau ne sont plus générées.
+  - Une intervention H24 (VT-01, VT-03) prévue pendant l'émission ne passe pas. La liste le signale à l'avance.
+  - Alertes, une fois, à la personne qui a préparé, aux responsables d'antenne et aux admins : liste qui ne passera pas (créneau disparu, aucun titre, plugin trop ancien), émission arrêtée, voix manquée ou émission manquée.
+  - Une liste dont le créneau a changé dans la grille (jour, heure, durée) n'est pas diffusée. Une autre heure type ne compte pas.
