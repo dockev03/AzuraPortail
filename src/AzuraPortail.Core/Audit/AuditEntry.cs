@@ -90,6 +90,9 @@ public static class AuditActions
     public const string SetupProgressChanged = "setup.progress_changed";
     public const string SetupLinkTested = "setup.link_tested";
     public const string ArchiveExtracted = "archive.extracted";
+
+    /// <summary>Écoute par un appareil du studio.</summary>
+    public const string ArchiveListened = "archive.listened";
     public const string SchedulePublished = "schedule.published";
     public const string ScheduleRestored = "schedule.restored";
     public const string ScheduleDraftDiscarded = "schedule.draft_discarded";
@@ -183,7 +186,7 @@ public static class AuditActions
         AudioVersionChosen, AudioEdited, StationLoudnessChanged, ShowPolicyChanged, SlotCreated, SlotRemoved,
         SegmentSubmitted, SegmentUpdated, SegmentApproved, SegmentRejected, SegmentWithdrawn, SegmentInvalidated,
         SegmentExpired, VoiceTrackScheduled, VoiceTrackCancelled, AudioExpiryChanged, SlotFallbackChanged, StationSlotAlertChanged,
-        StationAdThresholdChanged, StationArchiveChanged, StationDataRestored, ArchiveExtracted,
+        StationAdThresholdChanged, StationArchiveChanged, StationDataRestored, ArchiveExtracted, ArchiveListened,
         SchedulePublished, ScheduleRestored, ScheduleDraftDiscarded,
         AdvertiserCreated, AdvertiserUpdated, AdvertiserDeleted, CampaignCreated, CampaignUpdated, CampaignApproved,
         CampaignPaused, CampaignResumed, CampaignCancelled, CampaignDeleted, SpotAdded, SpotUpdated, SpotApproved,

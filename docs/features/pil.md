@@ -44,6 +44,7 @@
   - Livré (08a, ADR-48) : enregistrement MP3 sans réencodage, trous datés avec leur cause, purge de nuit (90 jours, réglable de 31 à 365), alerte après 5 min d'interruption, page « Archive » (heures réelles du jour, repères, réécoute, extrait d'une heure au plus).
   - Un trou `fallback` garde son son : c'est le message de repli d'AzuraCast. Les autres trous n'ont pas de son, et un extrait ne les traverse jamais.
   - Un redémarrage ou une mise à jour du portail laisse un trou de quelques secondes, visible.
+  - Livré (08e, ADR-78) : AntennaLive lit l'archive (`GET /api/studio/v1/archive` et `/archive/audio`, [contrat](../api/studio-v1.md)), pour un passage plus ancien que son tampon. Lecture seule, journalisée.
 - **PIL-05** (choix G, Cx 3) **Rapport d'émission** : titres, heures réelles, incidents, marqueurs, temps de parole, auditeurs. PDF envoyé après l'émission.
   - ✅ Généré même si le studio n'a pas tout renvoyé, en indiquant ce qui manque.
   - Livré (11d, ADR-62) : un rapport par créneau « direct » ou « enregistré » de la grille publiée. Contenu : direct constaté, passages du journal, marqueurs, incidents prouvés (éléments manqués ou coupés, trous d'archive et de collecte), temps micro ouvert, auditeurs, et la liste de ce qui manque.

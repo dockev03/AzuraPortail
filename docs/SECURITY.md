@@ -29,7 +29,7 @@ Cumulables. Portée : toute la station ou une liste d'émissions.
 | Réglages, comptes, appareils | non | non | non | non | non | non | oui |
 
 La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des cases :
-- Archive : l'animateur écoute les créneaux de ses émissions selon la grille en vigueur **ce jour-là**, le chroniqueur ses passages **prouvés**, avec 10 s de marge de chaque côté. Le commercial n'a que les extraits des passages prouvés des campagnes qu'il a créées, choisis passage par passage (jamais par heures), avec la même marge ; le reste de l'archive lui est fermé. Chaque téléchargement est inscrit au journal (`archive.extracted`), l'écoute ne l'est pas.
+- Archive : l'animateur écoute les créneaux de ses émissions selon la grille en vigueur **ce jour-là**, le chroniqueur ses passages **prouvés**, avec 10 s de marge de chaque côté. Le commercial n'a que les extraits des passages prouvés des campagnes qu'il a créées, choisis passage par passage (jamais par heures), avec la même marge ; le reste de l'archive lui est fermé. Chaque téléchargement est inscrit au journal (`archive.extracted`), l'écoute depuis un compte ne l'est pas, celle depuis le studio l'est.
 - Bibliothèque : elle n'appartient à aucune émission, sa lecture est donc ouverte à un rôle limité à une émission. La modifier exige le rôle sur toute la station. Écrire un tag réécrit le fichier dans AzuraCast : chaque changement va au journal avec l'avant et l'après.
 - Interventions H24 : programmer suit le droit de déposer sur l'émission. Choisir les titres d'un enchaînement (VT-03) demande en plus la lecture de la bibliothèque. Le calage (VT-04) suit les mêmes droits et n'ouvre pas la saisie des repères. Son écoute passe par les routes de pré-écoute existantes, chacune avec son contrôle.
 - Une intervention ne passe pas par une validation, mais le son d'une chronique en attente ou refusée ne peut pas en être une. Un refus retire du plan les interventions de ce son pas encore parties.
@@ -96,7 +96,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Code de 8 caractères ; `/pair` limité à 50 essais par adresse sur 15 min, compteur distinct des connexions.
 - Les routes du studio ignorent les sessions : seul le jeton d'appareil compte.
 - Un son n'est servi que s'il est dans le plan des 48 h, et à AntennaLive seulement.
-- Portée minimale : AntennaLive ne voit que le plan, les conducteurs et les messages ; l'encodeur n'envoie que son état.
+- Portée minimale : AntennaLive ne voit que le plan, les conducteurs, les messages et l'archive de l'antenne ; l'encodeur n'envoie que son état.
+- Archive (PIL-04) : un appareil `antenna_live` entend toute l'archive de sa station, en lecture seule, sans la matrice des rôles. Chaque période écoutée est au journal (`archive.listened` : appareil, début, fin), une entrée au plus par période sur 10 min. Un jeton volé ouvre toute la durée conservée : révoquer l'appareil coupe l'accès à la requête suivante.
 
 ## Clés d'API de facturation
 - Créées et révoquées par un admin avec un code récent. La clé (256 bits, préfixe `azp_`) est montrée une seule fois ; la base ne garde que son empreinte, les journaux ni l'une ni l'autre.

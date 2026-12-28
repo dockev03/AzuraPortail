@@ -8,10 +8,18 @@ namespace AzuraPortail.Infrastructure.Archive;
 public sealed class ArchiveReader(PortalDbContext db, ArchiveStorage storage)
 {
     /// <summary>Nul si la période touche un trou, ou n'est pas encore écrite. À libérer par l'appelant.</summary>
-    public async Task<Stream?> OpenAsync(ArchiveSpan span, CancellationToken cancellationToken)
+    public Task<Stream?> OpenAsync(ArchiveSpan span, CancellationToken cancellationToken) =>
+        OpenAsync(db.ArchiveHours, span, cancellationToken);
+
+    /// <summary>Comme ci-dessus, limité aux fichiers de la station.</summary>
+    public Task<Stream?> OpenAsync(Guid stationId, ArchiveSpan span, CancellationToken cancellationToken) =>
+        OpenAsync(db.ArchiveHours.Where(h => h.StationId == stationId), span, cancellationToken);
+
+    private async Task<Stream?> OpenAsync(
+        IQueryable<ArchiveHour> files, ArchiveSpan span, CancellationToken cancellationToken)
     {
         var from = span.Start.AddHours(-2); // Plus long qu'aucun fichier.
-        var hours = await db.ArchiveHours.AsNoTracking()
+        var hours = await files.AsNoTracking()
             .Where(h => h.StartedAt >= from && h.StartedAt < span.End)
             .ToDictionaryAsync(h => h.Id, cancellationToken);
         var parts = ArchiveRules.Cover(

@@ -7,6 +7,25 @@ namespace AzuraPortail.Core.Tests.Archive;
 
 public sealed class ArchiveRulesTests
 {
+    [Fact]
+    public void Readable_periods_start_and_end_on_sound_and_are_always_accepted()
+    {
+        var zero = new DateTimeOffset(2026, 6, 10, 5, 0, 0, TimeSpan.Zero);
+        ArchiveSpan Span(double from, double to) => new(zero.AddSeconds(from), zero.AddSeconds(to));
+        ArchiveSpan[] files = [Span(0, 100), Span(100.6, 200), Span(230, 300)];
+
+        Assert.Equal([Span(0, 200), Span(230, 300)], ArchiveRules.Readable(files, Span(0, 300)));
+        // La période voulue commence dans le micro-écart, ou n'est que lui.
+        Assert.Equal([Span(100.6, 200)], ArchiveRules.Readable(files, Span(100.2, 210)));
+        Assert.Empty(ArchiveRules.Readable(files, Span(100.1, 100.5)));
+
+        var sources = files.Select(f => new ArchiveSource(Guid.NewGuid(), f.Start, f.End)).ToList();
+        foreach (var wanted in new[] { Span(0, 300), Span(100.2, 210), Span(99.9, 101), Span(50, 250) })
+        {
+            Assert.All(ArchiveRules.Readable(files, wanted), s => Assert.NotNull(ArchiveRules.Cover(sources, s)));
+        }
+    }
+
     private static readonly DateTimeOffset _noon = new(2026, 6, 10, 12, 0, 0, TimeSpan.Zero);
 
     private static ArchiveSource Source(double from, double to) =>

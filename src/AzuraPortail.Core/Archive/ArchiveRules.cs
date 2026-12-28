@@ -66,13 +66,23 @@ public static class ArchiveRules
         return parts.Count == 0 || wanted.End - cursor > Tolerance ? null : parts;
     }
 
-    /// <summary>Périodes triées, celles qui se touchent réunies.</summary>
-    public static IReadOnlyList<ArchiveSpan> Merge(IEnumerable<ArchiveSpan> spans)
+    /// <summary>
+    /// Périodes lisibles d'un seul tenant dans la période voulue. Chaque fichier est coupé avant la réunion : une
+    /// période commence et finit toujours sur du son, et <see cref="Cover"/> l'accepte donc.
+    /// </summary>
+    public static IReadOnlyList<ArchiveSpan> Readable(IEnumerable<ArchiveSpan> files, ArchiveSpan wanted) =>
+        Merge(
+            files.Select(f => new ArchiveSpan(
+                f.Start > wanted.Start ? f.Start : wanted.Start, f.End < wanted.End ? f.End : wanted.End)),
+            Tolerance);
+
+    /// <summary>Périodes triées, réunies si elles se touchent ou sont écartées d'au plus <paramref name="join"/>.</summary>
+    public static IReadOnlyList<ArchiveSpan> Merge(IEnumerable<ArchiveSpan> spans, TimeSpan join = default)
     {
         var merged = new List<ArchiveSpan>();
         foreach (var span in spans.Where(s => s.End > s.Start).OrderBy(s => s.Start))
         {
-            if (merged.Count > 0 && span.Start <= merged[^1].End)
+            if (merged.Count > 0 && span.Start - merged[^1].End <= join)
             {
                 merged[^1] = merged[^1] with { End = span.End > merged[^1].End ? span.End : merged[^1].End };
             }
