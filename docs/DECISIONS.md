@@ -94,3 +94,6 @@ Format : **ADR-n : titre** · statut · décision · raison. Ajouter en bas, ne 
 | QO-11 | Le nom, proche d'« AzuraCast », peut-il être utilisé publiquement ? | 12d | Tranchée pour l'usage interne : nom gardé, dépôt privé (ADR-71). Toujours à demander avant une diffusion publique |
 | QO-13 | Outil de surveillance externe, et où l'héberger ? | 16a | Un service hors du serveur ou une instance auto-hébergée ailleurs ; à choisir |
 | QO-14 | Comment diffuser une émission entière avec ses voix : une seule suite, des blocs, ou son par son ? Que deviennent les écrans pub ? | 17a | Tranchée le 28/12/2026 : son par son, écrans dans la liste (ADR-80) |
+| QO-15 | Les titres contenus dans une partie enregistrée peuvent-ils entrer au journal unique, alors que seule la partie est prouvée ? (règle 4) | 18b | Oui, marqués « déclarés par le studio », et seulement pour la durée de la partie réellement entendue |
+| QO-16 | Une émission enregistrée demande-t-elle une validation ? | 18a | Non, comme le voice track (ADR-40) ; analyse audio obligatoire |
+| QO-17 | Écran pub qui ne tombe sur aucune coupure, ou émission plus longue que son créneau ? | 18b | Signaler avant diffusion, ne jamais couper une partie ; choix du responsable d'antenne |
