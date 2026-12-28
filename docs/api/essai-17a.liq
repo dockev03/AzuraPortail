@@ -1,6 +1,6 @@
-# Prototypes de l'essai 15a (docs/api/plugin-azuracast.md). Pas du code livré : ni relu pour la production, ni chargé par le plugin.
+# Prototypes de l'essai 17a (docs/api/plugin-azuracast.md). Pas du code livré : ni relu pour la production, ni chargé par le plugin.
 
-# Essai 15a : plusieurs voix superposées, motif "titre voix titre voix titre..." (voix aux rangs impairs).
+# Essai 17a : plusieurs voix superposées, motif "titre voix titre voix titre..." (voix aux rangs impairs).
 def essai_multi(voice_lead, next_lead, duck, requests, sounds) =
   lengths = list.map(portail_voice_played, requests)
   starts = ref([])
@@ -57,9 +57,9 @@ def essai_multi_command(argument) =
     list.map(fun (uri) -> string.base64.decode(uri), list.tl(list.tl(list.tl(parts))))
   )
 end
-portail_voice.register_command(description="Essai 15a", "multi", essai_multi_command)
+portail_voice.register_command(description="Essai 17a", "multi", essai_multi_command)
 
-# Essai 15a, méthode C : la source dédiée lit une liste, son par son, et patiente pendant une heure stricte.
+# Essai 17a, méthode C : la source dédiée lit une liste, son par son, et patiente pendant une heure stricte.
 essai_list = ref([])
 def essai_next() =
   if list.is_empty(essai_list()) then
@@ -86,4 +86,4 @@ def essai_c(argument) =
   portail_voice_current := portail_voice.prepare(gate)
   "accepted"
 end
-portail_voice.register_command(description="Essai 15a C", "essai_c", essai_c)
+portail_voice.register_command(description="Essai 17a C", "essai_c", essai_c)

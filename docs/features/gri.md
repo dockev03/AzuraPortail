@@ -22,3 +22,6 @@
 - **GRI-06** (N° 22, Cx 2) **Réservation du studio** : créneaux, motif, priorité aux directs de la grille.
   - ✅ Deux réservations simultanées du même créneau : une seule réussit (contrainte en base).
   - Livré (09d) : un studio, quarts d'heure, 4 h au plus, 60 jours à l'avance, motif obligatoire. Un direct publié refuse la réservation ; publié après coup, il la signale sans l'effacer.
+- **GRI-07** (ajouté le 28/12/2026, Cx 1) **Bandeau « Direct en cours »** : visible sur toutes les pages pendant un direct, avec un lien vers « À l'antenne ».
+  - ✅ Même source et même règle de fraîcheur que GRI-03 : sans information de moins de 60 s, aucun « direct » n'est affirmé.
+  - ✅ Visible sur mobile, lu par les lecteurs d'écran, sans masquer le contenu.

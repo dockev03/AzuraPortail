@@ -38,9 +38,9 @@ Deux niveaux : **A**, l'intervention jouée entre deux sons (VT-01, VT-02) ; **B
   - ✅ Superposition impossible au moment de jouer : les trois sons passent à la suite, jamais de blanc.
   - 🚫 Pas de multipiste libre ni d'effets : une voix, deux titres.
 
-## Émission voice-trackée (ajoutée le 28/12/2026, ADR-75)
+## Émission voice-trackée (ajoutée le 28/12/2026, ADR-78)
 
-Un créneau « musique » préparé à l'avance comme un conducteur : titres proposés par l'heure type (MUS-04), modifiables, voix placées entre eux, écrans pub à leur place. AzuraCast diffuse, uniquement en H24 (VT-02). ⚠️ La diffusion dépend de l'essai de l'étape 15a (QO-13) : rien n'est promis avant.
+Un créneau « musique » préparé à l'avance comme un conducteur : titres proposés par l'heure type (MUS-04), modifiables, voix placées entre eux, écrans pub à leur place. AzuraCast diffuse, uniquement en H24 (VT-02). ⚠️ La diffusion dépend de l'essai de l'étape 17a (QO-14) : rien n'est promis avant.
 
 - **VT-06** (Cx 4) **Préparation** : sur un créneau « musique » qui porte une heure type, jusqu'à 7 jours à l'avance, génération de la liste de tous les titres, figée ; remplacement, déplacement, ajout et retrait de titres ; écrans pub et chroniques affichés à leur heure.
   - La liste vient de l'horloge du portail, pas des playlists d'AzuraCast. Les règles d'écart (MUS-03) s'appliquent ; un titre imposé qui les enfreint est signalé.
@@ -52,4 +52,4 @@ Un créneau « musique » préparé à l'avance comme un conducteur : titres pro
 - **VT-08** (Cx 5) **Diffusion** : envoi au plugin, preuve de chaque son, alertes.
   - ✅ Direct en cours : rien ne part, rien n'est rattrapé.
   - ✅ Plugin muet ou liste inutilisable : l'AutoDJ d'AzuraCast prend le relais, jamais de blanc.
-  - Essai 15a, ADR-76 : les écrans pub font partie de la liste et passent entre deux sons ; une autre heure stricte suspend l'émission, qui reprend ; un redémarrage de la station la perd, sauf reprise à concevoir en 15c.
+  - Essai 17a, ADR-79 : les écrans pub font partie de la liste et passent entre deux sons ; une autre heure stricte suspend l'émission, qui reprend ; un redémarrage de la station la perd, sauf reprise à concevoir en 17c.

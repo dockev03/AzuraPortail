@@ -257,9 +257,9 @@ Constats du 27/12/2026 sur la 0.24.3, mesurés sur la sortie de Liquidsoap (titr
 - **`sequence` dans un mélange** : une séquence des deux titres, additionnée à la voix, écartait le premier titre, pas encore prêt au premier instant. Chaque son est donc décalé par son propre silence.
 - **Mesure** : le flux Icecast capté par `ffmpeg` était troué dans ce conteneur. La mesure porte sur un `output.file` ajouté à la station d'essai.
 
-## Essai préalable sur l'émission voice-trackée (0.24.3, Liquidsoap 2.4.7, étape 15a)
+## Essai préalable sur l'émission voice-trackée (0.24.3, Liquidsoap 2.4.7, étape 17a)
 
-Station de test isolée, le 28/12/2026. Fréquences pures (titres de 20 s, voix de 5 s, écran de 8 s), sortie mesurée par tranches de 0,1 s sur un `output.file`, preuves relues par `/plays`. Dans la copie d'essai seulement, le plugin acceptait une intervention de plus de 3 sons. Prototypes : [essai-15a.liq](essai-15a.liq).
+Station de test isolée, le 28/12/2026. Fréquences pures (titres de 20 s, voix de 5 s, écran de 8 s), sortie mesurée par tranches de 0,1 s sur un `output.file`, preuves relues par `/plays`. Dans la copie d'essai seulement, le plugin acceptait une intervention de plus de 3 sons. Prototypes : [essai-17a.liq](essai-17a.liq).
 
 | Essai | Observation |
 |---|---|
