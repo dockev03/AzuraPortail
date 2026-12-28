@@ -174,4 +174,44 @@ final class PlanDocumentTest extends TestCase
         self::assertNotSame($with->hash(), PlanDocument::parse(self::plan([self::item($item)]))->hash());
         self::assertEquals($with->items[self::ID], \Plugin\AzuraPortail\Plan\PlanItem::fromRow($with->items[self::ID]->toRow()));
     }
+
+    public function testUneEmissionGardeSesVoixEtLeurCalage(): void
+    {
+        $mix = ['voiceLeadMs' => 3000, 'nextLeadMs' => 2000, 'musicDuckDb' => -12];
+        $show = ['kind' => 'show', 'media' => ['a', 'v', 'b', 'w', 'c'], 'voices' => [
+            ['position' => 3, 'mix' => ['voiceLeadMs' => -1]], // Calage mal formé : à la suite.
+            ['position' => 1, 'mix' => $mix],
+        ]];
+        $item = PlanDocument::parse(self::plan([self::item($show)]))->items[self::ID];
+
+        self::assertSame([1 => '3000:2000:-12', 3 => null], $item->voices);
+        self::assertSame([true, false, true, false, true], array_map($item->isChosenSong(...), range(0, 4)));
+        self::assertEquals($item, \Plugin\AzuraPortail\Plan\PlanItem::fromRow($item->toRow()));
+        self::assertSame([], PlanDocument::parse(self::plan([self::item(['kind' => 'show', 'media' => ['a']])]))->items[self::ID]->voices);
+    }
+
+    public function testLesSonsDUneEmissionNeFontJamaisRefuserLePlan(): void
+    {
+        $show = self::item(['id' => '0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a11', 'kind' => 'show', 'media' => ['absent']]);
+
+        self::assertSame(['a', 'b'], PlanDocument::parse(self::plan([self::item(), $show]))->mediaIds());
+    }
+
+    #[DataProvider('mauvaisesEmissions')]
+    public function testUneEmissionMalFormeeEstRefusee(array $fields): void
+    {
+        $this->expectException(PlanException::class);
+        PlanDocument::parse(self::plan([self::item(['kind' => 'show', 'media' => ['a', 'v', 'w', 'b']] + $fields)]));
+    }
+
+    public static function mauvaisesEmissions(): iterable
+    {
+        yield 'mode strict' => [['mode' => 'strict']];
+        yield 'voix en tête' => [['voices' => [['position' => 0]]]];
+        yield 'voix en fin' => [['voices' => [['position' => 3]]]];
+        yield 'deux voix de suite' => [['voices' => [['position' => 1], ['position' => 2]]]];
+        yield 'même position' => [['voices' => [['position' => 1], ['position' => 1]]]];
+        yield 'position en texte' => [['voices' => [['position' => '1']]]];
+        yield 'voix qui ne sont pas une liste' => [['voices' => ['position' => 1]]];
+    }
 }

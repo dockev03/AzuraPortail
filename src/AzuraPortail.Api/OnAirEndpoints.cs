@@ -1,5 +1,6 @@
 using AzuraPortail.Api.Accounts;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Music;
 using AzuraPortail.Core.OnAir;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Supervision;
@@ -150,12 +151,14 @@ public static class OnAirEndpoints
                 clock.ToLocal(block.StartUtc), clock.ToLocal(block.EndUtc));
 
         // En direct, la file de l'AutoDJ ne passera pas à l'heure annoncée : elle n'est pas montrée.
-        IReadOnlyList<PluginQueueItem> items = isLive == true ? [] : queue.Value?.Items ?? [];
+        // Pendant une émission préparée non plus : la suite est dans sa liste.
+        var prepared = isLive == true ? null : await PreparedAsync(db, names, playing, supervises, now, cancellationToken);
+        IReadOnlyList<PluginQueueItem> items = isLive == true || prepared is not null ? [] : queue.Value?.Items ?? [];
         var hidden = supervises ? [] : await UntitledAsync(db, items, cancellationToken);
         var queued = items.Select(i => i.PlanItemId is { } id && hidden.Contains(id)
             ? new Upcoming(UpcomingSource.Queue, i.ExpectedAt, null, null, null, null, id)
             : new Upcoming(UpcomingSource.Queue, i.ExpectedAt, i.Title, i.Artist, null, null, i.PlanItemId));
-        var upcoming = OnAirRules.Merge(queued, await PlannedAsync(db, names, now, cancellationToken));
+        var upcoming = OnAirRules.Merge(prepared ?? queued, await PlannedAsync(db, names, now, cancellationToken));
 
         return new(
             track,
@@ -168,6 +171,43 @@ public static class OnAirEndpoints
                 ? null
                 : await SupervisionAsync(db, playing, await healthRead, signal, now, Age, cancellationToken),
             supervises ? await StudioAsync(db, alerts, clock, now, cancellationToken) : null);
+    }
+
+    /// <summary>
+    /// Sons suivants de l'émission préparée à l'antenne (VT-08), à leur heure estimée. Nul : aucune en cours. Une
+    /// voix pas encore passée n'a de titre que pour qui supervise.
+    /// </summary>
+    private static async Task<List<Upcoming>?> PreparedAsync(
+        PortalDbContext db, Dictionary<Guid, string> names, Reading<NowPlaying> playing, bool supervises,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var show = await db.PreparedShows.AsNoTracking().FirstOrDefaultAsync(
+            s => s.AirState == PreparedAirState.Open && s.StartsAt <= now && s.EndsAt > now, cancellationToken);
+        var item = show is null ? null : await db.PlayoutItems.AsNoTracking().Include(i => i.Media)
+            .FirstOrDefaultAsync(i => i.PreparedShowId == show.Id && i.Status == PlayoutStatus.Synced, cancellationToken);
+        if (show is null || item is null)
+        {
+            return null;
+        }
+
+        // Le journal ne connaît que les sons finis : celui qui les suit est à l'antenne.
+        var last = await db.Plays.Where(p => p.PlanItemId == item.Id).MaxAsync(p => p.MediaPosition, cancellationToken);
+        var at = playing.Value?.NowPlayingTrack is { Duration: > 0 } track
+            ? DateTimeOffset.FromUnixTimeSeconds(track.PlayedAt).AddSeconds(track.Duration) : now;
+        at = at > now ? at : now;
+        var name = show.ShowId is { } id ? names.GetValueOrDefault(id) : null;
+        var upcoming = new List<Upcoming>();
+        foreach (var media in item.Media.Where(m => m.Position > (last ?? -1) + 1).OrderBy(m => m.Position)
+            .Take(OnAirRules.MaxUpcoming))
+        {
+            var isTitled = supervises || media.AudioVersionId is null;
+            upcoming.Add(new(
+                UpcomingSource.Planned, at.AddMilliseconds(-(media.VoiceLeadMs ?? 0)), isTitled ? media.Title : null,
+                isTitled ? media.Artist : null, isTitled ? null : PlayoutSource.Show, name, null));
+            at = at.AddMilliseconds(media.DurationMs - (media.VoiceLeadMs ?? 0) - (media.NextLeadMs ?? 0));
+        }
+
+        return [.. upcoming.TakeWhile(u => u.At < show.EndsAt)];
     }
 
     /// <summary>
@@ -228,19 +268,27 @@ public static class OnAirEndpoints
                 && i.Issue == null && i.StudioStartedAt == null && i.DueAt >= now && i.DueAt < until)
             .OrderBy(i => i.DueAt).ThenByDescending(i => i.Priority)
             .Take(OnAirRules.MaxUpcoming * 2)
-            .Select(i => new { i.Id, i.DueAt, i.Source })
+            .Select(i => new
+            {
+                i.Id,
+                i.DueAt,
+                i.Source,
+                ShowId = db.PreparedShows.Where(s => s.Id == i.PreparedShowId).Select(s => s.ShowId)
+                    .FirstOrDefault(),
+            })
             .ToListAsync(cancellationToken);
         var ids = items.Select(i => (Guid?)i.Id).ToList();
         var shows = await db.Segments.AsNoTracking()
             .Where(s => ids.Contains(s.PlayoutItemId))
             .Select(s => new { s.PlayoutItemId, s.ShowId })
             .ToListAsync(cancellationToken);
-        var byItem = shows.ToDictionary(s => s.PlayoutItemId!.Value, s => s.ShowId);
+        var byItem = shows.ToDictionary(s => s.PlayoutItemId!.Value, s => (Guid?)s.ShowId);
         return
         [
             .. items.Select(i => new Upcoming(
                 UpcomingSource.Planned, i.DueAt, null, null, i.Source,
-                byItem.TryGetValue(i.Id, out var show) ? names.GetValueOrDefault(show) : null, i.Id)),
+                (byItem.TryGetValue(i.Id, out var show) ? show : i.ShowId) is { } id ? names.GetValueOrDefault(id) : null,
+                i.Id)),
         ];
     }
 

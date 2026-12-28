@@ -29,7 +29,7 @@ final class HealthAction implements SingleActionInterface
         $version = $this->version->getVersion();
         $capabilities = Plugin::CAPABILITIES;
         if (in_array($version, Plugin::TESTED_AZURACAST, true) && $station->supportsAutoDjQueue()) {
-            array_push($capabilities, 'voice_track', 'voice_chain');
+            array_push($capabilities, 'voice_track', 'voice_chain', 'show');
         }
         return $response->withJson([
             'pluginVersion' => Plugin::VERSION,
@@ -40,7 +40,18 @@ final class HealthAction implements SingleActionInterface
             'autoCue' => $station->backend_config->enable_auto_cue,
             // Sans « all », AzuraCast efface les écoutes : la supervision doit le voir (PIL-06).
             'audience' => AudienceSettings::read($this->db),
+            'shows' => $this->shows($station->id),
         ]);
+    }
+
+    /** @return list<array{itemId: string, state: string}> émissions préparées, de la veille au lendemain */
+    private function shows(int $stationId): array
+    {
+        try {
+            return (new PlanStore($this->db))->showStates($stationId);
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     private function planRevision(int $stationId): int

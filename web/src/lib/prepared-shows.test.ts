@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canMove,
   canPlaceVoice,
+  isTrouble,
   rowsOf,
   songLabel,
   type PreparedEvent,
@@ -49,6 +50,12 @@ describe('émission préparée', () => {
     expect(canMove(items, 'a', 1)).toBe(true);
     expect(canMove(items, 'c', 1)).toBe(false);
     expect(canMove(items, 'v', 1)).toBe(false);
+  });
+
+  it('ne signale que les états qui demandent une action ou une vérification', () => {
+    expect((['waiting', 'ready', 'on_air', 'ended', 'aired'] as const).some(isTrouble)).toBe(false);
+    expect((['stopped', 'hold_slot', 'partial', 'missed'] as const).every(isTrouble)).toBe(true);
+    expect(isTrouble(null)).toBe(false);
   });
 
   it('nomme un titre avec son artiste quand il en a un', () => {

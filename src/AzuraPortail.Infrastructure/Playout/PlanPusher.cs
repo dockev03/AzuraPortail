@@ -32,6 +32,8 @@ public sealed partial class PlanPusher(
     private const string VoiceTrackCapability = "voice_track";
     private const string VoiceChainCapability = "voice_chain";
     private const string VoiceTrackUnavailable = "voice_track_unavailable";
+    private const string ShowCapability = "show";
+    internal const string ShowUnavailable = "show_unavailable";
 
     public async Task HandleAsync(Job job, CancellationToken cancellationToken)
     {
@@ -84,10 +86,10 @@ public sealed partial class PlanPusher(
             && !inStudio.Contains(i.Id) && i.Status is (PlayoutStatus.Planned or PlayoutStatus.Synced))];
         HashSet<string> unknown = new(StringComparer.Ordinal);
         // Un plugin trop ancien refuserait le plan entier : l'élément qu'il ne connaît pas n'est pas envoyé.
-        IReadOnlyList<string> capabilities = items.Any(i => i.Source == PlayoutSource.VoiceTrack)
+        IReadOnlyList<string> capabilities = items.Any(i => CapabilityOf(i) is not null)
             ? (await plugin.GetHealthAsync(cancellationToken)).Capabilities : [];
-        HashSet<Guid> unsupported = [.. items.Where(i => i.Source == PlayoutSource.VoiceTrack
-            && !capabilities.Contains(i.Media.Count > 1 ? VoiceChainCapability : VoiceTrackCapability)).Select(i => i.Id)];
+        HashSet<Guid> unsupported = [.. items
+            .Where(i => CapabilityOf(i) is { } needed && !capabilities.Contains(needed)).Select(i => i.Id)];
         var mixes = await db.VoiceMixesAsync(items, cancellationToken);
 
         for (var tries = 1; ; tries++)
@@ -155,8 +157,8 @@ public sealed partial class PlanPusher(
         {
             var before = item.Issue;
             item.Status = PlayoutStatus.Planned;
-            item.Issue = unsupported.Contains(item.Id)
-                ? VoiceTrackUnavailable : AzuraCastErrors.UnknownMedia;
+            item.Issue = !unsupported.Contains(item.Id) ? AzuraCastErrors.UnknownMedia
+                : item.Source == PlayoutSource.Show ? ShowUnavailable : VoiceTrackUnavailable;
             // Un titre d'horloge est remplacé par la génération : rien à faire à la main.
             if (item.Issue == AzuraCastErrors.UnknownMedia && before != item.Issue && item.Source != PlayoutSource.Clock)
             {
@@ -184,6 +186,14 @@ public sealed partial class PlanPusher(
         }
     }
 
+    /// <summary>Capacité que le plugin doit annoncer pour cet élément. Nulle : toutes les versions le connaissent.</summary>
+    private static string? CapabilityOf(PlayoutItem item) => item.Source switch
+    {
+        PlayoutSource.VoiceTrack => item.Media.Count > 1 ? VoiceChainCapability : VoiceTrackCapability,
+        PlayoutSource.Show => ShowCapability,
+        _ => null,
+    };
+
     private static PlanItem ToContract(PlayoutItem item, IReadOnlyDictionary<Guid, VoiceMix> mixes) => new(
         item.Id,
         item.Source switch
@@ -192,6 +202,7 @@ public sealed partial class PlanPusher(
             PlayoutSource.Segment => PlanItemKind.Segment,
             PlayoutSource.Fallback => PlanItemKind.Fallback,
             PlayoutSource.VoiceTrack => PlanItemKind.VoiceTrack,
+            PlayoutSource.Show => PlanItemKind.Show,
             _ => PlanItemKind.Clock,
         },
         item.DueAt,
@@ -199,7 +210,10 @@ public sealed partial class PlanPusher(
         item.Mode == PlayoutMode.Strict ? PlanItemMode.Strict : PlanItemMode.Soft,
         item.Priority,
         [.. item.Media.OrderBy(m => m.Position).Select(m => m.MediaRef)],
-        item.VoiceTrackId is { } voice ? mixes.GetValueOrDefault(voice) : null);
+        item.VoiceTrackId is { } voice ? mixes.GetValueOrDefault(voice) : null,
+        item.Source != PlayoutSource.Show ? null
+            : [.. item.Media.Where(m => m.AudioVersionId is not null).OrderBy(m => m.Position)
+                .Select(m => new PlanVoice(m.Position, m.Mix))]);
 
     [LoggerMessage(LogLevel.Warning, "Plan non envoyé au plugin : {Code}. Nouvel essai au passage suivant.")]
     private partial void LogNotSent(string code);

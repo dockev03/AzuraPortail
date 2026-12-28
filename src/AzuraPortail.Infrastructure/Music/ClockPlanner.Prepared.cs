@@ -130,4 +130,29 @@ public sealed partial class ClockPlanner
 
         return context;
     }
+
+    /// <summary>Titres des listes à venir, à leur heure estimée. Ceux que le journal a déjà pu dire sont laissés de côté.</summary>
+    internal async Task<List<(Guid TrackId, DateTimeOffset At)>> PreparedTitlesAsync(
+        Guid stationId, Guid? except, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var lists = await db.PreparedShows.AsNoTracking().Include(s => s.Items)
+            .Where(s => s.StationId == stationId && s.EndsAt > now && s.Id != except && s.Hold == null
+                && s.AirState != PreparedAirState.Live)
+            .ToListAsync(cancellationToken);
+        var ids = lists.SelectMany(l => l.Items).Select(i => i.TrackId).OfType<Guid>().Distinct().ToList();
+        var aired = (await db.Tracks.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(cancellationToken))
+            .ToDictionary(t => t.Id, t => t.AiredMs);
+        return
+        [
+            .. lists.SelectMany(list =>
+            {
+                var items = list.Items.OrderBy(i => i.Position).ToList();
+                var times = PreparedList.Times(items, list.StartsAt, aired, []);
+                return items.Select((item, index) => (Item: item, At: times[index]))
+                    .Where(e => e.Item is { TrackId: not null, Reserve: false } && e.At >= now.AddMinutes(-15))
+                    .Select(e => (e.Item.TrackId!.Value, e.At));
+            }),
+        ];
+    }
 }

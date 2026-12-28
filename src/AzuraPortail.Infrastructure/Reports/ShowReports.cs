@@ -73,7 +73,7 @@ public sealed record ShowReportData(
 public sealed class ShowReports(PortalDbContext db, AudienceReport audience, TimeProvider timeProvider)
 {
     private static readonly string[] _followed =
-        [PlayoutSource.AdBreak, PlayoutSource.Segment, PlayoutSource.VoiceTrack, PlayoutSource.Fallback];
+        [PlayoutSource.AdBreak, PlayoutSource.Segment, PlayoutSource.VoiceTrack, PlayoutSource.Fallback, PlayoutSource.Show];
 
     /// <summary>
     /// Créneaux « direct » et « enregistré » commencés dans la période, chacun lu dans la grille en vigueur à son

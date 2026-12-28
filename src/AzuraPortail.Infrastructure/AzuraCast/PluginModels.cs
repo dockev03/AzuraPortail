@@ -22,6 +22,9 @@ public enum PlanItemKind
 
     [JsonStringEnumMemberName("voice_track")]
     VoiceTrack,
+
+    [JsonStringEnumMemberName("show")]
+    Show,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<PlanItemMode>))]
@@ -38,6 +41,7 @@ public enum PlanItemMode
 /// Calage d'un enchaînement à superposer (VT-05). Absent sinon : un plugin d'avant la 0.10.0 l'ignore et joue les
 /// trois sons à la suite.
 /// </param>
+/// <param name="Voices">Émission préparée seulement : ses voix. Les autres sons sont des titres.</param>
 public sealed record PlanItem(
     Guid Id,
     PlanItemKind Kind,
@@ -46,7 +50,12 @@ public sealed record PlanItem(
     PlanItemMode Mode,
     int Priority,
     IReadOnlyList<string> Media,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceMix? Mix = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceMix? Mix = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PlanVoice>? Voices = null);
+
+/// <summary>Voix d'une émission préparée (VT-08), entre deux titres.</summary>
+/// <param name="Mix">Nul : à la suite.</param>
+public sealed record PlanVoice(int Position, VoiceMix? Mix);
 
 public sealed record BroadcastPlan(
     int Version,
@@ -65,13 +74,18 @@ public sealed record PluginAudienceSettings(string Level, int KeepDays)
 
 /// <param name="AutoCue">AutoCue actif sur la station. Nul : plugin d'avant la 0.7.0.</param>
 /// <param name="Audience">Nul : plugin d'avant la 0.8.0.</param>
+/// <param name="Shows">Émissions préparées, de la veille au lendemain. Nul : plugin d'avant la 0.11.0.</param>
 public sealed record PluginHealth(
     string PluginVersion,
     string AzuracastVersion,
     long PlanRevision,
     IReadOnlyList<string> Capabilities,
     bool? AutoCue = null,
-    PluginAudienceSettings? Audience = null);
+    PluginAudienceSettings? Audience = null,
+    IReadOnlyList<PluginShow>? Shows = null);
+
+/// <param name="State">Voir <see cref="Core.Music.PreparedAirState"/>.</param>
+public sealed record PluginShow(Guid ItemId, string State);
 
 /// <summary>
 /// Passage terminé. <paramref name="MediaPosition"/> commence à 0. <paramref name="MediaId"/> est nul pour un

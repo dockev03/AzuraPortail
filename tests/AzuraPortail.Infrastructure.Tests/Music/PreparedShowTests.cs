@@ -19,8 +19,8 @@ using Xunit;
 
 namespace AzuraPortail.Infrastructure.Tests.Music;
 
-/// <summary>VT-06 et VT-07 : préparation d'une émission voice-trackée, sans rien envoyer à l'antenne.</summary>
-public sealed class PreparedShowTests : IAsyncLifetime
+/// <summary>VT-06 et VT-07 : préparation d'une émission voice-trackée.</summary>
+public sealed partial class PreparedShowTests : IAsyncLifetime
 {
     /// <summary>Mercredi 10 juin 2026, 14 h à Paris.</summary>
     private static readonly DateTimeOffset _now = new(2026, 6, 10, 12, 0, 0, TimeSpan.Zero);
@@ -265,7 +265,7 @@ public sealed class PreparedShowTests : IAsyncLifetime
 
     private async Task<Guid> BlockAsync(int hour, int minutes)
     {
-        await PublishAsync(await ClockAsync(), new(Guid.CreateVersion7(), DayOfWeek.Wednesday, new(hour, 0), minutes, ScheduleKind.Music));
+        await PublishAsync(await ClockAsync(), new SlotContent(Guid.CreateVersion7(), DayOfWeek.Wednesday, new(hour, 0), minutes, ScheduleKind.Music));
         return await _host.WithScopeAsync(s => s.GetRequiredService<PortalDbContext>().Set<TemplateSlot>()
             .Select(t => t.Key).SingleAsync(Token));
     }
@@ -363,7 +363,7 @@ public sealed class PreparedShowTests : IAsyncLifetime
     });
 
     /// <summary>Le créneau, répété chaque jour de la semaine s'il dure la journée.</summary>
-    private Task PublishAsync(Guid? clock, SlotContent slot) => _host.WithDbAsync(async db =>
+    private Task PublishAsync(Guid? clock, params SlotContent[] slots) => _host.WithDbAsync(async db =>
     {
         var number = await db.ScheduleVersions.CountAsync(Token) + 1;
         var version = new ScheduleVersion
@@ -374,20 +374,20 @@ public sealed class PreparedShowTests : IAsyncLifetime
             Number = number,
             PublishedAt = _now,
         };
-        IEnumerable<DayOfWeek> days = slot.DurationMinutes == 1440 && slot.Day == DayOfWeek.Wednesday
-            ? Enum.GetValues<DayOfWeek>()
-            : [slot.Day];
-        version.Slots.AddRange(days.Select(day => new TemplateSlot
-        {
-            StationId = _stationId,
-            VersionId = version.Id,
-            Key = Guid.CreateVersion7(),
-            Day = day,
-            Time = slot.Time,
-            DurationMinutes = slot.DurationMinutes,
-            Kind = slot.Kind,
-            ClockId = clock,
-        }));
+        version.Slots.AddRange(slots.SelectMany(slot => slot.DurationMinutes == 1440 && slot.Day == DayOfWeek.Wednesday
+            ? Enum.GetValues<DayOfWeek>().Select(day => (Slot: slot, Day: day))
+            : [(slot, slot.Day)]).Select(e => new TemplateSlot
+            {
+                StationId = _stationId,
+                VersionId = version.Id,
+                Key = Guid.CreateVersion7(),
+                Day = e.Day,
+                Time = e.Slot.Time,
+                DurationMinutes = e.Slot.DurationMinutes,
+                Kind = e.Slot.Kind,
+                ShowId = e.Slot.Kind == ScheduleKind.Music ? null : _showId,
+                ClockId = clock,
+            }));
         db.ScheduleVersions.Add(version);
         await db.SaveChangesAsync(Token);
     });

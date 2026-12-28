@@ -32,13 +32,13 @@ final class ItemQueuer
         string $mode,
         ?string $previousSongId,
         ?Closure $prepare = null,
-        bool $voice = false
+        string $lane = PlanStore::LANE_QUEUE
     ): array {
         $db = $this->em->getConnection();
         $store = new PlanStore($db);
 
         $store->releaseLost($station->id);
-        if ($store->due($station->id, $at, $mode, $voice) === []) {
+        if ($store->due($station->id, $at, $mode, $lane) === []) {
             return [];
         }
 
@@ -47,7 +47,7 @@ final class ItemQueuer
         try {
             $store->lock($station->id);
             // Relu sous verrou : un nouveau plan a pu arriver entre-temps.
-            foreach ($store->due($station->id, $at, $mode, $voice) as $item) {
+            foreach ($store->due($station->id, $at, $mode, $lane) as $item) {
                 $rows = $this->rows($station, $item);
                 $first = reset($rows);
                 if ($first !== false && $first->song_id !== $previousSongId) {
@@ -72,14 +72,7 @@ final class ItemQueuer
             }
             $db->commit();
         } catch (Throwable $e) {
-            $db->rollBack();
-            foreach ($rows as $row) {
-                $this->em->detach($row);
-            }
-            // Après un échec d'écriture, Doctrine ferme le gestionnaire. Celui d'AzuraCast sait se rouvrir.
-            if (!$this->em->isOpen() && method_exists($this->em, 'open')) {
-                $this->em->open();
-            }
+            $this->recover($rows);
             throw $e;
         }
 
@@ -89,19 +82,79 @@ final class ItemQueuer
         return array_values($rows);
     }
 
+    /**
+     * Sons d'une émission préparée, hors de la file de l'AutoDJ.
+     *
+     * @param list<int> $positions
+     * @param Closure(StationQueue): void $prepare
+     * @return array<int, StationQueue> par position ; un son absent d'AzuraCast manque
+     */
+    public function insertPositions(Station $station, PlanItem $item, array $positions, Closure $prepare): array
+    {
+        if ($positions === []) {
+            return [];
+        }
+        $db = $this->em->getConnection();
+        $store = new PlanStore($db);
+        $rows = [];
+        $db->beginTransaction();
+        try {
+            $store->lock($station->id);
+            // L'émission a pu être retirée du plan entre-temps.
+            if ($store->hasItem($station->id, $item)) {
+                foreach ($positions as $position) {
+                    $row = $this->row($station, $item->media[$position]);
+                    if ($row !== null) {
+                        $prepare($row);
+                        $this->em->persist($row);
+                        $rows[$position] = $row;
+                    }
+                }
+                $this->em->flush();
+                foreach ($rows as $position => $row) {
+                    $store->link($row->id, $station->id, $item->id, $position);
+                }
+            }
+            $db->commit();
+        } catch (Throwable $e) {
+            $this->recover($rows);
+            throw $e;
+        }
+        return $rows;
+    }
+
     /** @return array<int, StationQueue> par position ; un son supprimé depuis l'envoi du plan est sauté */
     private function rows(Station $station, PlanItem $item): array
     {
         $rows = [];
         foreach ($item->media as $position => $uniqueId) {
-            $media = $this->em->getRepository(StationMedia::class)->findOneBy([
-                'unique_id' => $uniqueId,
-                'storage_location' => $station->media_storage_location,
-            ]);
-            if ($media instanceof StationMedia) {
-                $rows[$position] = StationQueue::fromMedia($station, $media);
+            $row = $this->row($station, $uniqueId);
+            if ($row !== null) {
+                $rows[$position] = $row;
             }
         }
         return $item->canPlayWith(count($rows)) ? $rows : [];
+    }
+
+    private function row(Station $station, string $uniqueId): ?StationQueue
+    {
+        $media = $this->em->getRepository(StationMedia::class)->findOneBy([
+            'unique_id' => $uniqueId,
+            'storage_location' => $station->media_storage_location,
+        ]);
+        return $media instanceof StationMedia ? StationQueue::fromMedia($station, $media) : null;
+    }
+
+    /** @param array<int, StationQueue> $rows */
+    private function recover(array $rows): void
+    {
+        $this->em->getConnection()->rollBack();
+        foreach ($rows as $row) {
+            $this->em->detach($row);
+        }
+        // Après un échec d'écriture, Doctrine ferme le gestionnaire. Celui d'AzuraCast sait se rouvrir.
+        if (!$this->em->isOpen() && method_exists($this->em, 'open')) {
+            $this->em->open();
+        }
     }
 }

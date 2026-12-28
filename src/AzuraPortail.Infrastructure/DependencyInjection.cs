@@ -164,6 +164,11 @@ public static class DependencyInjection
         services.AddScoped<VoiceTrackService>();
         services.AddJobHandler<SendVoiceTracks>(SendVoiceTracks.Type);
         services.AddSingleton(PeriodicJob.Every(SendVoiceTracks.Type, SendVoiceTracks.Interval));
+        services.AddJobHandler<SendPreparedShows>(SendPreparedShows.Type);
+        services.AddSingleton(PeriodicJob.Every(SendPreparedShows.Type, SendPreparedShows.Interval));
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.PreparedHeld));
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.PreparedStopped));
+        services.AddSingleton(NotificationType.FromTexts(NotificationType.PreparedIncomplete));
         services.AddJobHandler<SendSegments>(SendSegments.Type);
         services.AddSingleton(PeriodicJob.Every(SendSegments.Type, SendSegments.Interval));
     }

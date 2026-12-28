@@ -2,7 +2,10 @@ using System.Reflection;
 using System.Text.Json;
 using AzuraPortail.Api.Tests.Accounts;
 using AzuraPortail.Core.Access;
+using AzuraPortail.Core.Music;
+using AzuraPortail.Core.Playout;
 using AzuraPortail.Infrastructure.AzuraCast;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -26,6 +29,57 @@ public sealed class OnAirTitleTests
 
         Assert.Equal(new[] { null, "Titre H24" }, await TitlesAsync(contributor));
         Assert.Equal(new[] { "Sujet à venir", "Titre H24" }, await TitlesAsync(manager));
+    }
+
+    [Fact]
+    public async Task During_a_prepared_show_the_next_sounds_come_from_its_list()
+    {
+        await using var host = await PortalHost.StartAsync(configure: services =>
+        {
+            services.AddSingleton(DispatchProxy.Create<IAzuraCastClient, Queue>());
+            services.AddSingleton(DispatchProxy.Create<IAzuraCastPluginClient, Queue>());
+        });
+        await host.AddUserAsync("chronique@example.test", otp: false, new Grant(Role.Contributor, await host.AddShowAsync("Météo")));
+        await host.AddUserAsync("resp@example.test", otp: true, new Grant(Role.StationManager, null));
+        var contributor = await host.SignInAsync("chronique@example.test");
+        var manager = await host.SignInAsync("resp@example.test");
+        await host.WithDbAsync(async db =>
+        {
+            var now = host.Time.GetUtcNow();
+            var user = await db.Users.FirstAsync(TestContext.Current.CancellationToken);
+            var clock = new MusicClock { StationId = user.StationId, Name = "Journée" };
+            var show = new PreparedShow
+            {
+                StationId = user.StationId,
+                Date = new(2026, 6, 10),
+                BlockKey = Guid.CreateVersion7(),
+                ClockId = clock.Id,
+                PreparedById = user.Id,
+                StartsAt = now.AddMinutes(-1),
+                EndsAt = now.AddMinutes(59),
+                AirState = PreparedAirState.Open,
+            };
+            var item = new PlayoutItem
+            {
+                StationId = user.StationId,
+                Source = PlayoutSource.Show,
+                Label = "Journée",
+                DueAt = show.StartsAt,
+                WindowEnd = show.EndsAt,
+                Mode = PlayoutMode.Soft,
+                Priority = 30,
+                Status = PlayoutStatus.Synced,
+                PreparedShowId = show.Id,
+            };
+            item.Media.AddRange(new[] { "En cours", "Suivant", "Après" }.Select((title, position) =>
+                new PlayoutItemMedia { Position = position, MediaRef = $"m{position}", Title = title, DurationMs = 200_000 }));
+            db.AddRange(clock, show, item);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+        // La file de l'AutoDJ ne dit rien de l'émission : elle n'est pas montrée.
+        Assert.Equal(new[] { "Suivant", "Après" }, await TitlesAsync(manager));
+        Assert.Equal(new[] { "Suivant", "Après" }, await TitlesAsync(contributor));
     }
 
     private static async Task<string?[]> TitlesAsync(PortalClient client) =>

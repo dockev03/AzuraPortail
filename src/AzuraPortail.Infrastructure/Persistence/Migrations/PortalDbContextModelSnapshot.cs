@@ -2654,6 +2654,15 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AirState")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("air_state");
+
+                    b.Property<DateTimeOffset?>("AlertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alerted_at");
+
                     b.Property<Guid>("BlockKey")
                         .HasColumnType("uuid")
                         .HasColumnName("block_key");
@@ -2677,6 +2686,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
+
+                    b.Property<string>("Hold")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("hold");
 
                     b.Property<Guid>("PreparedById")
                         .HasColumnType("uuid")
@@ -2714,6 +2728,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("prepared_show", null, t =>
                         {
+                            t.HasCheckConstraint("ck_prepared_show_air_state", "air_state IN ('waiting', 'open', 'live', 'unavailable', 'ended')");
+
+                            t.HasCheckConstraint("ck_prepared_show_hold", "hold IN ('slot', 'empty', 'plugin')");
+
                             t.HasCheckConstraint("ck_prepared_show_order", "ends_at > starts_at");
                         });
                 });
@@ -3759,6 +3777,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("mode");
 
+                    b.Property<Guid?>("PreparedShowId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("prepared_show_id");
+
                     b.Property<int>("Priority")
                         .HasColumnType("integer")
                         .HasColumnName("priority");
@@ -3810,6 +3832,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_playout_item");
 
+                    b.HasIndex("PreparedShowId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_playout_item_prepared_show_id")
+                        .HasFilter("status <> 'cancelled'");
+
                     b.HasIndex("StationId", "DueAt")
                         .HasDatabaseName("ix_playout_item_station_id_due_at");
 
@@ -3824,7 +3851,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_playout_item_mode", "mode IN ('soft', 'strict')");
 
-                            t.HasCheckConstraint("ck_playout_item_source", "source IN ('segment', 'ad_break', 'clock', 'fallback', 'voice_track')");
+                            t.HasCheckConstraint("ck_playout_item_source", "source IN ('segment', 'ad_break', 'clock', 'fallback', 'voice_track', 'show')");
 
                             t.HasCheckConstraint("ck_playout_item_status", "status IN ('planned', 'synced', 'aired', 'partial', 'missed', 'cancelled')");
 
@@ -3870,6 +3897,14 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("media_ref");
 
+                    b.Property<int?>("MusicDuckDb")
+                        .HasColumnType("integer")
+                        .HasColumnName("music_duck_db");
+
+                    b.Property<int?>("NextLeadMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("next_lead_ms");
+
                     b.Property<int?>("PlayedMs")
                         .HasColumnType("integer")
                         .HasColumnName("played_ms");
@@ -3877,6 +3912,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<int>("Position")
                         .HasColumnType("integer")
                         .HasColumnName("position");
+
+                    b.Property<Guid?>("PreparedItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("prepared_item_id");
 
                     b.Property<string>("Status")
                         .HasMaxLength(16)
@@ -3893,6 +3932,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<int?>("VoiceLeadMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("voice_lead_ms");
+
                     b.HasKey("Id")
                         .HasName("pk_playout_item_media");
 
@@ -3907,7 +3950,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_playout_item_media_duration", "duration_ms > 0");
 
-                            t.HasCheckConstraint("ck_playout_item_media_status", "status IN ('aired', 'partial', 'missed')");
+                            t.HasCheckConstraint("ck_playout_item_media_mix", "num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 3 OR (audio_version_id IS NOT NULL AND num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 0 AND voice_lead_ms >= 0 AND next_lead_ms >= 0 AND music_duck_db BETWEEN -24 AND 0)");
+
+                            t.HasCheckConstraint("ck_playout_item_media_status", "status IN ('aired', 'partial', 'missed', 'cancelled')");
                         });
                 });
 
@@ -6922,6 +6967,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("AzuraPortail.Core.Playout.PlayoutItem", b =>
                 {
+                    b.HasOne("AzuraPortail.Core.Music.PreparedShow", null)
+                        .WithMany()
+                        .HasForeignKey("PreparedShowId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_playout_item_prepared_show_prepared_show_id");
+
                     b.HasOne("AzuraPortail.Core.Station", null)
                         .WithMany()
                         .HasForeignKey("StationId")

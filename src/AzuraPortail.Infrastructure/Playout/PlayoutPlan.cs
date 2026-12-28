@@ -93,7 +93,7 @@ public sealed class PlayoutPlan(
         List<PlayoutItemMedia> removed,
         CancellationToken cancellationToken)
     {
-        if (item.Source == PlayoutSource.VoiceTrack || !StudioAlert.IsLastMinute(dueAt, windowEnd, timeProvider.GetUtcNow()))
+        if (item.Source is PlayoutSource.VoiceTrack or PlayoutSource.Show || !StudioAlert.IsLastMinute(dueAt, windowEnd, timeProvider.GetUtcNow()))
         {
             return;
         }
@@ -154,6 +154,7 @@ public sealed class PlayoutPlan(
     {
         item.Source = request.Source;
         item.VoiceTrackId = request.VoiceTrackId;
+        item.PreparedShowId = request.PreparedShowId;
         item.Label = Cut(request.Label, PlayoutRules.MaxLabelLength);
         item.DueAt = WholeSecond(request.DueAt);
         item.WindowEnd = WholeSecond(request.WindowEnd);
@@ -168,6 +169,8 @@ public sealed class PlayoutPlan(
             Artist = sound.Artist is null ? null : Cut(sound.Artist, PlayoutRules.MaxTitleLength),
             DurationMs = (int)sound.Duration.TotalMilliseconds,
             AudioVersionId = sound.AudioVersionId,
+            PreparedItemId = sound.PreparedItemId,
+            Mix = sound.Mix,
         }));
     }
 

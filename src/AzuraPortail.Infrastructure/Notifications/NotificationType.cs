@@ -25,6 +25,12 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string PlayoutUnknownMedia = "playout.unknown_media";
 
+    public const string PreparedHeld = "prepared.held";
+
+    public const string PreparedStopped = "prepared.stopped";
+
+    public const string PreparedIncomplete = "prepared.incomplete";
+
     public const string DiskAlmostFull = "storage.disk_almost_full";
 
     public const string BackupFailed = "backup.failed";

@@ -79,6 +79,10 @@ final class QueueListener
         $at = DateTimeImmutable::createFromInterface($event->getExpectedPlayTime())
             ->setTimezone(new DateTimeZone('UTC'))
             ->format('Y-m-d H:i:s');
+        $store = new PlanStore($this->em->getConnection());
+        if ($store->isHeldByShow($event->getStation()->id, $at, gmdate('Y-m-d H:i:s'))) {
+            return; // ShowTask place les écrans et chroniques entre les sons de l'émission.
+        }
         $rows = (new ItemQueuer($this->em, $this->logger))
             ->insertDue($event->getStation(), $at, PlanItem::SOFT, $event->getLastPlayedSongId());
         if ($rows !== []) {

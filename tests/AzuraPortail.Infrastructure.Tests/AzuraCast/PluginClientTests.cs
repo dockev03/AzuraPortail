@@ -296,6 +296,22 @@ public sealed class PluginClientTests
             json.Replace("\\u002B", "+", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void A_prepared_show_is_written_with_its_voices()
+    {
+        var item = new PlanItem(
+            Guid.Parse("0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10"),
+            PlanItemKind.Show, At(6, 0), At(7, 0), PlanItemMode.Soft, 30, ["a1", "v1", "a2", "v2", "a3"],
+            Voices: [new(1, new(3000, 2000, -12)), new(3, null)]);
+
+        var json = JsonSerializer.Serialize(item, JsonSerializerOptions.Web);
+
+        // Ce texte exact est accepté par le plugin 0.11.0 sur une vraie station.
+        Assert.Equal(
+            """{"id":"0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10","kind":"show","dueAt":"2026-06-10T06:00:00+00:00","windowEnd":"2026-06-10T07:00:00+00:00","mode":"soft","priority":30,"media":["a1","v1","a2","v2","a3"],"voices":[{"position":1,"mix":{"voiceLeadMs":3000,"nextLeadMs":2000,"musicDuckDb":-12}},{"position":3,"mix":null}]}""",
+            json.Replace("\u002B", "+", StringComparison.Ordinal));
+    }
+
     private sealed class FixedAnswer(string json) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(

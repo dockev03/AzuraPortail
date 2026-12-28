@@ -108,6 +108,7 @@ public static class PreparedShowEndpoints
             VoiceTrackService.SongsForbidden => StatusCodes.Status403Forbidden,
             PreparedErrors.Changed or PreparedErrors.Exists or PreparedErrors.TooLate
                 or PreparedErrors.VoiceAffected => StatusCodes.Status409Conflict,
+            PlayoutErrors.Unreachable => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status422UnprocessableEntity,
         },
         code);

@@ -502,7 +502,7 @@ export interface OnAirView {
     at: string;
     title: string | null;
     artist: string | null;
-    kind: 'ad_break' | 'segment' | 'fallback' | 'clock' | 'voice_track' | null;
+    kind: 'ad_break' | 'segment' | 'fallback' | 'clock' | 'voice_track' | 'show' | null;
     show: string | null;
   }[];
   queueAgeSeconds: number | null;
@@ -586,7 +586,7 @@ export interface ArchiveDay {
   plays: (ArchiveSpan & {
     title: string | null;
     artist: string | null;
-    kind: 'segment' | 'fallback' | 'ad_break' | 'clock' | 'voice_track' | null;
+    kind: 'segment' | 'fallback' | 'ad_break' | 'clock' | 'voice_track' | 'show' | null;
   })[];
   markers: { at: string; label: string | null }[];
 }

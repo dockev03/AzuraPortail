@@ -35,7 +35,7 @@ Menu **Interventions H24**, case « Placer la voix entre deux titres choisis » 
 ## Préparer une émission à l'avance
 Menu **Émissions préparées** (rubrique Production). Vous préparez les musiques et vos voix d'un créneau jusqu'à 7 jours avant.
 
-**Important :** pour l'instant, cette préparation n'est **pas encore diffusée**. À l'antenne, la musique se choisit toute seule, comme d'habitude.
+**Important :** votre liste passe **toute seule** à l'antenne, à l'heure du créneau. Vous n'avez rien à valider. Si vous ne préparez rien, la musique se choisit toute seule, comme d'habitude.
 
 1. Sur votre créneau, cliquez **Préparer** (**①**). La liste des musiques est créée pour vous.
 
@@ -54,7 +54,27 @@ Menu **Émissions préparées** (rubrique Production). Vous préparez les musiqu
 
 ![Voix à réécouter](images/animateur-preparee-reecouter.png)
 
-La liste ne change plus une fois le créneau commencé.
+Vous pouvez changer la liste jusqu'à **5 minutes avant** l'heure. Après, elle ne bouge plus.
+
+### Ma liste va-t-elle passer ?
+Le menu **Émissions préparées** le dit, créneau par créneau.
+
+![Où en sont vos listes](images/animateur-preparee-etats.png)
+
+- **Liste prête** (**②**) : tout va bien, il n'y a rien à faire.
+- **À l'antenne en ce moment** (**①**) : votre émission passe.
+- **Un cadre avec un triangle** (**③**) : la liste ne passera pas, ou s'est arrêtée. La raison est écrite dedans. Vous recevez aussi un message du portail.
+
+Bon à savoir :
+- La publicité et les chroniques se placent toutes seules entre deux musiques. Elles ne coupent jamais votre voix, sauf un rendez-vous à l'heure pile. Votre voix reprend juste après.
+- Si quelqu'un prend l'antenne en direct, votre émission s'arrête et **ne reprend pas**. La musique automatique prend la suite.
+
+### Vérifier après l'émission
+Ouvrez votre liste. En haut, le résultat (**①**). Sur chaque ligne : **Diffusé** (**②**) ou **Pas diffusé** (**③**).
+
+![Ce qui est vraiment passé](images/animateur-preparee-preuve.png)
+
+« Pas diffusé, l'heure était finie » est normal : la liste contient toujours quelques musiques en plus, pour ne jamais manquer.
 
 ## Valider les chroniques
 Seulement si l'admin vous a donné ce droit sur une fiche. Menu **Chroniques** : écoutez, puis **Valider** ou **Refuser** avec un motif. Vous ne pouvez pas valider votre propre son.

@@ -1,5 +1,7 @@
 using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Playout;
+using AzuraPortail.Core.Schedules;
+using AzuraPortail.Core.Time;
 using Xunit;
 
 namespace AzuraPortail.Core.Tests.Music;
@@ -10,9 +12,10 @@ public sealed class PreparedShowTests
     private static readonly DateTimeOffset _start = new(2026, 6, 10, 12, 0, 0, TimeSpan.Zero);
 
     [Theory]
-    [InlineData(1, 0, true)]
-    [InlineData(1, 7, true)]
-    [InlineData(1, 8, false)] // Au-delà de 7 jours.
+    [InlineData(6, 0, true)]
+    [InlineData(6, 7, true)]
+    [InlineData(6, 8, false)] // Au-delà de 7 jours.
+    [InlineData(4, 0, false)] // Liste figée cinq minutes avant l'heure (VT-08).
     [InlineData(0, 0, false)] // Déjà commencé.
     public void A_show_is_prepared_up_to_seven_days_ahead(int minutesAhead, int days, bool expected)
     {
@@ -79,6 +82,35 @@ public sealed class PreparedShowTests
 
         Assert.Equal(new VoiceMix(lead, next, VoiceMix.DefaultDuckDb), mix);
         Assert.True(mix.IsValidFor(200_000, voice, 200_000));
+    }
+
+    [Theory]
+    [InlineData(10, 25, 4)] // Heure répétée : une heure de plus.
+    [InlineData(3, 29, 2)] // Heure supprimée : une heure de moins.
+    public void The_list_stays_on_its_block_when_the_clock_changes(int month, int day, int hours)
+    {
+        var date = new DateOnly(2026, month, day);
+        var clock = StationClock.TryCreate("Europe/Paris", TimeProvider.System)!;
+        var slot = new SlotContent(Guid.CreateVersion7(), DayOfWeek.Sunday, new(1, 0), 180, ScheduleKind.Music);
+        AiringBlock On(SlotContent content) =>
+            Assert.Single(ScheduleRules.Airings(new([content], []), clock, date, date));
+        var block = On(slot);
+        var show = new PreparedShow
+        {
+            StationId = Guid.Empty,
+            Date = date,
+            BlockKey = slot.Key,
+            ClockId = Guid.Empty,
+            PreparedById = Guid.Empty,
+            StartsAt = block.StartUtc,
+            EndsAt = block.EndUtc,
+        };
+
+        Assert.Equal(TimeSpan.FromHours(hours), show.EndsAt - show.StartsAt);
+        Assert.True(show.IsIn(On(slot with { ClockId = Guid.CreateVersion7() }))); // Autre heure type : figée.
+        Assert.False(show.IsIn(On(slot with { Time = new(1, 30) })));
+        Assert.False(show.IsIn(On(slot with { DurationMinutes = 240 })));
+        Assert.False(show.IsIn(On(slot with { Kind = ScheduleKind.Live })));
     }
 
     private static PreparedItem Title() => new() { Position = 0, TrackId = Guid.CreateVersion7() };

@@ -7,7 +7,7 @@
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { prepare, type PreparedSlot } from '#lib/prepared-shows.ts';
+  import { isTrouble, prepare, type PreparedSlot } from '#lib/prepared-shows.ts';
   import { shortDate } from '#lib/schedule.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
   import { pageTitle } from '#lib/title.ts';
@@ -30,7 +30,7 @@
 <main>
   <PageHeader title={t('prepared.heading')} subtitle={t('prepared.subtitle')} />
   <Messages {actions} />
-  <Notice kind="warning">{t('prepared.not_aired')}</Notice>
+  <p class="muted">{t('prepared.on_air_alone')}</p>
 
   {#if data.slots.length}
     <ul class="list-plain" aria-label={t('prepared.slots')}>
@@ -40,8 +40,12 @@
             {shortDate(slot.date)} · {slot.start.slice(11, 16)} – {slot.end.slice(11, 16)}
           </strong>
           <span class="muted">{slot.show ?? t('prepared.no_show')} · {slot.clock}</span>
-          <span>{t(slot.id ? 'prepared.done' : 'prepared.todo')}</span>
-          {#if slot.slotChanged}
+          {#if isTrouble(slot.state)}
+            <Notice kind="warning">{t(`prepared.state_${slot.state!}`)}</Notice>
+          {:else}
+            <span>{t(slot.state ? `prepared.state_${slot.state}` : 'prepared.todo')}</span>
+          {/if}
+          {#if slot.slotChanged && slot.state !== 'hold_slot'}
             <Notice kind="warning">{t('prepared.slot_changed')}</Notice>
           {/if}
           {#if slot.id}

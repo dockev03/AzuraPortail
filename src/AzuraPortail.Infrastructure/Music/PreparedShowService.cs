@@ -7,6 +7,7 @@ using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Segments;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Audit;
+using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Schedules;
@@ -41,28 +42,69 @@ public static class PreparedErrors
 /// <param name="SlotChanged">La grille ne porte plus ce créneau tel qu'il a été préparé.</param>
 public sealed record PreparedSlot(
     Guid? Id, Guid BlockKey, DateOnly Date, DateTimeOffset Start, DateTimeOffset End, string? Show, string Clock,
-    bool SlotChanged);
+    bool SlotChanged, string? State = null);
 
+/// <param name="State">Preuve du journal : <c>aired</c>, <c>partial</c>, <c>missed</c>, <c>cancelled</c>. Nul : pas encore jugé.</param>
 public sealed record PreparedItemView(
     Guid Id, string Kind, DateTimeOffset At, Guid? TrackId, string? Title, string? Artist, int DurationMs,
     string? Gap, bool Reserve, bool Manual, Guid? SoundId, Guid? VersionId, VoiceMix? Mix,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings, string? State);
 
-/// <summary>Écran publicitaire ou chronique prévu pendant le créneau.</summary>
+/// <summary>État d'une liste vis-à-vis de l'antenne (VT-08).</summary>
+public static class PreparedState
+{
+    /// <summary>Pas encore dans le plan : au-delà de 48 h, ou envoi en cours.</summary>
+    public const string Waiting = "waiting";
+
+    /// <summary>Reçue par AzuraCast.</summary>
+    public const string Ready = "ready";
+
+    public const string OnAir = "on_air";
+
+    /// <summary>Arrêtée par un direct.</summary>
+    public const string Stopped = "stopped";
+
+    /// <summary>Station à redémarrer.</summary>
+    public const string Unavailable = "unavailable";
+
+    /// <summary>Finie, preuves en cours de lecture.</summary>
+    public const string Ended = "ended";
+
+    /// <summary>Suivi de la raison, voir <see cref="PreparedHold"/> : <c>hold_slot</c>.</summary>
+    public const string HoldPrefix = "hold_";
+
+    public static string Of(PreparedShow show, PlayoutItem? item, DateTimeOffset now) => (show, item) switch
+    {
+        (_, { Status: PlayoutStatus.Aired or PlayoutStatus.Partial or PlayoutStatus.Missed }) => item.Status,
+        ({ Hold: { } hold }, _) => HoldPrefix + hold,
+        ({ AirState: PreparedAirState.Live }, _) => Stopped,
+        ({ AirState: PreparedAirState.Unavailable }, _) => Unavailable,
+        ({ AirState: PreparedAirState.Ended }, _) => Ended,
+        ({ AirState: PreparedAirState.Open }, _) when now >= show.StartsAt => OnAir,
+        (_, { Status: PlayoutStatus.Synced }) => Ready,
+        _ => Waiting,
+    };
+}
+
+/// <summary>
+/// Écran publicitaire ou chronique prévu pendant le créneau, ou intervention H24, qui ne passera pas : l'émission a
+/// ses propres voix.
+/// </summary>
 public sealed record PreparedEvent(string Kind, DateTimeOffset At, string Label, int DurationMs, bool Strict);
 
 public sealed record PreparedView(
     Guid Id, DateOnly Date, DateTimeOffset Start, DateTimeOffset End, string? Show, string Clock, int Revision,
     bool Editable, bool SlotChanged, double? FrenchShare, double? FrenchHighShare,
-    IReadOnlyList<PreparedItemView> Items, IReadOnlyList<PreparedEvent> Events);
+    IReadOnlyList<PreparedItemView> Items, IReadOnlyList<PreparedEvent> Events, string State);
 
 /// <summary>
 /// Préparation d'une émission voice-trackée (VT-06, VT-07). La liste est figée et ne change que par une action ;
-/// elle n'est pas envoyée à l'antenne (VT-08). Droits : ceux de l'émission du créneau et la bibliothèque, ou, sans
+/// <see cref="SendPreparedShows"/> l'envoie à l'antenne (VT-08). Droits : ceux de l'émission du créneau et la bibliothèque, ou, sans
 /// émission, le programmateur musical, le responsable d'antenne et l'admin.
 /// </summary>
 public sealed class PreparedShowService(
-    PortalDbContext db, ClockPlanner planner, ScheduleService schedules, VoiceTrackService voices, AuditLog audit,
+    PortalDbContext db, ClockPlanner planner, ScheduleService schedules, VoiceTrackService voices, PlayoutPlan plan,
+    JobQueue queue, AuditLog audit,
     TimeProvider time)
 {
     private const string Track = "track";
@@ -92,11 +134,16 @@ public sealed class PreparedShowService(
         var shows = await db.Shows.IgnoreQueryFilters().AsNoTracking()
             .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
 
+        var listIds = lists.ConvertAll(l => (Guid?)l.Id);
+        var sent = await db.PlayoutItems.AsNoTracking()
+            .Where(i => listIds.Contains(i.PreparedShowId) && i.Status != PlayoutStatus.Cancelled)
+            .ToDictionaryAsync(i => i.PreparedShowId!.Value, cancellationToken);
+
         var prepared = lists.Where(l => CanPrepare(actor, l.ShowId)).Select(l => new PreparedSlot(
             l.Id, l.BlockKey, l.Date, clock.ToLocal(l.StartsAt), clock.ToLocal(l.EndsAt), Name(shows, l.ShowId),
-            clocks[l.ClockId].Name, Changed(l, blocks)));
+            clocks[l.ClockId].Name, Changed(l, blocks), PreparedState.Of(l, sent.GetValueOrDefault(l.Id), now)));
         var free = blocks
-            .Where(b => b.StartUtc > now && CanPrepare(actor, b.Planned.ShowId)
+            .Where(b => PreparedShow.CanEdit(b.StartUtc, now) && CanPrepare(actor, b.Planned.ShowId)
                 && b.Planned.ClockId is { } id && clocks.TryGetValue(id, out var c)
                 && c is { DeletedAt: null, Slots.Count: > 0 }
                 && !lists.Exists(l => l.BlockKey == b.Planned.Key && l.Date == b.Planned.Date))
@@ -144,7 +191,7 @@ public sealed class PreparedShowService(
         var events = await EventsAsync(stationId, block.StartUtc, block.EndUtc, cancellationToken);
         var picks = await planner.GenerateBlockAsync(
             stationId, music, block.StartUtc, block.EndUtc, Interruptions(events),
-            await OthersAsync(stationId, null, cancellationToken), cancellationToken);
+            await planner.PreparedTitlesAsync(stationId, null, cancellationToken), cancellationToken);
         if (!picks.Any(p => p.Track is not null))
         {
             return Fail<Guid>(PreparedErrors.Empty);
@@ -173,6 +220,7 @@ public sealed class PreparedShowService(
         db.PreparedShows.Add(show);
         audit.Add(stationId, AuditActions.PreparedShowCreated, "prepared_show", show.Id, Label(date),
             after: new { show.BlockKey, show.ClockId, show.ShowId, titles = show.Items.Count });
+        await RequestAsync(stationId, cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return SegmentResult<Guid>.Ok(show.Id);
     }
@@ -195,8 +243,12 @@ public sealed class PreparedShowService(
         var times = PreparedList.Times(items, show.StartsAt, aired, Interruptions(events));
         var judged = await planner.JudgeAsync(
             show.StationId, show.StartsAt, items, times,
-            await OthersAsync(show.StationId, show.Id, cancellationToken), cancellationToken);
+            await planner.PreparedTitlesAsync(show.StationId, show.Id, cancellationToken), cancellationToken);
         var sounds = await SoundsAsync(items, show.StartsAt, cancellationToken);
+        var sent = await db.PlayoutItems.AsNoTracking().Include(i => i.Media).SingleOrDefaultAsync(
+            i => i.PreparedShowId == id && i.Status != PlayoutStatus.Cancelled, cancellationToken);
+        var states = sent?.Media.Where(m => m.PreparedItemId is not null)
+            .ToDictionary(m => m.PreparedItemId!.Value, m => m.Status) ?? [];
         var neighbours = PreparedList.Neighbours(items);
         var shows = await db.Shows.IgnoreQueryFilters().AsNoTracking().Where(s => s.Id == show.ShowId)
             .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
@@ -212,11 +264,12 @@ public sealed class PreparedShowService(
 
         return new(
             show.Id, show.Date, clock.ToLocal(show.StartsAt), clock.ToLocal(show.EndsAt), Name(shows, show.ShowId),
-            music, show.Revision, show.StartsAt > clock.UtcNow,
+            music, show.Revision, PreparedShow.CanEdit(show.StartsAt, clock.UtcNow),
             Changed(show, await BlocksAsync(clock, show.Date, cancellationToken)),
             language.Share, language.HighShare,
             [.. items.Select((item, index) => View(item, clock.ToLocal(times[index])))],
-            [.. events.Select(e => e with { At = clock.ToLocal(e.At) })]);
+            [.. events.Select(e => e with { At = clock.ToLocal(e.At) })],
+            PreparedState.Of(show, sent, clock.UtcNow));
 
         PreparedItemView View(PreparedItem item, DateTimeOffset at)
         {
@@ -248,14 +301,15 @@ public sealed class PreparedShowService(
                 }
 
                 return new(item.Id, Voice, at, null, item.VoiceTitle, null, item.VoiceMs ?? 0, null, false, false,
-                    item.SoundId, item.SoundVersionId, item.Mix, warnings);
+                    item.SoundId, item.SoundVersionId, item.Mix, warnings, states.GetValueOrDefault(item.Id));
             }
 
             var song = item.TrackId is { } id ? judged.Tracks.GetValueOrDefault(id) : null;
             var title = song is null ? null : song.Title.Length > 0 ? song.Title : song.Path;
             return new(item.Id, Track, at, item.TrackId, title, song?.Artist, song?.AiredMs ?? 0, item.Gap,
                 item.Reserve, item.Manual, null, null, null,
-                judged.Warnings.TryGetValue(item.Id, out var warning) ? [warning] : []);
+                judged.Warnings.TryGetValue(item.Id, out var warning) ? [warning] : [],
+                states.GetValueOrDefault(item.Id));
         }
     }
 
@@ -274,7 +328,28 @@ public sealed class PreparedShowService(
             return PreparedErrors.NotFound;
         }
 
+        var item = await db.PlayoutItems.AsNoTracking().SingleOrDefaultAsync(
+            i => i.PreparedShowId == id && (i.Status == PlayoutStatus.Planned || i.Status == PlayoutStatus.Synced),
+            cancellationToken);
+        if (item is not null)
+        {
+            if (!PreparedShow.CanEdit(show.StartsAt, time.GetUtcNow()))
+            {
+                return PreparedErrors.TooLate;
+            }
+
+            try
+            {
+                await plan.CancelAsync(show.StationId, item.Id, cancellationToken);
+            }
+            catch (PlayoutException exception)
+            {
+                return exception.Code == PlayoutErrors.AlreadyStarted ? PreparedErrors.TooLate : exception.Code;
+            }
+        }
+
         db.PreparedShows.Remove(show);
+        await planner.RequestAsync(show.StationId, cancellationToken);
         audit.Add(show.StationId, AuditActions.PreparedShowDeleted, "prepared_show", show.Id, Label(show.Date));
         await scope.CommitAsync(cancellationToken);
         return null;
@@ -425,7 +500,7 @@ public sealed class PreparedShowService(
             return PreparedErrors.Changed;
         }
 
-        if (show.StartsAt <= time.GetUtcNow())
+        if (!PreparedShow.CanEdit(show.StartsAt, time.GetUtcNow()))
         {
             return PreparedErrors.TooLate;
         }
@@ -464,6 +539,7 @@ public sealed class PreparedShowService(
 
         PreparedList.Number(items);
         show.Revision++;
+        await RequestAsync(show.StationId, cancellationToken);
         audit.Add(show.StationId, AuditActions.PreparedShowUpdated, "prepared_show", show.Id, Label(show.Date),
             after: change);
         await scope.CommitAsync(cancellationToken);
@@ -513,30 +589,6 @@ public sealed class PreparedShowService(
         return (tracks.Find(t => t.Id == previous), tracks.Find(t => t.Id == next));
     }
 
-    /// <summary>Titres des autres listes à venir, à leur heure estimée : les écarts en tiennent compte.</summary>
-    private async Task<List<(Guid TrackId, DateTimeOffset At)>> OthersAsync(
-        Guid stationId, Guid? except, CancellationToken cancellationToken)
-    {
-        var now = time.GetUtcNow();
-        var lists = await db.PreparedShows.AsNoTracking().Include(s => s.Items)
-            .Where(s => s.StationId == stationId && s.EndsAt > now && s.Id != except)
-            .ToListAsync(cancellationToken);
-        var ids = lists.SelectMany(l => l.Items).Select(i => i.TrackId).OfType<Guid>().Distinct().ToList();
-        var aired = (await db.Tracks.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(cancellationToken))
-            .ToDictionary(t => t.Id, t => t.AiredMs);
-        return
-        [
-            .. lists.SelectMany(list =>
-            {
-                var items = Ordered(list);
-                var times = PreparedList.Times(items, list.StartsAt, aired, []);
-                return items.Select((item, index) => (Item: item, At: times[index]))
-                    .Where(e => e.Item is { TrackId: not null, Reserve: false })
-                    .Select(e => (e.Item.TrackId!.Value, e.At));
-            }),
-        ];
-    }
-
     private async Task<List<PreparedEvent>> EventsAsync(
         Guid stationId, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
     {
@@ -555,12 +607,18 @@ public sealed class PreparedShowService(
                     .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
+        var voiceTracks = await db.PlayoutItems.AsNoTracking().Include(i => i.Media)
+            .Where(i => i.StationId == stationId && i.Source == PlayoutSource.VoiceTrack
+                && i.Status != PlayoutStatus.Cancelled && i.DueAt >= start && i.DueAt < end)
+            .ToListAsync(cancellationToken);
         return
         [
             .. ads.Select(b => new PreparedEvent(
                     "ad", b.DueAt, b.Name, b.MaxSeconds * 1000, b.Mode == PlayoutMode.Strict))
                 .Concat(segments.Select(s => new PreparedEvent(
                     "segment", s.DueAt, s.Title, s.DurationMs ?? 0, s.Mode == PlayoutMode.Strict)))
+                .Concat(voiceTracks.Select(i => new PreparedEvent(
+                    PlayoutSource.VoiceTrack, i.DueAt, i.Label, (int)i.Duration.TotalMilliseconds, false)))
                 .OrderBy(e => e.At),
         ];
     }
@@ -621,7 +679,11 @@ public sealed class PreparedShowService(
         id is null ? 0 : items.FindIndex(i => i.Id == id) is var index && index >= 0 ? index + 1 : null;
 
     private static List<Interruption> Interruptions(IEnumerable<PreparedEvent> events) =>
-        [.. events.Select(e => new Interruption(e.At, TimeSpan.FromMilliseconds(e.DurationMs)))];
+        [.. events.Where(e => e.Kind != PlayoutSource.VoiceTrack).Select(e => new Interruption(e.At, TimeSpan.FromMilliseconds(e.DurationMs)))];
+
+    /// <summary>La liste part, ou repart, sans attendre le prochain passage.</summary>
+    private Task RequestAsync(Guid stationId, CancellationToken cancellationToken) => queue.EnqueueAsync(
+        SendPreparedShows.Type, new { }, stationId, cancellationToken: cancellationToken);
 
     private static SegmentResult<T> Fail<T>(string code) => SegmentResult<T>.Fail(code);
 

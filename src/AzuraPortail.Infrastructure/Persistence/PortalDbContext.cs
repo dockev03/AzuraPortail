@@ -606,7 +606,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         modelBuilder.Entity<PreparedShow>(show =>
         {
             show.ToTable("prepared_show", table =>
-                table.HasCheckConstraint("ck_prepared_show_order", "ends_at > starts_at"));
+            {
+                table.HasCheckConstraint("ck_prepared_show_order", "ends_at > starts_at");
+                table.HasCheckConstraint(
+                    "ck_prepared_show_air_state", "air_state IN ('waiting', 'open', 'live', 'unavailable', 'ended')");
+                table.HasCheckConstraint("ck_prepared_show_hold", "hold IN ('slot', 'empty', 'plugin')");
+            });
+            show.Property(s => s.AirState).HasMaxLength(16);
+            show.Property(s => s.Hold).HasMaxLength(16);
             show.HasOne<Station>().WithMany().HasForeignKey(s => s.StationId).OnDelete(DeleteBehavior.Restrict);
             show.HasOne<MusicClock>().WithMany().HasForeignKey(s => s.ClockId).OnDelete(DeleteBehavior.Restrict);
             show.HasMany(s => s.Items).WithOne().HasForeignKey(i => i.PreparedShowId)
@@ -1257,7 +1264,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             item.ToTable("playout_item", table =>
             {
                 table.HasCheckConstraint(
-                    "ck_playout_item_source", "source IN ('segment', 'ad_break', 'clock', 'fallback', 'voice_track')");
+                    "ck_playout_item_source", "source IN ('segment', 'ad_break', 'clock', 'fallback', 'voice_track', 'show')");
                 table.HasCheckConstraint("ck_playout_item_mode", "mode IN ('soft', 'strict')");
                 table.HasCheckConstraint(
                     "ck_playout_item_status",
@@ -1274,6 +1281,9 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             item.HasMany(i => i.Media).WithOne().HasForeignKey(m => m.ItemId).OnDelete(DeleteBehavior.Cascade);
             item.HasOne<VoiceTrack>().WithMany().HasForeignKey(i => i.VoiceTrackId).OnDelete(DeleteBehavior.Restrict);
             item.HasIndex(i => new { i.VoiceTrackId, i.DueAt }).IsUnique();
+            item.HasOne<PreparedShow>().WithMany().HasForeignKey(i => i.PreparedShowId)
+                .OnDelete(DeleteBehavior.SetNull);
+            item.HasIndex(i => i.PreparedShowId).IsUnique().HasFilter("status <> 'cancelled'");
             item.HasIndex(i => new { i.StationId, i.DueAt });
             item.HasIndex(i => new { i.StationId, i.Status });
         });
@@ -1284,8 +1294,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             {
                 table.HasCheckConstraint("ck_playout_item_media_duration", "duration_ms > 0");
                 table.HasCheckConstraint(
-                    "ck_playout_item_media_status", "status IN ('aired', 'partial', 'missed')");
+                    "ck_playout_item_media_status", "status IN ('aired', 'partial', 'missed', 'cancelled')");
+                table.HasCheckConstraint(
+                    "ck_playout_item_media_mix",
+                    "num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 3 OR (audio_version_id IS NOT NULL "
+                    + "AND num_nulls(voice_lead_ms, next_lead_ms, music_duck_db) = 0 "
+                    + "AND voice_lead_ms >= 0 AND next_lead_ms >= 0 AND music_duck_db BETWEEN -24 AND 0)");
             });
+            media.Ignore(m => m.Mix);
             media.Property(m => m.MediaRef).HasMaxLength(PlayoutRules.MaxMediaRefLength);
             media.Property(m => m.Title).HasMaxLength(PlayoutRules.MaxTitleLength);
             media.Property(m => m.Artist).HasMaxLength(PlayoutRules.MaxTitleLength);

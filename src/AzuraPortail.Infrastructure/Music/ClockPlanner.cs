@@ -82,6 +82,9 @@ public sealed partial class ClockPlanner(
         /// <summary>Ce qui est réellement passé.</summary>
         public required PlayTimeline Journal { get; init; }
 
+        /// <summary>Titres des émissions préparées, à leur heure estimée : ils ne bougeront plus.</summary>
+        public PlayTimeline Frozen { get; } = new();
+
         /// <summary>Ce qui est passé et ce qui est prévu.</summary>
         public required PlayTimeline Timeline { get; init; }
 
@@ -154,6 +157,7 @@ public sealed partial class ClockPlanner(
         }
 
         var context = await LoadAsync(stationId, [], cancellationToken);
+        await FreezeAsync(context, cancellationToken);
         var clock = await db.MusicClocks.Include(c => c.Slots)
             .SingleOrDefaultAsync(c => c.Id == hour!.ClockId, cancellationToken);
         if (!context.Candidates.TryGetValue(trackId, out var track) || clock is null)
@@ -239,6 +243,7 @@ public sealed partial class ClockPlanner(
         }
 
         var context = await LoadAsync(stationId, [], cancellationToken);
+        await FreezeAsync(context, cancellationToken);
         var now = context.Clock.UtcNow;
         var start = HourGenerator.Hours(now, now.AddHours(2), context.ToLocal).First().End;
 
@@ -290,6 +295,7 @@ public sealed partial class ClockPlanner(
         await db.SaveChangesAsync(cancellationToken); // Une heure au même début peut arriver ensuite.
 
         var context = await LoadAsync(stationId, hours, cancellationToken);
+        await FreezeAsync(context, cancellationToken);
         foreach (var segment in segments)
         {
             var hour = matched.GetValueOrDefault(segment);
@@ -327,7 +333,8 @@ public sealed partial class ClockPlanner(
             }
             else
             {
-                known = Kept(context, hour.Picks.Where(p => p.Pinned || !IsBroken(context, p, context.Journal)));
+                known = Kept(context, hour.Picks.Where(p => p.Pinned
+                    || !(IsBroken(context, p, context.Journal) || IsBroken(context, p, context.Frozen))));
                 var seconds = Interruptions(context, hour).Sum(i => i.Duration.TotalSeconds);
                 if (known.Count == hour.Picks.Count(p => p.MediaRef is not null)
                     && !hour.Picks.Exists(p => p.Gap is ClockGap.NoTrack or ClockGap.Forbidden)
@@ -372,10 +379,16 @@ public sealed partial class ClockPlanner(
             .Where(c => c.StationId == stationId && c.Slots.Any())
             .ToDictionaryAsync(c => c.Id, cancellationToken);
         var until = now + PlayoutPlan.Horizon;
+
+        // Une émission préparée remplace les heures types de son créneau (VT-08), si AzuraCast sait la lire.
+        var prepared = await db.PreparedShows.AsNoTracking()
+            .Where(s => s.StationId == stationId && s.EndsAt > now && db.PlayoutItems.Any(i =>
+                i.PreparedShowId == s.Id && i.Status != PlayoutStatus.Cancelled && i.Issue == null))
+            .ToListAsync(cancellationToken);
         return
         [
             .. ScheduleRules.Airings(version.ToContent(), clock, clock.DateOf(now), clock.DateOf(until))
-                .Where(b => b.Planned.ClockId is { } id && clocks.ContainsKey(id))
+                .Where(b => b.Planned.ClockId is { } id && clocks.ContainsKey(id) && !prepared.Exists(s => s.IsIn(b)))
                 .SelectMany(b => HourGenerator.Hours(b.StartUtc, b.EndUtc, at => clock.ToLocal(at).DateTime)
                     .Select(h => new Segment(h.Start, h.End, clocks[b.Planned.ClockId!.Value])))
                 .Where(s => s.End > now && s.Start < until),
@@ -403,6 +416,7 @@ public sealed partial class ClockPlanner(
         var until = now + PlayoutPlan.Horizon + TimeSpan.FromHours(1);
         var interruptions = await db.PlayoutItems.AsNoTracking().Include(i => i.Media)
             .Where(i => i.StationId == stationId && i.Source != PlayoutSource.Clock
+                && i.Source != PlayoutSource.Show
                 && i.Status != PlayoutStatus.Cancelled && i.Status != PlayoutStatus.Missed
                 && i.DueAt > now.AddHours(-2) && i.DueAt < until)
             .ToListAsync(cancellationToken);
@@ -446,6 +460,19 @@ public sealed partial class ClockPlanner(
         };
         Plan(context, planned);
         return context;
+    }
+
+    /// <summary>Les écarts tiennent compte des émissions préparées, avant comme après elles.</summary>
+    private async Task FreezeAsync(Context context, CancellationToken cancellationToken)
+    {
+        foreach (var (trackId, at) in await PreparedTitlesAsync(context.StationId, null, cancellationToken))
+        {
+            if (context.Tracks.TryGetValue(trackId, out var track))
+            {
+                context.Frozen.Add(KeysOf(track), at);
+                context.Timeline.Add(KeysOf(track), at);
+            }
+        }
     }
 
     /// <summary>Ajoute à la ligne du temps les titres prévus, sauf ceux que le journal a déjà pu dire.</summary>

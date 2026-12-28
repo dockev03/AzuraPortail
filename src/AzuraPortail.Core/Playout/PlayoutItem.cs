@@ -7,6 +7,9 @@ public static class PlayoutSource
     public const string Fallback = "fallback";
     public const string Clock = "clock";
     public const string VoiceTrack = "voice_track";
+
+    /// <summary>Émission voice-trackée préparée (VT-08).</summary>
+    public const string Show = "show";
 }
 
 public static class PlayoutMode
@@ -37,6 +40,9 @@ public sealed class PlayoutItem : StationEntity
     public required string Source { get; set; }
 
     public Guid? VoiceTrackId { get; set; }
+
+    /// <summary>Liste préparée que cet élément diffuse. Nul si elle a été effacée depuis.</summary>
+    public Guid? PreparedShowId { get; set; }
 
     public required string Label { get; set; }
 
@@ -75,9 +81,12 @@ public sealed class PlayoutItem : StationEntity
 
     public List<PlayoutItemMedia> Media { get; } = [];
 
-    /// <summary>Titre de la bibliothèque, joué avec ses repères : horloge, ou titre d'un enchaînement (VT-03).</summary>
+    /// <summary>
+    /// Titre de la bibliothèque, joué avec ses repères : horloge, enchaînement (VT-03) ou émission préparée (VT-08).
+    /// </summary>
     public bool IsMusic(PlayoutItemMedia media) =>
-        Source == PlayoutSource.Clock || (Source == PlayoutSource.VoiceTrack && media.AudioVersionId is null);
+        Source == PlayoutSource.Clock
+        || (Source is PlayoutSource.VoiceTrack or PlayoutSource.Show && media.AudioVersionId is null);
 
     public TimeSpan Duration => TimeSpan.FromMilliseconds(Media.Sum(m => (long)m.DurationMs));
 }
@@ -102,7 +111,26 @@ public sealed class PlayoutItemMedia : Entity
     /// <summary>Fichier du portail dont vient ce son. Rempli à partir du placement (04c).</summary>
     public Guid? AudioVersionId { get; init; }
 
-    /// <summary>Nul tant que rien n'est jugé, puis <c>aired</c>, <c>partial</c> ou <c>missed</c>.</summary>
+    /// <summary>Ligne de la liste préparée dont vient ce son.</summary>
+    public Guid? PreparedItemId { get; init; }
+
+    public int? VoiceLeadMs { get; init; }
+
+    public int? NextLeadMs { get; init; }
+
+    public int? MusicDuckDb { get; init; }
+
+    /// <summary>Calage d'une voix d'émission préparée sur ses deux titres. Nul : à la suite.</summary>
+    public VoiceMix? Mix
+    {
+        get => (VoiceLeadMs, NextLeadMs, MusicDuckDb) is ({ } voice, { } next, { } duck) ? new(voice, next, duck) : null;
+        init => (VoiceLeadMs, NextLeadMs, MusicDuckDb) = (value?.VoiceLeadMs, value?.NextLeadMs, value?.MusicDuckDb);
+    }
+
+    /// <summary>
+    /// Nul tant que rien n'est jugé, puis <c>aired</c>, <c>partial</c> ou <c>missed</c>. <c>cancelled</c> : titre
+    /// d'une émission préparée resté en fin de liste, le créneau étant plein.
+    /// </summary>
     public string? Status { get; set; }
 
     /// <summary>Durée prouvée par le journal.</summary>

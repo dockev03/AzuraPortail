@@ -12,6 +12,7 @@ public sealed record ItemProof(string Status, bool Interrupted, IReadOnlyList<So
 /// seconde ligne non rattachée au plan : les deux morceaux sont additionnés. Deux lectures distinctes du même
 /// son ne le sont jamais.
 /// Superposé (VT-05, ADR-66), un son n'a de ligne que jusqu'au départ du suivant : AzuraCast la ferme alors.
+/// Une émission préparée (VT-08) suit la même règle, voix par voix.
 /// </summary>
 public static class PlayoutProof
 {
@@ -38,28 +39,57 @@ public static class PlayoutProof
     {
         List<Play> plays = [.. journal.OrderBy(p => p.StartedAt).ThenBy(p => p.EndedAt)];
         List<Play> h24 = [.. plays.Where(p => p.Origin == PlayOrigin.H24)];
-        var chainMix = item.Media.Count == 3 ? mix : null;
+        var mixes = item.Media.Select(m => (m.Position, Mix: m.Mix ?? (item.Media.Count == 3 && m.Position == 1 ? mix : null)))
+            .Where(m => m.Mix is not null)
+            .ToDictionary(m => m.Position, m => m.Mix!);
         List<SoundProof> sounds = [.. item.Media.OrderBy(m => m.Position).Select(media => plays
             .Where(p => p.PlanItemId == item.Id && p.MediaPosition == media.Position)
             .Select(play =>
             {
                 List<Play> parts = Parts(play, h24, strictItems);
                 int? aired = airedMs is not null && airedMs.TryGetValue(media.MediaRef, out var found) ? found : null;
-                return chainMix is not null && media.Position == 1
-                    ? JudgeMixedVoice(media, chainMix, parts, plays)
+                return mixes.TryGetValue(media.Position, out var own)
+                    ? JudgeMixedVoice(media, own, parts, plays)
                     : JudgeSound(
                         media, parts, item.IsMusic(media), aired,
-                        media.Position == 0 ? chainMix?.VoiceLeadMs ?? 0 : 0);
+                        mixes.GetValueOrDefault(media.Position + 1)?.VoiceLeadMs ?? 0);
             })
             .DefaultIfEmpty(new SoundProof(PlayoutStatus.Missed, TimeSpan.Zero, false))
             .OrderByDescending(proof => proof.Status == PlayoutStatus.Aired)
             .ThenByDescending(proof => proof.Played)
             .First())];
+        if (item.Source == PlayoutSource.Show)
+        {
+            return JudgeShow(item, sounds);
+        }
 
         var status = sounds.All(s => s.Status == PlayoutStatus.Aired) ? PlayoutStatus.Aired
             : sounds.All(s => s.Status == PlayoutStatus.Missed) ? PlayoutStatus.Missed
             : PlayoutStatus.Partial;
         return new ItemProof(status, sounds.Any(s => s.Interrupted), sounds);
+    }
+
+    /// <summary>
+    /// Émission préparée : la liste déborde du créneau exprès. Les titres restés après le dernier son passé sont
+    /// annulés, pas manqués. Une voix qui n'est pas passée est toujours manquée.
+    /// </summary>
+    private static ItemProof JudgeShow(PlayoutItem item, List<SoundProof> sounds)
+    {
+        var last = sounds.FindLastIndex(s => s.Status != PlayoutStatus.Missed);
+        if (last < 0)
+        {
+            return new(PlayoutStatus.Missed, false, sounds);
+        }
+
+        foreach (var media in item.Media.Where(m => m.Position > last && m.AudioVersionId is null))
+        {
+            sounds[media.Position] = sounds[media.Position] with { Status = PlayoutStatus.Cancelled };
+        }
+
+        return new(
+            sounds.All(s => s.Status is PlayoutStatus.Aired or PlayoutStatus.Cancelled)
+                ? PlayoutStatus.Aired : PlayoutStatus.Partial,
+            sounds.Any(s => s.Interrupted), sounds);
     }
 
     /// <param name="overlappedMs">Fin du son couverte par le suivant : sa ligne s'arrête d'autant plus tôt.</param>
@@ -86,7 +116,7 @@ public static class PlayoutProof
         var untilNext = TimeSpan.FromMilliseconds(
             Math.Min(voice.DurationMs, Math.Max(mix.VoiceLeadMs, voice.DurationMs - mix.NextLeadMs)));
         var end = parts.Max(p => p.EndedAt);
-        var next = plays.FirstOrDefault(p => p.PlanItemId == parts[0].PlanItemId && p.MediaPosition == 2
+        var next = plays.FirstOrDefault(p => p.PlanItemId == parts[0].PlanItemId && p.MediaPosition == voice.Position + 1
             && (p.StartedAt - end).Duration() <= Tolerance);
         var isUnderNext = !isWhole && next is not null && IsHeard(parts) && played >= untilNext - Tolerance
             && next.EndedAt - next.StartedAt >= under - Tolerance;
