@@ -1,6 +1,6 @@
 # Contrat : studio vers portail, version 1
 
-HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-tête `Authorization: Bearer <jeton d'appareil>`. Erreurs `ProblemDetails` avec `code`. Le fichier [`studio-v1.openapi.json`](studio-v1.openapi.json) fait foi ; ce document l'explique. Toutes les routes sont servies depuis l'étape 11c.
+HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-tête `Authorization: Bearer <jeton d'appareil>`. Erreurs `ProblemDetails` avec `code`. Le fichier [`studio-v1.openapi.json`](studio-v1.openapi.json) fait foi ; ce document l'explique. Les routes sont servies depuis l'étape 11c, celles de l'archive depuis l'étape 08e.
 
 | Route | Appareil | Rythme | Rôle |
 |---|---|---|---|
@@ -14,6 +14,8 @@ HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-
 | `PUT /state` | AntennaLive | au changement, 15 s au plus | Direct, micro, titre, révision du plan appliquée |
 | `PUT /plays/{eventId}` | AntennaLive | à la fin du son | Passage réel |
 | `PUT /events/{eventId}` | AntennaLive | au clic | Marqueur |
+| `GET /archive` | AntennaLive | à l'ouverture de « Réécouter » | Ce qui est réécoutable dans l'archive |
+| `GET /archive/audio` | AntennaLive | à la demande | Son de l'antenne entre deux instants |
 | `PUT /encoder/state` | encodeur | 15 s | État de l'encodeur |
 
 ## Association
@@ -209,6 +211,30 @@ La révision et les sons manquants servent à dire si un changement de dernière
 ```json
 { "streaming": true, "silence": false, "clipping": false, "lufs": -16.2, "recording": true, "standby": false, "version": "2.0.0" }
 ```
+
+## `GET /archive?from={instant}&to={instant}`
+Lecture de l'archive de l'antenne (PIL-04) : le flux public enregistré par le portail, H24 comme direct, pour un passage plus ancien que le tampon du studio. Lecture seule, appareil `antenna_live` (403 sinon), `Cache-Control: private, no-store`.
+
+`from` et `to` vont ensemble ou sont absents tous les deux, `to` après `from`, 1 heure au plus : sinon 400 `invalid_request`, de même pour un `from` à plus de 366 jours d'aujourd'hui. Écrire les instants en UTC, avec `Z`.
+
+```json
+{
+  "version": 1,
+  "oldest": "2026-09-29T00:00:00.000Z",
+  "newest": "2026-12-28T14:31:58.000Z",
+  "spans": [ { "start": "2026-12-28T14:00:00.000Z", "end": "2026-12-28T14:12:03.200Z" } ],
+  "gaps": [ { "start": "2026-12-28T14:12:03.200Z", "end": "2026-12-28T14:12:40.000Z", "cause": "stream" } ]
+}
+```
+- Instants en UTC, à la milliseconde.
+- `oldest` et `newest` : étendue de ce qui est lisible maintenant, nuls tous les deux si l'archive est vide. `newest` suit le fichier en cours avec quelques secondes de retard : la base est mise à jour toutes les 5 s, et 1 s est retirée au fichier encore ouvert. Après une reprise du flux, rien de neuf pendant une dizaine de secondes.
+- `spans` : périodes lisibles d'un seul tenant, coupées à `from` et `to`, triées. Vide sans `from` et `to`. Demander une de ces périodes à la route du son ne répond jamais `archive_gap`, sauf purge entre-temps.
+- `gaps` : trous de la période, coupés à `from` et `to`, avec leur cause : `stream` (flux coupé ou muet), `fallback` (message de repli), `stopped` (portail arrêté), `disk` (écriture impossible), `format` (flux qui n'est pas du MP3). Vide sans `from` et `to`. `end` nul : trou en cours. Un trou n'est annoncé qu'après une dizaine de secondes. Un trou `fallback` garde son son : il est à la fois dans `spans` et dans `gaps`.
+
+## `GET /archive/audio?from={instant}&to={instant}`
+MP3 sans réencodage, `from` et `to` obligatoires, 1 heure au plus, `Range` accepté, `Content-Length` donné, coupé à une trame près (26 ms). 400 `invalid_request`, 409 `archive_gap` (trou sans son, ou période pas encore écrite), `Cache-Control: private, no-store`.
+
+Chaque période écoutée est inscrite au journal d'audit du portail (appareil, début, fin). La même période redemandée dans les 10 minutes (déplacement dans le lecteur) n'ajoute pas d'entrée.
 
 ## Évolution
 Ajouter un champ facultatif : même version. Changer un sens ou retirer un champ : `/v2`, avec `/v1` maintenue pendant une version majeure. Un client ignore les champs qu'il ne connaît pas.

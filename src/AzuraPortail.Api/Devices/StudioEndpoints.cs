@@ -235,6 +235,7 @@ public static class StudioEndpoints
         }).RequireDevice(DeviceKind.AntennaLive);
 
         MapInbox(studio);
+        studio.MapStudioArchive();
     }
 
     private static void MapInbox(RouteGroupBuilder studio)
