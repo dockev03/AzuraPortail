@@ -81,6 +81,13 @@ public sealed class SegmentService(
         var existing = segmentId is null
             ? null
             : await db.Segments.AsNoTracking().SingleOrDefaultAsync(s => s.Id == segmentId, cancellationToken);
+        // Écarter un passage du contrôle demande de pouvoir le modifier.
+        if (segmentId is not null && (existing is null || existing.ShowId != request.ShowId
+            || !await CanEditAsync(actor, existing, cancellationToken)))
+        {
+            return SegmentResult<SegmentCheck>.Fail(SegmentErrors.NotFound);
+        }
+
         var (error, placement) = await PrepareAsync(actor, request, existing, cancellationToken);
         if (placement is null)
         {
@@ -93,7 +100,7 @@ public sealed class SegmentService(
         return SegmentResult<SegmentCheck>.Ok(new(
             placement.DueAt,
             placement.Adjustment,
-            conflicts,
+            [.. conflicts.Select(c => IsVisible(actor, c) ? c : c with { Label = null })],
             conflicts.Count == 0
                 ? []
                 : SegmentRules.FreeTimes(busy, placement.DueAt, duration, timeProvider.GetUtcNow())));
@@ -633,6 +640,15 @@ public sealed class SegmentService(
     /// Les autres chroniques, validées ou non, et ce que le plan porte d'autre : écrans publicitaires et
     /// heures strictes. Les horloges musicales cèdent la place d'elles-mêmes.
     /// </summary>
+    /// <summary>
+    /// Le titre d'une chronique se montre à qui voit son émission ; celui d'un autre élément du plan, à qui
+    /// supervise : ces sons ne sont pas encore à l'antenne.
+    /// </summary>
+    private static bool IsVisible(SegmentActor actor, BusyTime busy) =>
+        busy.ShowId is { } showId
+            ? actor.Rights.CanSeeShow(showId)
+            : actor.Rights.Allows(PortalAction.PublishSchedule, AccessLevel.Write);
+
     private async Task<List<BusyTime>> BusyAsync(
         Placement placement, Guid? except, CancellationToken cancellationToken)
     {
@@ -642,7 +658,7 @@ public sealed class SegmentService(
         var segments = await db.Segments.AsNoTracking()
             .Where(s => s.StationId == stationId && s.Id != except && SegmentStatus.Open.Contains(s.Status)
                 && s.DueAt > from && s.DueAt < to)
-            .Join(db.AudioAssets, s => s.AudioAssetId, a => a.Id, (s, a) => new { s.Title, s.DueAt, a.DurationMs })
+            .Join(db.AudioAssets, s => s.AudioAssetId, a => a.Id, (s, a) => new { s.Title, s.DueAt, s.ShowId, a.DurationMs })
             .ToListAsync(cancellationToken);
         var items = await db.PlayoutItems.AsNoTracking().Include(i => i.Media)
             .Where(i => i.StationId == stationId && i.DueAt > from && i.DueAt < to
@@ -654,7 +670,7 @@ public sealed class SegmentService(
             .ToListAsync(cancellationToken);
         return
         [
-            .. segments.Select(s => new BusyTime(s.Title, s.DueAt, TimeSpan.FromMilliseconds(s.DurationMs ?? 0))),
+            .. segments.Select(s => new BusyTime(s.Title, s.DueAt, TimeSpan.FromMilliseconds(s.DurationMs ?? 0), s.ShowId)),
             .. items.Select(i => new BusyTime(i.Label, i.DueAt, i.Duration)),
         ];
     }

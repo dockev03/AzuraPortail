@@ -22,7 +22,7 @@ public static class SegmentErrors
 }
 
 /// <summary>Un passage déjà prévu, pour chercher les conflits.</summary>
-public sealed record BusyTime(string Label, DateTimeOffset Start, TimeSpan Duration)
+public sealed record BusyTime(string? Label, DateTimeOffset Start, TimeSpan Duration, Guid? ShowId = null)
 {
     public DateTimeOffset End => Start + Duration;
 }

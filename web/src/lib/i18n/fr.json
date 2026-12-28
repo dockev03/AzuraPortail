@@ -492,6 +492,7 @@
   "segments.submit": "Vérifier et enregistrer",
   "segments.submit_anyway": "Enregistrer malgré le conflit",
   "segments.saved": "Chronique enregistrée.",
+  "segments.conflict_hidden": "Créneau occupé",
   "segments.conflicts": "Cette heure est déjà occupée :",
   "segments.free_times": "Heures libres proches :",
   "segments.no_free_time": "Aucune heure libre à moins de trois heures.",

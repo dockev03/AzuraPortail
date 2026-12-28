@@ -39,7 +39,8 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Personne ne valide la campagne ou le spot qu'il a saisi, admin excepté. Les spots ne s'écoutent que par les routes des campagnes.
 - Placer ou retirer un spot d'un écran à la main suit le droit d'écriture des écrans, et va au journal.
 - Les règles par secteur se lisent avec les écrans ; seul l'admin les modifie ou les confirme, avec un code récent. Valider un spot à mention obligatoire est refusé sans confirmation de la mention.
-- « À l'antenne » est ouverte à tout compte actif. Sa supervision est réservée à qui publie la grille. Les éléments pas encore à l'antenne y sont sans titre.
+- « À l'antenne » est ouverte à tout compte actif. Sa supervision est réservée à qui publie la grille. Hors supervision, les éléments du plan pas encore à l'antenne y sont sans titre, ceux de la file compris ; la musique des horloges garde le sien.
+- Contrôle d'un placement : un créneau occupé n'est nommé qu'à qui voit son émission, ou à la supervision pour le reste du plan. Exclure un passage du contrôle demande le droit de le modifier.
 - `/health` et `/health/worker` sont sans authentification et ne disent que « en état » ou un code. L'état de l'encodeur n'est accepté que d'un appareil `encoder` et n'est montré qu'à la supervision.
 - Montage (CHR-09) : le monteur passe par `/api/montage` seulement, les routes des sons lui restent fermées. Sur une tâche ouverte à tous (rôle Monteur couvrant l'émission), il lit les consignes et écoute le brut. Sur la sienne : brut écoutable et téléchargeable (chaque téléchargement au journal, `montage.source_downloaded`), rendus, commentaires. Acceptée : titre, émission et dates seulement. Réattribuée ou annulée : « introuvable ». Décider (accepter, renvoyer, réattribuer, annuler) suit le droit de choisir la version du son.
 - Personne ne valide une chronique dont il a monté la version retenue, admin excepté.
@@ -123,7 +124,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - Prise au micro : WebM, MP4 et Ogg (Opus, Vorbis ou AAC, un seul flux audio) ne sont ouverts que pour un envoi déclaré comme prise, puis convertis en FLAC. Ce drapeau vient du navigateur : il évite les fichiers hors liste, pas un envoi forgé, qui passe par les mêmes brides.
 - Copie locale d'une prise : dans le navigateur, sans chiffrement, proposée au seul compte qui l'a faite, effacée à l'envoi confirmé ou à l'abandon.
 - Découpe : mêmes droits que choisir la version d'un son (son auteur s'il peut encore déposer, ou un responsable ; campagnes en écriture pour un spot, écrans pour un jingle). Les points sont des entiers bornés côté serveur avant d'entrer dans un filtre FFmpeg, et chaque demande est au journal (`audio.edited`).
-- FFmpeg : formats et codecs d'une liste fermée, protocoles `file` et `pipe` seulement, mémoire bridée (`-max_alloc`), 10 min au plus, arguments en liste. Ses messages ne sont pas journalisés.
+- FFmpeg : formats et codecs d'une liste fermée, protocoles `file` et `pipe` seulement, mémoire bridée (`-max_alloc`), 10 min au plus (30 pour le seul rendu d'une version), arguments en liste. Ses messages ne sont pas journalisés.
 - Image d'une fiche : PNG, JPEG ou WebP, 2 Mo et 4096 px au plus, réencodée en WebP sans métadonnées, visible des seules personnes qui voient la fiche.
 - Ajouter une personne à une fiche lui donne un rôle : admin et code récent exigés, comme pour les comptes.
 
@@ -137,7 +138,12 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - 8080 et 8443 d'AzuraCast fermés à l'extérieur par la chaîne `AZURAPORTAIL` (`DOCKER-USER` et `INPUT`), reposée à chaque démarrage de Docker. Aucun pare-feu n'est activé, SSH n'est pas touché.
 - Caddy : aucun journal d'accès ; dans ses erreurs, l'adresse du calendrier personnel est masquée et `X-Api-Key` retiré.
 - Au reverse proxy, seules les routes du plugin sont fermées à l'extérieur. Le reste de l'API d'AzuraCast reste ouvert, car son interface et AntennaLive en ont besoin : à réduire après essai sur une vraie instance ⚠️.
-- CI : Trivy (image et dépendances), recherche de secrets, `dotnet list package --vulnerable`.
+- CI : Trivy (image et dépendances), recherche de secrets, `dotnet list package --vulnerable`. Seul le travail de publication, sur les étiquettes de version, peut écrire dans le registre.
+- Images épinglées par empreinte, mises à jour par Dependabot. À relever à la main : Caddy (`deploy/proxy.yml`) et les services de la CI.
+
+- La clé d'API d'AzuraCast ne circule qu'en `https`, sauf vers la machine même ou un réseau interne autorisé par `AzuraCast:AllowHttp`.
+- La clé de développement du dépôt est refusée au démarrage hors `Development`. `Portal:TrustedProxies` vide y est signalé au journal.
+- Les adresses e-mail sont retirées des erreurs de tâches de fond, au journal comme en base.
 
 ## Sauvegardes
 - Chiffrées et authentifiées avec `age`. `Portal:SecretKey` n'y est jamais : seule son empreinte, pour refuser une restauration avec une autre clé.

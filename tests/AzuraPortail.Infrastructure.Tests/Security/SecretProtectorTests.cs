@@ -42,6 +42,19 @@ public sealed class SecretProtectorTests
         Assert.Throws<InvalidOperationException>(
             () => new SecretProtector(Options.Create(new PortalOptions { SecretKey = key })));
 
+    [Fact]
+    public void The_development_key_is_refused_outside_development()
+    {
+        var protector = new SecretProtector(Options.Create(new PortalOptions
+        {
+            SecretKey = "Y2xlLWRlLWRldmVsb3BwZW1lbnQtMzItb2N0ZXRzISE=",
+        }));
+
+        protector.RequireOwnKey(isDevelopment: true);
+        Assert.Throws<InvalidOperationException>(() => protector.RequireOwnKey(isDevelopment: false));
+        Protector(1).RequireOwnKey(isDevelopment: false);
+    }
+
     private static SecretProtector Protector(byte seed) => new(Options.Create(new PortalOptions
     {
         SecretKey = Convert.ToBase64String([.. Enumerable.Repeat(seed, 32)]),

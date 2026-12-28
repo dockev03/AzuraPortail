@@ -5,6 +5,7 @@ using AzuraPortail.Api.Accounts;
 using AzuraPortail.Api.Billing;
 using AzuraPortail.Api.Devices;
 using AzuraPortail.Infrastructure;
+using AzuraPortail.Infrastructure.AzuraCast;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication;
@@ -84,8 +85,17 @@ if (args is [var command, ..] && MaintenanceCommands.Knows(command))
 }
 
 // Réglage absent : refus de démarrer, plutôt qu'une erreur à la première invitation ou connexion.
-app.Services.GetRequiredService<SecretProtector>();
+app.Services.GetRequiredService<SecretProtector>().RequireOwnKey(app.Environment.IsDevelopment());
 _ = app.Services.GetRequiredService<IOptions<PortalOptions>>().Value.Link("/");
+
+// Sans reverse proxy déclaré, toutes les connexions semblent venir de la même adresse, et HSTS n'est pas posé.
+if (!app.Environment.IsDevelopment()
+    && app.Services.GetRequiredService<IOptions<PortalOptions>>().Value.TrustedProxies.Length == 0)
+{
+    app.Logger.LogWarning("Réglage 'Portal:TrustedProxies' vide : à renseigner derrière un reverse proxy.");
+}
+
+app.Services.WarnOnRefusedAzuraCastAddress(app.Logger);
 
 app.UseForwardedHeaders();
 app.UseHsts();

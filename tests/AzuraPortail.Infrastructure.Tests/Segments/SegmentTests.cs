@@ -195,7 +195,8 @@ public sealed partial class SegmentTests
         var twice = await test.WithServiceAsync(s => s.CreateAsync(
             test.Author, first with { AcceptConflict = true }, Token));
         Assert.Equal(SegmentErrors.SameSound, twice.Error);
-        Assert.Equal([other.Title, "Écran"], check.Conflicts.Select(c => c.Label).Order(StringComparer.Ordinal));
+        // L'auteur voit le titre de sa chronique, pas le nom de l'écran.
+        Assert.Equal([null, other.Title], check.Conflicts.Select(c => c.Label).Order(StringComparer.Ordinal));
         Assert.Equal(At(12, 59), check.FreeTimes[0]);
         Assert.Equal(SegmentErrors.Conflict, error);
         Assert.NotNull((await test.WithServiceAsync(

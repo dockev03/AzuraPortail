@@ -48,8 +48,11 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
     /// <summary>Le bilan de volume est à la fin des messages.</summary>
     private const int KeptMessages = 16 * 1024;
 
+    /// <summary>Lecture, mesure, conversion et pré-écoute d'un fichier reçu.</summary>
+    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(10);
+
     /// <summary>Large : le rendu de trois heures de son sur un petit serveur doit y tenir.</summary>
-    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan _renderTimeout = TimeSpan.FromMinutes(30);
 
     /// <summary>Communs aux deux outils : ils précèdent le fichier.</summary>
     private static readonly string[] _guards = Guards(Formats);
@@ -254,7 +257,8 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             options.Value.FFmpeg,
             ["-v", "error", "-nostdin", "-y", .. _guards, "-i", source, .. Filters(edit, string.Join(',', filters)), "-vn",
                 "-map_metadata", "-1", "-threads", "1", "-f", "flac", output],
-            cancellationToken);
+            cancellationToken,
+            limit: _renderTimeout);
         var measure = code == 0 ? (await MeasureAsync(output, OutputRate, null, cancellationToken)).Measure : null;
         return measure ?? throw new InvalidOperationException("Rendu de la version corrigée impossible.");
     }
@@ -416,7 +420,8 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
         string tool,
         IEnumerable<string> arguments,
         CancellationToken cancellationToken,
-        Func<Stream, CancellationToken, Task>? read = null)
+        Func<Stream, CancellationToken, Task>? read = null,
+        TimeSpan? limit = null)
     {
         var start = new ProcessStartInfo(tool)
         {
@@ -443,7 +448,7 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
         YieldToTheAir(process);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_timeout);
+        timeout.CancelAfter(limit ?? _timeout);
         try
         {
             // Les messages sont lus pour ne pas bloquer le processus, et jamais journalisés.

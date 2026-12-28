@@ -13,7 +13,21 @@ public sealed class SecretProtector
     private const int KeyLength = 32;
     private const byte Version = 1;
 
+    /// <summary>Clé des fichiers <c>appsettings.Development.json</c>, publique puisqu'elle est dans le dépôt.</summary>
+    private static ReadOnlySpan<byte> DevelopmentKey => "cle-de-developpement-32-octets!!"u8;
+
     private readonly byte[] _key;
+
+    public bool UsesDevelopmentKey => _key.AsSpan().SequenceEqual(DevelopmentKey);
+
+    /// <summary>Refus de démarrer avec la clé de développement ailleurs qu'en développement.</summary>
+    public void RequireOwnKey(bool isDevelopment)
+    {
+        if (!isDevelopment && UsesDevelopmentKey)
+        {
+            throw new InvalidOperationException("Réglage 'Portal:SecretKey' : la clé de développement est refusée ici.");
+        }
+    }
 
     public SecretProtector(IOptions<PortalOptions> options)
     {
