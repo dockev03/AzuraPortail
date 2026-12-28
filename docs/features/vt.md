@@ -38,7 +38,7 @@ Deux niveaux : **A**, l'intervention jouée entre deux sons (VT-01, VT-02) ; **B
   - ✅ Superposition impossible au moment de jouer : les trois sons passent à la suite, jamais de blanc.
   - 🚫 Pas de multipiste libre ni d'effets : une voix, deux titres.
 
-## Émission voice-trackée (ajoutée le 28/12/2026, ADR-74)
+## Émission voice-trackée (ajoutée le 28/12/2026, ADR-75)
 
 Un créneau « musique » préparé à l'avance comme un conducteur : titres proposés par l'heure type (MUS-04), modifiables, voix placées entre eux, écrans pub à leur place. AzuraCast diffuse, uniquement en H24 (VT-02). ⚠️ La diffusion dépend de l'essai de l'étape 15a (QO-13) : rien n'est promis avant.
 
@@ -52,4 +52,4 @@ Un créneau « musique » préparé à l'avance comme un conducteur : titres pro
 - **VT-08** (Cx 5) **Diffusion** : envoi au plugin, preuve de chaque son, alertes.
   - ✅ Direct en cours : rien ne part, rien n'est rattrapé.
   - ✅ Plugin muet ou liste inutilisable : l'AutoDJ d'AzuraCast prend le relais, jamais de blanc.
-  - Essai 15a, ADR-75 : les écrans pub font partie de la liste et passent entre deux sons ; une autre heure stricte suspend l'émission, qui reprend ; un redémarrage de la station la perd, sauf reprise à concevoir en 15c.
+  - Essai 15a, ADR-76 : les écrans pub font partie de la liste et passent entre deux sons ; une autre heure stricte suspend l'émission, qui reprend ; un redémarrage de la station la perd, sauf reprise à concevoir en 15c.

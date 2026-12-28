@@ -76,6 +76,10 @@ final class ItemQueuer
             foreach ($rows as $row) {
                 $this->em->detach($row);
             }
+            // Après un échec d'écriture, Doctrine ferme le gestionnaire. Celui d'AzuraCast sait se rouvrir.
+            if (!$this->em->isOpen() && method_exists($this->em, 'open')) {
+                $this->em->open();
+            }
             throw $e;
         }
 

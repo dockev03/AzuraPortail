@@ -105,7 +105,7 @@ public static class StudioEndpoints
                 ? Results.Ok(new PairResponse(
                     paired.Token, paired.Device.Id, paired.Device.Name, paired.Device.Kind))
                 : ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.PairingInvalid);
-        }).AllowAnonymous();
+        }).AllowAnonymous().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(RequestBody.AnonymousMaxBytes));
 
         studio.MapGet("/hello", async (
             PortalDbContext db,

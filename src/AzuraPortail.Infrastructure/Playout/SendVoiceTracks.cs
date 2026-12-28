@@ -74,7 +74,8 @@ public sealed partial class SendVoiceTracks(
         var version = await db.AudioVersions.SingleOrDefaultAsync(v => v.Id == voice.AudioVersionId, cancellationToken);
         var artist = await db.Shows.Where(s => s.Id == voice.ShowId && s.IsActive)
             .Select(s => s.Name).SingleOrDefaultAsync(cancellationToken);
-        if (asset is null || asset.ExpiresAt <= pending[0] || version?.DurationMs is null || artist is null)
+        if (asset is null || asset.ExpiresAt <= pending[0] || version?.DurationMs is null || artist is null
+            || await VoiceTrackService.IsHeldBackAsync(db, asset.Id, cancellationToken))
         {
             return;
         }
@@ -95,7 +96,8 @@ public sealed partial class SendVoiceTracks(
 
         var current = await db.AudioAssets.AsNoTracking().SingleOrDefaultAsync(
             a => a.Id == asset.Id && a.Status == AudioStatus.Ready, cancellationToken);
-        if (current is null)
+        // Relu sous verrou : la chronique de ce son a pu être refusée pendant l'envoi.
+        if (current is null || await VoiceTrackService.IsHeldBackAsync(db, asset.Id, cancellationToken))
         {
             return;
         }

@@ -123,7 +123,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 |---|---|---|---|
 | [x] | 15a 🧠 ⚠️ | Essai sur un AzuraCast de test : longue suite de titres et de voix, écran pub, direct, preuve de diffusion (QO-13) | VT-08 (essai) |
 | [ ] | 15b | Préparation : liste générée et figée jusqu'à 7 jours, modifications, insertion des voix | VT-06 VT-07 |
-| [ ] | 15c 🧠 ⚠️ | Diffusion son par son (ADR-75) : script, contrat du plugin, superposition, écrans dans la liste, preuves, alertes | VT-08 |
+| [ ] | 15c 🧠 ⚠️ | Diffusion son par son (ADR-76) : script, contrat du plugin, superposition, écrans dans la liste, preuves, alertes | VT-08 |
 
 15a demande les lots 10 et 13. Son résultat peut changer le contenu de 15b et 15c.
 

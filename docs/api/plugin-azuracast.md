@@ -13,6 +13,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 | `POST /audience` | Audience de périodes passées, totaux sans IP (plugin 0.8.0) |
 
 ## Réponses et erreurs
+- Bornes des corps : plan et élément 5 Mo (413 `plan_too_large`), 5000 éléments par plan, 500 médias par élément, identifiant de média de 64 caractères (400 `invalid_plan`) ; audience 256 Ko (400 `invalid_windows`).
 - `GET /health` : `{ "pluginVersion": "0.10.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "audience", "voice_track", "voice_chain"], "autoCue": false, "audience": { "level": "all", "keepDays": 60 } }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. `audience` (plugin 0.8.0) donne les réglages `analytics` et `history_keep_days` d'AzuraCast, que le compte du portail ne peut pas lire. Les capacités `voice_track` et `voice_chain` (plugin 0.9.0) sont annoncées pour une station AutoDJ sur une version AzuraCast vérifiée.
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
@@ -115,7 +116,7 @@ Le corps du `PUT` est un élément de `items`, avec le même `id` que l'adresse.
 ## Fonctionnement attendu
 1. Écouteur `BuildQueue` de priorité supérieure à celui d'AzuraCast.
 2. File normale : si l'heure de passage attendue atteint `dueAt` d'un élément souple non consommé, dans sa fenêtre, rendre tous ses médias en une fois.
-3. Élément strict : une tâche du plugin l'envoie chaque minute dans la file d'interruption, dans sa fenêtre, jamais pendant un direct ni pendant un autre élément strict (ADR-26). Il attend sinon la minute suivante.
+3. Élément strict : une tâche du plugin l'envoie chaque minute dans la file d'interruption, dans sa fenêtre, jamais pendant un direct ni pendant un autre élément strict (ADR-26). Il attend sinon la minute suivante. Un son présenté à Liquidsoap est tenu pour envoyé même si la réponse se perd : manqué plutôt que doublé.
 4. Aucun élément dû : ne rien faire, AzuraCast continue normalement.
 5. **Toute exception est interceptée et journalisée.** Le plugin ne peut pas empêcher l'AutoDJ de choisir un titre.
 6. Tables propres au plugin, préfixe `portail_`, migrations par `BuildMigrationConfigurationArray`. Aucune table d'AzuraCast modifiée.

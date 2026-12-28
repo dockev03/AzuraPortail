@@ -1,0 +1,25 @@
+# Tient à jour les empreintes des images, les actions et les paquets. Une PR par semaine et par sujet.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories: ["/", "/tools/AzuraCastSimulator"]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build"
+  - package-ecosystem: docker-compose
+    directories: ["/", "/deploy"]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build"
+    ignore:
+      # Une version majeure de PostgreSQL demande une migration des données.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"

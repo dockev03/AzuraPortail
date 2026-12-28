@@ -62,6 +62,37 @@ public sealed partial class SegmentRouteTests
     }
 
     [Fact]
+    public async Task A_busy_time_is_only_named_to_who_sees_its_show()
+    {
+        await using var host = await PortalHost.StartAsync();
+        var show = await host.AddShowAsync("Météo");
+        var other = await host.AddShowAsync("Nocturne");
+        var author = await host.AddUserAsync("auteur@example.test", otp: false, new Grant(Role.Contributor, show));
+        var stranger = await host.AddUserAsync("ailleurs@example.test", otp: false, new Grant(Role.Contributor, other));
+        var sound = await SoundAsync(host, show, author);
+        var theirs = await SoundAsync(host, other, stranger);
+        var client = await host.SignInAsync("auteur@example.test");
+        var elsewhere = await host.SignInAsync("ailleurs@example.test");
+        var created = await client.PostAsync(
+            "/api/segments", new { showId = show, soundId = sound, date = "2026-06-11", time = "07:30:00" });
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("id").GetGuid();
+        var request = new { showId = other, soundId = theirs, date = "2026-06-11", time = "07:30:00" };
+
+        var check = await elsewhere.PostAsync("/api/segments/check", request);
+        var excluding = await elsewhere.PostAsync($"/api/segments/check?segmentId={id}", request);
+        var own = await client.PostAsync(
+            "/api/segments/check", new { showId = show, soundId = sound, date = "2026-06-11", time = "07:30:00" });
+
+        var conflict = Assert.Single(
+            (await check.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("conflicts").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, conflict.GetProperty("label").ValueKind);
+        Assert.Equal(HttpStatusCode.NotFound, excluding.StatusCode);
+        Assert.Equal("Météo", Assert.Single(
+            (await own.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("conflicts").EnumerateArray())
+            .GetProperty("label").GetString());
+    }
+
+    [Fact]
     public async Task Voice_track_is_scheduled_and_cancelled_by_its_author_without_review()
     {
         await using var host = await PortalHost.StartAsync();

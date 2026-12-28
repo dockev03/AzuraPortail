@@ -22,7 +22,9 @@ final class PutPlanAction implements SingleActionInterface
     public function __invoke(ServerRequest $request, Response $response, array $params): ResponseInterface
     {
         try {
-            $plan = PlanDocument::parse((string)$request->getBody());
+            $plan = PlanDocument::parse(
+                RequestBody::read($request->getBody(), PlanDocument::MAX_BYTES)
+            );
             (new PlanStore($this->db))->replace($request->getStation()->id, $plan);
         } catch (PlanException $e) {
             return $response->withStatus($e->status)->withJson($e->toArray());

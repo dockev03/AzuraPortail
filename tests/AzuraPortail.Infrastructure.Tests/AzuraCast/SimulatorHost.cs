@@ -24,6 +24,7 @@ internal sealed class SimulatorHost : IAsyncDisposable
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["AzuraCast:BaseUrl"] = "http://azuracast.test",
+                ["AzuraCast:AllowHttp"] = "true",
                 ["AzuraCast:StationId"] = "1",
                 ["AzuraCast:ApiKey"] = apiKey,
             })

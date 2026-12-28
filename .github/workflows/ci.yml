@@ -63,19 +63,26 @@ jobs:
     defaults:
       run:
         working-directory: plugin/azuraportail
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: composer install --no-interaction --no-progress
       - run: vendor/bin/phpunit
+        env:
+          TEST_MARIADB_HOST: 127.0.0.1
       - name: Paquets vulnérables
         run: composer audit
 
   image:
     runs-on: ubuntu-24.04
     needs: [dotnet, web, plugin]
-    permissions:
-      contents: read
-      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -84,6 +91,7 @@ jobs:
           context: .
           load: true
           tags: azuraportail:ci
+          cache-to: type=gha,mode=max
       - name: Script d'exploitation
         run: |
           shellcheck deploy/azuraportail.sh deploy/tests/scenario.sh plugin/azuraportail/configure.sh
@@ -104,23 +112,32 @@ jobs:
           scan-type: fs
           scanners: secret
           exit-code: '1'
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    needs: [image]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: startsWith(github.ref, 'refs/tags/v')
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Métadonnées
         id: meta
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
           tags: type=semver,pattern={{version}}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        if: startsWith(github.ref, 'refs/tags/v')
         with:
           context: .
           push: true
+          cache-from: type=gha # les couches de l'image analysée
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

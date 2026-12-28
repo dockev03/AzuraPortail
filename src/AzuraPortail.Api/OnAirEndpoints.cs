@@ -150,10 +150,11 @@ public static class OnAirEndpoints
                 clock.ToLocal(block.StartUtc), clock.ToLocal(block.EndUtc));
 
         // En direct, la file de l'AutoDJ ne passera pas à l'heure annoncée : elle n'est pas montrée.
-        var queued = isLive == true
-            ? []
-            : (queue.Value?.Items ?? []).Select(i => new Upcoming(
-                UpcomingSource.Queue, i.ExpectedAt, i.Title, i.Artist, null, null, i.PlanItemId));
+        IReadOnlyList<PluginQueueItem> items = isLive == true ? [] : queue.Value?.Items ?? [];
+        var hidden = supervises ? [] : await UntitledAsync(db, items, cancellationToken);
+        var queued = items.Select(i => i.PlanItemId is { } id && hidden.Contains(id)
+            ? new Upcoming(UpcomingSource.Queue, i.ExpectedAt, null, null, null, null, id)
+            : new Upcoming(UpcomingSource.Queue, i.ExpectedAt, i.Title, i.Artist, null, null, i.PlanItemId));
         var upcoming = OnAirRules.Merge(queued, await PlannedAsync(db, names, now, cancellationToken));
 
         return new(
@@ -167,6 +168,22 @@ public static class OnAirEndpoints
                 ? null
                 : await SupervisionAsync(db, playing, await healthRead, signal, now, Age, cancellationToken),
             supervises ? await StudioAsync(db, alerts, clock, now, cancellationToken) : null);
+    }
+
+    /// <summary>
+    /// Éléments de la file que seule la supervision voit avec leur titre : tout ce qui vient du plan, sauf la
+    /// musique des horloges.
+    /// </summary>
+    private static async Task<HashSet<Guid>> UntitledAsync(
+        PortalDbContext db, IReadOnlyList<PluginQueueItem> queue, CancellationToken cancellationToken)
+    {
+        var ids = queue.Select(i => i.PlanItemId).OfType<Guid>().ToHashSet();
+        var music = await db.PlayoutItems.AsNoTracking()
+            .Where(i => ids.Contains(i.Id) && i.Source == PlayoutSource.Clock)
+            .Select(i => i.Id)
+            .ToListAsync(cancellationToken);
+        ids.ExceptWith(music);
+        return ids;
     }
 
     /// <summary>Réservé à qui supervise : les libellés nomment des sons pas encore à l'antenne.</summary>
