@@ -23,9 +23,8 @@
   import ListOrdered from '@lucide/svelte/icons/list-ordered';
   import LogOut from '@lucide/svelte/icons/log-out';
   import MicVocal from '@lucide/svelte/icons/mic-vocal';
+  import Plus from '@lucide/svelte/icons/plus';
   import MonitorSpeaker from '@lucide/svelte/icons/monitor-speaker';
-  import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
-  import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
   import Radio from '@lucide/svelte/icons/radio';
   import Settings from '@lucide/svelte/icons/settings';
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
@@ -35,14 +34,23 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { ApiError, logout, type Session } from '#lib/api.ts';
+  import { ApiError, logout, onAir, type OnAir, type Session } from '#lib/api.ts';
   import { stationClock } from '#lib/clock.ts';
   import AppearanceSelect from '#lib/components/AppearanceSelect.svelte';
   import Brand from '#lib/components/Brand.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PageSearch from '#lib/components/PageSearch.svelte';
   import { errorMessage, t } from '#lib/i18n/index.ts';
-  import { isAdmin, mobileNav, navGroups, navItems, type NavItem, route } from '#lib/nav.ts';
+  import {
+    isAdmin,
+    mobileNav,
+    navItems,
+    type NavItem,
+    type NavSection,
+    railGroups,
+    route,
+    tabItems
+  } from '#lib/nav.ts';
   import type { Branding } from '#lib/station.ts';
 
   interface Props {
@@ -85,23 +93,29 @@
     '/settings/setup': ListChecks
   };
 
-  const key = 'rail';
-  const remembered = () => {
-    try {
-      return localStorage.getItem(key) !== 'narrow';
-    } catch {
-      return true;
-    }
+  const sectionIcons = {
+    home: House,
+    antenna: Radio,
+    production: AudioLines,
+    ads: Megaphone,
+    admin: Settings
   };
+  const sectionLabel = (section: NavSection | null) =>
+    t(
+      section === null
+        ? 'nav.home'
+        : section === 'admin'
+          ? 'nav.section_admin_short'
+          : `nav.section_${section}`
+    );
 
-  let wide = $state(remembered());
   let error = $state('');
   let now = $state.raw(new Date());
   let more = $state<HTMLElement>();
 
   const items = $derived(navItems(session));
   const mobile = $derived(mobileNav(items));
-  const groups = $derived(navGroups(items));
+  const groups = $derived(railGroups(items));
   // Une page sous une rubrique (playlists de la bibliothèque) garde la rubrique allumée.
   const active = $derived(
     items.findIndex((item) => {
@@ -109,7 +123,23 @@
       return page.url.pathname === path || page.url.pathname.startsWith(`${path}/`);
     })
   );
+  const current = $derived(active >= 0 ? items[active] : undefined);
+  const tabs = $derived(tabItems(items, current));
   const clock = $derived(stationClock(now, branding.timeZone));
+
+  let playing = $state.raw<OnAir>();
+
+  // Relu toutes les 15 s. Diffusion injoignable : la barre n'affirme rien.
+  $effect(() => {
+    if (session.otpSetupRequired || session.roles.length === 0) return;
+    const read = () =>
+      onAir()
+        .then((value) => (playing = value))
+        .catch(() => (playing = undefined));
+    void read();
+    const timer = setInterval(() => void read(), 15_000);
+    return () => clearInterval(timer);
+  });
 
   $effect(() => {
     const timer = setInterval(() => (now = new Date()), 10_000);
@@ -123,15 +153,6 @@
       sessionStorage.removeItem('reveal');
     } catch {
       // Stockage refusé : pas d'animation.
-    }
-  }
-
-  function widen() {
-    wide = !wide;
-    try {
-      localStorage.setItem(key, wide ? 'wide' : 'narrow');
-    } catch {
-      // Stockage refusé : le choix vaut jusqu'au rechargement.
     }
   }
 
@@ -158,28 +179,22 @@
   </a>
 {/snippet}
 
-<div class={['shell', { wide }]} {@attach reveal}>
+<div class="shell" {@attach reveal}>
   <nav class="rail" aria-label={t('nav.label')}>
     <a class="home" href={resolve('/')}><Brand {branding} compact /></a>
     <div class="entries">
       {#each groups as group (group.section)}
-        {#if group.section}
-          <p class="section">{t(`nav.section_${group.section}`)}</p>
-        {/if}
-        {#each group.items as item (item.path)}
-          {@render link(item)}
-        {/each}
+        {const Icon = $derived(sectionIcons[group.section ?? 'home'])}
+        <a
+          href={resolve(route(group.items[0]!.path))}
+          aria-current={current && group.items.includes(current) ? 'true' : undefined}
+        >
+          <Icon size={24} strokeWidth={1.5} aria-hidden="true" />
+          <span class="label">{sectionLabel(group.section)}</span>
+        </a>
       {/each}
     </div>
     <div class="bottom">
-      <button type="button" aria-pressed={wide} onclick={widen}>
-        {#if wide}
-          <PanelLeftClose size={22} strokeWidth={1.5} aria-hidden="true" />
-        {:else}
-          <PanelLeftOpen size={22} strokeWidth={1.5} aria-hidden="true" />
-        {/if}
-        <span class="label">{t(wide ? 'nav.narrow' : 'nav.widen')}</span>
-      </button>
       <button type="button" popovertarget="appearance">
         <SunMoon size={22} strokeWidth={1.5} aria-hidden="true" />
         <span class="label">{t('appearance.label')}</span>
@@ -196,19 +211,37 @@
   </div>
 
   <div class="column">
-    <header>
-      <div>
-        <small class="muted">{clock.date}</small>
-        <strong>{active >= 0 ? t(items[active].label) : branding.name}</strong>
-      </div>
+    <header class="card">
+      <nav class="tabs" aria-label={t('nav.tabs')}>
+        {#each tabs as item (item.path)}
+          <a href={resolve(route(item.path))} aria-current={item === current ? 'page' : undefined}>
+            {t(item.label)}
+          </a>
+        {/each}
+      </nav>
       <div class="tools">
+        {#if playing?.isLive || playing?.title}
+          <a class="air" href={resolve('/on-air')}>
+            <span class={['badge', { live: playing.isLive }]}>
+              <Radio size={14} aria-hidden="true" />
+              {t(playing.isLive ? 'dashboard.live' : 'dashboard.on_air')}
+            </span>
+            <span class="song">
+              {[playing.artist, playing.title].filter(Boolean).join(' · ')}
+            </span>
+          </a>
+        {/if}
         <PageSearch {items} />
         <span class="time">
           {clock.time}
-          {#if clock.elsewhere}
-            <small class="muted">{t('topbar.station_time')}</small>
-          {/if}
+          <small class="muted">{clock.elsewhere ? t('topbar.station_time') : clock.date}</small>
         </span>
+        {#if items.some((item) => item.path === '/sounds')}
+          <a class="button deposit" href={resolve('/sounds')}>
+            <Plus size={18} aria-hidden="true" />
+            {t('topbar.deposit')}
+          </a>
+        {/if}
         {#if !session.otpSetupRequired}
           <a
             class="round"
@@ -294,17 +327,14 @@
     display: flex;
     flex-direction: column;
     gap: var(--space);
-    width: 60px;
+    width: 6rem;
     height: calc(100vh - 2 * var(--space));
     box-sizing: border-box;
-    padding: 8px;
+    padding: 10px 6px;
+    overflow: hidden auto;
     border-radius: var(--radius-card);
     background: var(--surface-1);
     box-shadow: 0 8px 24px color-mix(in srgb, var(--color-secondary) 8%, transparent);
-  }
-
-  .wide .rail {
-    width: 16rem;
   }
 
   .home {
@@ -317,91 +347,48 @@
   .bottom {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-  }
-
-  /* Le menu déplié défile ; replié, les bulles des libellés doivent pouvoir en sortir. */
-  .wide .entries {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden auto;
-  }
-
-  .shell:not(.wide) .rail {
-    height: auto;
-    min-height: calc(100vh - 2 * var(--space));
-    align-self: start;
-    position: static;
+    gap: 8px;
   }
 
   .bottom {
     margin-top: auto;
   }
 
-  .section {
-    margin: var(--space) 0 0;
-    padding-inline: 11px;
-    color: var(--text-muted);
-    font-size: 0.8rem;
-  }
-
-  .shell:not(.wide) .section {
-    height: 1px;
-    margin-block: 6px;
-    overflow: hidden;
-    background: var(--surface-2);
-    color: transparent;
-  }
-
-  .rail a:not(.home),
+  .rail .entries a,
   .rail button {
-    position: relative;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     flex: none;
-    gap: 0.75rem;
-    min-height: 44px;
-    padding: 0;
+    gap: 2px;
+    min-height: 58px;
+    padding: 4px 2px;
     border: none;
-    border-radius: 999px;
+    border-radius: var(--radius-block);
     background: transparent;
     color: var(--text-muted);
+    font-size: 0.72rem;
+    line-height: 1.2;
+    text-align: center;
     text-decoration: none;
+    transition:
+      transform 180ms ease,
+      box-shadow 180ms ease,
+      color 180ms ease;
   }
 
-  .rail a:not(.home):hover,
+  .rail .entries a:hover,
   .rail button:hover {
     background: var(--surface-2);
+    transform: translateY(-2px);
   }
 
-  .rail a[aria-current='page'] {
-    background: var(--color-primary-strong);
-    box-shadow: 0 8px 18px color-mix(in srgb, var(--color-primary) 40%, transparent);
-    color: var(--on-primary);
-  }
-
-  .wide .rail a:not(.home),
-  .wide .rail button {
-    justify-content: flex-start;
-    padding-inline: 11px;
-  }
-
-  /* Rail étroit : le libellé devient une bulle, au survol et au clavier. */
-  .shell:not(.wide) .rail .label {
-    position: absolute;
-    left: calc(100% + 16px);
-    padding: 0.3em 0.7em;
-    border-radius: var(--radius-block);
-    background: var(--color-secondary);
-    color: var(--on-secondary);
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .shell:not(.wide) .rail :is(a, button):is(:hover, :focus-visible) .label {
-    opacity: 1;
+  .rail .entries a[aria-current] {
+    background: var(--surface-1);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--color-primary) 28%, transparent);
+    color: var(--color-accent-text);
+    font-weight: 600;
   }
 
   .column {
@@ -414,24 +401,71 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space);
+    margin-block: 0 var(--space);
+    padding-block: 0.75rem;
   }
 
-  header > div:first-child {
+  .tabs {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+
+  .tabs a {
+    padding-block: 0.4rem;
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted);
+    text-decoration: none;
+    transition:
+      color 180ms ease,
+      border-color 180ms ease;
+  }
+
+  .tabs a:hover {
+    color: var(--text);
+  }
+
+  .tabs a[aria-current='page'] {
+    border-color: var(--color-accent-text);
+    color: var(--color-accent-text);
+    font-weight: 600;
   }
 
   .tools {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+    margin-inline-start: auto;
+  }
+
+  .air {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 14rem;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  .air .badge {
+    flex: none;
+  }
+
+  .air .live {
+    background: color-mix(in srgb, var(--state-alert) 14%, var(--surface-1));
+  }
+
+  .song {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .time {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    margin-inline-end: 0.5rem;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
   }
@@ -484,7 +518,7 @@
   }
 
   #appearance {
-    inset: auto auto var(--space) calc(var(--space) + 72px);
+    inset: auto auto var(--space) calc(var(--space) + 6.5rem);
   }
 
   @media print {
@@ -507,6 +541,18 @@
     }
 
     .rail {
+      display: none;
+    }
+
+    .tabs {
+      flex-wrap: nowrap;
+      width: 100%;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .song,
+    .deposit {
       display: none;
     }
 

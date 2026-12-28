@@ -21,6 +21,14 @@ h2 {
 
 a {
   color: var(--color-accent-text);
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 0.25em;
+  transition: text-decoration-color 180ms ease;
+}
+
+a:hover {
+  text-decoration-color: currentColor;
 }
 
 .muted {
@@ -40,8 +48,20 @@ section {
   margin-block: var(--space);
 }
 
+/* Deux blocs voisins ne se touchent jamais, quelle que soit leur balise. */
+main > * + *,
+:where(:not(.grid, .row, .list-plain)) > .card + .card {
+  margin-block-start: var(--space);
+}
+
+/* Filtres : les boutons s'alignent sur le bas des champs. */
+form.card.row {
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
 main {
-  max-width: 72rem;
+  max-width: 80rem;
   margin-inline: auto;
 }
 
@@ -233,9 +253,58 @@ button,
   font: inherit;
 }
 
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
+  appearance: none;
+  display: inline-grid;
+  flex: none;
+  place-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
   min-height: auto;
-  accent-color: var(--color-primary-strong);
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+input[type='radio'] {
+  border-radius: 50%;
+}
+
+input[type='checkbox']:checked,
+input[type='radio']:checked {
+  border-color: var(--color-primary-strong);
+  background: var(--color-primary-strong);
+  animation: pop 220ms ease-out;
+}
+
+input[type='checkbox']:checked::after {
+  content: '';
+  width: 0.3rem;
+  height: 0.6rem;
+  margin-top: -0.15rem;
+  border: solid var(--on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+input[type='radio']:checked::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--on-primary);
+}
+
+input[type='checkbox']:disabled,
+input[type='radio']:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 input[type='color'] {
@@ -259,6 +328,20 @@ button,
   color: var(--on-secondary);
   text-decoration: none;
   cursor: pointer;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+button:not(:disabled):hover,
+.button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-secondary) 22%, transparent);
+}
+
+button:not(:disabled):active,
+.button:active {
+  transform: scale(0.97);
 }
 
 button.ghost,
@@ -336,23 +419,64 @@ pre {
   background: var(--surface-2);
 }
 
-/* Entrée de page : fondu et montée, décalés. */
-main > * {
-  animation: rise 180ms ease-out backwards;
+/* Entrée de page : fondu et montée, décalés (UI.md). Rien ne clignote ni ne boucle. */
+main > *,
+.list-plain > li,
+tbody > tr {
+  animation: rise 220ms ease-out backwards;
 }
 
-main > :nth-child(2) {
+main > :nth-child(2),
+.list-plain > li:nth-child(2),
+tbody > tr:nth-child(2) {
   animation-delay: 30ms;
 }
 
-main > :nth-child(3) {
+main > :nth-child(3),
+.list-plain > li:nth-child(3),
+tbody > tr:nth-child(3) {
   animation-delay: 60ms;
+}
+
+main > :nth-child(n + 4),
+.list-plain > li:nth-child(n + 4),
+tbody > tr:nth-child(n + 4) {
+  animation-delay: 90ms;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
     transform: translateY(8px);
+  }
+}
+
+@keyframes pop {
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+/* Réussite (envoi terminé, enregistrement) : la carte arrive et la coche se dessine. */
+.notice.success {
+  animation: arrive 420ms cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+
+.notice.success svg * {
+  stroke-dasharray: 80;
+  animation: draw 700ms 150ms ease-out backwards;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(-6px);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 80;
   }
 }
 

@@ -43,19 +43,19 @@ Style de référence : tableau de bord clair et aéré, rail d'icônes par rubri
 - `prefers-reduced-motion` : tout est remplacé par un fondu court. Aucune animation sur les données d'antenne en direct.
 
 ### Adaptations pour la radio
-- Menu replié : bulle au survol **et** au clavier.
+- Rail : chaque icône garde son libellé écrit.
 - Écrans denses (grille, bibliothèque, conducteur) : mêmes couleurs et arrondis, densité « compacte » d'office, pas d'ombre par ligne.
 - Une tuile ne sert jamais à signaler une panne : les alertes ont leur propre bandeau.
 
 ### Accueil
 Uniquement des chiffres lus dans l'API, selon les droits de la personne.
-- Tuiles : sons à valider, sons à rendre, créneaux à remplir, notifications non lues.
-- Audience (PIL-06), pour les rôles qui ont les statistiques : auditeurs uniques des 7 derniers jours finis, la semaine précédente en pointillé. Responsable et admin : toute la station ; animateur : une de ses émissions ou chroniques à la fois.
-- Publicité (PUB-06), pour les rôles qui la lisent : passages de la semaine (lundi à dimanche) par jour, diffusés, prévus ou en attente de preuve, manqués.
-- Graphiques en SVG maison : légende, motif en plus de la couleur, jour choisi aux flèches. Chaque carte lit ses données à part (chargement, vide, erreur avec « Réessayer »).
-- À l'antenne maintenant.
-- Programme du jour, d'après la grille publiée et ses exceptions.
-- Semaine type : répartition en anneau et heures de programmes par jour.
+- Auditeurs maintenant (relu toutes les 15 s, sans animation) et, pour les rôles qui ont les statistiques, l'audience des 7 derniers jours finis (PIL-06), la semaine précédente en pointillé.
+- Cartes de chiffres : à valider, à rendre, créneaux vides, notifications non lues. Pas d'anneau sans total connu.
+- Programme du jour (passé, prévu maintenant, à venir : d'après la grille, jamais une preuve de diffusion).
+- Publicité (PUB-06) : anneau des passages diffusés sur le programmé, puis le détail par jour.
+- À traiter : une ligne par passage, avec son action.
+- Semaine type.
+- Graphiques en SVG maison : légende, motif en plus de la couleur, jour choisi aux flèches. Chaque carte lit ses données à part.
 
 ## Thème de la station (THE-01 à THE-04)
 Réglable par un admin dans **Réglages → Station**, avec aperçu avant enregistrement.
@@ -93,7 +93,7 @@ Réglable par un admin dans **Réglages → Station**, avec aperçu avant enregi
 Coquille (menu, barre du haut, barre mobile), composants et pages existantes en place. Restent à venir avec leurs données : titre à l'antenne et état du direct, photo de profil, compteurs animés, squelettes de chargement.
 
 ## Structure
-- **Bureau** : menu à gauche selon les rôles. Barre du haut : page, titre à l'antenne et état du direct, heure de la station, recherche d'une page, notifications, profil.
+- **Bureau** : rail des rubriques à gauche, selon les rôles. Barre du haut : onglets de la rubrique, titre à l'antenne et état du direct, recherche d'une page, heure de la station, « Déposer un son », notifications, profil.
 - **Mobile** : barre du bas à 4 entrées. Le dépôt et l'enregistrement d'une chronique doivent se faire d'une main.
 - Accueil = tableau de bord du rôle.
 
