@@ -16,6 +16,9 @@ public sealed record AudioAnalysis(string? Rejection, string? Format = null, Aud
     public static AudioAnalysis Refused(string rejection) => new(rejection);
 }
 
+/// <summary>La place réservée du disque ne permet pas d'écrire le fichier : à refaire plus tard.</summary>
+public sealed class StorageShortageException() : IOException("Place insuffisante sur le disque des sons.");
+
 /// <summary>
 /// FFmpeg face à un fichier hostile : formats d'une liste fermée, aucun protocole réseau, durée et mémoire
 /// bridées, arguments en liste, jamais par un shell.
@@ -106,7 +109,9 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
     /// Remplace une prise du navigateur (WebM, MP4 ou Ogg) par le même son en FLAC, le seul que la suite connaît.
     /// Faux : ce n'est pas une prise lisible. Une prise déjà convertie par une tentative précédente est gardée.
     /// </summary>
-    public async Task<bool> ConvertTakeAsync(string source, CancellationToken cancellationToken)
+    /// <param name="maxBytes">Place que la conversion peut prendre sans entamer la réserve du disque.</param>
+    /// <exception cref="StorageShortageException">Cette place ne suffit pas. La prise n'est pas touchée.</exception>
+    public async Task<bool> ConvertTakeAsync(string source, long maxBytes, CancellationToken cancellationToken)
     {
         var (code, output, _) = await RunAsync(
             options.Value.FFprobe,
@@ -139,6 +144,11 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             return false;
         }
 
+        if (maxBytes <= 0)
+        {
+            throw new StorageShortageException();
+        }
+
         var partial = source + ".part";
         try
         {
@@ -146,12 +156,18 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             var (converted, _, _) = await RunAsync(
                 options.Value.FFmpeg,
                 ["-v", "error", "-nostdin", "-y", .. _takeGuards, "-i", source, "-map", "0:a:0", "-vn",
-                    "-map_metadata", "-1", "-threads", "1", "-t", limit, "-sample_fmt", "s16", "-f", "flac",
-                    partial],
+                    "-map_metadata", "-1", "-threads", "1", "-t", limit, "-sample_fmt", "s16",
+                    "-fs", maxBytes.ToString(CultureInfo.InvariantCulture), "-f", "flac", partial],
                 cancellationToken);
             if (converted != 0)
             {
                 return false;
+            }
+
+            // FFmpeg s'arrête à la limite sans le signaler : le fichier serait coupé.
+            if (new FileInfo(partial).Length >= maxBytes)
+            {
+                throw new StorageShortageException();
             }
 
             File.Move(partial, source, overwrite: true);

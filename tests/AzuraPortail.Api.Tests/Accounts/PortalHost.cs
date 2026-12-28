@@ -26,7 +26,7 @@ internal sealed class PortalHost : IAsyncDisposable
 
     private readonly WebApplicationFactory<Program> _factory;
 
-    private PortalHost(Action<IServiceCollection>? configure, string? environment)
+    private PortalHost(Action<IServiceCollection>? configure, string? environment, bool kestrel)
     {
         var connectionString = $"{PortalFactory.ServerConnectionString};Database=test_{Guid.NewGuid():N}";
         _factory = new PortalFactory(connectionString).WithWebHostBuilder(builder =>
@@ -50,6 +50,11 @@ internal sealed class PortalHost : IAsyncDisposable
                 configure?.Invoke(services);
             });
         });
+        if (kestrel)
+        {
+            // Un vrai serveur : le serveur de test n'applique pas les limites de corps.
+            _factory.UseKestrel(0);
+        }
     }
 
     /// <summary>Genre factice : aucun vrai événement n'est encore regroupable.</summary>
@@ -69,12 +74,16 @@ internal sealed class PortalHost : IAsyncDisposable
 
     public TestServer Server => _factory.Server;
 
+    /// <summary>Client HTTP brut, sans cookies.</summary>
+    public HttpClient Raw() => _factory.CreateClient();
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public static async Task<PortalHost> StartAsync(
-        bool withStation = true, Action<IServiceCollection>? configure = null, string? environment = null)
+        bool withStation = true, Action<IServiceCollection>? configure = null, string? environment = null,
+        bool kestrel = false)
     {
-        var host = new PortalHost(configure, environment);
+        var host = new PortalHost(configure, environment, kestrel);
         await host.WithDbAsync(async db =>
         {
             await db.Database.MigrateAsync(Token);

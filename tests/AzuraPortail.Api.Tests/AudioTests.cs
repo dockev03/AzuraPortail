@@ -84,6 +84,30 @@ public sealed class AudioTests
         });
     }
 
+    [Fact]
+    public async Task A_take_waits_for_disk_space_without_being_lost()
+    {
+        var disk = new Disk { Free = long.MaxValue / 2 };
+        await using var host = await PortalHost.StartAsync(configure: services => services.AddSingleton<AudioStorage>(
+            provider => new SharedDisk(provider.GetRequiredService<IOptions<AudioOptions>>(), disk)));
+        var (client, show) = await ContributorAsync(host);
+        var take = await TakeAsync("webm", "libopus", seconds: 4);
+        var id = await DepositAsync(client, show, "Prise.webm", take, recording: true);
+        disk.Free = AudioRules.ReservedDiskBytes + 1000;
+
+        await host.RunJobsAsync();
+
+        Assert.Equal("processing", (await SoundAsync(client, id)).GetProperty("status").GetString());
+        var original = Directory.EnumerateFiles(Path.Combine(host.AudioPath, "originals")).Single();
+        Assert.Equal(Hash(take), Hash(await File.ReadAllBytesAsync(original, Token)));
+
+        disk.Free = long.MaxValue / 2;
+        host.Time.Now += AnalyzeAudio.StorageRetry;
+        await host.RunJobsAsync();
+
+        Assert.Equal("ready", (await SoundAsync(client, id)).GetProperty("status").GetString());
+    }
+
     [Theory]
     // Hors d'une prise, ces conteneurs restent refusés (CHR-01).
     [InlineData("webm", "libopus", false, false)]

@@ -22,8 +22,10 @@ public static class SessionEndpoints
 
     public static void MapSession(this IEndpointRouteBuilder routes)
     {
-        routes.MapPost("/api/session", LoginAsync).AllowAnonymous();
-        routes.MapPost("/api/invitations/accept", AcceptAsync).AllowAnonymous();
+        routes.MapPost("/api/session", LoginAsync).AllowAnonymous()
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(RequestBody.AnonymousMaxBytes));
+        routes.MapPost("/api/invitations/accept", AcceptAsync).AllowAnonymous()
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(RequestBody.AnonymousMaxBytes));
 
         routes.MapGet("/api/session", (HttpContext context) =>
         {

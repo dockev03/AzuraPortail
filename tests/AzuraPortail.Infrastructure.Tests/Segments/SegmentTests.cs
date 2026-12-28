@@ -30,6 +30,34 @@ public sealed partial class SegmentTests
     private static DateTimeOffset At(int hour, int minute) => new(2026, 6, 10, hour, minute, 0, TimeSpan.Zero);
 
     [Fact]
+    public async Task A_sound_waiting_or_rejected_cannot_be_a_voice_track()
+    {
+        await using var test = await Test.StartAsync();
+        var sound = await test.SoundAsync(test.Author);
+        var segment = await test.CreateAsync(test.Author, sound, new(14, 1));
+
+        Assert.Equal(VoiceTrackService.NotApproved, await test.VoiceTrackAsync(test.Author, sound));
+        Assert.Null(await test.WithServiceAsync(s => s.RejectAsync(test.Manager, segment.Id, "Non", Token)));
+        Assert.Equal(VoiceTrackService.NotApproved, await test.VoiceTrackAsync(test.Author, sound));
+        Assert.Null(await test.WithServiceAsync(s => s.WithdrawAsync(test.Author, segment.Id, Token)));
+        Assert.Equal(VoiceTrackService.NotApproved, await test.VoiceTrackAsync(test.Author, sound));
+    }
+
+    [Fact]
+    public async Task Rejecting_a_segment_withdraws_the_voice_tracks_of_its_sound()
+    {
+        await using var test = await Test.StartAsync();
+        var sound = await test.SoundAsync(test.Author);
+        Assert.Null(await test.VoiceTrackAsync(test.Author, sound));
+        await test.SendVoiceTracksAsync();
+        var segment = await test.CreateAsync(test.Author, sound, new(16, 0));
+
+        Assert.Null(await test.WithServiceAsync(s => s.RejectAsync(test.Manager, segment.Id, "Non", Token)));
+
+        Assert.Equal([PlayoutStatus.Cancelled], await test.VoiceItemsAsync());
+    }
+
+    [Fact]
     public async Task A_file_changed_since_its_analysis_is_not_sent()
     {
         await using var test = await Test.StartAsync();
@@ -381,6 +409,15 @@ public sealed partial class SegmentTests
             File.WriteAllBytes(Path.Combine(originals.FullName, version.FileId.ToString("N")), new byte[100]);
             return version;
         }
+
+        public Task<string?> VoiceTrackAsync(SegmentActor actor, Guid soundId) => _host.WithScopeAsync(
+            async services => (await services.GetRequiredService<VoiceTrackService>().CreateAsync(
+                actor, new VoiceTrackRequest(soundId, Today, new TimeOnly(15, 0), Today, null), Token)).Error);
+
+        public Task SendVoiceTracksAsync() => HandleAsync(SendVoiceTracks.Type);
+
+        public Task<List<string>> VoiceItemsAsync() => WithDbAsync(db =>
+            db.PlayoutItems.Where(i => i.Source == PlayoutSource.VoiceTrack).Select(i => i.Status).ToListAsync(Token));
 
         public void ChangeFiles()
         {

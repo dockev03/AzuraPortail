@@ -281,6 +281,7 @@ public sealed class SegmentService(
         segment.RejectionReason = reason;
         Decide(actor, segment);
         Log(AuditActions.SegmentRejected, segment, after: new { Reason = reason });
+        await WithdrawVoiceTracksAsync(segment, cancellationToken);
         await NotifyAuthorAsync(actor, segment, NotificationType.SegmentRejected, cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return null;
@@ -656,6 +657,29 @@ public sealed class SegmentService(
             .. segments.Select(s => new BusyTime(s.Title, s.DueAt, TimeSpan.FromMilliseconds(s.DurationMs ?? 0))),
             .. items.Select(i => new BusyTime(i.Label, i.DueAt, i.Duration)),
         ];
+    }
+
+    /// <summary>Son refusé : ses interventions déjà au plan en sortent. Un élément déjà parti reste.</summary>
+    private async Task WithdrawVoiceTracksAsync(Segment segment, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var items = await db.PlayoutItems.AsNoTracking()
+            .Where(i => i.StationId == segment.StationId && i.WindowEnd > now
+                && (i.Status == PlayoutStatus.Planned || i.Status == PlayoutStatus.Synced)
+                && db.VoiceTracks.Any(v => v.Id == i.VoiceTrackId && v.AudioAssetId == segment.AudioAssetId))
+            .Select(i => i.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var id in items)
+        {
+            try
+            {
+                await plan.CancelAsync(segment.StationId, id, cancellationToken);
+            }
+            catch (PlayoutException exception) when (exception.Code == PlayoutErrors.AlreadyStarted)
+            {
+                // Déjà remis à la diffusion : rien ne coupe l'antenne.
+            }
+        }
     }
 
     private async Task WithdrawItemAsync(Segment segment, CancellationToken cancellationToken)
