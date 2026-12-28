@@ -29,6 +29,9 @@ ENV DOTNET_GCHeapHardLimit=0x30000000
 WORKDIR /app
 COPY --from=build /app ./
 COPY --from=web /src/web/build ./wwwroot
+# Licence du portail et notices des composants livrés.
+COPY LICENSE THIRD-PARTY-NOTICES.md ./
+COPY licenses/ ./licenses/
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT []
