@@ -52,4 +52,4 @@ Un créneau « musique » préparé à l'avance comme un conducteur : titres pro
 - **VT-08** (Cx 5) **Diffusion** : envoi au plugin, preuve de chaque son, alertes.
   - ✅ Direct en cours : rien ne part, rien n'est rattrapé.
   - ✅ Plugin muet ou liste inutilisable : l'AutoDJ d'AzuraCast prend le relais, jamais de blanc.
-  - Comportement devant un écran pub ou une coupure : à fixer après 15a.
+  - Essai 15a, ADR-75 (proposée) : les écrans pub font partie de la liste et passent entre deux sons ; une autre heure stricte suspend l'émission, qui reprend ; un redémarrage de la station la perd, sauf reprise à concevoir en 15c.
