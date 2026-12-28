@@ -142,7 +142,7 @@ Mesurés sur une 0.24.3 le 27/12/2026, avec un en-tête forgé : le bloc Caddy e
 La base doit pouvoir créer l'extension `btree_gist` (migration de l'étape 09d). Elle est fournie avec l'image officielle de PostgreSQL et le propriétaire de la base peut la créer, sans être superutilisateur.
 
 ## Sauvegarde
-**Avant tout** : paquet Debian `age`, puis copier `deploy/azuraportail.sh` et `deploy/compose.yml` dans `/opt/azuraportail`, et `deploy/systemd/*` dans `/etc/systemd/system`. `/opt/azuraportail/.env` contient `PORTAL_VERSION=X.Y.Z`. Dans `azuraportail.env`, une ligne `NOM=valeur` par réglage, sans guillemets, dont `POSTGRES_PASSWORD` et `ConnectionStrings__Portal`.
+**Avant tout** : Docker Compose 2.30 ou plus, paquet Debian `age`, puis copier `deploy/azuraportail.sh` et `deploy/compose.yml` dans `/opt/azuraportail`, et `deploy/systemd/*` dans `/etc/systemd/system`. `/opt/azuraportail/.env` contient `PORTAL_VERSION=X.Y.Z`. Dans `azuraportail.env`, une ligne `NOM=valeur` par réglage, sans guillemets, dont `POSTGRES_PASSWORD` et `ConnectionStrings__Portal`.
 ```bash
 systemctl enable --now azuraportail-backup.timer azuraportail-verify.timer
 ```
