@@ -22,3 +22,4 @@
 | Tranche | Plage horaire (matinale, midi, drive) |
 | Voice track, intervention | Voix enregistrée qui habille la musique H24 |
 | Émission voice-trackée | Créneau H24 préparé à l'avance : titres, voix et écrans pub |
+| Émission enregistrée, PAD | Émission faite à l'avance au studio comme en direct, prête à diffuser |

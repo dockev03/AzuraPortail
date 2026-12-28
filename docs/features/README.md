@@ -12,6 +12,7 @@ Lire **uniquement** le fichier du module concerné. « N° » renvoie à la list
 | STU | Liaison studio et journal unique | [stu.md](stu.md) | 9 |
 | PIL | Auditeurs et pilotage | [pil.md](pil.md) | 7 |
 | VT | Voice track | [vt.md](vt.md) | 8 |
+| PAD | Émissions enregistrées au studio | [pad.md](pad.md) | 5 |
 | INS | Installation et exploitation | [ins.md](ins.md) | 7 |
 
 ## Correspondance avec les choix du responsable produit
@@ -37,6 +38,7 @@ Lire **uniquement** le fichier du module concerné. « N° » renvoie à la list
 | Gestion complète de l'antenne (28/12/2026) | MUS-07 à MUS-09, PIL-07 |
 | Exploitation de l'antenne (28/12/2026) | STU-09, INS-07, MUS-10, MUS-11, GRI-07 |
 | Émission voice-trackée (ajoutée le 28/12/2026) | VT-06 à VT-08 |
+| Émissions enregistrées au studio (ajoutées le 28/12/2026) | PAD-01 à PAD-05 |
 
 ## Hors V1
 | N° | Fonctionnalité | Suite |
