@@ -11,6 +11,9 @@
 <svelte:head>
   {#if data.branding.icon}
     <link rel="icon" href={data.branding.icon} />
+  {:else}
+    <!-- Logo d'AzuraPortail, tant que la station n'a pas envoyé le sien. -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   {/if}
 </svelte:head>
 
