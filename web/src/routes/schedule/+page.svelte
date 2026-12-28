@@ -107,12 +107,42 @@
           .replace('{date}', () => stationTime(data.published.publishedAt!))}
   >
     {#if editor}
-      <div class="filters" role="group" aria-label={t('schedule.view')}>
-        {#each ['draft', 'published'] as const as value (value)}
-          <button type="button" aria-pressed={view === value} onclick={() => (view = value)}>
-            {t(`schedule.view_${value}`)}
+      <div class="row">
+        <div class="filters segmented" role="group" aria-label={t('schedule.view')}>
+          {#each ['draft', 'published'] as const as value (value)}
+            <button type="button" aria-pressed={view === value} onclick={() => (view = value)}>
+              {t(`schedule.view_${value}`)}
+            </button>
+          {/each}
+        </div>
+        {#if view === 'draft'}
+          <button type="button" class="ghost" disabled={!editor.canUndo} onclick={editor.undo}>
+            <Undo size={18} strokeWidth={1.5} aria-hidden="true" />
+            {t('schedule.undo')}
           </button>
-        {/each}
+          <button type="button" class="ghost" onclick={() => create('monday', '08:00')}>
+            <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
+            {t('schedule.add')}
+          </button>
+          {#if editor.draft.isDraft}
+            <ConfirmButton
+              label={t('schedule.discard')}
+              warning={t('schedule.discard_confirm')}
+              disabled={actions.busy || editor.saving}
+              onconfirm={() => act(() => discardSchedule(editor.draft), t('schedule.discarded'))}
+            />
+            <button
+              type="button"
+              disabled={actions.busy || editor.saving || editor.error !== ''}
+              onclick={() =>
+                actions.run(async () => {
+                  preview = await previewSchedule();
+                })}
+            >
+              {t('schedule.publish')}
+            </button>
+          {/if}
+        {/if}
       </div>
     {/if}
   </PageHeader>
@@ -129,40 +159,11 @@
       </Notice>
     {/if}
 
-    <div class="row toolbar">
-      <button type="button" onclick={() => create('monday', '08:00')}>
-        <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
-        {t('schedule.add')}
-      </button>
-      <button type="button" class="ghost" disabled={!editor.canUndo} onclick={editor.undo}>
-        <Undo size={18} strokeWidth={1.5} aria-hidden="true" />
-        {t('schedule.undo')}
-      </button>
-      {#if editor.draft.isDraft}
-        <button
-          type="button"
-          class="ghost"
-          disabled={actions.busy || editor.saving || editor.error !== ''}
-          onclick={() =>
-            actions.run(async () => {
-              preview = await previewSchedule();
-            })}
-        >
-          {t('schedule.publish')}
-        </button>
-        <ConfirmButton
-          label={t('schedule.discard')}
-          warning={t('schedule.discard_confirm')}
-          disabled={actions.busy || editor.saving}
-          onconfirm={() => act(() => discardSchedule(editor.draft), t('schedule.discarded'))}
-        />
-      {/if}
-      <span class="muted" role="status">
-        {editor.saving
-          ? t('schedule.saving')
-          : t(editor.draft.isDraft ? 'schedule.draft_open' : 'schedule.draft_clean')}
-      </span>
-    </div>
+    <p class="muted" role="status">
+      {editor.saving
+        ? t('schedule.saving')
+        : t(editor.draft.isDraft ? 'schedule.draft_open' : 'schedule.draft_clean')}
+    </p>
 
     {#if preview}
       <div {@attach reveal}>
@@ -209,9 +210,25 @@
 
     <section class="card">
       <h2>{t('schedule.issues')}</h2>
-      <ul>
+      <ul class="issues">
         {#each editor.draft.issues as issue, index (index)}
-          <li>{describeIssue(issue, editor.content, names)}</li>
+          {const slot = $derived(editor.content.slots.find((s) => s.key === issue.keys.at(-1)))}
+          <li class="row">
+            <span class={['badge', issue.type === 'gap' ? 'wait' : 'alert']}>
+              {t(`schedule.tag_${issue.type}`)}
+            </span>
+            <span class="what">{describeIssue(issue, editor.content, names)}</span>
+            <!-- Seule la semaine type se corrige d'ici : une date se règle dans les exceptions. -->
+            {#if issue.date === null && issue.type === 'gap'}
+              <button type="button" class="ghost" onclick={() => create(issue.day, issue.time)}>
+                {t('schedule.fill')}
+              </button>
+            {:else if issue.date === null && slot}
+              <button type="button" class="ghost" onclick={() => (editing = slot)}>
+                {t('schedule.fix')}
+              </button>
+            {/if}
+          </li>
         {:else}
           <li class="muted">{t('schedule.issues_none')}</li>
         {/each}
@@ -248,10 +265,10 @@
             {/each}
           </select>
         </label>
-        <fieldset class="row">
+        <fieldset class="row chips">
           <legend>{t('schedule.copy_to')}</legend>
           {#each WEEK as day (day)}
-            <label class="check">
+            <label>
               <input type="checkbox" value={day} disabled={day === copyFrom} bind:group={copyTo} />
               {t(`schedule.${day}`)}
             </label>
@@ -306,19 +323,37 @@
 </main>
 
 <style>
-  .toolbar {
-    margin-block: var(--space);
-  }
-
   fieldset {
     margin: 0;
-    padding: 0.5rem var(--space);
-    border: 1px solid var(--surface-2);
-    border-radius: var(--radius-block);
+    padding: 0.5rem 0;
+    border: none;
   }
 
-  ul:not(.list-plain) {
-    margin-block: 0;
-    padding-inline-start: 1.25rem;
+  .segmented {
+    display: flex;
+    padding: 4px;
+    border-radius: var(--radius-control);
+    background: var(--surface-1);
+  }
+
+  .issues {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .issues li {
+    padding-block: 0.6rem;
+    border-bottom: 1px solid var(--surface-2);
+    animation: rise 220ms ease-out backwards;
+  }
+
+  .what {
+    flex: 1;
+    min-width: 12rem;
+  }
+
+  .alert {
+    background: color-mix(in srgb, var(--state-alert) 14%, var(--surface-1));
   }
 </style>

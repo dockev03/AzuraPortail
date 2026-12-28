@@ -105,7 +105,7 @@ Coquille (menu, barre du haut, barre mobile), composants et pages existantes en 
 | Découpe | En grand, par-dessus la page (plein écran au téléphone) : vue d'ensemble, forme d'onde avec zoom, poignées de début, de fin et de coupe (44 px) avec leur heure, sauts de 5 s, fondus, annuler / rétablir ; chaque point aussi au clavier et en champ. Échap ne ferme pas une découpe commencée |
 | Validation | Lecture, forme d'onde, valider / refuser avec motif, au clavier |
 | Montage | Une carte par tâche : consignes, brut et rendu côte à côte (l'un sous l'autre au téléphone), repères des commentaires sur la forme d'onde, envoi ou découpe, décision. La demande se crée depuis la carte du son |
-| Grille | Semaine en glisser-déposer, trous hachurés, conflits en rouge, brouillon / publiée |
+| Grille | Semaine en glisser-déposer dans une zone défilante ouverte à 6 h, noms des jours fixes ; trous hachurés, conflits en rouge, brouillon / publiée ; « À vérifier » avec « Corriger » ou « Remplir » pour la semaine type |
 | Planning | Demandes reçues, remplacements à approuver, mes créneaux, absences, disponibilités, adresse d'agenda |
 | Studio | Formulaire de réservation, réservations à venir avec conflit signalé, adresse d'agenda |
 | Conducteur | Lignes colorées par type, durée totale, avance / retard |

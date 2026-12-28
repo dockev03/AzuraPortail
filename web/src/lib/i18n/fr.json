@@ -1770,5 +1770,12 @@
   "files.choose_many": "Choisir des fichiers",
   "files.remove": "Retirer",
   "sounds.queue": "Envois",
-  "sounds.done": "Envoyé"
+  "sounds.done": "Envoyé",
+  "schedule.tag_overlap": "Chevauchement",
+  "schedule.tag_gap": "Trou",
+  "schedule.tag_orphan": "Exception",
+  "schedule.tag_inactive": "Émission inactive",
+  "schedule.tag_skipped": "Heure d’été",
+  "schedule.fill": "Remplir",
+  "schedule.fix": "Corriger"
 }

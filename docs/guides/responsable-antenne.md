@@ -25,6 +25,8 @@ Menu **Grille**.
 
 ![Ajouter un créneau](images/responsable-creneau.png)
 
+Sous la grille, « À vérifier » liste les trous et les chevauchements de la semaine type : **Corriger** ouvre le créneau, **Remplir** en crée un.
+
 **Publiée** (**②**) montre la grille en vigueur. En bas de page, une ancienne version peut être reprise en brouillon.
 
 Pour une seule date (jour férié, édition spéciale) : **Ajouter une exception** (ajouter, remplacer ou annuler un créneau).
