@@ -22,6 +22,7 @@
   import ListChecks from '@lucide/svelte/icons/list-checks';
   import ListOrdered from '@lucide/svelte/icons/list-ordered';
   import LogOut from '@lucide/svelte/icons/log-out';
+  import ListMusic from '@lucide/svelte/icons/list-music';
   import MicVocal from '@lucide/svelte/icons/mic-vocal';
   import Plus from '@lucide/svelte/icons/plus';
   import MonitorSpeaker from '@lucide/svelte/icons/monitor-speaker';
@@ -67,6 +68,7 @@
     '/sounds': AudioLines,
     '/segments': CalendarClock,
     '/voice-tracks': MicVocal,
+    '/prepared-shows': ListMusic,
     '/montage': SlidersHorizontal,
     '/schedule': CalendarDays,
     '/planning': CalendarCheck,
