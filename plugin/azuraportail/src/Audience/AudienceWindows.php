@@ -13,6 +13,8 @@ final class AudienceWindows
 {
     /** Un flash chaque heure pendant un mois en demande 744. */
     public const MAX_WINDOWS = 2000;
+    /** Au large : autant de périodes en demandent moins de la moitié. */
+    public const MAX_BYTES = 256 * 1024;
     /** Le mois est la plus longue période utile. */
     public const MAX_DAYS = 32;
 
@@ -22,6 +24,9 @@ final class AudienceWindows
      */
     public static function parse(string $body): array
     {
+        if (strlen($body) > self::MAX_BYTES) {
+            throw new InvalidArgumentException('Corps trop volumineux.');
+        }
         try {
             $document = json_decode($body, true, 8, JSON_THROW_ON_ERROR);
         } catch (JsonException) {

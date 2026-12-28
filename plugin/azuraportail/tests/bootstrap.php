@@ -19,6 +19,41 @@ namespace App\Event {
     }
 }
 
+namespace App\Doctrine {
+    interface ReloadableEntityManagerInterface
+    {
+        public function getConnection(): \Doctrine\DBAL\Connection;
+        public function getRepository(string $class): object;
+        public function persist(object $entity): void;
+        public function flush(): void;
+        public function detach(object $entity): void;
+        public function isOpen(): bool;
+    }
+}
+
+namespace App\Entity {
+    class Station
+    {
+        public int $id = 1;
+        public object $media_storage_location;
+    }
+
+    class StationMedia
+    {
+    }
+
+    class StationQueue
+    {
+        public ?int $id = null;
+        public string $song_id = 'titre';
+
+        public static function fromMedia(Station $station, StationMedia $media): self
+        {
+            return new self();
+        }
+    }
+}
+
 namespace {
     require __DIR__ . '/../vendor/autoload.php';
 

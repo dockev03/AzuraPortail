@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Accounts;
@@ -484,6 +485,7 @@ public sealed partial class AdBroadcastTests
         {
             var version = new AudioVersion
             {
+                Sha256 = Convert.ToHexStringLower(SHA256.HashData(new byte[100])),
                 AssetId = assetId,
                 Number = number,
                 Origin = AudioOrigin.Upload,

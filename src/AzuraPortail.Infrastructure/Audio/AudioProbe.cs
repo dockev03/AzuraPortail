@@ -16,6 +16,9 @@ public sealed record AudioAnalysis(string? Rejection, string? Format = null, Aud
     public static AudioAnalysis Refused(string rejection) => new(rejection);
 }
 
+/// <summary>La place réservée du disque ne permet pas d'écrire le fichier : à refaire plus tard.</summary>
+public sealed class StorageShortageException() : IOException("Place insuffisante sur le disque des sons.");
+
 /// <summary>
 /// FFmpeg face à un fichier hostile : formats d'une liste fermée, aucun protocole réseau, durée et mémoire
 /// bridées, arguments en liste, jamais par un shell.
@@ -45,8 +48,11 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
     /// <summary>Le bilan de volume est à la fin des messages.</summary>
     private const int KeptMessages = 16 * 1024;
 
+    /// <summary>Lecture, mesure, conversion et pré-écoute d'un fichier reçu.</summary>
+    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(10);
+
     /// <summary>Large : le rendu de trois heures de son sur un petit serveur doit y tenir.</summary>
-    private static readonly TimeSpan _timeout = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan _renderTimeout = TimeSpan.FromMinutes(30);
 
     /// <summary>Communs aux deux outils : ils précèdent le fichier.</summary>
     private static readonly string[] _guards = Guards(Formats);
@@ -106,7 +112,9 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
     /// Remplace une prise du navigateur (WebM, MP4 ou Ogg) par le même son en FLAC, le seul que la suite connaît.
     /// Faux : ce n'est pas une prise lisible. Une prise déjà convertie par une tentative précédente est gardée.
     /// </summary>
-    public async Task<bool> ConvertTakeAsync(string source, CancellationToken cancellationToken)
+    /// <param name="maxBytes">Place que la conversion peut prendre sans entamer la réserve du disque.</param>
+    /// <exception cref="StorageShortageException">Cette place ne suffit pas. La prise n'est pas touchée.</exception>
+    public async Task<bool> ConvertTakeAsync(string source, long maxBytes, CancellationToken cancellationToken)
     {
         var (code, output, _) = await RunAsync(
             options.Value.FFprobe,
@@ -139,6 +147,11 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             return false;
         }
 
+        if (maxBytes <= 0)
+        {
+            throw new StorageShortageException();
+        }
+
         var partial = source + ".part";
         try
         {
@@ -146,12 +159,18 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             var (converted, _, _) = await RunAsync(
                 options.Value.FFmpeg,
                 ["-v", "error", "-nostdin", "-y", .. _takeGuards, "-i", source, "-map", "0:a:0", "-vn",
-                    "-map_metadata", "-1", "-threads", "1", "-t", limit, "-sample_fmt", "s16", "-f", "flac",
-                    partial],
+                    "-map_metadata", "-1", "-threads", "1", "-t", limit, "-sample_fmt", "s16",
+                    "-fs", maxBytes.ToString(CultureInfo.InvariantCulture), "-f", "flac", partial],
                 cancellationToken);
             if (converted != 0)
             {
                 return false;
+            }
+
+            // FFmpeg s'arrête à la limite sans le signaler : le fichier serait coupé.
+            if (new FileInfo(partial).Length >= maxBytes)
+            {
+                throw new StorageShortageException();
             }
 
             File.Move(partial, source, overwrite: true);
@@ -238,7 +257,8 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
             options.Value.FFmpeg,
             ["-v", "error", "-nostdin", "-y", .. _guards, "-i", source, .. Filters(edit, string.Join(',', filters)), "-vn",
                 "-map_metadata", "-1", "-threads", "1", "-f", "flac", output],
-            cancellationToken);
+            cancellationToken,
+            limit: _renderTimeout);
         var measure = code == 0 ? (await MeasureAsync(output, OutputRate, null, cancellationToken)).Measure : null;
         return measure ?? throw new InvalidOperationException("Rendu de la version corrigée impossible.");
     }
@@ -400,7 +420,8 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
         string tool,
         IEnumerable<string> arguments,
         CancellationToken cancellationToken,
-        Func<Stream, CancellationToken, Task>? read = null)
+        Func<Stream, CancellationToken, Task>? read = null,
+        TimeSpan? limit = null)
     {
         var start = new ProcessStartInfo(tool)
         {
@@ -427,7 +448,7 @@ public sealed partial class AudioProbe(IOptions<AudioOptions> options)
         YieldToTheAir(process);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_timeout);
+        timeout.CancelAfter(limit ?? _timeout);
         try
         {
             // Les messages sont lus pour ne pas bloquer le processus, et jamais journalisés.

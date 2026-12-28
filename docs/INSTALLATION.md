@@ -62,7 +62,7 @@ sudo ./azuraportail.sh install --version X.Y.Z
 Après une mise à jour du plugin, redémarrer les stations : leur configuration Liquidsoap porte le script du plugin.
 
 ### Réglages du portail
-Écrits dans `azuraportail.env`. `audio` et `archive` sont des volumes Docker (`Audio__Path`, `Archive__Path`). `Archive__StreamUrl` remplace l'adresse du flux donnée par AzuraCast. À moins de 2 Go libres (`Archive__MinFreeBytes`), l'archive s'arrête et alerte. `Portal__TrustedProxies__0` est la passerelle du réseau du portail (`172.31.250.1/32`) : si `172.31.250.0/24` est déjà pris, changer `PORTAL_SUBNET` dans `/opt/azuraportail/.env` et cette ligne. E-mails : `Smtp__Host`, `Smtp__Port`, `Smtp__Security` (`StartTls` ou `Tls`), `Smtp__User`, `Smtp__Password`, `Smtp__From`. La liaison AzuraCast et les e-mails se vérifient dans le portail, « Assistant de configuration ».
+Écrits dans `azuraportail.env`. `audio` et `archive` sont des volumes Docker (`Audio__Path`, `Archive__Path`). `Archive__StreamUrl` remplace l'adresse du flux donnée par AzuraCast. À moins de 2 Go libres (`Archive__MinFreeBytes`), l'archive s'arrête et alerte. `Portal__TrustedProxies__0` est la passerelle du réseau du portail (`172.31.250.1/32`) : si `172.31.250.0/24` est déjà pris, changer `PORTAL_SUBNET` dans `/opt/azuraportail/.env` et cette ligne. E-mails : `Smtp__Host`, `Smtp__Port`, `Smtp__Security` (`StartTls` ou `Tls`), `Smtp__User`, `Smtp__Password`, `Smtp__From`. `AzuraCast__BaseUrl` doit être en `https`, sauf vers la machine même (`localhost`, `host.docker.internal`) ; sur un réseau interne de confiance, ajouter `AzuraCast__AllowHttp=true`. Derrière un autre reverse proxy que celui du script, renseigner `Portal__TrustedProxies__0`, sinon l'API l'écrit en avertissement au démarrage. La liaison AzuraCast et les e-mails se vérifient dans le portail, « Assistant de configuration ».
 
 ### Comptes, état, désinstallation
 ```bash
@@ -85,6 +85,12 @@ Sans l'option, un AzuraCast que le script n'a pas installé est refusé sans rie
 4. les réglages manquants sont montrés, puis changés après accord, dont « toujours HTTPS » désactivé car Caddy s'en charge.
 
 Refusé avant toute modification : un `docker-compose.override.yml` sans le plugin (ajouter la ligne que le script affiche), ou les ports 80 et 443 tenus par autre chose qu'AzuraCast (autre reverse proxy : non pris en charge). Le domaine donné pour AzuraCast doit déjà pointer sur le serveur.
+
+## Précautions sur AzuraCast
+Le portail ne modifie pas le cœur d'AzuraCast. Relevé du 28/12/2026, à revoir à chaque nouvelle version :
+- Version vérifiée 0.24.3. Passer à 0.24.4 dès sa publication et sa vérification avec le plugin (avis GHSA-pcvg-fmxm-jrxx, jetons de connexion expirés).
+- Avis GHSA-8q4p-879q-g78h sans correctif publié : n'accorder les droits « Media » et « Remotes » qu'à des personnes de confiance.
+- Avis GHSA-3j87-7pwq-q255 : les versions annoncées touchées vont jusqu'à 0.24.1. Ne pas installer de version antérieure à 0.24.2.
 
 ## Relier le portail : `link`
 AzuraCast exige la création de son administrateur et de sa station dans son interface. Créer ensuite un compte **réservé au portail**, limité à la station, avec les droits médias, suppression des médias, rapports et « Manage Portail Playout », puis sa clé d'API.

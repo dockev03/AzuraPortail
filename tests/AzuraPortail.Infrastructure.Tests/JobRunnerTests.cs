@@ -54,6 +54,20 @@ public sealed class JobRunnerTests
     }
 
     [Fact]
+    public async Task A_mail_address_in_an_error_is_not_kept()
+    {
+        await using var host = await JobTestHost.StartAsync();
+        host.Handler.Action = (_, _) =>
+            throw new InvalidOperationException("550 <prenom.nom@example.test>: refusé");
+        await host.EnqueueAsync(maxAttempts: 1);
+
+        await host.Runner.RunNextAsync(Token);
+
+        Assert.Equal("InvalidOperationException: 550 <[adresse]>: refusé",
+            Assert.Single(await host.JobsAsync()).LastError);
+    }
+
+    [Fact]
     public async Task Timeout_inside_a_job_counts_as_a_failure()
     {
         await using var host = await JobTestHost.StartAsync();

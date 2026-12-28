@@ -27,7 +27,7 @@ public static class SegmentEndpoints
     /// <summary>Heure de la station, et ce qu'un changement d'heure lui a fait.</summary>
     public sealed record LocalTimeView(DateOnly Date, TimeOnly Time);
 
-    public sealed record ConflictView(string Label, DateOnly Date, TimeOnly Time, int DurationMs);
+    public sealed record ConflictView(string? Label, DateOnly Date, TimeOnly Time, int DurationMs);
 
     public sealed record CheckView(
         DateOnly Date,

@@ -1,6 +1,6 @@
 # Interface
 
-Style de référence : tableau de bord clair et aéré, rail d'icônes par rubrique, onglets, cartes blanches (ADR-74, qui remplace ADR-68 sur ces points), d'après les maquettes validées le 28/12/2026. On reprend l'esprit d'une capture fournie par le responsable du dépôt, pas son logo, ses textes ni ses illustrations.
+Style de référence : tableau de bord clair et aéré, rail d'icônes par rubrique, onglets, cartes blanches (ADR-75, qui remplace ADR-68 sur ces points), d'après les maquettes validées le 28/12/2026. On reprend l'esprit d'une capture fournie par le responsable du dépôt, pas son logo, ses textes ni ses illustrations.
 
 ## Style de référence
 | Élément | Ce qu'on reprend |
@@ -35,7 +35,7 @@ Style de référence : tableau de bord clair et aéré, rail d'icônes par rubri
 - Rayons : 20 px pour les cartes, 14 px pour les blocs internes, pilule pour boutons, champs et filtres. Espacement de 16 à 24 px entre cartes.
 
 ### Animations
-- Animations recherchées (ADR-74) : cartes, lignes de liste, boutons, cases, anneaux, barres, courbes, réussite (coche dessinée).
+- Animations recherchées (ADR-75) : cartes, lignes de liste, boutons, cases, anneaux, barres, courbes, réussite (coche dessinée).
 - Entrée de page : cartes en fondu et montée de 8 px, décalées de 30 ms, 250 ms au plus.
 - Survol d'une carte cliquable : montée de 3 px. Compteurs animés au premier affichage seulement.
 - Révélation circulaire après la connexion : une fois par session, 600 ms au plus.

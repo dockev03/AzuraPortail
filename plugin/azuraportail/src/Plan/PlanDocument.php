@@ -13,6 +13,11 @@ use Throwable;
 final class PlanDocument
 {
     private const KINDS = ['ad_break', 'segment', 'fallback', 'clock', PlanItem::VOICE_TRACK];
+    /** Bornes larges : 48 h de plan font quelques milliers d'éléments, un écran quelques dizaines de sons. */
+    public const MAX_BYTES = 5 * 1024 * 1024;
+    public const MAX_ITEMS = 5000;
+    public const MAX_MEDIA = 500;
+    public const MAX_MEDIA_ID = 64;
     private const UUID = '/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D';
     private const INSTANT = '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,9})?(Z|[+-]\d\d:\d\d)$/D';
 
@@ -42,6 +47,10 @@ final class PlanDocument
         }
         if (!is_array($data['items'] ?? null) || !array_is_list($data['items'])) {
             throw self::invalid('Liste `items` absente.');
+        }
+
+        if (count($data['items']) > self::MAX_ITEMS) {
+            throw self::invalid('Trop d\'éléments.');
         }
 
         $items = [];
@@ -89,6 +98,9 @@ final class PlanDocument
 
     private static function decode(string $json): mixed
     {
+        if (strlen($json) > self::MAX_BYTES) {
+            throw new PlanException(413, 'plan_too_large', 'Corps trop volumineux.');
+        }
         try {
             return json_decode($json, true, 16, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
@@ -125,11 +137,14 @@ final class PlanDocument
         if (!is_array($media) || $media === [] || !array_is_list($media)) {
             throw self::invalid("Élément $id : aucun média.");
         }
+        if (count($media) > self::MAX_MEDIA) {
+            throw self::invalid("Élément $id : trop de médias.");
+        }
         if ($raw['kind'] === PlanItem::VOICE_TRACK && ($mode !== PlanItem::SOFT || !in_array(count($media), [1, 3], true))) {
             throw self::invalid("Élément $id : une intervention contient une voix, ou un titre, une voix et un titre, en mode souple.");
         }
         foreach ($media as $unique) {
-            if (!is_string($unique) || $unique === '') {
+            if (!is_string($unique) || $unique === '' || strlen($unique) > self::MAX_MEDIA_ID) {
                 throw self::invalid("Élément $id : média invalide.");
             }
         }

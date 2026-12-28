@@ -244,6 +244,10 @@ public sealed partial class SlotWatcher(
             {
                 LogFailed(versionId, exception.Code);
             }
+            catch (IOException)
+            {
+                LogFailed(versionId, "audio_unavailable");
+            }
         }
 
         return ready;

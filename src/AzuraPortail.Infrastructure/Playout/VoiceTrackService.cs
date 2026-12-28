@@ -3,6 +3,7 @@ using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Schedules;
+using AzuraPortail.Core.Segments;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Jobs;
@@ -27,6 +28,18 @@ public sealed class VoiceTrackService(
     public const string SongUnavailable = "voice_track_song_unavailable";
     public const string MixInvalid = "voice_track_mix_invalid";
     public const string SongsForbidden = "voice_track_songs_forbidden";
+    public const string NotApproved = "voice_track_sound_not_approved";
+
+    /// <summary>
+    /// Une intervention se programme sans validation (ADR-40), sauf avec le son d'une chronique refusée ou en
+    /// attente. Une chronique refusée puis retirée reste refusée.
+    /// </summary>
+    internal static Task<bool> IsHeldBackAsync(PortalDbContext db, Guid soundId, CancellationToken cancellationToken) =>
+        db.Segments.AnyAsync(
+            s => s.AudioAssetId == soundId
+                && (s.Status == SegmentStatus.Submitted || s.Status == SegmentStatus.Rejected
+                    || (s.Status == SegmentStatus.Withdrawn && s.RejectionReason != null)),
+            cancellationToken);
 
     public static bool CanSchedule(SegmentActor actor, Guid showId) =>
         actor.Rights.Allows(PortalAction.SubmitSegments, AccessLevel.Write, showId);
@@ -183,6 +196,11 @@ public sealed class VoiceTrackService(
     private async Task<SegmentResult<VoiceTrackCheck>> CheckRequestAsync(
         SegmentActor actor, VoiceTrackRequest request, AudioAsset sound, CancellationToken cancellationToken)
     {
+        if (await IsHeldBackAsync(db, sound.Id, cancellationToken))
+        {
+            return SegmentResult<VoiceTrackCheck>.Fail(NotApproved);
+        }
+
         var (previous, next) = (request.PreviousTrackId, request.NextTrackId);
         if (!VoiceTrack.IsValidChain(previous, next, request.Days ?? []) || (previous is null && request.Mix is not null))
         {
