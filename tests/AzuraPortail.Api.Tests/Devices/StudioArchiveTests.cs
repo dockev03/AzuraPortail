@@ -28,7 +28,7 @@ public sealed class StudioArchiveTests
     public async Task Only_a_paired_antenna_live_enters()
     {
         await using var host = await PortalHost.StartAsync();
-        var (admin, _) = await host.AdminAsync();
+        var (admin, _) = await AdminAsync(host);
         var (studio, id) = await DeviceAsync(host, admin, "antenna_live");
         var (encoder, _) = await DeviceAsync(host, admin, "encoder");
 
@@ -39,7 +39,7 @@ public sealed class StudioArchiveTests
             Assert.Equal(HttpStatusCode.Forbidden, (await encoder.GetAsync(path, Token)).StatusCode);
         }
 
-        Assert.True((await admin.PostAsync($"/api/devices/{id}/revoke")).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/devices/{id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await studio.GetAsync(List, Token)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await studio.GetAsync(Audio(0, 60), Token)).StatusCode);
     }
@@ -187,16 +187,23 @@ public sealed class StudioArchiveTests
         return json.RootElement.Clone();
     }
 
+    /// <summary>L'heure est réglée avant la connexion : le code de l'admin doit rester récent.</summary>
+    private static Task<(PortalClient Client, Guid Id)> AdminAsync(PortalHost host)
+    {
+        host.Time.Now = _two.AddHours(1);
+        return host.AdminAsync();
+    }
+
     private static async Task<(HttpClient Client, Guid Id)> StudioAsync(PortalHost host)
     {
-        var (admin, _) = await host.AdminAsync();
+        var (admin, _) = await AdminAsync(host);
         return await DeviceAsync(host, admin, "antenna_live");
     }
 
     private static async Task<(HttpClient Client, Guid Id)> DeviceAsync(PortalHost host, PortalClient admin, string kind)
     {
-        host.Time.Now = _two.AddHours(1);
         var created = await admin.PostAsync("/api/devices", new { name = $"Studio {kind}", kind });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var device = JsonDocument.Parse(await created.Content.ReadAsStringAsync(Token));
         var code = device.RootElement.GetProperty("code").GetString();
         var paired = await host.Client().PostAsync("/api/studio/v1/pair", new { code });
