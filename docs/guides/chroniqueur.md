@@ -10,7 +10,7 @@ Menu **Sons**.
 ![Envoyer un son](images/chroniqueur-deposer.png)
 
 1. Choisissez l'émission ou la chronique (**①**).
-2. Glissez votre fichier dans le cadre, ou cliquez pour le choisir (**②**). Formats : MP3, WAV, FLAC, AAC ou OGG.
+2. Glissez votre fichier dans le cadre, ou cliquez sur **Choisir des fichiers** (**②**). Sous « Envois », la barre avance puis affiche « Envoyé ». Formats : MP3, WAV, FLAC, AAC ou OGG.
 3. Attendez la fin de « Vérification en cours ».
 
 Si la connexion coupe, reprenez l'envoi : il repart d'où il s'est arrêté.
@@ -29,7 +29,7 @@ L'enregistrement a été essayé avec Chrome et ses cousins (Edge, Chromium). Su
 
 Le portail règle le volume et enlève les blancs. **Avant** / **Après correction** permet de comparer. Un message signale un problème (son saturé, canal muet, durée trop longue).
 
-**Découper** (**①**) enlève un début, une fin ou un passage. Placez les bords, puis **Créer la version découpée** et **Utiliser cette version**. L'original est gardé.
+**Découper** (**①**) enlève un début, une fin ou un passage. La découpe s'ouvre en grand. Placez les bords, puis **Créer la version découpée** et **Utiliser cette version**. L'original est gardé.
 
 ![Découper](images/chroniqueur-decouper.png)
 

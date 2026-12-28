@@ -102,7 +102,7 @@ Coquille (menu, barre du haut, barre mobile), composants et pages existantes en 
 | Mes chroniques | À rendre, en attente, programmées, diffusées |
 | Dépôt | Fichier ou micro, contrôle, texte de lancement, créneau, envoi : une seule page |
 | Interventions H24 | Son, date et heure, répétition ; ou « entre deux titres choisis » dans la bibliothèque (VT-03), avec le calage de la voix et deux écoutes : à la suite, superposée (VT-04). Direct ou écran prévu : à confirmer. Liste avec preuve, ou raison pour laquelle rien ne passera |
-| Découpe | Dans la carte du son : forme d'onde avec zoom, poignées de début et de fin (44 px), coupes, fondus, annuler / rétablir ; chaque point aussi au clavier et en champ |
+| Découpe | En grand, par-dessus la page (plein écran au téléphone) : vue d'ensemble, forme d'onde avec zoom, poignées de début, de fin et de coupe (44 px) avec leur heure, sauts de 5 s, fondus, annuler / rétablir ; chaque point aussi au clavier et en champ. Échap ne ferme pas une découpe commencée |
 | Validation | Lecture, forme d'onde, valider / refuser avec motif, au clavier |
 | Montage | Une carte par tâche : consignes, brut et rendu côte à côte (l'un sous l'autre au téléphone), repères des commentaires sur la forme d'onde, envoi ou découpe, décision. La demande se crée depuis la carte du son |
 | Grille | Semaine en glisser-déposer, trous hachurés, conflits en rouge, brouillon / publiée |
@@ -125,6 +125,7 @@ Coquille (menu, barre du haut, barre mobile), composants et pages existantes en 
 - Heure affichée en heure de la station ; l'indiquer si le navigateur est dans un autre fuseau.
 - Trois états prévus pour chaque liste : vide (avec l'action suivante), chargement, erreur.
 - Reprise d'un envoi interrompu. Brouillons conservés.
+- Choix de fichier : un seul composant (glisser-déposer ou bouton), noms et tailles affichés. Un envoi fini reste à l'écran, coché.
 - Niveau visé : WCAG 2.2 AA. `prefers-reduced-motion` respecté.
 - Français en V1, textes prêts pour d'autres langues.
 

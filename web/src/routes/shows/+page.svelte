@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FilePicker from '#lib/components/FilePicker.svelte';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Plus from '@lucide/svelte/icons/plus';
   import { invalidateAll } from '$app/navigation';
@@ -213,15 +214,13 @@
         <small class="muted">{t('shows.validity_hint')}</small>
       </label>
 
-      <label>
-        {t('shows.image')}
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          onchange={(event) => (form!.file = event.currentTarget.files?.[0])}
-        />
-        <small class="muted">{t('shows.image_hint')}</small>
-      </label>
+      <FilePicker
+        removable
+        label={t('shows.image')}
+        hint={t('shows.image_hint')}
+        accept="image/png,image/jpeg,image/webp"
+        onchange={(input) => (form!.file = input.files?.[0])}
+      />
       {#if form.image}
         <label class="check">
           <input type="checkbox" bind:checked={form.removeImage} />

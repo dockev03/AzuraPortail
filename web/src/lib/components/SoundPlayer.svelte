@@ -118,7 +118,7 @@
   svg {
     width: 100%;
     height: 100%;
-    fill: var(--text-muted);
+    fill: color-mix(in srgb, var(--color-primary) 45%, var(--surface-1));
   }
 
   rect.done {

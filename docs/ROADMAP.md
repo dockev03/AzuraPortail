@@ -137,7 +137,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 | [x] | 14d | Accueil : graphiques d’audience (7 jours) et de publicité (semaine) | PIL-06 PUB-06 |
 
 | [x] | 14e | Interface moderne : rail d'icônes et onglets, barre du haut, cartes blanches, liens et cases, animations, nouvel accueil (ADR-74) | THE-01 SOC-02 |
-| [ ] | 14f | Dépôt des sons et des fichiers, découpe en grand, animations d'envoi (ADR-74) | |
+| [x] | 14f | Dépôt des sons et des fichiers, découpe en grand, animations d'envoi (ADR-74) | |
 | [ ] | 14g | Grille, choix des titres, tableaux (ADR-74) | |
 
 14a à 14c ont été menées en une seule session et une seule PR, à la demande du responsable du dépôt.

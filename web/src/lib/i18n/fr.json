@@ -286,8 +286,7 @@
   "sounds.heading": "Sons",
   "sounds.summary": "Sons : {count}",
   "sounds.show": "Émission ou chronique",
-  "sounds.drop": "Glissez vos fichiers ici",
-  "sounds.choose": "ou choisissez-les",
+  "sounds.drop": "Déposez vos sons",
   "sounds.formats": "MP3, WAV, FLAC, AAC ou OGG, 500 Mo et 3 heures au plus.",
   "sounds.no_show": "Aucune émission ni chronique active ne vous permet de déposer un son.",
   "sounds.uploading": "Envoi de {name} : {percent} %",
@@ -1764,5 +1763,12 @@
   "home.later": "À venir",
   "home.pending_count": "en attente",
   "home.ads_ring": "{aired} diffusés sur {total}",
-  "quota.unknown_none": "Tous les titres en rotation ont une langue."
+  "quota.unknown_none": "Tous les titres en rotation ont une langue.",
+  "files.drop_one": "Glissez un fichier ici, ou",
+  "files.drop_many": "Glissez-les ici, ou",
+  "files.choose_one": "Choisir un fichier",
+  "files.choose_many": "Choisir des fichiers",
+  "files.remove": "Retirer",
+  "sounds.queue": "Envois",
+  "sounds.done": "Envoyé"
 }
