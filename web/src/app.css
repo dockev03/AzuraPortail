@@ -201,7 +201,9 @@ label {
   gap: 0.25rem;
 }
 
-label.check {
+/* Une case ou un bouton radio se place à côté de son texte, même sans la classe « check ». */
+label.check,
+label:has(> input[type='checkbox'], > input[type='radio']) {
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
