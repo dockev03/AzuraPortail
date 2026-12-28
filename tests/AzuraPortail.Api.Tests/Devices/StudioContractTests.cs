@@ -51,6 +51,9 @@ public sealed class StudioContractTests
     [InlineData("Inbox", typeof(StudioEndpoints.InboxView))]
     [InlineData("Inbox/messages", typeof(StudioEndpoints.InboxMessage))]
     [InlineData("Event", typeof(StudioEndpoints.EventRequest))]
+    [InlineData("Archive", typeof(StudioArchiveEndpoints.ArchiveView))]
+    [InlineData("Archive/spans", typeof(StudioArchiveEndpoints.ArchiveRange))]
+    [InlineData("Archive/gaps", typeof(StudioArchiveEndpoints.ArchiveHole))]
     public void Fields_match_the_schema(string schema, Type type)
     {
         var path = schema.Split('/');
