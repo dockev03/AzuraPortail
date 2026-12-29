@@ -38,7 +38,8 @@ export async function uploadSound(
     | { showId: string; recording?: boolean }
     | { campaignId: string }
     | { jingle: true }
-    | { montageTaskId: string },
+    | { montageTaskId: string }
+    | { recordingPartId: string },
   file: File,
   { progress, signal, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }: UploadOptions
 ): Promise<string> {
