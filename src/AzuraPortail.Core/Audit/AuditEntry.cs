@@ -58,6 +58,9 @@ public static class AuditActions
     public const string ShowUpdated = "show.updated";
     public const string AudioUploaded = "audio.uploaded";
     public const string AudioDeleted = "audio.deleted";
+    public const string RecordingCreated = "recording.created";
+    public const string RecordingUpdated = "recording.updated";
+    public const string RecordingDeleted = "recording.deleted";
     public const string AudioVersionChosen = "audio.version_chosen";
     public const string AudioEdited = "audio.edited";
     public const string MontageRequested = "montage.requested";
@@ -185,7 +188,7 @@ public static class AuditActions
         AccountSessionsRevoked, AccountPasswordSet, OtpEnabled, OtpDisabled, OtpReset,
         RecoveryCodesRenewed, RecoveryCodeUsed, FirstAdminLink, StationCreated, SetupProgressChanged, SetupLinkTested, ShowCreated, ShowUpdated,
         StationUpdated, StationThemeChanged, StationLogoChanged, StationLogoRemoved,
-        DeviceCreated, DevicePaired, DeviceRevoked, AudioUploaded, AudioDeleted,
+        DeviceCreated, DevicePaired, DeviceRevoked, AudioUploaded, AudioDeleted, RecordingCreated, RecordingUpdated, RecordingDeleted,
         AudioVersionChosen, AudioEdited, StationLoudnessChanged, ShowPolicyChanged, SlotCreated, SlotRemoved,
         SegmentSubmitted, SegmentUpdated, SegmentApproved, SegmentRejected, SegmentWithdrawn, SegmentInvalidated,
         SegmentExpired, VoiceTrackScheduled, VoiceTrackCancelled, PreparedShowCreated, PreparedShowUpdated,

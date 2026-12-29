@@ -18,6 +18,7 @@ using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Planning;
 using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Plays;
+using AzuraPortail.Infrastructure.Recordings;
 using AzuraPortail.Infrastructure.Reports;
 using AzuraPortail.Infrastructure.Rundowns;
 using AzuraPortail.Infrastructure.Schedules;
@@ -134,6 +135,9 @@ public static class DependencyInjection
     {
         services.AddScoped<ScheduleService>();
         services.AddScoped<RundownService>();
+        services.AddScoped<RecordingService>();
+        services.AddJobHandler<RecordingWatcher>(RecordingWatcher.Type);
+        services.AddSingleton(PeriodicJob.Every(RecordingWatcher.Type, RecordingWatcher.Interval));
         services.AddScoped<SegmentService>();
         services.AddScoped<MontageService>();
         foreach (var type in new[]
@@ -153,7 +157,7 @@ public static class DependencyInjection
         {
             NotificationType.SegmentSubmitted, NotificationType.SegmentApproved, NotificationType.SegmentRejected,
             NotificationType.SegmentWithdrawn, NotificationType.SegmentInvalidated,
-            NotificationType.SegmentExpired, NotificationType.SlotEmpty,
+            NotificationType.SegmentExpired, NotificationType.SlotEmpty, NotificationType.RecordingMissing,
         })
         {
             services.AddSingleton(NotificationType.FromTexts(type));

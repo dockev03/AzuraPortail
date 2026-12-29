@@ -14,6 +14,7 @@ using AzuraPortail.Core.Notifications;
 using AzuraPortail.Core.Planning;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Plays;
+using AzuraPortail.Core.Recordings;
 using AzuraPortail.Core.Reports;
 using AzuraPortail.Core.Rundowns;
 using AzuraPortail.Core.Schedules;
@@ -191,6 +192,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<LibraryState> LibraryStates => Set<LibraryState>();
 
+    public DbSet<Recording> Recordings => Set<Recording>();
+
+    public DbSet<RecordingPart> RecordingParts => Set<RecordingPart>();
+
+    public DbSet<RecordingTrack> RecordingTracks => Set<RecordingTrack>();
+
+    public DbSet<RecordingAlert> RecordingAlerts => Set<RecordingAlert>();
+
     /// <summary>La station de l'installation (ADR-9), ou null avant sa création.</summary>
     public Task<Guid?> FirstStationIdAsync(CancellationToken cancellationToken) =>
         Stations.OrderBy(s => s.CreatedAt).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(cancellationToken);
@@ -276,6 +285,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         ConfigureNotifications(modelBuilder);
         ConfigureDevices(modelBuilder);
         ConfigurePreparedShows(modelBuilder);
+        ConfigureRecordings(modelBuilder);
         ConfigurePlays(modelBuilder);
         ConfigurePlayout(modelBuilder);
         ConfigureMusic(modelBuilder);
@@ -644,6 +654,48 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         });
     }
 
+    private static void ConfigureRecordings(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Recording>(recording =>
+        {
+            recording.ToTable("recording");
+            recording.Property(r => r.Title).HasMaxLength(RecordingRules.MaxTitleLength);
+            recording.HasOne<Station>().WithMany().HasForeignKey(r => r.StationId).OnDelete(DeleteBehavior.Restrict);
+            recording.HasOne<Show>().WithMany().HasForeignKey(r => r.ShowId).OnDelete(DeleteBehavior.Restrict);
+            recording.HasMany(r => r.Parts).WithOne().HasForeignKey(p => p.RecordingId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Une seule émission par créneau.
+            recording.HasIndex(r => new { r.StationId, r.Date, r.BlockKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<RecordingPart>(part =>
+        {
+            part.ToTable("recording_part");
+            part.HasOne<Station>().WithMany().HasForeignKey(p => p.StationId).OnDelete(DeleteBehavior.Restrict);
+            part.HasOne<AudioAsset>().WithMany().HasForeignKey(p => p.AudioAssetId).OnDelete(DeleteBehavior.Restrict);
+            part.HasMany(p => p.Tracks).WithOne().HasForeignKey(t => t.PartId).OnDelete(DeleteBehavior.Cascade);
+            part.HasIndex(p => new { p.RecordingId, p.Position });
+        });
+
+        modelBuilder.Entity<RecordingTrack>(track =>
+        {
+            track.ToTable("recording_track", table =>
+                table.HasCheckConstraint("ck_recording_track_offset", "offset_ms >= 0"));
+            track.Property(t => t.Title).HasMaxLength(RecordingRules.MaxTitleLength);
+            track.Property(t => t.Artist).HasMaxLength(RecordingRules.MaxTitleLength);
+            track.HasIndex(t => new { t.PartId, t.OffsetMs });
+        });
+
+        modelBuilder.Entity<RecordingAlert>(alert =>
+        {
+            alert.ToTable("recording_alert");
+            alert.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId).OnDelete(DeleteBehavior.Restrict);
+            alert.HasOne<Show>().WithMany().HasForeignKey(a => a.ShowId).OnDelete(DeleteBehavior.Cascade);
+            alert.HasIndex(a => new { a.StationId, a.ShowId, a.StartsAt }).IsUnique();
+        });
+    }
+
     private static void ConfigurePlays(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Play>(play =>
@@ -748,7 +800,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             asset.ToTable("audio_asset", table =>
             {
                 table.HasCheckConstraint(
-                    "ck_audio_asset_kind", "kind IN ('segment', 'spot', 'jingle', 'music', 'fallback')");
+                    "ck_audio_asset_kind", "kind IN ('segment', 'spot', 'jingle', 'music', 'fallback', 'recorded')");
                 table.HasCheckConstraint("ck_audio_asset_status", "status IN ('processing', 'ready', 'rejected')");
                 table.HasCheckConstraint(
                     "ck_audio_asset_edit_status", "edit_status IN ('rendering', 'failed')");
@@ -799,7 +851,9 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 .OnDelete(DeleteBehavior.Cascade);
             upload.ToTable(table => table.HasCheckConstraint(
                 "ck_audio_upload_target",
-                "num_nonnulls(show_id, campaign_id, NULLIF(is_jingle, false), montage_task_id) = 1"));
+                "num_nonnulls(show_id, campaign_id, NULLIF(is_jingle, false), montage_task_id, recording_part_id) = 1"));
+            upload.HasOne<RecordingPart>().WithMany().HasForeignKey(u => u.RecordingPartId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<MontageTask>(task =>

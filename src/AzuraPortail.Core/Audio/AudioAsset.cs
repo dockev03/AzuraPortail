@@ -7,6 +7,9 @@ public static class AudioKind
     public const string Jingle = "jingle";
     public const string Music = "music";
     public const string Fallback = "fallback";
+
+    /// <summary>Partie d'une émission enregistrée (PAD-01). Sans émission sur le son : ses droits sont ceux de la partie.</summary>
+    public const string Recorded = "recorded";
 }
 
 public static class AudioStatus
@@ -195,6 +198,9 @@ public sealed class AudioUpload : StationEntity
 
     /// <summary>Rendu d'un montage (CHR-09) : ni émission, ni campagne, ni jingle.</summary>
     public Guid? MontageTaskId { get; init; }
+
+    /// <summary>Partie d'une émission enregistrée (PAD-01).</summary>
+    public Guid? RecordingPartId { get; init; }
 
     public required string FileName { get; set; }
 

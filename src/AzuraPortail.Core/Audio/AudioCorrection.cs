@@ -73,18 +73,18 @@ public sealed record AudioCorrection(int StartMs, int EndMs, string? SilentChann
             return null;
         }
 
-        var start = Trim(measure.LeadingSilenceMs);
-        var end = measure.DurationMs - Trim(measure.TrailingSilenceMs);
+        var start = TrimOf(measure.LeadingSilenceMs);
+        var end = measure.DurationMs - TrimOf(measure.TrailingSilenceMs);
         var gap = target.Lufs - lufs - (measure.SilentChannel is null ? 0 : DoubledChannelDb);
         var gain = Capped(Math.Abs(gap) <= ToleranceDb ? 0 : gap, peak, target);
         var limit = peak + gain > target.PeakDb;
         return start == 0 && end == measure.DurationMs && measure.SilentChannel is null && gain == 0 && !limit
             ? null
             : new(start, end, measure.SilentChannel, gain, limit);
-
-        // Un blanc à peine plus long que ce qu'on garde ne vaut pas une coupe.
-        static int Trim(int silence) => silence > KeptSilenceMs + 100 ? silence - KeptSilenceMs : 0;
     }
+
+    /// <summary>Blanc retiré. Un blanc à peine plus long que ce qu'on garde ne vaut pas une coupe.</summary>
+    public static int TrimOf(int silenceMs) => silenceMs > KeptSilenceMs + 100 ? silenceMs - KeptSilenceMs : 0;
 
     /// <summary>Le limiteur baisse aussi un peu le volume : gain à reprendre au second rendu.</summary>
     public AudioCorrection Adjusted(AudioMeasure original, AudioMeasure rendered, LoudnessTarget target)
