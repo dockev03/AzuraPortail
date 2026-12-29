@@ -12,6 +12,7 @@ using AzuraPortail.Infrastructure.Audit;
 using AzuraPortail.Infrastructure.Montage;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Playout;
+using AzuraPortail.Infrastructure.Recordings;
 using AzuraPortail.Infrastructure.Segments;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +31,7 @@ public static class AudioEndpoints
     /// </summary>
     public sealed record StartRequest(
         string FileName, long Size, string Fingerprint, Guid? ShowId = null, Guid? CampaignId = null,
-        bool Jingle = false, bool Recording = false, Guid? MontageTaskId = null);
+        bool Jingle = false, bool Recording = false, Guid? MontageTaskId = null, Guid? RecordingPartId = null);
 
     public sealed record UploadView(Guid Id, long Size, long Received, int ChunkSize);
 
@@ -81,6 +82,7 @@ public static class AudioEndpoints
             HttpContext context,
             PortalDbContext db,
             AudioUploads service,
+            RecordingService recordings,
             CancellationToken cancellationToken) =>
         {
             var user = context.Features.GetRequiredFeature<SignedInUser>();
@@ -91,7 +93,22 @@ public static class AudioEndpoints
                 return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
             }
 
-            if (request.MontageTaskId is { } taskId)
+            if (request.RecordingPartId is { } partId)
+            {
+                if (request is not { Jingle: false, Recording: false, ShowId: null, CampaignId: null, MontageTaskId: null })
+                {
+                    return ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.InvalidRequest);
+                }
+
+                var (refused, station) = await recordings.CanUploadAsync(user.Rights, partId, cancellationToken);
+                if (refused is not null)
+                {
+                    return RecordingEndpoints.ToProblem(refused);
+                }
+
+                stationId = station;
+            }
+            else if (request.MontageTaskId is { } taskId)
             {
                 if (request is not { Jingle: false, Recording: false, ShowId: null, CampaignId: null })
                 {
@@ -167,7 +184,9 @@ public static class AudioEndpoints
 
             var (error, upload) = await service.StartAsync(
                 stationId, user.UserId,
-                new(request.ShowId, request.CampaignId, request.Jingle, request.Recording, request.MontageTaskId),
+                new(
+                    request.ShowId, request.CampaignId, request.Jingle, request.Recording, request.MontageTaskId,
+                    request.RecordingPartId),
                 request.FileName, request.Size, request.Fingerprint,
                 cancellationToken);
             return error is null ? Results.Ok(View(upload!)) : ToProblem(error.Value);
@@ -210,6 +229,7 @@ public static class AudioEndpoints
             PortalDbContext db,
             AudioUploads service,
             MontageService montage,
+            RecordingService recordings,
             CancellationToken cancellationToken) =>
         {
             if (await OwnUploadAsync(id, context, db, cancellationToken) is not { } upload)
@@ -225,7 +245,20 @@ public static class AudioEndpoints
                     : MontageEndpoints.ToProblem(refused);
             }
 
-            var (error, asset) = await service.CompleteAsync(upload, cancellationToken);
+            var rights = context.Features.GetRequiredFeature<SignedInUser>().Rights;
+
+            // Gel ou créneau retiré pendant l'envoi : le dire, plutôt qu'un envoi « clos ».
+            if (upload.RecordingPartId is { } target
+                && (await recordings.CanUploadAsync(rights, target, cancellationToken)).Error is { } late)
+            {
+                return RecordingEndpoints.ToProblem(late);
+            }
+
+            var (error, asset) = await service.CompleteAsync(
+                upload, cancellationToken,
+                upload.RecordingPartId is { } partId
+                    ? (sound, token) => recordings.AttachAsync(rights, partId, sound, token)
+                    : null);
             return error is null
                 ? Results.Json(new { id = asset!.Id }, statusCode: StatusCodes.Status201Created)
                 : ToProblem(error.Value);
@@ -566,6 +599,14 @@ public static class AudioEndpoints
                 && await db.Shows.AnyAsync(s => s.Id == showId && s.IsActive, cancellationToken)
                     ? upload
                     : null;
+        }
+
+        // Les droits sur la partie sont relus à l'ouverture et à la fin, sous verrou.
+        if (upload.RecordingPartId is { } partId)
+        {
+            var showOfPart = await db.Recordings.Where(r => r.Parts.Any(p => p.Id == partId))
+                .Select(r => (Guid?)r.ShowId).SingleOrDefaultAsync(cancellationToken);
+            return showOfPart is { } owner && RecordingService.CanWrite(user.Rights, owner) ? upload : null;
         }
 
         if (upload.MontageTaskId is { } taskId)

@@ -25,6 +25,7 @@
   import ListMusic from '@lucide/svelte/icons/list-music';
   import MicVocal from '@lucide/svelte/icons/mic-vocal';
   import Plus from '@lucide/svelte/icons/plus';
+  import Disc3 from '@lucide/svelte/icons/disc-3';
   import MonitorSpeaker from '@lucide/svelte/icons/monitor-speaker';
   import Radio from '@lucide/svelte/icons/radio';
   import Settings from '@lucide/svelte/icons/settings';
@@ -69,6 +70,7 @@
     '/segments': CalendarClock,
     '/voice-tracks': MicVocal,
     '/prepared-shows': ListMusic,
+    '/recorded-shows': Disc3,
     '/montage': SlidersHorizontal,
     '/schedule': CalendarDays,
     '/planning': CalendarCheck,

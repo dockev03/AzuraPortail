@@ -121,6 +121,7 @@ app.MapSegments();
 app.MapVoiceTracks();
 app.MapSchedule();
 app.MapRundowns();
+app.MapRecordings();
 app.MapPlanning();
 app.MapDashboard();
 app.MapOnAir();

@@ -53,6 +53,8 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string SlotEmpty = "slot.empty";
 
+    public const string RecordingMissing = "recording.missing";
+
     public const string MontageAssigned = "montage.assigned";
 
     public const string MontageOffered = "montage.offered";

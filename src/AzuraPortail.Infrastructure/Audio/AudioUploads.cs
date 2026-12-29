@@ -29,7 +29,8 @@ public enum UploadError
 
 /// <summary>Où va le son envoyé : une émission ou une campagne, jamais les deux.</summary>
 public readonly record struct UploadTarget(
-    Guid? ShowId, Guid? CampaignId, bool IsJingle = false, bool IsRecording = false, Guid? MontageTaskId = null);
+    Guid? ShowId, Guid? CampaignId, bool IsJingle = false, bool IsRecording = false, Guid? MontageTaskId = null,
+    Guid? RecordingPartId = null);
 
 /// <summary>Envoi par morceaux avec reprise. Les droits de l'appelant sont contrôlés par la route.</summary>
 public sealed class AudioUploads(
@@ -64,7 +65,7 @@ public sealed class AudioUploads(
         var existing = await db.AudioUploads.FirstOrDefaultAsync(
             u => u.OwnerId == ownerId && u.ShowId == target.ShowId && u.CampaignId == target.CampaignId
                 && u.IsJingle == target.IsJingle && u.IsRecording == target.IsRecording
-                && u.MontageTaskId == target.MontageTaskId
+                && u.MontageTaskId == target.MontageTaskId && u.RecordingPartId == target.RecordingPartId
                 && u.Fingerprint == fingerprint && u.SizeBytes == size,
             cancellationToken);
         if (existing is not null)
@@ -89,6 +90,7 @@ public sealed class AudioUploads(
             IsJingle = target.IsJingle,
             IsRecording = target.IsRecording,
             MontageTaskId = target.MontageTaskId,
+            RecordingPartId = target.RecordingPartId,
             FileName = fileName,
             SizeBytes = size,
             Fingerprint = fingerprint,
@@ -165,8 +167,10 @@ public sealed class AudioUploads(
     }
 
     /// <summary>Crée le son et sa première version, puis demande l'analyse.</summary>
+    /// <param name="attach">Rattache le son dans la même transaction. Faux : la cible n'en veut plus.</param>
     public async Task<(UploadError? Error, AudioAsset? Asset)> CompleteAsync(
-        AudioUpload upload, CancellationToken cancellationToken)
+        AudioUpload upload, CancellationToken cancellationToken,
+        Func<AudioAsset, CancellationToken, Task<bool>>? attach = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (!await LockAsync(upload, cancellationToken))
@@ -190,6 +194,7 @@ public sealed class AudioUploads(
             OwnerId = upload.OwnerId,
             ShowId = upload.ShowId,
             Kind = upload.IsJingle ? AudioKind.Jingle
+                : upload.RecordingPartId is not null ? AudioKind.Recorded
                 : upload.CampaignId is null ? AudioKind.Segment : AudioKind.Spot,
             Title = AudioRules.TitleFrom(upload.FileName),
             ExpiresAt = validity is { } hours ? timeProvider.GetUtcNow().AddHours(hours) : null,
@@ -208,6 +213,11 @@ public sealed class AudioUploads(
         asset.Versions.Add(version);
 
         db.AudioAssets.Add(asset);
+        if (attach is not null && !await attach(asset, cancellationToken))
+        {
+            return (UploadError.Closed, null);
+        }
+
         db.AudioUploads.Remove(upload);
         audit.Add(asset.StationId, AuditActions.AudioUploaded, "audio", asset.Id, asset.Title,
             after: new { asset.ShowId, version.OriginalName, version.SizeBytes });

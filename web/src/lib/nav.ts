@@ -9,6 +9,7 @@ export interface NavItem {
     | '/segments'
     | '/voice-tracks'
     | '/prepared-shows'
+    | '/recorded-shows'
     | '/montage'
     | '/schedule'
     | '/planning'
@@ -51,6 +52,7 @@ const sounds: NavItem = { path: '/sounds', label: 'sounds.heading' };
 const segments: NavItem = { path: '/segments', label: 'segments.heading' };
 const voiceTracks: NavItem = { path: '/voice-tracks', label: 'voice_track.heading' };
 const preparedShows: NavItem = { path: '/prepared-shows', label: 'prepared.heading' };
+const recordedShows: NavItem = { path: '/recorded-shows', label: 'recorded.heading' };
 const montage: NavItem = { path: '/montage', label: 'montage.heading' };
 const schedule: NavItem = { path: '/schedule', label: 'schedule.heading' };
 const planning: NavItem = { path: '/planning', label: 'planning.heading' };
@@ -145,7 +147,7 @@ export function navItems(session: Session): NavItem[] {
   if (session.otpSetupRequired) return [home, security];
   return [
     home,
-    ...(hasSounds(session) ? [sounds, segments, voiceTracks] : []),
+    ...(hasSounds(session) ? [sounds, segments, voiceTracks, recordedShows] : []),
     // Ceux qui lisent la bibliothèque peuvent avoir un créneau à préparer (VT-06).
     ...(libraryRights(session).read ? [preparedShows] : []),
     ...(hasMontage(session) ? [montage] : []),
@@ -190,7 +192,15 @@ const sections: Record<NavSection, NavItem['path'][]> = {
     '/reports',
     '/air-log'
   ],
-  production: ['/sounds', '/segments', '/voice-tracks', '/prepared-shows', '/montage', '/library'],
+  production: [
+    '/sounds',
+    '/segments',
+    '/voice-tracks',
+    '/prepared-shows',
+    '/recorded-shows',
+    '/montage',
+    '/library'
+  ],
   ads: ads.map((item) => item.path),
   admin: ['/notifications', '/security', ...admin.map((item) => item.path)]
 };
