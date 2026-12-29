@@ -131,7 +131,7 @@ Ordre voulu : 01d puis 01e passent avant 01b, car les droits d'admin restent blo
 ## Lot 18 : émissions enregistrées au studio
 | | Étape | Contenu | IDs |
 |---|---|---|---|
-| [ ] | 18a 🧠 | Modèle, dépôt par parties dans le portail, contrôle et alertes | PAD-01 PAD-02 |
+| [x] | 18a 🧠 | Modèle, dépôt par parties dans le portail, contrôle et alertes | PAD-01 PAD-02 |
 | [ ] | 18b 🧠 ⚠️ | Diffusion en H24, écrans entre les parties, preuves, titres au journal | PAD-04 PAD-05 |
 | [ ] | 18c 🔗 | Réception depuis AntennaLive ([contrat proposé](api/proposition-studio-enregistrements.md)) | PAD-03 |
 

@@ -76,6 +76,36 @@ Ouvrez votre liste. En haut, le résultat (**①**). Sur chaque ligne : **Diffus
 
 « Pas diffusé, l'heure était finie » est normal : la liste contient toujours quelques musiques en plus, pour ne jamais manquer.
 
+## Déposer une émission enregistrée
+Pour une émission enregistrée au studio (ou montée ailleurs). Menu **Émissions enregistrées** (rubrique Production).
+
+**Important : rien n'est encore diffusé.** Pour l'instant, le portail garde et vérifie vos fichiers. La mise à l'antenne arrivera plus tard.
+
+1. Sur votre créneau, cliquez **Déposer l'émission**.
+
+![Créneaux « enregistré »](images/animateur-enregistree-creneaux.png)
+
+2. En bas de la page, **Ajouter des parties** : choisissez un fichier par partie, dans l'ordre. Une seule partie suffit si votre émission est d'un seul tenant.
+
+![Ajouter les parties](images/animateur-enregistree-depot.png)
+
+3. Attendez la mention **Prête**. Le portail vérifie chaque fichier et corrige le volume et les blancs. Vous pouvez écouter **Avant** et **Après correction**.
+
+![Émission prête](images/animateur-enregistree-prete.png)
+
+4. Sous chaque partie :
+   - cochez **Coupure publicitaire après cette partie** si la publicité peut passer à cet endroit ;
+   - saisissez les **titres entendus** : écoutez, mettez en pause au début d'un titre, cliquez **Ajouter un titre ici**, puis **Enregistrer les titres** ;
+   - **Monter** et **Descendre** changent l'ordre, **Remplacer le fichier** change le son.
+
+![Une partie](images/animateur-enregistree-partie.png)
+
+À savoir :
+- **La connexion a coupé pendant l'envoi ?** Cliquez **Envoyer le fichier** sur la partie et redonnez **le même fichier** : l'envoi reprend où il s'était arrêté.
+- Vous pouvez tout changer jusqu'à **1 heure avant** le créneau. Après, l'émission est figée.
+- Si aucune émission n'est prête, vous recevez un message **24 h avant**. Les responsables sont prévenus **3 h avant**.
+- « L'émission dépasse le créneau » ou « laisse plus de 10 % vide » : c'est un avertissement, rien n'est refusé.
+
 ## Valider les chroniques
 Seulement si l'admin vous a donné ce droit sur une fiche. Menu **Chroniques** : écoutez, puis **Valider** ou **Refuser** avec un motif. Vous ne pouvez pas valider votre propre son.
 
