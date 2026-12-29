@@ -7,6 +7,7 @@ using AzuraPortail.Core;
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Music;
+using AzuraPortail.Core.Recordings;
 using AzuraPortail.Core.Schedules;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -91,6 +92,7 @@ public sealed class ShowScopeTests
         var lineId = await IdAsync(await manager.PostAsync($"{sheet}/lines",
             new { line = new { type = "mic", label = $"{Secret} ligne", durationSeconds = 60 } }));
         var prepared = await PrepareAsync(host, ownerId, other);
+        var (recording, part) = await RecordAsync(host, other);
         var attacker = await host.SignInAsync("voisin@example.test");
 
         var line = new { line = new { type = "mic", label = "Essai", durationSeconds = 60 } };
@@ -155,6 +157,19 @@ public sealed class ShowScopeTests
             ("POST", $"/api/prepared-shows/{prepared}/voices", new { revision = 0, afterId = sound, soundId = sound }),
             ("PUT", $"/api/prepared-shows/{prepared}/voices/{sound}", new { revision = 0 }),
             ("DELETE", $"/api/prepared-shows/{prepared}/voices/{sound}?revision=0", null),
+            ("GET", $"/api/recorded-shows/{recording}", null),
+            ("POST", "/api/recorded-shows", new { date = "2026-06-17", blockKey }),
+            ("PUT", $"/api/recorded-shows/{recording}", new { title = "Pris" }),
+            ("DELETE", $"/api/recorded-shows/{recording}", null),
+            ("POST", $"/api/recorded-shows/{recording}/parts", new { }),
+            ("PUT", $"/api/recorded-shows/{recording}/parts/order", new { partIds = new[] { part } }),
+            ("PUT", $"/api/recorded-shows/{recording}/parts/{part}", new { adBreakAfter = true }),
+            ("DELETE", $"/api/recorded-shows/{recording}/parts/{part}", null),
+            ("PUT", $"/api/recorded-shows/{recording}/parts/{part}/tracks", new { tracks = Array.Empty<object>() }),
+            ("PUT", $"/api/recorded-shows/{recording}/parts/{part}/version", new { versionId = Guid.NewGuid() }),
+            ("GET", $"/api/recorded-shows/{recording}/parts/{part}/preview", null),
+            ("POST", "/api/uploads",
+                new { fileName = "x.mp3", size = 1000, fingerprint = new string('c', 64), recordingPartId = part }),
             ("GET", sheet, null),
             ("POST", sheet, new { }),
             ("POST", $"{sheet}/lines", line),
@@ -223,6 +238,7 @@ public sealed class ShowScopeTests
             Assert.Null((await db.VoiceTracks.SingleAsync(v => v.Id == voiceId, Token)).CancelledAt);
             Assert.Equal(1, await db.Segments.CountAsync(Token));
             Assert.Equal(1, await db.PreparedShows.CountAsync(Token));
+            Assert.False((await db.RecordingParts.SingleAsync(Token)).AdBreakAfter);
         });
     }
 
@@ -250,6 +266,32 @@ public sealed class ShowScopeTests
             id = list.Id;
         });
         return id;
+    }
+
+    /// <summary>Une émission enregistrée de cette émission, avec une partie.</summary>
+    private static async Task<(Guid Recording, Guid Part)> RecordAsync(PortalHost host, Guid show)
+    {
+        var ids = (Guid.Empty, Guid.Empty);
+        await host.WithDbAsync(async db =>
+        {
+            var station = await db.Stations.Select(s => s.Id).SingleAsync(Token);
+            var recording = new Recording
+            {
+                StationId = station,
+                ShowId = show,
+                Date = new(2026, 6, 17),
+                BlockKey = Guid.NewGuid(),
+                Title = $"{Secret} émission",
+                StartsAt = host.Time.Now.AddDays(7),
+                DurationMinutes = 60,
+            };
+            var part = new RecordingPart { StationId = station, RecordingId = recording.Id, Position = 0 };
+            recording.Parts.Add(part);
+            db.Recordings.Add(recording);
+            await db.SaveChangesAsync(Token);
+            ids = (recording.Id, part.Id);
+        });
+        return ids;
     }
 
     /// <summary>Un direct le mercredi matin pour cette émission : conducteur et rapport existent.</summary>

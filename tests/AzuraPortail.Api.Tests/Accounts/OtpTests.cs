@@ -79,6 +79,7 @@ public sealed class OtpTests
             var path = route.RoutePattern.RawText!.Replace("{id:guid}", id, StringComparison.Ordinal)
                 .Replace("{blockKey:guid}", id, StringComparison.Ordinal)
                 .Replace("{spotId:guid}", id, StringComparison.Ordinal)
+                .Replace("{partId:guid}", id, StringComparison.Ordinal)
                 .Replace("{campaignId:guid}", id, StringComparison.Ordinal)
                 .Replace("{commentId:guid}", id, StringComparison.Ordinal)
                 .Replace("{airingId:guid}", id, StringComparison.Ordinal)
