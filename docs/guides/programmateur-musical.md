@@ -50,3 +50,11 @@ Menu **Relevé des titres** : la liste de ce qui a été diffusé, pour les déc
 1. Choisissez la période, **Afficher**.
 2. Lisez « Avant d'exporter » : trous et informations manquantes. Complétez dans la bibliothèque.
 3. **Exporter en CSV** (s'ouvre avec un tableur). Le format « Complet » a tout ; vous pouvez composer les vôtres.
+
+### Les titres « Déclaré »
+![Titres déclarés dans le relevé](images/musique-releve-declare.png)
+
+- Ils viennent d'une **émission enregistrée** : son auteur a saisi les titres à la main. Le portail a la preuve que l'émission est passée, pas chaque titre.
+- Seuls les titres commencés avant une éventuelle coupure sont listés.
+- Durée « inconnue » : le titre n'est pas dans la bibliothèque. Ajoutez-le ou corrigez son nom pour que le portail la retrouve.
+- Dans le fichier CSV, la colonne **Preuve** dit « Prouvé » ou « Déclaré ».
