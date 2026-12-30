@@ -354,12 +354,13 @@ Même élément `show`, sans `voices`, avec `breaks` :
 
 ### Constats sur une vraie instance (0.24.3, Liquidsoap 2.4.7, étape 18b)
 Parties courtes (80 à 100 s), son enregistré sur le flux et analysé.
-- Trois parties et deux écrans s'enchaînent sans fondu ni blanc. Un écran dû 20 min plus tard passe bien à sa coupure. Parties et écrans ont chacun leur ligne au journal.
+- Trois parties et deux écrans s'enchaînent dans l'ordre, sans fondu. Sur une partie, un écran et une partie, aucun blanc de plus de 0,05 s entre eux ; 0,08 s à l'entrée de l'émission. Un écran dû 20 min plus tard passe bien à sa coupure. Parties et écrans ont chacun leur ligne au journal.
 - Portail absent pendant tout l'essai : l'émission et ses écrans passent quand même.
 - Heure stricte au milieu d'une partie : elle passe à l'heure, puis la partie reprend au même endroit. La reprise a sa propre ligne au journal, sans `planItemId`.
 - Élément souple hors des coupures : absent de l'émission, il passe après.
 - Partie en cours à `windowEnd` : elle finit, la suivante ne commence pas.
-- Direct pris avant la première partie : état `live`, l'émission ne passe plus.
+- Direct pris avant la première partie, ou au milieu d'une partie : état `live`, l'émission ne revient pas. Le journal donne la durée réellement passée de la partie coupée. L'état peut rester `open` quelque temps après la fin du direct.
+- AutoCue actif : même ordre, parties et écran joués en entier.
 - Redémarrage pendant une partie : un titre de l'AutoDJ, puis la partie **suivante**. La partie coupée n'a aucune ligne au journal : elle est jugée non diffusée, jamais supposée.
 - Envoi d'une partie de 3 h (WAV, 475 Mo) par morceaux de 2 Mo : 7 s en local, durée reconnue.
 
