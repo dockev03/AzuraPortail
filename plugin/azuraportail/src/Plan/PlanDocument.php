@@ -153,11 +153,13 @@ final class PlanDocument
         }
 
         $voices = $raw['kind'] === PlanItem::SHOW ? self::voices($raw['voices'] ?? [], count($media), $mode, $id) : [];
+        $breaks = $raw['kind'] === PlanItem::SHOW && isset($raw['breaks'])
+            ? self::breaks($raw['breaks'], $voices, count($media), $id) : null;
         $isChain = $raw['kind'] === PlanItem::VOICE_TRACK && count($media) === 3;
 
         return new PlanItem(
             $id, $raw['kind'], $dueAt, $windowEnd, $mode, $priority, $media,
-            $isChain ? self::mix($raw['mix'] ?? null) : null, $voices
+            $isChain ? self::mix($raw['mix'] ?? null) : null, $voices, $breaks
         );
     }
 
@@ -186,6 +188,31 @@ final class PlanDocument
             }
         }
         return $voices;
+    }
+
+    /**
+     * Coupures d'une émission enregistrée, dans l'ordre de passage.
+     *
+     * @param array<int, ?string> $voices
+     * @return list<array{after: int, item: string, notBefore: string}>
+     */
+    private static function breaks(mixed $raw, array $voices, int $count, string $id): array
+    {
+        if (!is_array($raw) || !array_is_list($raw) || $voices !== [] || count($raw) > self::MAX_MEDIA) {
+            throw self::invalid("Élément $id : liste `breaks` invalide.");
+        }
+        $breaks = [];
+        $last = -1;
+        foreach ($raw as $break) {
+            $after = is_array($break) ? ($break['after'] ?? null) : null;
+            $item = is_array($break) && is_string($break['itemId'] ?? null) ? strtolower($break['itemId']) : '';
+            if (!is_int($after) || $after < $last || $after >= $count || preg_match(self::UUID, $item) !== 1) {
+                throw self::invalid("Élément $id : coupure invalide.");
+            }
+            $breaks[] = ['after' => $after, 'item' => $item, 'notBefore' => self::instant($break['notBefore'] ?? null, 'notBefore')];
+            $last = $after;
+        }
+        return $breaks;
     }
 
     /**

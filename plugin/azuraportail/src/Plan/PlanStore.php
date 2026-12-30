@@ -171,6 +171,29 @@ final class PlanStore
         ));
     }
 
+    /**
+     * Éléments souples prévus à une coupure d'une émission enregistrée, s'ils n'ont pas commencé et ne sont pas périmés.
+     *
+     * @param list<string> $ids
+     * @return list<PlanItem> dans l'ordre demandé
+     */
+    public function planned(int $stationId, string $at, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $items = array_map(PlanItem::fromRow(...), $this->db->fetchAllAssociative(
+            "SELECT i.* FROM portail_plan_item i
+             WHERE i.station_id = ? AND i.mode = 'soft' AND i.window_end >= ? AND i.id IN (?)
+             AND i.kind NOT IN ('voice_track', 'show', 'clock')
+             AND NOT EXISTS (SELECT 1 FROM portail_plan_queue l WHERE l.station_id = i.station_id AND l.item_id = i.id)",
+            [$stationId, $at, $ids],
+            [2 => ArrayParameterType::STRING]
+        ));
+        usort($items, static fn(PlanItem $a, PlanItem $b): int => array_search($a->id, $ids, true) <=> array_search($b->id, $ids, true));
+        return $items;
+    }
+
     public function isLive(int $stationId): bool
     {
         return (bool)$this->db->fetchOne(

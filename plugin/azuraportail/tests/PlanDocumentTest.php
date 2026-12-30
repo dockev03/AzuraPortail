@@ -214,4 +214,45 @@ final class PlanDocumentTest extends TestCase
         yield 'position en texte' => [['voices' => [['position' => '1']]]];
         yield 'voix qui ne sont pas une liste' => [['voices' => ['position' => 1]]];
     }
+
+    public function testLitLesCoupuresDUneEmissionEnregistree(): void
+    {
+        $break = '0194F3C2-7B1E-7C4A-9D57-1F0F6F1B2A99';
+        $item = PlanDocument::parse(self::plan([self::item(['kind' => 'show', 'media' => ['a', 'b'], 'breaks' => [
+            ['after' => -1, 'itemId' => $break, 'notBefore' => '2027-01-11T06:15:00Z'],
+            ['after' => 0, 'itemId' => $break, 'notBefore' => '2027-01-11T06:20:00Z'],
+        ]])]))->items[self::ID];
+
+        self::assertSame([
+            ['after' => -1, 'item' => strtolower($break), 'notBefore' => '2027-01-11 06:15:00'],
+            ['after' => 0, 'item' => strtolower($break), 'notBefore' => '2027-01-11 06:20:00'],
+        ], $item->breaks);
+        self::assertTrue($item->isRecorded());
+        self::assertFalse($item->isChosenSong(0)); // Jouée en entier, sans fondu.
+        self::assertSame($item->toRow(), \Plugin\AzuraPortail\Plan\PlanItem::fromRow($item->toRow())->toRow());
+
+        $whole = static fn(array $more): bool => PlanDocument::parse(self::plan([self::item($more)]))->items[self::ID]->isRecorded();
+        self::assertTrue($whole(['kind' => 'show', 'media' => ['a'], 'breaks' => []]));
+        self::assertFalse($whole(['kind' => 'show', 'media' => ['a']]));
+        self::assertFalse($whole(['breaks' => []]));
+    }
+
+    #[DataProvider('invalidBreaks')]
+    public function testRefuseDesCoupuresIncoherentes(array $fields): void
+    {
+        $this->expectException(PlanException::class);
+        PlanDocument::parse(self::plan([self::item(['kind' => 'show', 'media' => ['a', 'b', 'c']] + $fields)]));
+    }
+
+    public static function invalidBreaks(): iterable
+    {
+        $break = static fn(int $after): array => ['after' => $after, 'itemId' => self::ID, 'notBefore' => '2027-01-11T06:20:00Z'];
+        yield 'pas une liste' => [['breaks' => ['after' => 0]]];
+        yield 'partie inconnue' => [['breaks' => [$break(3)]]];
+        yield 'avant le début' => [['breaks' => [$break(-2)]]];
+        yield 'dans le désordre' => [['breaks' => [$break(1), $break(0)]]];
+        yield 'élément sans identifiant' => [['breaks' => [['itemId' => 'x'] + $break(0)]]];
+        yield 'heure sans fuseau' => [['breaks' => [['notBefore' => '2027-01-11T06:20:00'] + $break(0)]]];
+        yield 'avec des voix' => [['breaks' => [], 'voices' => [['position' => 1]]]];
+    }
 }

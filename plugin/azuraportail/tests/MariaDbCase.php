@@ -41,7 +41,7 @@ abstract class MariaDbCase extends TestCase
             'CREATE TABLE portail_plan_item (station_id INT NOT NULL, id CHAR(36) NOT NULL,
                 kind VARCHAR(16) NOT NULL, due_at DATETIME NOT NULL, window_end DATETIME NOT NULL,
                 mode VARCHAR(16) NOT NULL, priority INT NOT NULL, media LONGTEXT NOT NULL,
-                mix VARCHAR(32) DEFAULT NULL, voices TEXT DEFAULT NULL, show_state VARCHAR(16) DEFAULT NULL,
+                mix VARCHAR(32) DEFAULT NULL, voices TEXT DEFAULT NULL, breaks TEXT DEFAULT NULL, show_state VARCHAR(16) DEFAULT NULL,
                 show_state_at DATETIME DEFAULT NULL, PRIMARY KEY(station_id, id))',
             'CREATE TABLE portail_plan_queue (queue_id INT NOT NULL PRIMARY KEY, station_id INT NOT NULL,
                 item_id CHAR(36) NOT NULL, position INT NOT NULL, history_id INT DEFAULT NULL)',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plugin\AzuraPortail\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Plugin\AzuraPortail\Plan\ShowList;
 
@@ -52,5 +53,28 @@ final class ShowListTest extends TestCase
         self::assertSame(0.0, $list->secondsToFreeJoint(3));
         self::assertNull($list->secondsToFreeJoint(4));
         self::assertSame(200.0, $list->length([1, 2]));
+    }
+
+    /** @return iterable<string, array{int, int, string, list<string>}> */
+    public static function joints(): iterable
+    {
+        yield 'avant la première partie' => [0, 0, '12:00:00', ['avant']];
+        yield 'après la première, dans l\'ordre' => [1, 1, '12:30:00', ['a', 'b']];
+        yield 'trop tôt pour le second' => [1, 1, '12:10:00', ['a']];
+        yield 'après la deuxième, rien' => [2, 2, '12:40:00', []];
+        yield 'deuxième partie absente : les deux coupures se suivent' => [1, 2, '12:30:00', ['a', 'b']];
+        yield 'après la dernière' => [3, 3, '12:50:00', ['fin']];
+    }
+
+    /** @param list<string> $expected */
+    #[DataProvider('joints')]
+    public function testLesEcransDUneEmissionEnregistreePassentALeurCoupure(int $from, int $to, string $at, array $expected): void
+    {
+        $breaks = array_map(
+            static fn(array $b): array => ['after' => $b[0], 'item' => $b[1], 'notBefore' => $b[2]],
+            [[-1, 'avant', '11:55:00'], [0, 'a', '12:00:00'], [0, 'b', '12:20:00'], [2, 'fin', '12:00:00']]
+        );
+
+        self::assertSame($expected, ShowList::breaksBefore($breaks, $from, $to, $at));
     }
 }
