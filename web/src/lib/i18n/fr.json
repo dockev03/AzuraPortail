@@ -1874,7 +1874,7 @@
   "recorded.status_rejected": "Un fichier est refusé",
   "recorded.status_ready": "Prête",
   "recorded.frozen_at": "Modifiable jusqu’au {date}",
-  "recorded.frozen": "Émission figée : le créneau approche, plus rien ne peut changer.",
+  "recorded.frozen": "Émission figée : plus rien ne peut changer.",
   "recorded.slot_gone": "La grille ne porte plus ce créneau. Vous pouvez seulement supprimer l’émission.",
   "recorded.too_long_for_slot": "L’émission, écrans publicitaires compris, dépasse le créneau.",
   "recorded.too_short_for_slot": "L’émission, écrans publicitaires compris, laisse plus de 10 % du créneau vide.",
