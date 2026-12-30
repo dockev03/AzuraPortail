@@ -63,8 +63,11 @@ internal static class PlayHistory
 
         Heard Declared(DeclaredTrack line)
         {
-            var found = NameKey(line.Artist, line.Title) is { } name ? byName.GetValueOrDefault(name) : null;
-            var endedAt = found is null ? line.StartedAt : line.StartedAt.AddMilliseconds(found.AiredMs);
+            var found = (MusicRules.NormalizeIsrc(line.Isrc) is { } isrc ? byIsrc.GetValueOrDefault(isrc) : null)
+                ?? (NameKey(line.Artist, line.Title) is { } name ? byName.GetValueOrDefault(name) : null);
+
+            // Hors de la bibliothèque : la durée mesurée par le studio, sinon elle reste inconnue.
+            var endedAt = line.StartedAt.AddMilliseconds(found?.AiredMs ?? line.DurationMs ?? 0);
             var play = new Play
             {
                 StationId = line.StationId,
@@ -74,6 +77,7 @@ internal static class PlayHistory
                 EndedAt = endedAt < line.PartEndedAt ? endedAt : line.PartEndedAt,
                 Title = line.Title,
                 Artist = line.Artist,
+                Isrc = line.Isrc,
             };
             return new(play, found is null ? HeardKind.Unidentified : HeardKind.Track, found, Declared: true);
         }

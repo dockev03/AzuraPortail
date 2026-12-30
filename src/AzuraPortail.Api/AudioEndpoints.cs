@@ -183,7 +183,7 @@ public static class AudioEndpoints
             }
 
             var (error, upload) = await service.StartAsync(
-                stationId, user.UserId,
+                stationId, new(user.UserId),
                 new(
                     request.ShowId, request.CampaignId, request.Jingle, request.Recording, request.MontageTaskId,
                     request.RecordingPartId),
@@ -313,7 +313,7 @@ public static class AudioEndpoints
                 a.Id,
                 a.ShowId,
                 a.Title,
-                owners[a.OwnerId],
+                a.OwnerId is { } owner ? owners[owner] : string.Empty,
                 a.Status,
                 a.Rejection,
                 a.DurationMs,
@@ -659,7 +659,7 @@ public static class AudioEndpoints
     private static UploadView View(AudioUpload upload) =>
         new(upload.Id, upload.SizeBytes, upload.ReceivedBytes, AudioRules.ChunkBytes);
 
-    private static IResult ToProblem(UploadError error) => error switch
+    internal static IResult ToProblem(UploadError error) => error switch
     {
         UploadError.TooLarge => ApiErrors.Problem(StatusCodes.Status400BadRequest, ApiErrors.AudioTooLarge),
         UploadError.StorageFull => ApiErrors.Problem(StatusCodes.Status507InsufficientStorage, ApiErrors.StorageFull),

@@ -59,6 +59,7 @@ describe('dépôt de plusieurs parties', () => {
 
 describe('place d’un écran', () => {
   const screen: RecordedScreen = {
+    planItemId: 'a',
     at: '2026-06-17T07:20:00+02:00',
     durationMs: 30_000,
     kind: 'ad_break',

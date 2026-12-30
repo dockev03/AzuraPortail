@@ -45,7 +45,11 @@ public static class AudioOrigin
 /// <summary>Un son, tel qu'on le désigne. Ses fichiers sont des <see cref="AudioVersion"/>.</summary>
 public sealed class AudioAsset : StationEntity
 {
-    public required Guid OwnerId { get; init; }
+    /// <summary>La personne qui l'a déposé. Nul : reçu d'un appareil, <see cref="DeviceId"/>.</summary>
+    public Guid? OwnerId { get; init; }
+
+    /// <summary>L'appareil du studio qui l'a envoyé (PAD-03).</summary>
+    public Guid? DeviceId { get; init; }
 
     /// <summary>Émission ou chronique, qui porte les droits. Nul pour les sons de station.</summary>
     public Guid? ShowId { get; init; }
@@ -182,7 +186,11 @@ public sealed class AudioVersion : Entity
 /// <summary>Envoi en cours, gardé pour reprendre après une coupure.</summary>
 public sealed class AudioUpload : StationEntity
 {
-    public required Guid OwnerId { get; init; }
+    /// <summary>La personne qui envoie. Nul : un appareil, <see cref="DeviceId"/>.</summary>
+    public Guid? OwnerId { get; init; }
+
+    /// <summary>L'appareil du studio qui envoie (PAD-03). Réassocié, il reprend l'envoi sous son nouvel identifiant.</summary>
+    public Guid? DeviceId { get; set; }
 
     /// <summary>Émission d'un son de chronique. Nul pour un spot.</summary>
     public Guid? ShowId { get; init; }
@@ -206,7 +214,9 @@ public sealed class AudioUpload : StationEntity
 
     public required long SizeBytes { get; init; }
 
-    /// <summary>SHA-256 du premier morceau : reconnaît le même fichier à la reprise.</summary>
+    /// <summary>
+    /// Reconnaît le même fichier à la reprise : SHA-256 du premier morceau, ou du fichier entier pour un appareil.
+    /// </summary>
     public required string Fingerprint { get; init; }
 
     public long ReceivedBytes { get; set; }

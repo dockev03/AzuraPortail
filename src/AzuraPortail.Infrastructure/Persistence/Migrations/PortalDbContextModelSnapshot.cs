@@ -1391,6 +1391,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
                     b.Property<int?>("DurationMs")
                         .HasColumnType("integer")
                         .HasColumnName("duration_ms");
@@ -1414,7 +1418,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("lufs");
 
-                    b.Property<Guid>("OwnerId")
+                    b.Property<Guid?>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
 
@@ -1462,6 +1466,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("CurrentVersionId")
                         .HasDatabaseName("ix_audio_asset_current_version_id");
 
+                    b.HasIndex("DeviceId")
+                        .HasDatabaseName("ix_audio_asset_device_id");
+
                     b.HasIndex("OwnerId")
                         .HasDatabaseName("ix_audio_asset_owner_id");
 
@@ -1476,6 +1483,8 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_audio_asset_edit_status", "edit_status IN ('rendering', 'failed')");
 
                             t.HasCheckConstraint("ck_audio_asset_kind", "kind IN ('segment', 'spot', 'jingle', 'music', 'fallback', 'recorded')");
+
+                            t.HasCheckConstraint("ck_audio_asset_owner", "num_nonnulls(owner_id, device_id) = 1");
 
                             t.HasCheckConstraint("ck_audio_asset_status", "status IN ('processing', 'ready', 'rejected')");
                         });
@@ -1499,6 +1508,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
 
                     b.Property<string>("FileName")
                         .IsRequired()
@@ -1524,7 +1537,7 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("montage_task_id");
 
-                    b.Property<Guid>("OwnerId")
+                    b.Property<Guid?>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
 
@@ -1558,6 +1571,9 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("CampaignId")
                         .HasDatabaseName("ix_audio_upload_campaign_id");
 
+                    b.HasIndex("DeviceId")
+                        .HasDatabaseName("ix_audio_upload_device_id");
+
                     b.HasIndex("MontageTaskId")
                         .HasDatabaseName("ix_audio_upload_montage_task_id");
 
@@ -1575,6 +1591,8 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("audio_upload", null, t =>
                         {
+                            t.HasCheckConstraint("ck_audio_upload_owner", "num_nonnulls(owner_id, device_id) = 1");
+
                             t.HasCheckConstraint("ck_audio_upload_target", "num_nonnulls(show_id, campaign_id, NULLIF(is_jingle, false), montage_task_id, recording_part_id) = 1");
                         });
                 });
@@ -4553,6 +4571,15 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<int?>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("Isrc")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("isrc");
+
                     b.Property<DateTimeOffset>("PartEndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("part_ended_at");
@@ -4626,6 +4653,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date")
                         .HasColumnName("date");
+
+                    b.Property<string>("DeclaredHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("declared_hash");
 
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -4755,6 +4787,20 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("DeclaredName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("declared_name");
+
+                    b.Property<string>("DeclaredSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("declared_sha256");
+
+                    b.Property<long?>("DeclaredSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("declared_size");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
@@ -4787,7 +4833,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("RecordingId", "Position")
                         .HasDatabaseName("ix_recording_part_recording_id_position");
 
-                    b.ToTable("recording_part", (string)null);
+                    b.ToTable("recording_part", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recording_part_declared", "num_nulls(declared_sha256, declared_size, declared_name) IN (0, 3)");
+                        });
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Recordings.RecordingTrack", b =>
@@ -4809,6 +4858,15 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
+
+                    b.Property<int?>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("Isrc")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("isrc");
 
                     b.Property<int>("OffsetMs")
                         .HasColumnType("integer")
@@ -4836,6 +4894,8 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("recording_track", null, t =>
                         {
+                            t.HasCheckConstraint("ck_recording_track_duration", "duration_ms > 0");
+
                             t.HasCheckConstraint("ck_recording_track_offset", "offset_ms >= 0");
                         });
                 });
@@ -6760,11 +6820,16 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_audio_asset_audio_versions_current_version_id");
 
+                    b.HasOne("AzuraPortail.Core.Devices.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_audio_asset_devices_device_id");
+
                     b.HasOne("AzuraPortail.Core.Accounts.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_audio_asset_users_owner_id");
 
                     b.HasOne("AzuraPortail.Core.Show", null)
@@ -6789,6 +6854,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_audio_upload_campaign_campaign_id");
 
+                    b.HasOne("AzuraPortail.Core.Devices.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_audio_upload_devices_device_id");
+
                     b.HasOne("AzuraPortail.Core.Montage.MontageTask", null)
                         .WithMany()
                         .HasForeignKey("MontageTaskId")
@@ -6799,7 +6870,6 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_audio_upload_users_owner_id");
 
                     b.HasOne("AzuraPortail.Core.Recordings.RecordingPart", null)

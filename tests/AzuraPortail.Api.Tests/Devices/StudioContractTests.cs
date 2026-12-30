@@ -54,6 +54,15 @@ public sealed class StudioContractTests
     [InlineData("Archive", typeof(StudioArchiveEndpoints.ArchiveView))]
     [InlineData("Archive/spans", typeof(StudioArchiveEndpoints.ArchiveRange))]
     [InlineData("Archive/gaps", typeof(StudioArchiveEndpoints.ArchiveHole))]
+    [InlineData("RecordingSlots", typeof(StudioRecordingEndpoints.SlotsView))]
+    [InlineData("RecordingSlots/slots", typeof(StudioRecordingEndpoints.SlotView))]
+    [InlineData("RecordingDeclaration", typeof(StudioRecordingEndpoints.RecordingRequest))]
+    [InlineData("RecordingDeclaration/parts", typeof(StudioRecordingEndpoints.PartRequest))]
+    [InlineData("RecordingDeclaration/parts/tracks", typeof(StudioRecordingEndpoints.TrackRequest))]
+    [InlineData("RecordingUpload", typeof(StudioRecordingEndpoints.UploadView))]
+    [InlineData("Recording", typeof(StudioRecordingEndpoints.RecordingView))]
+    [InlineData("Recording/parts", typeof(StudioRecordingEndpoints.PartView))]
+    [InlineData("Recording/screens", typeof(StudioRecordingEndpoints.ScreenView))]
     public void Fields_match_the_schema(string schema, Type type)
     {
         var path = schema.Split('/');

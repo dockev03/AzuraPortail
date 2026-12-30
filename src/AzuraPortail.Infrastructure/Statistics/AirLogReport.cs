@@ -68,7 +68,7 @@ public sealed class AirLogReport(PortalDbContext db, TimeProvider timeProvider)
                 continue;
             }
 
-            TimeSpan? duration = declared && track is null ? null : play.EndedAt - play.StartedAt;
+            TimeSpan? duration = declared && track is null && play.EndedAt == play.StartedAt ? null : play.EndedAt - play.StartedAt;
             lines.Add(new()
             {
                 Start = clock.ToLocal(play.StartedAt),

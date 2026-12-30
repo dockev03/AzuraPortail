@@ -43,6 +43,10 @@ public static class ApiErrors
     public const string StorageFull = "storage_full";
     public const string UploadOffset = "upload_offset";
     public const string UploadCorrupted = "upload_corrupted";
+
+    /// <summary>Le fichier entier n'est pas celui que le studio a déclaré : à renvoyer depuis le début.</summary>
+    public const string UploadMismatch = "upload_mismatch";
+    public const string SlotTaken = "slot_taken";
     public const string UploadIncomplete = "upload_incomplete";
     public const string AudioEditInvalid = "audio_edit_invalid";
     public const string AudioEditRunning = "audio_edit_running";

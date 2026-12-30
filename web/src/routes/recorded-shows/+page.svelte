@@ -51,6 +51,9 @@
               {t(slot.status ? `recorded.status_${slot.status}` : 'recorded.nothing')}
             </span>
           {/if}
+          {#if slot.fromStudio}
+            <span class="badge">{t('recorded.from_studio')}</span>
+          {/if}
           {#if slot.slotGone}
             <Notice kind="warning">{t('recorded.slot_gone')}</Notice>
           {/if}

@@ -161,6 +161,11 @@ public sealed class DeclaredTrack : StationEntity
 
     public string? Artist { get; init; }
 
+    /// <summary>Durée mesurée par le studio, voir <see cref="RecordingTrack.DurationMs"/>.</summary>
+    public int? DurationMs { get; init; }
+
+    public string? Isrc { get; init; }
+
     /// <summary>
     /// Instant réel d'une position dans une partie. Coupée par une heure stricte, elle a repris plus tard : ses
     /// morceaux se suivent. Nul : cette position n'est pas passée à l'antenne.

@@ -258,6 +258,59 @@ public sealed class RecordingAiringTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_studio_reads_where_screens_go_and_what_passed()
+    {
+        var id = await FromStudioAsync(await RecordingAsync(15, 15, 15));
+        await ScreenAsync("Début", At(14, 1), PlayoutMode.Soft, tolerance: 3);
+        await ScreenAsync("Loin", At(14, 7), PlayoutMode.Soft, tolerance: 3);
+        await SendAsync();
+
+        var view = await StudioViewAsync(id);
+        Assert.Equal([(-1, false), (null, true)], view.Screens.Select(s => (s.After, s.Unplaced)));
+        Assert.Contains(RecordingProblem.ScreenUnplaced, view.Problems);
+        Assert.Equal(PreparedState.Ready, view.State);
+
+        await AdvanceToAsync(At(15, 30));
+        view = await StudioViewAsync(id);
+        Assert.Equal((RecordingStatus.Ready, PlayoutStatus.Aired), (view.Status, view.State));
+        Assert.All(view.Parts, p => Assert.Equal(PlayoutStatus.Aired, p.AirStatus));
+        Assert.Equal([PlayoutStatus.Aired, PlayoutStatus.Missed], view.Screens.Select(s => s.AirStatus));
+    }
+
+    [Theory]
+    [InlineData(5, PlayoutStatus.Missed)]
+    [InlineData(20, PlayoutStatus.Partial)]
+    public async Task The_studio_reads_a_show_stopped_by_a_live(int minute, string expected)
+    {
+        var id = await FromStudioAsync(await RecordingAsync(15, 15));
+        await SendAsync();
+        await AdvanceToAsync(minute == 5 ? At(13, 58) : At(14, minute));
+        _sim.Station.Write(s => s.SetLive(true, "animateur"));
+        await AdvanceToAsync(At(16, 0));
+
+        Assert.Equal(expected, (await StudioViewAsync(id)).State);
+    }
+
+    [Fact]
+    public async Task A_measured_title_unknown_to_the_library_keeps_its_length_and_isrc()
+    {
+        await RecordingAsync(15);
+        await TracksAsync(0, (60, "Inconnu", "Groupe"), (870, "Coupé par la fin", "Groupe"));
+        await _host.WithDbAsync(db => db.RecordingTracks.ExecuteUpdateAsync(
+            set => set.SetProperty(t => t.DurationMs, 200_000).SetProperty(t => t.Isrc, "FRZ037500120"), Token));
+        await SendAsync();
+        await AdvanceToAsync(At(16, 0));
+
+        var clock = StationClock.TryCreate("Europe/Paris", _host.Time)!;
+        var day = new DateOnly(2026, 6, 10);
+        var (lines, _) = await _host.WithScopeAsync(s => ActivatorUtilities.CreateInstance<AirLogReport>(s)
+            .BuildAsync(_stationId, clock, day, day, includeDressing: true, Token));
+        var declared = lines.Where(l => l.Declared).ToList();
+        Assert.Equal([200, 30], declared.Select(l => Math.Round(l.Duration!.Value.TotalSeconds)));
+        Assert.All(declared, l => Assert.Equal("FRZ037500120", l.Isrc));
+    }
+
+    [Fact]
     public async Task Declared_titles_are_listed_apart_from_proven_ones()
     {
         await _host.WithDbAsync(db =>
@@ -464,6 +517,16 @@ public sealed class RecordingAiringTests : IAsyncLifetime
             .Include(i => i.Media.OrderBy(m => m.Position)).ToListAsync(Token));
         return items;
     }
+
+    private async Task<Guid> FromStudioAsync(Guid id)
+    {
+        await _host.WithDbAsync(db => db.Recordings.Where(r => r.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(r => r.DeclaredHash, new string('0', 64)), Token));
+        return id;
+    }
+
+    private async Task<RecordingDetail> StudioViewAsync(Guid id) => (await _host.WithScopeAsync(
+        s => s.GetRequiredService<StudioRecordings>().GetAsync(new(Guid.Empty, _stationId), id, Token)))!.Value.Detail;
 
     private async Task<PlayoutItem> ShowAsync() => (await ItemsAsync()).Single(i => i.Source == PlayoutSource.Show);
 

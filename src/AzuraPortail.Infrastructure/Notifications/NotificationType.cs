@@ -55,6 +55,10 @@ public sealed record NotificationType(string Code, string Title, string Body, bo
 
     public const string RecordingMissing = "recording.missing";
 
+    public const string RecordingReceived = "recording.received";
+
+    public const string RecordingReplaced = "recording.replaced";
+
     public const string RecordingHeld = "recording.held";
 
     public const string RecordingWarning = "recording.warning";

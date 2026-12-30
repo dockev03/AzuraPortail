@@ -669,6 +669,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             recording.Property(r => r.AirState).HasMaxLength(16);
             recording.Property(r => r.Hold).HasMaxLength(16);
             recording.Property(r => r.Title).HasMaxLength(RecordingRules.MaxTitleLength);
+            recording.Property(r => r.DeclaredHash).HasMaxLength(64);
             recording.HasOne<Station>().WithMany().HasForeignKey(r => r.StationId).OnDelete(DeleteBehavior.Restrict);
             recording.HasOne<Show>().WithMany().HasForeignKey(r => r.ShowId).OnDelete(DeleteBehavior.Restrict);
             recording.HasMany(r => r.Parts).WithOne().HasForeignKey(p => p.RecordingId)
@@ -680,7 +681,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
         modelBuilder.Entity<RecordingPart>(part =>
         {
-            part.ToTable("recording_part");
+            part.ToTable("recording_part", table => table.HasCheckConstraint(
+                "ck_recording_part_declared", "num_nulls(declared_sha256, declared_size, declared_name) IN (0, 3)"));
+            part.Property(p => p.DeclaredSha256).HasMaxLength(64);
+            part.Property(p => p.DeclaredName).HasMaxLength(AudioRules.MaxFileNameLength);
             part.HasOne<Station>().WithMany().HasForeignKey(p => p.StationId).OnDelete(DeleteBehavior.Restrict);
             part.HasOne<AudioAsset>().WithMany().HasForeignKey(p => p.AudioAssetId).OnDelete(DeleteBehavior.Restrict);
             part.HasMany(p => p.Tracks).WithOne().HasForeignKey(t => t.PartId).OnDelete(DeleteBehavior.Cascade);
@@ -690,7 +694,11 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
         modelBuilder.Entity<RecordingTrack>(track =>
         {
             track.ToTable("recording_track", table =>
-                table.HasCheckConstraint("ck_recording_track_offset", "offset_ms >= 0"));
+            {
+                table.HasCheckConstraint("ck_recording_track_offset", "offset_ms >= 0");
+                table.HasCheckConstraint("ck_recording_track_duration", "duration_ms > 0");
+            });
+            track.Property(t => t.Isrc).HasMaxLength(Play.MaxIsrcLength);
             track.Property(t => t.Title).HasMaxLength(RecordingRules.MaxTitleLength);
             track.Property(t => t.Artist).HasMaxLength(RecordingRules.MaxTitleLength);
             track.HasIndex(t => new { t.PartId, t.OffsetMs });
@@ -710,6 +718,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 table.HasCheckConstraint("ck_declared_track_order", "part_ended_at > started_at"));
             track.Property(t => t.Title).HasMaxLength(RecordingRules.MaxTitleLength);
             track.Property(t => t.Artist).HasMaxLength(RecordingRules.MaxTitleLength);
+            track.Property(t => t.Isrc).HasMaxLength(Play.MaxIsrcLength);
             track.HasOne<Station>().WithMany().HasForeignKey(t => t.StationId).OnDelete(DeleteBehavior.Restrict);
             track.HasOne<PlayoutItem>().WithMany().HasForeignKey(t => t.PlayoutItemId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -826,6 +835,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
                 table.HasCheckConstraint("ck_audio_asset_status", "status IN ('processing', 'ready', 'rejected')");
                 table.HasCheckConstraint(
                     "ck_audio_asset_edit_status", "edit_status IN ('rendering', 'failed')");
+                table.HasCheckConstraint("ck_audio_asset_owner", "num_nonnulls(owner_id, device_id) = 1");
             });
             asset.Property(a => a.EditStatus).HasMaxLength(16);
             asset.Property(a => a.Kind).HasMaxLength(16);
@@ -835,6 +845,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             asset.Property(a => a.Sha256).HasMaxLength(64);
             asset.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId).OnDelete(DeleteBehavior.Restrict);
             asset.HasOne<AppUser>().WithMany().HasForeignKey(a => a.OwnerId).OnDelete(DeleteBehavior.Restrict);
+            asset.HasOne<Device>().WithMany().HasForeignKey(a => a.DeviceId).OnDelete(DeleteBehavior.Restrict);
             asset.HasOne<Show>().WithMany().HasForeignKey(a => a.ShowId).OnDelete(DeleteBehavior.Restrict);
             asset.HasMany(a => a.Versions).WithOne().HasForeignKey(v => v.AssetId).OnDelete(DeleteBehavior.Cascade);
             asset.HasOne<AudioVersion>().WithMany().HasForeignKey(a => a.CurrentVersionId)
@@ -866,6 +877,9 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             upload.Property(u => u.Fingerprint).HasMaxLength(64);
             upload.HasOne<Station>().WithMany().HasForeignKey(u => u.StationId).OnDelete(DeleteBehavior.Restrict);
             upload.HasOne<AppUser>().WithMany().HasForeignKey(u => u.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            upload.HasOne<Device>().WithMany().HasForeignKey(u => u.DeviceId).OnDelete(DeleteBehavior.Cascade);
+            upload.ToTable(table => table.HasCheckConstraint(
+                "ck_audio_upload_owner", "num_nonnulls(owner_id, device_id) = 1"));
             upload.HasOne<Show>().WithMany().HasForeignKey(u => u.ShowId).OnDelete(DeleteBehavior.Cascade);
             upload.HasOne<Campaign>().WithMany().HasForeignKey(u => u.CampaignId).OnDelete(DeleteBehavior.Cascade);
             upload.HasIndex(u => new { u.OwnerId, u.ShowId, u.Fingerprint });
