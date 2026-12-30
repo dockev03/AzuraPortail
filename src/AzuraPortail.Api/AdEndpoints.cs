@@ -758,7 +758,7 @@ public static partial class AdEndpoints
             }
 
             var user = context.Features.GetRequiredFeature<SignedInUser>();
-            if (!CanApprove(user, spot.SubmittedById, asset.OwnerId))
+            if (!CanApprove(user, spot.SubmittedById, asset.OwnerId!.Value))
             {
                 return ApiErrors.Problem(StatusCodes.Status403Forbidden, AdErrors.SelfApproval);
             }
@@ -895,7 +895,7 @@ public static partial class AdEndpoints
         asset.Status == AudioStatus.Ready && asset.Versions.Find(v => v.Id == asset.CurrentVersionId) is { } current
             ? AudioCorrection.Warnings(current, null)
             : [],
-        CanApprove(user, spot.SubmittedById, asset.OwnerId),
+        CanApprove(user, spot.SubmittedById, asset.OwnerId!.Value),
         asset.EditStatus);
 
     /// <summary>Personne ne valide sa propre saisie, admin excepté (SECURITY.md).</summary>

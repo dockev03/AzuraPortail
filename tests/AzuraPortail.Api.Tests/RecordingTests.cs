@@ -293,9 +293,9 @@ public sealed class RecordingTests
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsync($"/api/uploads/{upload}/complete")).StatusCode);
     }
 
-    private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
+    internal static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
 
-    private static async Task<byte[]> ToneAsync(string extension, int seconds)
+    internal static async Task<byte[]> ToneAsync(string extension, int seconds)
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.{extension}");
         using var process = Process.Start("ffmpeg",
@@ -315,7 +315,7 @@ public sealed class RecordingTests
         }
     }
 
-    private sealed class World : IAsyncDisposable
+    internal sealed class World : IAsyncDisposable
     {
         private Guid _author;
 

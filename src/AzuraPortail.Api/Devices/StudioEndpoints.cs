@@ -236,6 +236,7 @@ public static class StudioEndpoints
 
         MapInbox(studio);
         studio.MapStudioArchive();
+        studio.MapStudioRecordings();
     }
 
     private static void MapInbox(RouteGroupBuilder studio)
@@ -303,7 +304,7 @@ public static class StudioEndpoints
     /// Trop long : coupé plutôt que refusé, un passage réel ne doit pas être perdu pour un titre. PostgreSQL
     /// n'accepte pas le caractère nul.
     /// </summary>
-    private static string? Text(string? value, int maxLength = Play.MaxTextLength)
+    internal static string? Text(string? value, int maxLength = Play.MaxTextLength)
     {
         var text = value?.Replace("\0", "", StringComparison.Ordinal).Trim();
         if (string.IsNullOrEmpty(text))
@@ -317,7 +318,7 @@ public static class StudioEndpoints
     }
 
     /// <summary>Réponse relue souvent : l'empreinte du contenu sert d'<c>ETag</c>, 304 si rien n'a changé.</summary>
-    private static IResult Tagged<T>(HttpContext context, T value, JsonOptions json)
+    internal static IResult Tagged<T>(HttpContext context, T value, JsonOptions json)
     {
         var body = JsonSerializer.SerializeToUtf8Bytes(value, json.SerializerOptions);
         context.Response.Headers.CacheControl = "private, no-cache";

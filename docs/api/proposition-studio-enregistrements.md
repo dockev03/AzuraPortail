@@ -1,6 +1,6 @@
 # Proposition : émissions enregistrées au studio (studio vers portail)
 
-**Statut : proposé le 28/12/2026, rien n'est servi.** Ces routes entreront dans [studio-v1.md](studio-v1.md) et dans `studio-v1.openapi.json` à l'étape 18c. Elles sont ajoutées à la version 1 (ajout sans changement de sens). Copie dans AntennaLive : `docs/api/studio-v1-enregistrements.md`.
+**Statut : remplacée le 30/12/2026 par [studio-v1.md](studio-v1.md#émissions-enregistrées) (étape 18c, ADR-85), avec des différences. Gardée pour mémoire, ne pas coder dessus.** Ces routes devaient entrer dans [studio-v1.md](studio-v1.md) et dans `studio-v1.openapi.json` à l'étape 18c. Elles sont ajoutées à la version 1 (ajout sans changement de sens). Copie dans AntennaLive : `docs/api/studio-v1-enregistrements.md`.
 
 Fonctionnalités : PAD-01 à PAD-03 ici, ENR-04 et ENR-05 côté AntennaLive.
 

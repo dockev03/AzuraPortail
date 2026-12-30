@@ -136,6 +136,7 @@ public static class DependencyInjection
         services.AddScoped<ScheduleService>();
         services.AddScoped<RundownService>();
         services.AddScoped<RecordingService>();
+        services.AddScoped<StudioRecordings>();
         services.AddScoped<RecordingScreens>();
         services.AddJobHandler<RecordingWatcher>(RecordingWatcher.Type);
         services.AddSingleton(PeriodicJob.Every(RecordingWatcher.Type, RecordingWatcher.Interval));
@@ -162,7 +163,8 @@ public static class DependencyInjection
             NotificationType.SegmentWithdrawn, NotificationType.SegmentInvalidated,
             NotificationType.SegmentExpired, NotificationType.SlotEmpty, NotificationType.RecordingMissing,
             NotificationType.RecordingHeld, NotificationType.RecordingWarning, NotificationType.RecordingStopped,
-            NotificationType.RecordingIncomplete,
+            NotificationType.RecordingIncomplete, NotificationType.RecordingReceived,
+            NotificationType.RecordingReplaced,
         })
         {
             services.AddSingleton(NotificationType.FromTexts(type));

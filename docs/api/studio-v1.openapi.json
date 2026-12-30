@@ -448,6 +448,283 @@
           }
         }
       }
+    },
+    "/recordings": {
+      "get": {
+        "summary": "Créneaux « enregistré » et ce qui y est déposé",
+        "description": "Appareil antenna_live seulement. D'hier à 13 jours après aujourd'hui, qu'un conducteur ait été ouvert ou non.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingSlots"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Inchangé"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/recordings/{recordingId}": {
+      "get": {
+        "summary": "État d'une émission envoyée par le studio",
+        "description": "Appareil antenna_live seulement. 404 not_found : inconnue, supprimée, ou déposée dans le portail.",
+        "parameters": [
+          {
+            "name": "recordingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recording"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Inchangé"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "put": {
+        "summary": "Déclare ou redéclare une émission et ses parties",
+        "description": "Appareil antenna_live seulement. Même corps : 204 sans effet, même figée. Corps différent : l'émission prend cet état, y compris sur ce qui a été changé dans le portail ; une partie dont size et sha256 n'ont pas changé garde son fichier. 400 invalid_request (aussi pour un changement de créneau, ou un partId pris par une autre émission), 400 audio_too_large, 404 not_found (créneau), 409 slot_taken avec recordingId, 409 recording_frozen, 409 recording_slot_gone, 409 show_inactive.",
+        "parameters": [
+          {
+            "name": "recordingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordingDeclaration"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Pris en compte"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Abandonne une émission envoyée par le studio",
+        "description": "Appareil antenna_live seulement. 404 not_found : déjà supprimée, ou déposée dans le portail. 409 recording_frozen.",
+        "parameters": [
+          {
+            "name": "recordingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Supprimée"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/recordings/{recordingId}/parts/{partId}/upload": {
+      "post": {
+        "summary": "Ouvre ou reprend l'envoi d'une partie",
+        "description": "Appareil antenna_live seulement. Sans corps. 404 not_found, 409 recording_frozen, 409 recording_slot_gone, 507 storage_full. Un envoi sans morceau depuis 24 h est effacé.",
+        "parameters": [
+          {
+            "name": "recordingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "partId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingUpload"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "put": {
+        "summary": "Envoie un morceau",
+        "description": "Appareil antenna_live seulement. 409 upload_offset : relire received par POST. 409 upload_corrupted : renvoyer ce morceau. 404 not_found : pas d'envoi ouvert, refaire POST. 400 audio_too_large : morceau trop gros. 507 storage_full.",
+        "parameters": [
+          {
+            "name": "recordingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "partId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "X-Chunk-SHA256",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingUpload"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/recordings/{recordingId}/parts/{partId}/upload/complete": {
+      "post": {
+        "summary": "Termine l'envoi d'une partie",
+        "description": "Appareil antenna_live seulement. Sans corps. Déjà terminé : 204. 409 upload_incomplete. 409 upload_mismatch : le fichier reçu n'a pas le sha256 déclaré, il est effacé et l'envoi repart de zéro. 404 not_found, 409 recording_frozen, 409 recording_slot_gone.",
+        "parameters": [
+          {
+            "name": "recordingId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "partId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Reçue, analyse en file"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1256,6 +1533,530 @@
           "newest",
           "spans",
           "gaps"
+        ]
+      },
+      "RecordingSlots": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "slots": {
+            "type": "array",
+            "description": "Dans l'ordre des heures.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "description": "Jour local où commence le créneau."
+                },
+                "blockKey": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Clé stable du créneau. Peut différer du blockKey de /rundowns."
+                },
+                "show": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "frozenAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "À partir de cet instant, plus rien ne peut changer."
+                },
+                "frozen": {
+                  "type": "boolean"
+                },
+                "slotGone": {
+                  "type": "boolean",
+                  "description": "La grille ne porte plus ce créneau : seule la suppression reste possible."
+                },
+                "recordingId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Émission déposée, du studio ou du portail. Nul : rien."
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fromStudio": {
+                  "type": "boolean",
+                  "description": "Faux avec un recordingId : déposée dans le portail."
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "uploading",
+                    "analyzing",
+                    "rejected",
+                    "ready",
+                    null
+                  ],
+                  "description": "Nul : rien n'est déposé."
+                },
+                "air": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "waiting",
+                    "ready",
+                    "on_air",
+                    "stopped",
+                    "unavailable",
+                    "ended",
+                    "hold_slot",
+                    "hold_empty",
+                    "hold_plugin",
+                    "aired",
+                    "partial",
+                    "missed",
+                    null
+                  ],
+                  "description": "Vis-à-vis de l'antenne. D'autres valeurs pourront s'ajouter."
+                }
+              },
+              "required": [
+                "date",
+                "blockKey",
+                "show",
+                "start",
+                "end",
+                "frozenAt",
+                "frozen",
+                "slotGone",
+                "recordingId",
+                "title",
+                "fromStudio",
+                "status",
+                "air"
+              ]
+            }
+          }
+        },
+        "required": [
+          "version",
+          "slots"
+        ]
+      },
+      "RecordingDeclaration": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "blockKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Coupé à 200 caractères. Nul ou vide : le nom de l'émission, ou le titre déjà donné."
+          },
+          "replaces": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Émission à remplacer, celle rendue par 409 slot_taken. Seulement sur choix explicite de l'animateur."
+          },
+          "parts": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Créé par AntennaLive."
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 19,
+                  "description": "À partir de 0, sans trou."
+                },
+                "fileName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "size": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 524288000
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{64}$",
+                  "description": "Du fichier entier."
+                },
+                "durationMs": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10800000
+                },
+                "adBreakAfter": {
+                  "type": "boolean",
+                  "description": "Une coupure pub est prévue après cette partie. Sans effet après la dernière : la fin est toujours une coupure."
+                },
+                "tracks": {
+                  "type": "array",
+                  "maxItems": 200,
+                  "description": "Liste vide permise.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "offsetMs": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Depuis le début du fichier envoyé, avant la fin de la partie."
+                      },
+                      "durationMs": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "description": "Durée entendue."
+                      },
+                      "title": {
+                        "type": "string",
+                        "description": "Obligatoire, coupé à 200 caractères."
+                      },
+                      "artist": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Coupé à 200 caractères."
+                      },
+                      "isrc": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "12 caractères, tirets admis. Mal formé : ignoré."
+                      }
+                    },
+                    "required": [
+                      "offsetMs",
+                      "title"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "partId",
+                "position",
+                "fileName",
+                "size",
+                "sha256",
+                "durationMs",
+                "adBreakAfter",
+                "tracks"
+              ]
+            }
+          }
+        },
+        "required": [
+          "date",
+          "blockKey",
+          "parts"
+        ]
+      },
+      "RecordingUpload": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "received": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position du prochain morceau. Égal à size : il ne reste qu'à terminer."
+          },
+          "chunkSize": {
+            "type": "integer",
+            "description": "Taille d'un morceau. Le dernier est plus court."
+          }
+        },
+        "required": [
+          "size",
+          "received",
+          "chunkSize"
+        ]
+      },
+      "Recording": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "recordingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "analyzing",
+              "rejected",
+              "ready"
+            ],
+            "description": "État des fichiers."
+          },
+          "air": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "ready",
+              "on_air",
+              "stopped",
+              "unavailable",
+              "ended",
+              "hold_slot",
+              "hold_empty",
+              "hold_plugin",
+              "aired",
+              "partial",
+              "missed"
+            ],
+            "description": "Vis-à-vis de l'antenne. aired, partial et missed sont des preuves. D'autres valeurs pourront s'ajouter."
+          },
+          "problems": {
+            "type": "array",
+            "description": "too_long_for_slot, too_short_for_slot, parts_cut, screen_unplaced, slot_gone. Signalés, jamais bloquants. D'autres valeurs pourront s'ajouter.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "frozenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "frozen": {
+            "type": "boolean"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Inconnu du studio : partie ajoutée dans le portail."
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "uploading",
+                    "analyzing",
+                    "rejected",
+                    "ready"
+                  ],
+                  "description": "État du fichier."
+                },
+                "size": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "received": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "durationMs": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Mesurée par le portail, après correction."
+                },
+                "problems": {
+                  "type": "array",
+                  "description": "Refus : not_audio, too_long, analysis_failed. Avertissements : silent, clipped, silent_channel, off_target. D'autres valeurs pourront s'ajouter.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "expectedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "Heure estimée, écrans compris."
+                },
+                "wontAir": {
+                  "type": "boolean",
+                  "description": "Prête, mais le créneau sera fini avant elle."
+                },
+                "air": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "aired",
+                    "partial",
+                    "missed",
+                    "cancelled",
+                    null
+                  ],
+                  "description": "Preuve. cancelled : le créneau était fini. Nul : pas encore jugée."
+                },
+                "playedMs": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "partId",
+                "position",
+                "status",
+                "size",
+                "received",
+                "durationMs",
+                "problems",
+                "expectedAt",
+                "wontAir",
+                "air",
+                "playedMs"
+              ]
+            }
+          },
+          "screens": {
+            "type": "array",
+            "description": "Connus 48 h à l'avance, encore modifiables jusqu'à 5 min avant l'heure.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "planItemId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "ad_break",
+                    "segment",
+                    "fallback"
+                  ],
+                  "description": "Écran, chronique ou secours."
+                },
+                "dueAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "durationMs": {
+                  "type": "integer"
+                },
+                "afterPosition": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Rang de la partie qu'il suit, -1 avant la première. Nul : hors de l'émission."
+                },
+                "expectedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "Heure estimée à sa coupure."
+                },
+                "unplaced": {
+                  "type": "boolean",
+                  "description": "Aucune coupure assez proche : ne passera pas pendant l'émission."
+                },
+                "air": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "aired",
+                    "partial",
+                    "missed",
+                    "cancelled",
+                    null
+                  ],
+                  "description": "Preuve. Nul : pas encore jugé."
+                }
+              },
+              "required": [
+                "planItemId",
+                "kind",
+                "dueAt",
+                "durationMs",
+                "afterPosition",
+                "expectedAt",
+                "unplaced",
+                "air"
+              ]
+            }
+          }
+        },
+        "required": [
+          "version",
+          "recordingId",
+          "title",
+          "start",
+          "end",
+          "status",
+          "air",
+          "problems",
+          "frozenAt",
+          "frozen",
+          "parts",
+          "screens"
         ]
       }
     }

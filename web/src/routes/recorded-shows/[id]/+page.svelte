@@ -113,6 +113,12 @@
     {:else}
       <span class="badge wait">{t(`recorded.status_${show.status}`)}</span>
     {/if}
+    {#if show.fromStudio}
+      <span class="badge">{t('recorded.from_studio')}</span>
+      {#if editable}
+        <span class="muted">{t('recorded.from_studio_help')}</span>
+      {/if}
+    {/if}
     {#each show.problems as problem (problem)}
       <Notice kind="warning">
         {t(
@@ -155,7 +161,7 @@
     <p class="muted">{t('recorded.screens_help')}</p>
     {#if show.screens.length}
       <ul class="list-plain screens">
-        {#each show.screens as screen (`${screen.at} ${screen.kind}`)}
+        {#each show.screens as screen (screen.planItemId)}
           <li>
             <strong>{screen.at.slice(11, 16)}</strong>
             {t(`recorded.screen_${screen.kind}`)} · {formatTime(screen.durationMs)}

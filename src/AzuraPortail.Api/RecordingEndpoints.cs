@@ -34,7 +34,8 @@ public static class RecordingEndpoints
     public sealed record DetailView(
         Guid Id, string Show, string Title, DateTimeOffset Start, DateTimeOffset End, string Status,
         IReadOnlyList<string> Problems, DateTimeOffset FrozenAt, bool Frozen, bool CanWrite, int PartsMs,
-        IReadOnlyList<PartView> Parts, IReadOnlyList<RecordingScreen> Screens, string State);
+        IReadOnlyList<PartView> Parts, IReadOnlyList<RecordingScreen> Screens, string State,
+        bool FromStudio);
 
     public static void MapRecordings(this IEndpointRouteBuilder routes)
     {
@@ -142,5 +143,5 @@ public static class RecordingEndpoints
             p.Id, p.Position, p.AdBreakAfter, p.Status, p.Rejection, p.FileName, p.DurationMs, p.VersionId,
             [.. p.Versions.Select(AudioEndpoints.View)], p.Warnings, p.ReceivedBytes, p.SizeBytes, p.Tracks,
             p.ExpectedAt, p.WontAir, p.AirStatus, p.PlayedMs))],
-        d.Screens, d.State);
+        d.Screens, d.State, d.FromStudio);
 }

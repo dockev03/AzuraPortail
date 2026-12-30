@@ -77,6 +77,8 @@ Ouvrez votre liste. En haut, le résultat (**①**). Sur chaque ligne : **Diffus
 « Pas diffusé, l'heure était finie » est normal : la liste contient toujours quelques musiques en plus, pour ne jamais manquer.
 
 ## Déposer une émission enregistrée
+Votre émission peut aussi arriver toute seule du studio, envoyée par AntennaLive : voir [plus bas](#émission-reçue-du-studio).
+
 Pour une émission enregistrée au studio (ou montée ailleurs). Menu **Émissions enregistrées** (rubrique Production).
 
 L'émission passera **toute seule** à l'heure du créneau. Vous n'avez rien à lancer.
@@ -106,6 +108,16 @@ L'émission passera **toute seule** à l'heure du créneau. Vous n'avez rien à 
 - Vous pouvez tout changer jusqu'à **1 heure avant** le créneau. Après, l'émission est figée.
 - Si aucune émission n'est prête, vous recevez un message **24 h avant**. Les responsables sont prévenus **3 h avant**.
 - « L'émission dépasse le créneau » ou « laisse plus de 10 % vide » : c'est un avertissement, rien n'est refusé.
+
+### Émission reçue du studio
+Si vous envoyez l'émission depuis AntennaLive, elle apparaît toute seule dans **Émissions enregistrées**, avec l'étiquette **Reçue du studio**. Vous recevez un message quand elle arrive.
+
+![Émission reçue du studio](images/animateur-enregistree-studio.png)
+
+- Vous n'avez rien à déposer ici. Attendez **Prête**, puis vérifiez les coupures et les titres.
+- Vous pouvez la modifier comme les autres. **Attention** : si le studio envoie une nouvelle version, elle remplace vos changements.
+- **Quelqu'un avait déjà déposé une émission ici ?** Le studio demande avant de la remplacer. Si elle est remplacée, vous recevez un message.
+- Vous ne vous attendiez pas à cette émission ? Prévenez votre responsable d'antenne. Vous pouvez la supprimer jusqu'à 1 heure avant le créneau.
 
 ### Voir ce qui va passer
 Ouvrez votre émission. En haut, une phrase dit si tout est prêt (**①**). « AzuraCast a reçu l'émission » veut dire que tout est en place.

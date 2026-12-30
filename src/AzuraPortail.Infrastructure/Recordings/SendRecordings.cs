@@ -342,6 +342,13 @@ public sealed partial class SendRecordings(
             ["date"] = await db.LocalDateAsync(time, start, cancellationToken),
             ["reason"] = reason,
         };
+        await NotifyAsync(db, notifications, recording, type, data, cancellationToken);
+    }
+
+    internal static async Task NotifyAsync(
+        PortalDbContext db, NotificationService notifications, Recording recording, string type,
+        Dictionary<string, string> data, CancellationToken cancellationToken)
+    {
         var recipients = await db.Users
             .Where(u => u.StationId == recording.StationId && u.IsActive && u.Grants.Any(g =>
                 ((g.Role == Role.Host || g.Role == Role.Contributor) && g.ShowId == recording.ShowId)

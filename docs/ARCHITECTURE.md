@@ -132,7 +132,7 @@ Chaque tâche est idempotente et reprend après un redémarrage.
 - Le contenu d'un travail n'est jamais journalisé ; ne pas l'inclure dans un message d'exception.
 
 ## Traitement audio
-- **Dépôt (CHR-01)** : morceaux de 5 Mo avec empreinte SHA-256. `POST /api/uploads` ouvre ou retrouve un envoi (même personne, même fiche, même taille, même premier morceau), `PUT /api/uploads/{id}?offset=` ajoute, `POST .../complete` crée le son. Le fichier garde son UUID du début à la fin.
+- **Dépôt (CHR-01)** : morceaux de 5 Mo avec empreinte SHA-256. `POST /api/uploads` ouvre ou retrouve un envoi (même personne, même fiche, même taille, même premier morceau), `PUT /api/uploads/{id}?offset=` ajoute, `POST .../complete` crée le son. Le fichier garde son UUID du début à la fin. AntennaLive (PAD-03) passe par ses propres routes et le même service.
 - **Prise au micro (CHR-07)** : `MediaRecorder` dans le navigateur, un morceau par seconde gardé dans IndexedDB jusqu'à la fin confirmée de l'envoi. L'envoi est un dépôt ordinaire avec `recording: true`, réservé aux sons d'émission. Avant l'analyse, le worker convertit la prise en FLAC, qui devient l'original de la version (origine `recording`).
 - **Vérification** (`audio.analyze`, worker, 2 en parallèle) : `ffprobe`, puis décodage complet pour la durée réelle et la forme d'onde, puis une copie MP3 128 kbit/s de pré-écoute. Ce n'est pas la version de diffusion. Un fichier refusé est effacé.
 - Volume : `originals/`, `corrected/` (corrections et découpes), `previews/` et `peaks/` (formes d'onde fines), chemin réglé par `Audio:Path` (`/data/audio` par défaut), le même pour l'API et le worker.

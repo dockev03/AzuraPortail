@@ -20,6 +20,8 @@ export interface RecordedSlot {
   slotGone: boolean;
   canWrite: boolean;
   state: PreparedState | null;
+  /** Envoyée par AntennaLive (PAD-03). */
+  fromStudio: boolean;
 }
 
 export interface RecordedTrack {
@@ -53,6 +55,7 @@ export type AirStatus = 'aired' | 'partial' | 'missed' | 'cancelled';
 
 /** Écran ou chronique prévu pendant l'émission. */
 export interface RecordedScreen {
+  planItemId: string;
   at: string;
   durationMs: number;
   kind: 'ad_break' | 'segment' | 'fallback';
@@ -78,6 +81,7 @@ export interface Recording {
   partsMs: number;
   parts: RecordedPart[];
   screens: RecordedScreen[];
+  fromStudio: boolean;
   state: PreparedState;
 }
 

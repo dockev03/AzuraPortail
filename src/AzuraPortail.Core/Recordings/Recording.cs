@@ -30,6 +30,9 @@ public sealed class Recording : StationEntity
     /// <summary>Arrêt ou diffusion incomplète déjà annoncés.</summary>
     public DateTimeOffset? AlertedAt { get; set; }
 
+    /// <summary>Reçue du studio (PAD-03) : empreinte de sa dernière déclaration. Nulle : déposée dans le portail.</summary>
+    public string? DeclaredHash { get; set; }
+
     public List<RecordingPart> Parts { get; } = [];
 }
 
@@ -45,6 +48,13 @@ public sealed class RecordingPart : StationEntity
     /// <summary>Une coupure pub suit cette partie.</summary>
     public bool AdBreakAfter { get; set; }
 
+    /// <summary>Fichier annoncé par le studio (PAD-03). Nul : partie ajoutée dans le portail.</summary>
+    public string? DeclaredSha256 { get; set; }
+
+    public long? DeclaredSize { get; set; }
+
+    public string? DeclaredName { get; set; }
+
     public List<RecordingTrack> Tracks { get; } = [];
 }
 
@@ -59,6 +69,11 @@ public sealed class RecordingTrack : Entity
     public required string Title { get; init; }
 
     public string? Artist { get; init; }
+
+    /// <summary>Durée entendue, mesurée par le studio. Nulle : inconnue.</summary>
+    public int? DurationMs { get; init; }
+
+    public string? Isrc { get; init; }
 }
 
 /// <summary>Alertes déjà parties pour une date d'un créneau « enregistré » (PAD-02).</summary>

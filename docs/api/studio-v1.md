@@ -1,6 +1,6 @@
 # Contrat : studio vers portail, version 1
 
-HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-tête `Authorization: Bearer <jeton d'appareil>`. Erreurs `ProblemDetails` avec `code`. Le fichier [`studio-v1.openapi.json`](studio-v1.openapi.json) fait foi ; ce document l'explique. Les routes sont servies depuis l'étape 11c, celles de l'archive depuis l'étape 08e.
+HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-tête `Authorization: Bearer <jeton d'appareil>`. Erreurs `ProblemDetails` avec `code`. Le fichier [`studio-v1.openapi.json`](studio-v1.openapi.json) fait foi ; ce document l'explique. Les routes sont servies depuis l'étape 11c, celles de l'archive depuis l'étape 08e, celles des émissions enregistrées depuis l'étape 18c.
 
 | Route | Appareil | Rythme | Rôle |
 |---|---|---|---|
@@ -16,6 +16,13 @@ HTTPS public, toujours à l'initiative du studio. Préfixe `/api/studio/v1`. En-
 | `PUT /events/{eventId}` | AntennaLive | au clic | Marqueur |
 | `GET /archive` | AntennaLive | à l'ouverture de « Réécouter » | Ce qui est réécoutable dans l'archive |
 | `GET /archive/audio` | AntennaLive | à la demande | Son de l'antenne entre deux instants |
+| `GET /recordings` | AntennaLive | à l'ouverture de l'écran d'envoi, `ETag` | Créneaux « enregistré » et ce qui y est déposé |
+| `PUT /recordings/{recordingId}` | AntennaLive | au changement | Déclare l'émission et ses parties |
+| `GET /recordings/{recordingId}` | AntennaLive | 10 s pendant l'envoi et l'analyse, 60 s sinon, `ETag` | État, écrans placés, preuve |
+| `DELETE /recordings/{recordingId}` | AntennaLive | | Abandonne l'émission |
+| `POST …/parts/{partId}/upload` | AntennaLive | | Ouvre ou reprend l'envoi d'une partie |
+| `PUT …/parts/{partId}/upload?offset={n}` | AntennaLive | | Envoie un morceau |
+| `POST …/parts/{partId}/upload/complete` | AntennaLive | | Termine une partie |
 | `PUT /encoder/state` | encodeur | 15 s | État de l'encodeur |
 
 ## Association
@@ -235,6 +242,113 @@ Lecture de l'archive de l'antenne (PIL-04) : le flux public enregistré par le p
 MP3 sans réencodage, `from` et `to` obligatoires, 1 heure au plus, `Range` accepté, `Content-Length` donné, coupé à une trame près (26 ms). 400 `invalid_request`, 409 `archive_gap` (trou sans son, ou période pas encore écrite), `Cache-Control: private, no-store`.
 
 Chaque période écoutée est inscrite au journal d'audit du portail (appareil, début, fin). La même période redemandée dans les 10 minutes (déplacement dans le lecteur) n'ajoute pas d'entrée.
+
+## Émissions enregistrées
+Une émission enregistrée hors antenne, en une ou plusieurs parties, envoyée pour un créneau « enregistré » et diffusée en H24 par le portail (PAD-03). Appareil `antenna_live` seulement (403 sinon). Le studio n'envoie jamais de son publicitaire.
+
+### `GET /recordings`
+```json
+{
+  "version": 1,
+  "slots": [
+    {
+      "date": "2027-01-15", "blockKey": "0194f3c2-0100-7000-8000-000000000001", "show": "Les années 80",
+      "start": "2027-01-15T19:00:00Z", "end": "2027-01-15T20:00:00Z",
+      "frozenAt": "2027-01-15T18:00:00Z", "frozen": false, "slotGone": false,
+      "recordingId": null, "title": null, "fromStudio": false, "status": null, "air": null
+    }
+  ]
+}
+```
+- D'hier à 13 jours après aujourd'hui, seulement les créneaux qui ont une émission. Un créneau y est même si son conducteur n'a jamais été ouvert dans le portail : ne pas passer par `/rundowns`.
+- `date` et `blockKey` désignent le créneau dans la déclaration. Les reprendre d'ici : le `blockKey` de `/rundowns` peut différer.
+- `recordingId` avec `fromStudio` à faux : émission déposée dans le portail.
+- `slotGone` : le créneau a quitté la grille, l'émission ne passera pas.
+
+### `PUT /recordings/{recordingId}`
+```json
+{
+  "date": "2027-01-15",
+  "blockKey": "0194f3c2-0100-7000-8000-000000000001",
+  "title": "Les années 80, émission du 15 janvier",
+  "replaces": null,
+  "parts": [
+    {
+      "partId": "0194f3c2-0400-7000-8000-000000000001",
+      "position": 0,
+      "fileName": "partie-1.mp3",
+      "size": 28800000,
+      "sha256": "…",
+      "durationMs": 1200000,
+      "adBreakAfter": true,
+      "tracks": [
+        { "offsetMs": 32000, "durationMs": 214000, "title": "Été Indien", "artist": "Joe Dassin", "isrc": null }
+      ]
+    }
+  ]
+}
+```
+- `recordingId` et `partId` : UUID créés par AntennaLive.
+- `parts` : 1 à 20, `position` à partir de 0 sans trou. Par partie : 500 Mo, 3 h, MP3, WAV, FLAC, AAC ou Ogg.
+- `tracks` : 200 par partie au plus, liste vide permise. `offsetMs` : depuis le début du fichier envoyé, avant `durationMs` de la partie. Titre et artiste sont coupés à 200 caractères. `durationMs` et `isrc` facultatifs : ils servent au relevé quand la bibliothèque ne connaît pas le titre.
+- `title` nul : le nom de l'émission.
+- Même corps : 204 sans aucun effet, même après le gel. Corps différent : l'émission prend cet état. Une partie dont `size` et `sha256` n'ont pas changé garde son fichier.
+- L'équipe peut modifier l'émission dans le portail. Un renvoi identique n'y touche pas ; un corps différent l'emporte, et un fichier remplacé dans le portail est alors à renvoyer.
+- Une émission par créneau. Déjà pris : 409 `slot_taken`, avec `recordingId` dans la réponse. Pour la remplacer, **après accord explicite de l'animateur**, renvoyer avec cet identifiant dans `replaces`. L'équipe de l'émission est prévenue.
+- Changer de créneau : `DELETE`, puis une nouvelle déclaration avec un autre `recordingId`.
+- 400 `invalid_request` ou `audio_too_large`, 404 `not_found` (créneau inconnu ou pas « enregistré »), 409 `recording_frozen`, `recording_slot_gone` ou `show_inactive` : définitifs pour ce corps.
+
+### Envoi d'une partie
+1. `POST …/upload`, sans corps, rend `{ "size", "received", "chunkSize" }`. `received` est la position du prochain morceau. À refaire après chaque coupure. `received` égal à `size` : passer à l'étape 3.
+2. `PUT …/upload?offset={received}` : `chunkSize` octets au plus dans le corps, leur SHA-256 dans `X-Chunk-SHA256`. Même réponse.
+3. `POST …/upload/complete` : 204. Déjà fait : 204 aussi.
+
+| Réponse | À faire |
+|---|---|
+| 409 `upload_offset` | Refaire `POST` et repartir de `received` |
+| 409 `upload_corrupted` | Renvoyer ce morceau |
+| 409 `upload_incomplete` | Refaire `POST` et envoyer la suite |
+| 409 `upload_mismatch` | Le fichier reçu n'a pas le `sha256` déclaré, il est effacé. Vérifier le fichier local, puis tout renvoyer |
+| 404 `not_found` | Pas d'envoi ouvert : refaire `POST`. Encore 404 : l'émission ou la partie a été supprimée dans le portail |
+| 409 `recording_frozen` | Trop tard. Définitif |
+| 507 `storage_full` | Réessayer plus tard, le signaler |
+
+Un envoi sans morceau depuis 24 h est effacé et repart de zéro. Une partie refusée à l'analyse ne passera pas : redéclarer avec un autre fichier. Après une nouvelle association, les envois reprennent sans changement.
+
+### `GET /recordings/{recordingId}`
+```json
+{
+  "version": 1,
+  "recordingId": "0194f3c2-0500-7000-8000-000000000001",
+  "title": "Les années 80, émission du 15 janvier",
+  "start": "2027-01-15T19:00:00Z", "end": "2027-01-15T20:00:00Z",
+  "status": "ready",
+  "air": "ready",
+  "problems": [],
+  "frozenAt": "2027-01-15T18:00:00Z", "frozen": false,
+  "parts": [
+    { "partId": "0194f3c2-0400-7000-8000-000000000001", "position": 0, "status": "ready", "size": 28800000, "received": 28800000,
+      "durationMs": 1199200, "problems": [], "expectedAt": "2027-01-15T19:00:30Z", "wontAir": false, "air": null, "playedMs": null }
+  ],
+  "screens": [
+    { "planItemId": "0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10", "kind": "ad_break", "dueAt": "2027-01-15T19:01:00Z", "durationMs": 30000,
+      "afterPosition": -1, "expectedAt": "2027-01-15T19:00:00Z", "unplaced": false, "air": null }
+  ]
+}
+```
+- 404 `not_found` : inconnue, supprimée dans le portail, ou déposée dans le portail. Ne jamais la redéclarer sans demander à l'animateur.
+- `status`, de l'émission et de chaque partie : `uploading`, `analyzing`, `ready`, `rejected`. Une partie pas prête au gel est sautée, le reste passe.
+- `air` de l'émission : `waiting` (pas encore envoyée à AzuraCast), `ready`, `on_air`, `ended` (preuves en cours de lecture), `stopped` (un direct l'a arrêtée, elle ne reprend pas), `unavailable` (station à redémarrer), `hold_slot`, `hold_empty`, `hold_plugin` (elle ne passera pas : créneau retiré, aucune partie prête, plugin trop ancien), puis `aired`, `partial` ou `missed`. Ces trois-là sont prouvés par AzuraCast. `aired` : toutes les parties, en entier.
+- `air` d'une partie ou d'un écran : `aired`, `partial`, `missed`, `cancelled` (le créneau était fini), nul tant que ce n'est pas jugé. `playedMs` : durée prouvée.
+- `problems` de l'émission : `too_long_for_slot`, `too_short_for_slot`, `parts_cut`, `screen_unplaced`, `slot_gone`. Ils signalent, sans bloquer.
+- `problems` d'une partie : refus `not_audio`, `too_long`, `analysis_failed` ; avertissements `silent`, `clipped`, `silent_channel`, `off_target`, qui n'empêchent pas la diffusion.
+- `screens` : écrans et chroniques du créneau. Chacun va à la coupure libre la plus proche de son heure, avant ou après, dans sa tolérance. Le début et la fin de l'émission sont toujours des coupures : `afterPosition` vaut -1 avant la première partie. `unplaced` : aucune coupure assez proche, il ne passera pas pendant l'émission.
+- Les écrans ne sont connus que 48 h à l'avance : une liste vide avant ne veut pas dire « aucun écran ». Ils peuvent encore changer après `frozenAt`, jusqu'à 5 min avant l'heure.
+- Émission trop longue : la partie en cours finit, les suivantes ne passent pas (`wontAir`).
+- Valeur inconnue dans `air` ou `problems` : l'afficher de façon générique.
+
+### Ce que le studio garde
+La file d'envoi survit à un redémarrage et à une coupure. Les fichiers sont gardés au moins jusqu'à `aired`, `partial` ou `missed`, et tant qu'une partie est `rejected`.
 
 ## Évolution
 Ajouter un champ facultatif : même version. Changer un sens ou retirer un champ : `/v2`, avec `/v1` maintenue pendant une version majeure. Un client ignore les champs qu'il ne connaît pas.

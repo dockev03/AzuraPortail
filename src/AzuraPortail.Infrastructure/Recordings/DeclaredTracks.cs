@@ -41,6 +41,8 @@ internal static class DeclaredTracks
                             PartEndedAt = aired[^1].EndedAt,
                             Title = track.Title,
                             Artist = track.Artist,
+                            DurationMs = track.DurationMs,
+                            Isrc = track.Isrc,
                         });
                     }
                 }

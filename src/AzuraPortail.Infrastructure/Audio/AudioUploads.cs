@@ -32,6 +32,9 @@ public readonly record struct UploadTarget(
     Guid? ShowId, Guid? CampaignId, bool IsJingle = false, bool IsRecording = false, Guid? MontageTaskId = null,
     Guid? RecordingPartId = null);
 
+/// <summary>Qui envoie : une personne ou un appareil du studio, jamais les deux.</summary>
+public readonly record struct UploadOwner(Guid? UserId, Guid? DeviceId = null);
+
 /// <summary>Envoi par morceaux avec reprise. Les droits de l'appelant sont contrôlés par la route.</summary>
 public sealed class AudioUploads(
     PortalDbContext db,
@@ -40,18 +43,20 @@ public sealed class AudioUploads(
     JobQueue queue,
     TimeProvider timeProvider)
 {
-    /// <summary>Reprend l'envoi du même fichier s'il existe, sinon en ouvre un.</summary>
+    /// <summary>
+    /// Reprend l'envoi du même fichier s'il existe, sinon en ouvre un. Un appareil reprend aussi celui d'un autre :
+    /// une nouvelle association change son identifiant.
+    /// </summary>
     public async Task<(UploadError? Error, AudioUpload? Upload)> StartAsync(
         Guid stationId,
-        Guid ownerId,
+        UploadOwner owner,
         UploadTarget target,
         string fileName,
         long size,
         string fingerprint,
         CancellationToken cancellationToken)
     {
-        if (fileName.Trim().Length is 0 or > AudioRules.MaxFileNameLength || fileName.Any(char.IsControl)
-            || size <= 0 || !IsSha256(fingerprint))
+        if (!IsFileName(fileName) || size <= 0 || !IsSha256(fingerprint))
         {
             return (UploadError.Invalid, null);
         }
@@ -63,7 +68,7 @@ public sealed class AudioUploads(
 
         fingerprint = fingerprint.ToLowerInvariant();
         var existing = await db.AudioUploads.FirstOrDefaultAsync(
-            u => u.OwnerId == ownerId && u.ShowId == target.ShowId && u.CampaignId == target.CampaignId
+            u => u.OwnerId == owner.UserId && u.ShowId == target.ShowId && u.CampaignId == target.CampaignId
                 && u.IsJingle == target.IsJingle && u.IsRecording == target.IsRecording
                 && u.MontageTaskId == target.MontageTaskId && u.RecordingPartId == target.RecordingPartId
                 && u.Fingerprint == fingerprint && u.SizeBytes == size,
@@ -71,6 +76,7 @@ public sealed class AudioUploads(
         if (existing is not null)
         {
             existing.FileName = fileName;
+            existing.DeviceId = owner.DeviceId;
             await db.SaveChangesAsync(cancellationToken);
             return (null, existing);
         }
@@ -84,7 +90,8 @@ public sealed class AudioUploads(
         var upload = new AudioUpload
         {
             StationId = stationId,
-            OwnerId = ownerId,
+            OwnerId = owner.UserId,
+            DeviceId = owner.DeviceId,
             ShowId = target.ShowId,
             CampaignId = target.CampaignId,
             IsJingle = target.IsJingle,
@@ -192,6 +199,7 @@ public sealed class AudioUploads(
         {
             StationId = upload.StationId,
             OwnerId = upload.OwnerId,
+            DeviceId = upload.DeviceId,
             ShowId = upload.ShowId,
             Kind = upload.IsJingle ? AudioKind.Jingle
                 : upload.RecordingPartId is not null ? AudioKind.Recorded
@@ -228,7 +236,7 @@ public sealed class AudioUploads(
                 StationId = upload.StationId,
                 CampaignId = campaignId,
                 AudioAssetId = asset.Id,
-                SubmittedById = upload.OwnerId,
+                SubmittedById = upload.OwnerId!.Value,
             };
             db.Spots.Add(spot);
             audit.Add(asset.StationId, AuditActions.SpotAdded, "spot", spot.Id, asset.Title,
@@ -289,5 +297,8 @@ public sealed class AudioUploads(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static bool IsSha256(string value) => value.Length == 64 && value.All(char.IsAsciiHexDigit);
+    internal static bool IsFileName(string value) =>
+        value.Trim().Length > 0 && value.Length <= AudioRules.MaxFileNameLength && !value.Any(char.IsControl);
+
+    internal static bool IsSha256(string value) => value.Length == 64 && value.All(char.IsAsciiHexDigit);
 }

@@ -42,10 +42,11 @@ public sealed record RecordedSlot(DateOnly Date, Guid BlockKey, Guid ShowId, Dat
 
 /// <param name="RecordingId">Nul : rien n'est encore déposé.</param>
 /// <param name="State">Vis-à-vis de l'antenne, voir <see cref="PreparedState"/>.</param>
+/// <param name="FromStudio">Reçue d'AntennaLive (PAD-03).</param>
 public sealed record RecordingListItem(
     Guid? RecordingId, DateOnly Date, Guid BlockKey, string Show, string? Title, DateTimeOffset Start,
     DateTimeOffset End, string? Status, DateTimeOffset FrozenAt, bool Frozen, bool SlotGone, bool CanWrite,
-    string? State);
+    string? State, bool FromStudio);
 
 public sealed record RecordingTrackView(int OffsetMs, string Title, string? Artist);
 
@@ -66,14 +67,14 @@ public sealed record RecordingPartView(
 /// <param name="Unplaced">Aucune coupure assez proche : il ne passe pas pendant l'émission.</param>
 /// <param name="AirStatus">Preuve d'AzuraCast ou du studio. Nulle : pas encore jugé.</param>
 public sealed record RecordingScreen(
-    DateTimeOffset At, int DurationMs, string Kind, DateTimeOffset? ExpectedAt, int? After, bool Unplaced,
+    Guid PlanItemId, DateTimeOffset At, int DurationMs, string Kind, DateTimeOffset? ExpectedAt, int? After, bool Unplaced,
     string? AirStatus);
 
 public sealed record RecordingDetail(
     Guid Id, DateOnly Date, Guid BlockKey, string Show, string Title, DateTimeOffset Start, DateTimeOffset End,
     string Status, IReadOnlyList<string> Problems, DateTimeOffset FrozenAt, bool Frozen, bool CanWrite,
     int PartsMs, IReadOnlyList<RecordingPartView> Parts, IReadOnlyList<RecordingScreen> Screens,
-    string State);
+    string State, bool FromStudio);
 
 public sealed record RecordingTrackInput(int OffsetMs, string Title, string? Artist = null);
 
@@ -116,8 +117,13 @@ public sealed class RecordingService(
         return slots;
     }
 
-    public async Task<IReadOnlyList<RecordingListItem>> ListAsync(
-        EffectiveRights rights, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<RecordingListItem>> ListAsync(
+        EffectiveRights rights, CancellationToken cancellationToken) =>
+        ListAsync(show => CanRead(rights, show), show => CanWrite(rights, show), cancellationToken);
+
+    /// <summary>Sans contrôle de droits : <see cref="StudioRecordings"/> s'en sert pour un appareil associé.</summary>
+    internal async Task<IReadOnlyList<RecordingListItem>> ListAsync(
+        Func<Guid, bool> canRead, Func<Guid, bool> canWrite, CancellationToken cancellationToken)
     {
         var slots = await SlotsAsync(cancellationToken);
         if (slots.Count == 0 && !await db.Recordings.AnyAsync(cancellationToken))
@@ -139,7 +145,7 @@ public sealed class RecordingService(
             .ToDictionaryAsync(i => i.RecordingId!.Value, cancellationToken);
         var list = new List<RecordingListItem>();
         var matched = new HashSet<Guid>();
-        foreach (var slot in slots.Where(s => CanRead(rights, s.ShowId)))
+        foreach (var slot in slots.Where(s => canRead(s.ShowId)))
         {
             var recording = recordings.Find(r => Matches(r, slot));
             if (recording is not null)
@@ -150,7 +156,7 @@ public sealed class RecordingService(
             list.Add(Item(recording, slot.Date, slot.BlockKey, slot.ShowId, slot.Start, slot.End, false));
         }
 
-        list.AddRange(recordings.Where(r => !matched.Contains(r.Id) && CanRead(rights, r.ShowId)).Select(r => Item(
+        list.AddRange(recordings.Where(r => !matched.Contains(r.Id) && canRead(r.ShowId)).Select(r => Item(
             r, r.Date, r.BlockKey, r.ShowId, r.StartsAt, r.StartsAt.AddMinutes(r.DurationMinutes), true)));
         return [.. list.OrderBy(i => i.Start)];
 
@@ -161,9 +167,10 @@ public sealed class RecordingService(
                 clock.ToLocal(start), clock.ToLocal(end),
                 recording is null ? null : Status(recording, statuses),
                 clock.ToLocal(RecordingRules.FrozenAt(start)), RecordingRules.IsFrozen(start, now), gone,
-                CanWrite(rights, showId),
+                canWrite(showId),
                 recording is null ? null : PreparedState.Of(
-                    recording.Hold, recording.AirState, start, sent.GetValueOrDefault(recording.Id), now));
+                    recording.Hold, recording.AirState, start, sent.GetValueOrDefault(recording.Id), now),
+                recording?.DeclaredHash is not null);
     }
 
     public async Task<(string? Error, Guid Id)> CreateAsync(
@@ -234,11 +241,16 @@ public sealed class RecordingService(
     {
         var recording = await db.Recordings.AsNoTracking().Include(r => r.Parts).ThenInclude(p => p.Tracks)
             .AsSplitQuery().SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
-        if (recording is null || !CanRead(rights, recording.ShowId))
-        {
-            return null;
-        }
+        return recording is not null && CanRead(rights, recording.ShowId)
+            ? await DetailAsync(recording, CanWrite(rights, recording.ShowId), cancellationToken)
+            : null;
+    }
 
+    /// <param name="recording">Avec ses parties et leurs titres.</param>
+    internal async Task<RecordingDetail> DetailAsync(
+        Recording recording, bool canWrite, CancellationToken cancellationToken)
+    {
+        var id = recording.Id;
         var slot = await SlotOfAsync(recording, cancellationToken);
         var clock = await ClockAsync(cancellationToken);
         var start = slot?.Start ?? recording.StartsAt;
@@ -323,14 +335,14 @@ public sealed class RecordingService(
         return new(
             recording.Id, recording.Date, recording.BlockKey, show, recording.Title, clock.ToLocal(start),
             clock.ToLocal(end), status, problems, clock.ToLocal(RecordingRules.FrozenAt(start)),
-            RecordingRules.IsFrozen(start, now), CanWrite(rights, recording.ShowId), partsMs, parts,
+            RecordingRules.IsFrozen(start, now), canWrite, partsMs, parts,
             [.. due.Select(s => new RecordingScreen(
-                clock.ToLocal(s.DueAt), (int)s.Duration.TotalMilliseconds, s.Source,
+                s.Id, clock.ToLocal(s.DueAt), (int)s.Duration.TotalMilliseconds, s.Source,
                 Break(s) is { } at ? clock.ToLocal(at.At) : null,
                 Break(s) is { } spot ? (spot.After < 0 ? -1 : ready[spot.After].Position) : null,
                 airing?.Unplaced.Contains(s.Id) == true,
                 s.Status is PlayoutStatus.Planned or PlayoutStatus.Synced ? null : s.Status))],
-            PreparedState.Of(recording.Hold, recording.AirState, from, item, now));
+            PreparedState.Of(recording.Hold, recording.AirState, from, item, now), recording.DeclaredHash is not null);
     }
 
     public Task<string?> RenameAsync(
@@ -364,27 +376,42 @@ public sealed class RecordingService(
             return error;
         }
 
+        (error, var files) = await RemoveAsync(recording!, cancellationToken);
+        if (error is null)
+        {
+            await CommitAsync(transaction, files, cancellationToken);
+        }
+
+        return error;
+    }
+
+    /// <summary>
+    /// Retire du plan puis supprime une émission verrouillée, sans enregistrer. Le verrou du plan est déjà pris. Rend
+    /// les fichiers à effacer après coup.
+    /// </summary>
+    internal async Task<(string? Error, List<Guid> Files)> RemoveAsync(
+        Recording recording, CancellationToken cancellationToken)
+    {
         var sent = await db.PlayoutItems.AsNoTracking()
-            .Where(i => i.RecordingId == id && (i.Status == PlayoutStatus.Planned || i.Status == PlayoutStatus.Synced))
+            .Where(i => i.RecordingId == recording.Id && (i.Status == PlayoutStatus.Planned || i.Status == PlayoutStatus.Synced))
             .Select(i => (Guid?)i.Id).SingleOrDefaultAsync(cancellationToken);
         if (sent is { } itemId)
         {
             try
             {
-                await plan.CancelAsync(stationId, itemId, cancellationToken);
+                await plan.CancelAsync(recording.StationId, itemId, cancellationToken);
             }
             catch (PlayoutException exception)
             {
-                return exception.Code == PlayoutErrors.AlreadyStarted ? RecordingErrors.Frozen : exception.Code;
+                return (exception.Code == PlayoutErrors.AlreadyStarted ? RecordingErrors.Frozen : exception.Code, []);
             }
         }
 
-        var files = await DiscardAsync(recording!.Parts, cancellationToken);
+        var files = await DiscardAsync(recording.Parts, cancellationToken);
         db.Recordings.Remove(recording);
         audit.Add(recording.StationId, AuditActions.RecordingDeleted, Entity, recording.Id, recording.Title,
             before: new { recording.ShowId, recording.Date, Parts = recording.Parts.Count });
-        await CommitAsync(transaction, files, cancellationToken);
-        return null;
+        return (null, files);
     }
 
     public async Task<(string? Error, Guid Id)> AddPartAsync(
@@ -501,13 +528,26 @@ public sealed class RecordingService(
             }
 
             var trimmed = Trimmed(asset);
+
+            // Durée et ISRC viennent du studio : un titre resté le même les garde.
+            var measured = (await db.RecordingTracks.AsNoTracking().Where(t => t.PartId == part.Id)
+                .OrderBy(t => t.OffsetMs).ToListAsync(cancellationToken))
+                .ToLookup(t => (t.Title, t.Artist));
             await db.RecordingTracks.Where(t => t.PartId == part.Id).ExecuteDeleteAsync(cancellationToken);
-            db.RecordingTracks.AddRange(tracks.Select(t => new RecordingTrack
+            db.RecordingTracks.AddRange(tracks.Select(t =>
             {
-                PartId = part.Id,
-                OffsetMs = t.OffsetMs + trimmed,
-                Title = t.Title.Trim(),
-                Artist = string.IsNullOrWhiteSpace(t.Artist) ? null : t.Artist.Trim(),
+                var (offset, name) = (t.OffsetMs + trimmed, t.Title.Trim());
+                var artist = string.IsNullOrWhiteSpace(t.Artist) ? null : t.Artist.Trim();
+                var known = measured[(name, artist)].MinBy(m => Math.Abs(m.OffsetMs - offset));
+                return new RecordingTrack
+                {
+                    PartId = part.Id,
+                    OffsetMs = offset,
+                    Title = name,
+                    Artist = artist,
+                    DurationMs = known?.DurationMs,
+                    Isrc = known?.Isrc,
+                };
             }));
             Changed(recording, new { Part = part.Position + 1, Tracks = tracks.Count });
             return null;
@@ -587,6 +627,14 @@ public sealed class RecordingService(
             return false;
         }
 
+        await AttachAsync(recording, part, asset, cancellationToken);
+        return true;
+    }
+
+    /// <summary>Même chose sur une émission déjà verrouillée et contrôlée.</summary>
+    internal async Task AttachAsync(
+        Recording recording, RecordingPart part, AudioAsset asset, CancellationToken cancellationToken)
+    {
         if (part.AudioAssetId is { } previous
             && await db.AudioAssets.SingleOrDefaultAsync(a => a.Id == previous, cancellationToken) is { } old)
         {
@@ -595,7 +643,6 @@ public sealed class RecordingService(
 
         part.AudioAssetId = asset.Id;
         Changed(recording, new { Part = part.Position + 1, Sound = asset.Title });
-        return true;
     }
 
     public static string Status(Recording recording, IReadOnlyDictionary<Guid, string> sounds) =>
@@ -621,13 +668,13 @@ public sealed class RecordingService(
 
     private static Task<string?> Done(string? error) => Task.FromResult(error);
 
-    private static bool TryTitle(string? title, string fallback, out string name)
+    internal static bool TryTitle(string? title, string fallback, out string name)
     {
         name = string.IsNullOrWhiteSpace(title) ? fallback : title.Trim();
         return name.Length <= RecordingRules.MaxTitleLength && !name.Any(char.IsControl);
     }
 
-    private void Changed(Recording recording, object after) => audit.Add(
+    internal void Changed(Recording recording, object after) => audit.Add(
         recording.StationId, AuditActions.RecordingUpdated, Entity, recording.Id, recording.Title, after: after);
 
     private async Task<string?> ChangeAsync(
@@ -649,9 +696,7 @@ public sealed class RecordingService(
     private async Task<(string? Error, Recording? Recording)> LockedAsync(
         EffectiveRights rights, Guid id, bool allowGone, CancellationToken cancellationToken)
     {
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM recording WHERE id = {id} FOR UPDATE", cancellationToken);
-        var recording = await db.Recordings.Include(r => r.Parts)
-            .SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+        var recording = await LockAsync(id, cancellationToken);
         if (recording is null || !CanRead(rights, recording.ShowId))
         {
             return (RecordingErrors.NotFound, null);
@@ -660,14 +705,23 @@ public sealed class RecordingService(
         return (await RefusalAsync(rights, recording, allowGone, cancellationToken), recording);
     }
 
-    private async Task<string?> RefusalAsync(
-        EffectiveRights rights, Recording recording, bool allowGone, CancellationToken cancellationToken)
+    /// <summary>Attend les autres écritures de l'émission, jusqu'à la fin de la transaction en cours.</summary>
+    internal async Task<Recording?> LockAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (!CanWrite(rights, recording.ShowId))
-        {
-            return RecordingErrors.Forbidden;
-        }
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM recording WHERE id = {id} FOR UPDATE", cancellationToken);
+        return await db.Recordings.Include(r => r.Parts).SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+    }
 
+    private async Task<string?> RefusalAsync(
+        EffectiveRights rights, Recording recording, bool allowGone, CancellationToken cancellationToken) =>
+        CanWrite(rights, recording.ShowId)
+            ? await ClosedAsync(recording, allowGone, cancellationToken)
+            : RecordingErrors.Forbidden;
+
+    /// <summary>Émission figée, ou créneau parti de la grille. Nul : elle peut encore changer.</summary>
+    internal async Task<string?> ClosedAsync(
+        Recording recording, bool allowGone, CancellationToken cancellationToken)
+    {
         var slot = await SlotOfAsync(recording, cancellationToken);
         return RecordingRules.IsFrozen(slot?.Start ?? recording.StartsAt, time.GetUtcNow()) ? RecordingErrors.Frozen
             : slot is null && !allowGone ? RecordingErrors.SlotGone
@@ -678,7 +732,7 @@ public sealed class RecordingService(
         (await SlotsAsync(cancellationToken)).FirstOrDefault(s => Matches(recording, s));
 
     /// <summary>Met les sons à la corbeille. Rend les fichiers des envois inachevés, à effacer après coup.</summary>
-    private async Task<List<Guid>> DiscardAsync(
+    internal async Task<List<Guid>> DiscardAsync(
         IReadOnlyCollection<RecordingPart> parts, CancellationToken cancellationToken)
     {
         var assetIds = parts.Select(p => p.AudioAssetId).OfType<Guid>().ToList();
@@ -695,7 +749,7 @@ public sealed class RecordingService(
         return [.. uploads.Select(u => u.Id)];
     }
 
-    private async Task CommitAsync(
+    internal async Task CommitAsync(
         IDbContextTransaction transaction, List<Guid> files, CancellationToken cancellationToken)
     {
         await db.SaveChangesAsync(cancellationToken);
