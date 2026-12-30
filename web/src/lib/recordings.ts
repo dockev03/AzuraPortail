@@ -1,4 +1,6 @@
 import { request, type SoundVersion } from '#lib/api.ts';
+import { t } from '#lib/i18n/index.ts';
+import type { PreparedState } from '#lib/prepared-shows.ts';
 import { uploadSound, type UploadOptions } from '#lib/upload.ts';
 
 /** Émission enregistrée au studio (PAD-01, PAD-02). */
@@ -17,6 +19,7 @@ export interface RecordedSlot {
   frozen: boolean;
   slotGone: boolean;
   canWrite: boolean;
+  state: PreparedState | null;
 }
 
 export interface RecordedTrack {
@@ -39,6 +42,24 @@ export interface RecordedPart {
   receivedBytes: number | null;
   sizeBytes: number | null;
   tracks: RecordedTrack[];
+  expectedAt: string | null;
+  wontAir: boolean;
+  airStatus: AirStatus | null;
+  playedMs: number | null;
+}
+
+/** Preuve d'AzuraCast. */
+export type AirStatus = 'aired' | 'partial' | 'missed' | 'cancelled';
+
+/** Écran ou chronique prévu pendant l'émission. */
+export interface RecordedScreen {
+  at: string;
+  durationMs: number;
+  kind: 'ad_break' | 'segment' | 'fallback';
+  expectedAt: string | null;
+  after: number | null;
+  unplaced: boolean;
+  airStatus: AirStatus | null;
 }
 
 export interface Recording {
@@ -48,13 +69,27 @@ export interface Recording {
   start: string;
   end: string;
   status: RecordingStatus;
-  problems: ('too_long_for_slot' | 'too_short_for_slot' | 'slot_gone')[];
+  problems: (
+    'too_long_for_slot' | 'too_short_for_slot' | 'slot_gone' | 'parts_cut' | 'screen_unplaced'
+  )[];
   frozenAt: string;
   frozen: boolean;
   canWrite: boolean;
   partsMs: number;
   parts: RecordedPart[];
-  screens: { at: string; durationMs: number }[];
+  screens: RecordedScreen[];
+  state: PreparedState;
+}
+
+/** Où passe un écran, en une phrase. */
+export function screenPlace(screen: RecordedScreen): string {
+  if (screen.unplaced) return t('recorded.screen_unplaced');
+  if (!screen.expectedAt || screen.after === null) return t('recorded.screen_outside');
+  const place =
+    screen.after < 0
+      ? t('recorded.screen_first')
+      : t('recorded.screen_after').replace('{number}', () => String(screen.after! + 1));
+  return `${place}, ${t('recorded.expected').replace('{time}', () => screen.expectedAt!.slice(11, 16))}`;
 }
 
 const root = '/api/recorded-shows';

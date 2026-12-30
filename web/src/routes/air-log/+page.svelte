@@ -129,6 +129,9 @@
         {t('airlog.preview').replace('{count}', () => String(log.lines.length))}
       </p>
     {/if}
+    {#if log.lines.some((line) => line.declared)}
+      <p class="muted">{t('airlog.declared_help')}</p>
+    {/if}
     {#if log.lines.length > 0}
       <table>
         <thead>
@@ -143,13 +146,16 @@
             <tr>
               <td>{dayOf(line.start)}</td>
               <td>{clockTime(line.start)}</td>
-              <td>{line.title}</td>
+              <td>
+                {line.title}
+                {#if line.declared}<span class="badge">{t('airlog.declared')}</span>{/if}
+              </td>
               <td>{line.artist}</td>
               <td>{line.composer}</td>
               <td>{line.isrc}</td>
               <td>{line.label}</td>
               <td>
-                {shortDuration(line.duration)}
+                {line.duration ? shortDuration(line.duration) : t('airlog.duration_unknown')}
                 {#if line.cut}<span class="badge wait">{t('airlog.field.cut')}</span>{/if}
               </td>
               <td>{t(line.live ? 'airlog.live' : 'airlog.h24')}</td>
