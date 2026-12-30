@@ -73,6 +73,7 @@ export const airLogFields = [
   'mode',
   'cut',
   'kind',
+  'proof',
   'missing',
   'count',
   'total_duration',
@@ -83,7 +84,16 @@ export type Grouping = 'play' | 'title';
 
 export const fieldKey = (field: string) => `airlog.field.${field}` as MessageKey;
 
-const perPlay = ['date', 'start_time', 'end_time', 'utc_offset', 'duration', 'mode', 'cut'];
+const perPlay = [
+  'date',
+  'start_time',
+  'end_time',
+  'utc_offset',
+  'duration',
+  'mode',
+  'cut',
+  'proof'
+];
 const perTitle = ['count', 'total_duration'];
 
 /** Mêmes règles que le serveur, qui reste juge. */
@@ -144,15 +154,17 @@ export const regroup = (layout: AirLogLayout, grouping: Grouping): AirLogLayout 
 
 export interface AirLogLine {
   start: string;
-  end: string;
+  end: string | null;
   title: string;
   artist: string;
   composer: string;
   isrc: string;
   label: string;
-  duration: string;
+  /** Nulle : titre déclaré, de durée inconnue. */
+  duration: string | null;
   live: boolean;
   cut: boolean;
+  declared: boolean;
 }
 
 export interface AirLog {

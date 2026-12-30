@@ -85,6 +85,28 @@ public static class AdBreakRules
         return false;
     }
 
+    /// <summary>
+    /// Heure la plus tôt où avancer un écran : autant que sa tolérance de retard, le même jour à la station, sans
+    /// entrer dans une plage interdite.
+    /// </summary>
+    public static DateTimeOffset EarliestAt(
+        IReadOnlyList<DayWindow> forbidden, DateTimeOffset due, DateTimeOffset windowEnd, StationClock clock)
+    {
+        var earliest = due;
+        while (earliest > due - (windowEnd - due))
+        {
+            var before = earliest.AddMinutes(-1);
+            if (clock.DateOf(before) != clock.DateOf(due) || IsForbidden(forbidden, before, earliest, clock))
+            {
+                break;
+            }
+
+            earliest = before;
+        }
+
+        return earliest;
+    }
+
     /// <summary>Tout le passage possible d'un écran doit être permis : retard toléré puis durée maximale.</summary>
     public static bool IsForbidden(
         IReadOnlyList<DayWindow> forbidden,

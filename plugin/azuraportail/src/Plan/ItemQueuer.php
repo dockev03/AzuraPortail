@@ -24,6 +24,7 @@ final class ItemQueuer
     /**
      * @param ?string $previousSongId titre qui précède ; le même titre deux fois de suite ne laisse aucune preuve
      * @param null|Closure(StationQueue, PlanItem): void $prepare appelé sur chaque ligne avant l'enregistrement
+     * @param null|list<string> $only éléments prévus à cette coupure, dans l'ordre, même en avance sur leur heure
      * @return list<StationQueue> vide si rien n'est dû
      */
     public function insertDue(
@@ -32,13 +33,18 @@ final class ItemQueuer
         string $mode,
         ?string $previousSongId,
         ?Closure $prepare = null,
-        string $lane = PlanStore::LANE_QUEUE
+        string $lane = PlanStore::LANE_QUEUE,
+        ?array $only = null
     ): array {
         $db = $this->em->getConnection();
         $store = new PlanStore($db);
 
+        $due = static fn(): array => $only === null
+            ? $store->due($station->id, $at, $mode, $lane)
+            : $store->planned($station->id, $at, $only);
+
         $store->releaseLost($station->id);
-        if ($store->due($station->id, $at, $mode, $lane) === []) {
+        if ($due() === []) {
             return [];
         }
 
@@ -47,7 +53,7 @@ final class ItemQueuer
         try {
             $store->lock($station->id);
             // Relu sous verrou : un nouveau plan a pu arriver entre-temps.
-            foreach ($store->due($station->id, $at, $mode, $lane) as $item) {
+            foreach ($due() as $item) {
                 $rows = $this->rows($station, $item);
                 $first = reset($rows);
                 if ($first !== false && $first->song_id !== $previousSongId) {

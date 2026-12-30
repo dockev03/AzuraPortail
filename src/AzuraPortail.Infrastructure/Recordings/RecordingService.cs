@@ -1,13 +1,16 @@
 using AzuraPortail.Core.Access;
 using AzuraPortail.Core.Audio;
 using AzuraPortail.Core.Audit;
+using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Playout;
 using AzuraPortail.Core.Recordings;
 using AzuraPortail.Core.Schedules;
 using AzuraPortail.Core.Time;
 using AzuraPortail.Infrastructure.Audio;
 using AzuraPortail.Infrastructure.Audit;
+using AzuraPortail.Infrastructure.Music;
 using AzuraPortail.Infrastructure.Persistence;
+using AzuraPortail.Infrastructure.Playout;
 using AzuraPortail.Infrastructure.Rundowns;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -38,35 +41,50 @@ public static class RecordingErrors
 public sealed record RecordedSlot(DateOnly Date, Guid BlockKey, Guid ShowId, DateTimeOffset Start, DateTimeOffset End);
 
 /// <param name="RecordingId">Nul : rien n'est encore déposé.</param>
+/// <param name="State">Vis-à-vis de l'antenne, voir <see cref="PreparedState"/>.</param>
 public sealed record RecordingListItem(
     Guid? RecordingId, DateOnly Date, Guid BlockKey, string Show, string? Title, DateTimeOffset Start,
-    DateTimeOffset End, string? Status, DateTimeOffset FrozenAt, bool Frozen, bool SlotGone, bool CanWrite);
+    DateTimeOffset End, string? Status, DateTimeOffset FrozenAt, bool Frozen, bool SlotGone, bool CanWrite,
+    string? State);
 
 public sealed record RecordingTrackView(int OffsetMs, string Title, string? Artist);
 
 /// <param name="Status">État du son. Nul : le fichier n'est pas arrivé.</param>
+/// <param name="ExpectedAt">Heure estimée, écrans compris. Nulle : pas prête, ou elle ne passera pas.</param>
+/// <param name="WontAir">Prête, mais le créneau sera fini avant elle.</param>
+/// <param name="AirStatus">Preuve d'AzuraCast, voir <see cref="PlayoutItemMedia.Status"/>. Nulle : pas encore jugée.</param>
 /// <param name="ReceivedBytes">Envoi interrompu : octets déjà reçus, et <paramref name="SizeBytes"/> attendus.</param>
 public sealed record RecordingPartView(
     Guid Id, int Position, bool AdBreakAfter, string? Status, string? Rejection, string? FileName, int? DurationMs,
     Guid? VersionId, IReadOnlyList<AudioVersion> Versions, IReadOnlyList<string> Warnings, long? ReceivedBytes,
-    long? SizeBytes, IReadOnlyList<RecordingTrackView> Tracks);
+    long? SizeBytes, IReadOnlyList<RecordingTrackView> Tracks, DateTimeOffset? ExpectedAt, bool WontAir,
+    string? AirStatus, int? PlayedMs);
 
-/// <summary>Écran pub déjà prévu au plan pendant le créneau.</summary>
-public sealed record RecordingScreen(DateTimeOffset At, int DurationMs);
+/// <summary>Écran ou chronique du plan prévu pendant l'émission, sans son titre.</summary>
+/// <param name="ExpectedAt">Heure estimée à sa coupure. Nulle : hors de l'émission, à son heure.</param>
+/// <param name="After">Rang de la partie qu'il suit. -1 : avant la première.</param>
+/// <param name="Unplaced">Aucune coupure assez proche : il ne passe pas pendant l'émission.</param>
+/// <param name="AirStatus">Preuve d'AzuraCast ou du studio. Nulle : pas encore jugé.</param>
+public sealed record RecordingScreen(
+    DateTimeOffset At, int DurationMs, string Kind, DateTimeOffset? ExpectedAt, int? After, bool Unplaced,
+    string? AirStatus);
 
 public sealed record RecordingDetail(
     Guid Id, DateOnly Date, Guid BlockKey, string Show, string Title, DateTimeOffset Start, DateTimeOffset End,
     string Status, IReadOnlyList<string> Problems, DateTimeOffset FrozenAt, bool Frozen, bool CanWrite,
-    int PartsMs, IReadOnlyList<RecordingPartView> Parts, IReadOnlyList<RecordingScreen> Screens);
+    int PartsMs, IReadOnlyList<RecordingPartView> Parts, IReadOnlyList<RecordingScreen> Screens,
+    string State);
 
 public sealed record RecordingTrackInput(int OffsetMs, string Title, string? Artist = null);
 
 /// <summary>
-/// Dépôt d'une émission enregistrée (PAD-01, PAD-02). Sans validation (QO-16). Rien n'est diffusé à cette étape.
+/// Dépôt d'une émission enregistrée (PAD-01, PAD-02). Sans validation (QO-16). <see cref="SendRecordings"/>
+/// l'envoie à l'antenne.
 /// Tous les droits sont contrôlés ici : ceux de l'émission du créneau.
 /// </summary>
 public sealed class RecordingService(
-    PortalDbContext db, RundownService rundowns, AudioStorage storage, AuditLog audit, TimeProvider time)
+    PortalDbContext db, RundownService rundowns, RecordingScreens screens, PlayoutPlan plan, AudioStorage storage,
+    AuditLog audit, TimeProvider time)
 {
     private const string Entity = "recording";
 
@@ -115,6 +133,10 @@ public sealed class RecordingService(
         var statuses = await StatusesAsync(recordings.SelectMany(r => r.Parts), cancellationToken);
         var shows = await db.Shows.IgnoreQueryFilters().AsNoTracking()
             .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
+        var recordingIds = recordings.Select(r => (Guid?)r.Id).ToList();
+        var sent = await db.PlayoutItems.AsNoTracking()
+            .Where(i => recordingIds.Contains(i.RecordingId) && i.Status != PlayoutStatus.Cancelled)
+            .ToDictionaryAsync(i => i.RecordingId!.Value, cancellationToken);
         var list = new List<RecordingListItem>();
         var matched = new HashSet<Guid>();
         foreach (var slot in slots.Where(s => CanRead(rights, s.ShowId)))
@@ -139,7 +161,9 @@ public sealed class RecordingService(
                 clock.ToLocal(start), clock.ToLocal(end),
                 recording is null ? null : Status(recording, statuses),
                 clock.ToLocal(RecordingRules.FrozenAt(start)), RecordingRules.IsFrozen(start, now), gone,
-                CanWrite(rights, showId));
+                CanWrite(rights, showId),
+                recording is null ? null : PreparedState.Of(
+                    recording.Hold, recording.AirState, start, sent.GetValueOrDefault(recording.Id), now));
     }
 
     public async Task<(string? Error, Guid Id)> CreateAsync(
@@ -219,15 +243,6 @@ public sealed class RecordingService(
         var clock = await ClockAsync(cancellationToken);
         var start = slot?.Start ?? recording.StartsAt;
         var end = slot?.End ?? recording.StartsAt.AddMinutes(recording.DurationMinutes);
-        var (from, to) = (start.ToUniversalTime(), end.ToUniversalTime());
-        var screens = slot is null
-            ? []
-            : await db.PlayoutItems.AsNoTracking().Include(p => p.Media)
-                .Where(p => p.Source == PlayoutSource.AdBreak && p.Status != PlayoutStatus.Cancelled
-                    && p.DueAt >= from && p.DueAt < to)
-                .OrderBy(p => p.DueAt)
-                .ToListAsync(cancellationToken);
-
         var ids = recording.Parts.Select(p => p.AudioAssetId).OfType<Guid>().ToList();
         var assets = await db.AudioAssets.AsNoTracking().Where(a => ids.Contains(a.Id))
             .Include(a => a.Versions.OrderBy(v => v.Number))
@@ -235,8 +250,33 @@ public sealed class RecordingService(
         var partIds = recording.Parts.Select(p => (Guid?)p.Id).ToList();
         var uploads = await db.AudioUploads.AsNoTracking().Where(u => partIds.Contains(u.RecordingPartId))
             .OrderBy(u => u.UpdatedAt).ToListAsync(cancellationToken);
+        var item = await db.PlayoutItems.AsNoTracking().Include(i => i.Media).SingleOrDefaultAsync(
+            i => i.RecordingId == id && i.Status != PlayoutStatus.Cancelled, cancellationToken);
+        var now = time.GetUtcNow();
+        var ready = recording.Parts.OrderBy(p => p.Position)
+            .Where(p => p.AudioAssetId is { } a && assets.GetValueOrDefault(a) is { Status: AudioStatus.Ready, DurationMs: not null })
+            .ToList();
+        var (from, to) = (start.ToUniversalTime(), end.ToUniversalTime());
+        var isGone = slot is null && item is null;
+        var (airing, due) = isGone ? (null, [])
+            : await screens.PlanAsync(
+                recording.StationId,
+                [.. ready.Select(p => new AiringPart(
+                    TimeSpan.FromMilliseconds(assets[p.AudioAssetId!.Value].DurationMs!.Value), p.AdBreakAfter))],
+                from, to, clock, cancellationToken);
+        if (item is { Airing: { } settled } && !PreparedShow.CanEdit(from, now))
+        {
+            // Parti : ce qui a été envoyé fait foi, pas ce que le plan donnerait maintenant.
+            airing = settled;
+            ready = [.. item.Media.OrderBy(m => m.Position)
+                .Select(m => recording.Parts.Find(p => p.Id == m.RecordingPartId)).OfType<RecordingPart>()];
+        }
+
         var parts = recording.Parts.OrderBy(p => p.Position).Select(part =>
         {
+            var rank = ready.IndexOf(part);
+            var expectedAt = rank >= 0 ? airing?.PartsAt.ElementAtOrDefault(rank) : null;
+            var proof = item?.Media.Find(m => m.RecordingPartId == part.Id);
             var asset = part.AudioAssetId is { } assetId ? assets.GetValueOrDefault(assetId) : null;
             var current = asset?.Versions.Find(v => v.Id == asset.CurrentVersionId);
             var upload = uploads.LastOrDefault(u => u.RecordingPartId == part.Id);
@@ -249,7 +289,9 @@ public sealed class RecordingService(
                     ? AudioCorrection.Warnings(current, null) : [],
                 upload?.ReceivedBytes, upload?.SizeBytes,
                 [.. part.Tracks.OrderBy(t => t.OffsetMs)
-                    .Select(t => new RecordingTrackView(Math.Max(0, t.OffsetMs - trimmed), t.Title, t.Artist))]);
+                    .Select(t => new RecordingTrackView(Math.Max(0, t.OffsetMs - trimmed), t.Title, t.Artist))],
+                expectedAt is { } at ? clock.ToLocal(at) : null, rank >= 0 && airing is not null && expectedAt is null,
+                proof?.Status, proof?.PlayedMs);
         }).ToList();
 
         var status = RecordingRules.Status(
@@ -257,19 +299,38 @@ public sealed class RecordingService(
         var partsMs = parts.Sum(p => p.DurationMs ?? 0);
         List<string> problems = slot is null ? [RecordingProblem.SlotGone] : [];
         if (slot is not null && status == RecordingStatus.Ready
-            && RecordingRules.Duration(partsMs, screens.Sum(s => (long)s.Duration.TotalMilliseconds), end - start)
+            && RecordingRules.Duration(
+                partsMs, due.Where(s => Break(s) is not null).Sum(s => (long)s.Duration.TotalMilliseconds), end - start)
                 is { } duration)
         {
             problems.Add(duration);
         }
+
+        if (parts.Exists(p => p.WontAir))
+        {
+            problems.Add(RecordingProblem.PartsCut);
+        }
+
+        if (ready.Count > 0 && due.Any(s => airing!.Unplaced.Contains(s.Id)))
+        {
+            problems.Add(RecordingProblem.ScreenUnplaced);
+        }
+
+        AiringBreak? Break(PlayoutItem screen) => airing?.Breaks.FirstOrDefault(b => b.ItemId == screen.Id);
 
         var show = await db.Shows.IgnoreQueryFilters().Where(s => s.Id == recording.ShowId).Select(s => s.Name)
             .SingleAsync(cancellationToken);
         return new(
             recording.Id, recording.Date, recording.BlockKey, show, recording.Title, clock.ToLocal(start),
             clock.ToLocal(end), status, problems, clock.ToLocal(RecordingRules.FrozenAt(start)),
-            RecordingRules.IsFrozen(start, time.GetUtcNow()), CanWrite(rights, recording.ShowId), partsMs, parts,
-            [.. screens.Select(s => new RecordingScreen(clock.ToLocal(s.DueAt), (int)s.Duration.TotalMilliseconds))]);
+            RecordingRules.IsFrozen(start, now), CanWrite(rights, recording.ShowId), partsMs, parts,
+            [.. due.Select(s => new RecordingScreen(
+                clock.ToLocal(s.DueAt), (int)s.Duration.TotalMilliseconds, s.Source,
+                Break(s) is { } at ? clock.ToLocal(at.At) : null,
+                Break(s) is { } spot ? (spot.After < 0 ? -1 : ready[spot.After].Position) : null,
+                airing?.Unplaced.Contains(s.Id) == true,
+                s.Status is PlayoutStatus.Planned or PlayoutStatus.Synced ? null : s.Status))],
+            PreparedState.Of(recording.Hold, recording.AirState, from, item, now));
     }
 
     public Task<string?> RenameAsync(
@@ -290,10 +351,32 @@ public sealed class RecordingService(
     public async Task<string?> DeleteAsync(EffectiveRights rights, Guid id, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (await db.FirstStationIdAsync(cancellationToken) is not { } stationId)
+        {
+            return RecordingErrors.NotFound;
+        }
+
+        // Le plan d'abord, comme l'envoi à l'antenne : l'ordre inverse les bloquerait l'un l'autre.
+        await using var scope = await PlayoutLock.TakeAsync(db, stationId, cancellationToken);
         var (error, recording) = await LockedAsync(rights, id, allowGone: true, cancellationToken);
         if (error is not null)
         {
             return error;
+        }
+
+        var sent = await db.PlayoutItems.AsNoTracking()
+            .Where(i => i.RecordingId == id && (i.Status == PlayoutStatus.Planned || i.Status == PlayoutStatus.Synced))
+            .Select(i => (Guid?)i.Id).SingleOrDefaultAsync(cancellationToken);
+        if (sent is { } itemId)
+        {
+            try
+            {
+                await plan.CancelAsync(stationId, itemId, cancellationToken);
+            }
+            catch (PlayoutException exception)
+            {
+                return exception.Code == PlayoutErrors.AlreadyStarted ? RecordingErrors.Frozen : exception.Code;
+            }
         }
 
         var files = await DiscardAsync(recording!.Parts, cancellationToken);

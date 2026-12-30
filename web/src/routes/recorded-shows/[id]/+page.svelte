@@ -10,6 +10,7 @@
   import PageHeader from '#lib/components/PageHeader.svelte';
   import RecordedPartCard from '#lib/components/RecordedPartCard.svelte';
   import { t } from '#lib/i18n/index.ts';
+  import { isTrouble } from '#lib/prepared-shows.ts';
   import {
     addParts,
     chooseVersion,
@@ -20,6 +21,7 @@
     removePart,
     renameRecording,
     saveTracks,
+    screenPlace,
     sendPart,
     setAdBreak,
     type RecordedTrack
@@ -99,7 +101,11 @@
     )} – {show.end.slice(11, 16)}"
   />
   <Messages {actions} />
-  <Notice kind="warning">{t('recorded.not_aired')}</Notice>
+  {#if !gone}
+    <Notice kind={isTrouble(show.state) ? 'warning' : 'success'}>
+      {t(`recorded.state_${show.state}`)}
+    </Notice>
+  {/if}
 
   <section class="card summary">
     {#if show.status === 'ready'}
@@ -108,16 +114,17 @@
       <span class="badge wait">{t(`recorded.status_${show.status}`)}</span>
     {/if}
     {#each show.problems as problem (problem)}
-      <Notice kind="warning">{t(`recorded.${problem}`)}</Notice>
+      <Notice kind="warning">
+        {t(
+          problem === 'screen_unplaced' ? 'recorded.screen_unplaced_problem' : `recorded.${problem}`
+        )}
+      </Notice>
     {/each}
     <span>{show.frozen ? t('recorded.frozen') : limit}</span>
     <span>
       {t('recorded.total')
         .replace('{parts}', () => formatTime(show.partsMs))
         .replace('{slot}', () => formatTime(slotMs))}
-    </span>
-    <span class="muted">
-      {t('recorded.screens').replace('{count}', () => String(show.screens.length))}
     </span>
     <span class="muted">
       {t('recorded.breaks').replace('{count}', () =>
@@ -140,6 +147,35 @@
           {t('recorded.rename')}
         </button>
       </form>
+    {/if}
+  </section>
+
+  <section class="card">
+    <h2>{t('recorded.screens')}</h2>
+    <p class="muted">{t('recorded.screens_help')}</p>
+    {#if show.screens.length}
+      <ul class="list-plain screens">
+        {#each show.screens as screen (`${screen.at} ${screen.kind}`)}
+          <li>
+            <strong>{screen.at.slice(11, 16)}</strong>
+            {t(`recorded.screen_${screen.kind}`)} · {formatTime(screen.durationMs)}
+            <span class={{ badge: true, wait: screen.unplaced }}>{screenPlace(screen)}</span>
+            {#if screen.airStatus}
+              <span
+                class={{
+                  badge: true,
+                  ok: screen.airStatus === 'aired',
+                  wait: screen.airStatus !== 'aired'
+                }}
+              >
+                {t(`recorded.air_${screen.airStatus}`)}
+              </span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p>{t('recorded.no_screens')}</p>
     {/if}
   </section>
 
@@ -200,6 +236,10 @@
 </main>
 
 <style>
+  .screens li {
+    padding: 0.35rem 0;
+  }
+
   .summary {
     display: flex;
     flex-direction: column;

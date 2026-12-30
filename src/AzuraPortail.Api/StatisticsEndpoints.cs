@@ -455,6 +455,8 @@ public static class StatisticsEndpoints
             ServerTexts.Get("airlog.no"),
             ServerTexts.Get("airlog.kind.music"),
             ServerTexts.Get("airlog.kind.dressing"),
+            ServerTexts.Get("airlog.proof.proven"),
+            ServerTexts.Get("airlog.proof.declared"),
             FieldName);
         var separator = AirLogSeparator.Of(layout.Separator) ?? ';';
         var rows = layout.Grouping == AirLogGrouping.Title ? AirLogRules.ByTitle(lines) : lines;

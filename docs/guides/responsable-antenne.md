@@ -67,4 +67,6 @@ Menu **À l'antenne**, partie **Supervision**.
 Vous recevez un e-mail après quelques minutes de panne, puis au retour à la normale. Une information trop vieille est marquée « Donnée ancienne » : ne la prenez pas pour actuelle.
 
 ## Aussi à votre disposition
+**Émissions enregistrées** : sur un créneau « Enregistré », l'émission déposée passe toute seule ([guide animateur](animateur.md#déposer-une-émission-enregistrée)). Vous êtes prévenu 3 h avant si rien n'est prêt, puis 1 h avant si une partie ou une publicité ne doit pas passer. Une publicité à heure stricte prévue pendant l'émission attend la coupure la plus proche : elle ne coupe pas une partie. Une urgence, elle, coupe toujours.
+
 Conducteur ([guide animateur](animateur.md)), archive, statistiques, rapports, [relevé des titres](programmateur-musical.md#le-relevé-des-titres).

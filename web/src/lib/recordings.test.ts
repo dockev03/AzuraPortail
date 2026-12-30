@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addParts, formatTime, moved, parseTime } from '#lib/recordings.ts';
+import {
+  addParts,
+  formatTime,
+  moved,
+  parseTime,
+  screenPlace,
+  type RecordedScreen
+} from '#lib/recordings.ts';
 
 describe('heures des titres', () => {
   it.each([
@@ -47,5 +54,29 @@ describe('dépôt de plusieurs parties', () => {
     await addParts('r', [new File(['a'], '1.mp3'), new File(['b'], '2.mp3')], () => {});
 
     expect(bodies).toEqual(['p1', 'p2']);
+  });
+});
+
+describe('place d’un écran', () => {
+  const screen: RecordedScreen = {
+    at: '2026-06-17T07:20:00+02:00',
+    durationMs: 30_000,
+    kind: 'ad_break',
+    expectedAt: '2026-06-17T07:15:30+02:00',
+    after: 0,
+    unplaced: false,
+    airStatus: null
+  };
+
+  it.each([
+    [{}, 'Après la partie 1, vers 07:15'],
+    [{ after: -1 }, 'Juste avant la partie 1, vers 07:15'],
+    [
+      { expectedAt: null, after: null, unplaced: true },
+      'Aucune coupure assez proche : ne passera pas'
+    ],
+    [{ expectedAt: null, after: null }, 'Hors de l’émission, à son heure']
+  ])('%o', (change, expected) => {
+    expect(screenPlace({ ...screen, ...change })).toBe(expected);
   });
 });

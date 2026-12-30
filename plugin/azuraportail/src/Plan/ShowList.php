@@ -45,6 +45,23 @@ final class ShowList
         return [];
     }
 
+    /**
+     * Éléments à passer à la jonction qui précède la partie `$to`, d'une émission enregistrée. Une partie absente
+     * est sautée : ses coupures se retrouvent ici.
+     *
+     * @param list<array{after: int, item: string, notBefore: string}> $breaks
+     * @param int $from première position pas encore envoyée
+     * @param string $at heure de passage attendue ; plus tôt que `notBefore`, l'élément attend son heure
+     * @return list<string>
+     */
+    public static function breaksBefore(array $breaks, int $from, int $to, string $at): array
+    {
+        return array_values(array_map(
+            static fn(array $b): string => $b['item'],
+            array_filter($breaks, static fn(array $b): bool => $b['after'] >= $from - 1 && $b['after'] < $to && $b['notBefore'] <= $at)
+        ));
+    }
+
     /** @param list<int> $positions */
     public function length(array $positions): float
     {

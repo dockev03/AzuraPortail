@@ -17,10 +17,14 @@ public sealed class PlayoutSounds(
     IAzuraCastClient azuraCast,
     TimeProvider timeProvider)
 {
+    /// <param name="name">
+    /// Nom à l'antenne à la place de celui du son. Plusieurs sons peuvent le partager : un repère propre au fichier les
+    /// distingue.
+    /// </param>
     public async Task<PlayoutSound> SendAsync(
-        AudioVersion version, AudioAsset sound, string artist, CancellationToken cancellationToken)
+        AudioVersion version, AudioAsset sound, string artist, CancellationToken cancellationToken, string? name = null)
     {
-        var title = await TitleAsync(sound, cancellationToken);
+        var title = await TitleAsync(version, sound, name, cancellationToken);
         if (version.AzuracastMediaId is null)
         {
             await using var file = File.OpenRead(storage.SourcePath(version));
@@ -44,8 +48,14 @@ public sealed class PlayoutSounds(
             TimeSpan.FromMilliseconds(version.DurationMs!.Value), version.Id);
     }
 
-    private async Task<string> TitleAsync(AudioAsset sound, CancellationToken cancellationToken)
+    private async Task<string> TitleAsync(
+        AudioVersion version, AudioAsset sound, string? name, CancellationToken cancellationToken)
     {
+        if (name is not null)
+        {
+            return $"{name} · {version.Id.ToString("N")[^6..]}";
+        }
+
         var timeZone = await db.Stations.Where(s => s.Id == sound.StationId).Select(s => s.TimeZone)
             .SingleAsync(cancellationToken);
         var local = StationClock.TryCreate(timeZone, timeProvider)!.ToLocal(sound.CreatedAt);

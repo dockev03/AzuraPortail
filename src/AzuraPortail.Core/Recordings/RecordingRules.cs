@@ -22,6 +22,12 @@ public static class RecordingProblem
 
     public const string TooShort = "too_short_for_slot";
 
+    /// <summary>Un écran ou une chronique n'a pas de coupure assez proche : il ne passera pas pendant l'émission.</summary>
+    public const string ScreenUnplaced = "screen_unplaced";
+
+    /// <summary>Le créneau sera fini avant une partie : elle ne passera pas.</summary>
+    public const string PartsCut = "parts_cut";
+
     /// <summary>La grille ne porte plus ce créneau pour cette émission.</summary>
     public const string SlotGone = "slot_gone";
 }

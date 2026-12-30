@@ -119,6 +119,23 @@ final class PlanStoreShowTest extends MariaDbCase
         self::assertSame(1, (int)$this->db->fetchOne('SELECT COUNT(*) FROM portail_plan_queue'));
     }
 
+    public function testUnEcranPrevuAUneCoupurePasseMemeEnAvance(): void
+    {
+        $this->addItem('show');
+        $this->addItem('ad_break', self::BREAK);
+        $store = $this->store();
+
+        // `addItem` le prévoit à midi : la file ordinaire l'attend, la coupure le prend.
+        self::assertSame([], $store->due(1, '2026-06-10 11:58:00', 'soft', PlanStore::LANE_SHOW));
+        self::assertCount(1, $store->planned(1, '2026-06-10 11:58:00', [self::BREAK]));
+        self::assertSame([], $store->planned(1, '2026-06-10 11:58:00', [self::SHOW]));
+        self::assertSame([], $store->planned(1, '2026-06-10 23:00:00', [self::BREAK])); // Périmé.
+        self::assertSame([], $store->planned(1, '2026-06-10 11:58:00', []));
+
+        $this->queue(1, self::BREAK, 0);
+        self::assertSame([], $store->planned(1, '2026-06-10 11:58:00', [self::BREAK])); // Déjà parti.
+    }
+
     private function queue(int $id, string $item, int $position, ?int $history = null, ?string $playedAt = null): void
     {
         $this->db->insert('station_queue', ['id' => $id, 'sent_to_autodj' => 1, 'is_played' => 1, 'timestamp_played' => $playedAt]);

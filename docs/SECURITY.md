@@ -129,7 +129,7 @@ La matrice est du code testé (`AccessMatrix`) : un test par case. Lecture des c
 - FFmpeg : formats et codecs d'une liste fermée, protocoles `file` et `pipe` seulement, mémoire bridée (`-max_alloc`), 10 min au plus (30 pour le seul rendu d'une version), arguments en liste. Ses messages ne sont pas journalisés.
 - Image d'une fiche : PNG, JPEG ou WebP, 2 Mo et 4096 px au plus, réencodée en WebP sans métadonnées, visible des seules personnes qui voient la fiche.
 - Ajouter une personne à une fiche lui donne un rôle : admin et code récent exigés, comme pour les comptes.
-- Émission enregistrée (PAD-01) : mêmes contrôles et mêmes limites que tout dépôt, 20 parties au plus. Écrire demande de pouvoir déposer un son sur l'émission du créneau ; lire, cela ou voir les sons des autres. Sans droit : « introuvable ». Rien ne change à partir de 1 h avant le créneau. Une partie n'est pas un son de l'émission : les routes des sons ne la servent pas.
+- Émission enregistrée (PAD-01) : mêmes contrôles et mêmes limites que tout dépôt, 20 parties au plus. Écrire demande de pouvoir déposer un son sur l'émission du créneau ; lire, cela ou voir les sons des autres. Sans droit : « introuvable ». Rien ne change à partir de 1 h avant le créneau. Une partie n'est pas un son de l'émission : les routes des sons ne la servent pas. La diffusion (PAD-04) n'ajoute aucune route d'écriture : elle suit la grille et le dépôt. L'écran de l'émission donne l'heure et la durée des écrans et chroniques du créneau, jamais leur nom, à qui peut la lire. Sur l'écran d'antenne, le nom des parties n'est montré qu'à la supervision.
 
 ## Exposition
 - Seuls Caddy (80, 443), les ports de flux AzuraCast et SFTP si activé sont publics. PostgreSQL ne l'est jamais.

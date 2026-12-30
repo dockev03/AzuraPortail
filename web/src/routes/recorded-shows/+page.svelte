@@ -7,6 +7,7 @@
   import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import { t } from '#lib/i18n/index.ts';
+  import { isTrouble } from '#lib/prepared-shows.ts';
   import { createRecording, type RecordedSlot } from '#lib/recordings.ts';
   import { shortDate } from '#lib/schedule.ts';
   import { Actions } from '#lib/sensitive.svelte.ts';
@@ -34,7 +35,6 @@
 <main>
   <PageHeader title={t('recorded.heading')} subtitle={t('recorded.subtitle')} />
   <Messages {actions} />
-  <Notice kind="warning">{t('recorded.not_aired')}</Notice>
 
   {#if data.items.length}
     <ul class="list-plain" aria-label={t('recorded.slots')}>
@@ -53,6 +53,11 @@
           {/if}
           {#if slot.slotGone}
             <Notice kind="warning">{t('recorded.slot_gone')}</Notice>
+          {/if}
+          {#if slot.state && slot.state !== 'waiting' && !(slot.slotGone && slot.state === 'hold_slot')}
+            <Notice kind={isTrouble(slot.state) ? 'warning' : 'success'}>
+              {t(`recorded.state_${slot.state}`)}
+            </Notice>
           {/if}
           <span class="muted">{slot.frozen ? t('recorded.frozen') : limit(slot)}</span>
           {#if slot.recordingId}

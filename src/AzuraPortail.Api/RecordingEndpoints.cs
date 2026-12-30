@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Http.Features;
 
 namespace AzuraPortail.Api;
 
-/// <summary>Émissions enregistrées (PAD-01, PAD-02). Les droits sont contrôlés par le service.</summary>
+/// <summary>Émissions enregistrées (PAD-01, PAD-02, PAD-04). Les droits sont contrôlés par le service.</summary>
 public static class RecordingEndpoints
 {
     public sealed record ListView(IReadOnlyList<RecordingListItem> Items);
@@ -28,12 +28,13 @@ public static class RecordingEndpoints
         Guid Id, int Position, bool AdBreakAfter, string? Status, string? Rejection, string? FileName,
         int? DurationMs, Guid? VersionId, IReadOnlyList<AudioEndpoints.VersionView> Versions,
         IReadOnlyList<string> Warnings, long? ReceivedBytes, long? SizeBytes,
-        IReadOnlyList<RecordingTrackView> Tracks);
+        IReadOnlyList<RecordingTrackView> Tracks, DateTimeOffset? ExpectedAt, bool WontAir, string? AirStatus,
+        int? PlayedMs);
 
     public sealed record DetailView(
         Guid Id, string Show, string Title, DateTimeOffset Start, DateTimeOffset End, string Status,
         IReadOnlyList<string> Problems, DateTimeOffset FrozenAt, bool Frozen, bool CanWrite, int PartsMs,
-        IReadOnlyList<PartView> Parts, IReadOnlyList<RecordingScreen> Screens);
+        IReadOnlyList<PartView> Parts, IReadOnlyList<RecordingScreen> Screens, string State);
 
     public static void MapRecordings(this IEndpointRouteBuilder routes)
     {
@@ -139,6 +140,7 @@ public static class RecordingEndpoints
         d.Id, d.Show, d.Title, d.Start, d.End, d.Status, d.Problems, d.FrozenAt, d.Frozen, d.CanWrite, d.PartsMs,
         [.. d.Parts.Select(p => new PartView(
             p.Id, p.Position, p.AdBreakAfter, p.Status, p.Rejection, p.FileName, p.DurationMs, p.VersionId,
-            [.. p.Versions.Select(AudioEndpoints.View)], p.Warnings, p.ReceivedBytes, p.SizeBytes, p.Tracks))],
-        d.Screens);
+            [.. p.Versions.Select(AudioEndpoints.View)], p.Warnings, p.ReceivedBytes, p.SizeBytes, p.Tracks,
+            p.ExpectedAt, p.WontAir, p.AirStatus, p.PlayedMs))],
+        d.Screens, d.State);
 }

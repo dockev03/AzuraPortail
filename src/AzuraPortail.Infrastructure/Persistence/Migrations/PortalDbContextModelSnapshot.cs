@@ -3751,6 +3751,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Airing")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("airing");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3791,6 +3795,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<int>("Priority")
                         .HasColumnType("integer")
                         .HasColumnName("priority");
+
+                    b.Property<Guid?>("RecordingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recording_id");
 
                     b.Property<long?>("Revision")
                         .HasColumnType("bigint")
@@ -3842,6 +3850,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.HasIndex("PreparedShowId")
                         .IsUnique()
                         .HasDatabaseName("ix_playout_item_prepared_show_id")
+                        .HasFilter("status <> 'cancelled'");
+
+                    b.HasIndex("RecordingId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_playout_item_recording_id")
                         .HasFilter("status <> 'cancelled'");
 
                     b.HasIndex("StationId", "DueAt")
@@ -3923,6 +3936,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PreparedItemId")
                         .HasColumnType("uuid")
                         .HasColumnName("prepared_item_id");
+
+                    b.Property<Guid?>("RecordingPartId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recording_part_id");
 
                     b.Property<string>("Status")
                         .HasMaxLength(16)
@@ -4516,12 +4533,87 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AzuraPortail.Core.Recordings.DeclaredTrack", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Artist")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("artist");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTimeOffset>("PartEndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("part_ended_at");
+
+                    b.Property<Guid>("PlayoutItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("playout_item_id");
+
+                    b.Property<Guid>("RecordingTrackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recording_track_id");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_declared_track");
+
+                    b.HasIndex("PlayoutItemId", "RecordingTrackId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_declared_track_playout_item_id_recording_track_id");
+
+                    b.HasIndex("StationId", "StartedAt")
+                        .HasDatabaseName("ix_declared_track_station_id_started_at");
+
+                    b.ToTable("declared_track", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_declared_track_order", "part_ended_at > started_at");
+                        });
+                });
+
             modelBuilder.Entity("AzuraPortail.Core.Recordings.Recording", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("AirState")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("air_state");
+
+                    b.Property<DateTimeOffset?>("AlertedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alerted_at");
 
                     b.Property<Guid>("BlockKey")
                         .HasColumnType("uuid")
@@ -4542,6 +4634,11 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("integer")
                         .HasColumnName("duration_minutes");
+
+                    b.Property<string>("Hold")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("hold");
 
                     b.Property<Guid>("ShowId")
                         .HasColumnType("uuid")
@@ -4565,6 +4662,10 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<DateTimeOffset?>("WarnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("warned_at");
+
                     b.HasKey("Id")
                         .HasName("pk_recording");
 
@@ -4575,7 +4676,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_recording_station_id_date_block_key");
 
-                    b.ToTable("recording", (string)null);
+                    b.ToTable("recording", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recording_air_state", "air_state IN ('waiting', 'open', 'live', 'unavailable', 'ended')");
+
+                            t.HasCheckConstraint("ck_recording_hold", "hold IN ('slot', 'empty', 'plugin')");
+                        });
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Recordings.RecordingAlert", b =>
@@ -7204,6 +7310,12 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_playout_item_prepared_show_prepared_show_id");
 
+                    b.HasOne("AzuraPortail.Core.Recordings.Recording", null)
+                        .WithMany()
+                        .HasForeignKey("RecordingId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_playout_item_recording_recording_id");
+
                     b.HasOne("AzuraPortail.Core.Station", null)
                         .WithMany()
                         .HasForeignKey("StationId")
@@ -7324,6 +7436,23 @@ namespace AzuraPortail.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_play_gap_station_station_id");
+                });
+
+            modelBuilder.Entity("AzuraPortail.Core.Recordings.DeclaredTrack", b =>
+                {
+                    b.HasOne("AzuraPortail.Core.Playout.PlayoutItem", null)
+                        .WithMany()
+                        .HasForeignKey("PlayoutItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_declared_track_playout_items_playout_item_id");
+
+                    b.HasOne("AzuraPortail.Core.Station", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_declared_track_station_station_id");
                 });
 
             modelBuilder.Entity("AzuraPortail.Core.Recordings.Recording", b =>

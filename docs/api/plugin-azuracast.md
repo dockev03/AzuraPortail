@@ -14,7 +14,7 @@ Version 1. Le portail appelle le plugin, jamais l'inverse. Préfixe : `/api/stat
 
 ## Réponses et erreurs
 - Bornes des corps : plan et élément 5 Mo (413 `plan_too_large`), 5000 éléments par plan, 500 médias par élément, identifiant de média de 64 caractères (400 `invalid_plan`) ; audience 256 Ko (400 `invalid_windows`).
-- `GET /health` : `{ "pluginVersion": "0.11.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "audience", "voice_track", "voice_chain", "show"], "autoCue": false, "audience": { "level": "all", "keepDays": 60 }, "shows": [ { "itemId": "0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10", "state": "open" } ] }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. `audience` (plugin 0.8.0) donne les réglages `analytics` et `history_keep_days` d'AzuraCast, que le compte du portail ne peut pas lire. Les capacités `voice_track` et `voice_chain` (plugin 0.9.0) sont annoncées pour une station AutoDJ sur une version AzuraCast vérifiée. `show` et `shows` (plugin 0.11.0) : voir [Émission voice-trackée](#émission-voice-trackée-vt-08-plugin-0110).
+- `GET /health` : `{ "pluginVersion": "0.12.0", "azuracastVersion": "0.24.3", "planRevision": 1842, "capabilities": ["plan", "plays", "strict", "items", "queue", "audience", "voice_track", "voice_chain", "show", "recorded_show"], "autoCue": false, "audience": { "level": "all", "keepDays": 60 }, "shows": [ { "itemId": "0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10", "state": "open" } ] }`. `autoCue` (plugin 0.7.0) dit si AutoCue est actif sur la station : le droit `Media` ne permet pas de le lire. `audience` (plugin 0.8.0) donne les réglages `analytics` et `history_keep_days` d'AzuraCast, que le compte du portail ne peut pas lire. Les capacités `voice_track` et `voice_chain` (plugin 0.9.0) sont annoncées pour une station AutoDJ sur une version AzuraCast vérifiée. `show` et `shows` (plugin 0.11.0) : voir [Émission voice-trackée](#émission-voice-trackée-vt-08-plugin-0110). `recorded_show` (plugin 0.12.0) : voir [Émission enregistrée](#émission-enregistrée-pad-04-plugin-0120).
 - `PUT` et `DELETE` réussis : statut 2xx, corps ignoré.
 - Refus : `{ "code": "unknown_media", "message": "...", "media": ["..."] }`. `code` est un texte stable, `media` ne sert qu'à `unknown_media`.
 - Corps mal formé : 400 `invalid_plan`.
@@ -326,6 +326,43 @@ Station de test isolée, le 28/12/2026. Fréquences pures (titres de 20 s, voix 
 - Le bouton « Passer au titre suivant » d'AzuraCast n'agit pas sur un son de l'émission.
 - **Fin d'un direct** : environ 3 s de silence avant le retour de la musique. Mesuré à l'identique avec le plugin 0.10.0 : ce n'est pas lié à l'émission.
 - **Non essayé** : émission de 2 h en durée réelle, serveur lent.
+
+## Émission enregistrée (PAD-04, plugin 0.12.0)
+
+Même élément `show`, sans `voices`, avec `breaks` :
+
+```json
+{
+  "id": "0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a10",
+  "kind": "show",
+  "dueAt": "2027-01-11T06:00:00Z",
+  "windowEnd": "2027-01-11T07:00:00Z",
+  "mode": "soft",
+  "priority": 30,
+  "media": ["partie 1", "partie 2", "partie 3"],
+  "breaks": [
+    { "after": 0, "itemId": "0194f3c2-7b1e-7c4a-9d57-1f0f6f1b2a11", "notBefore": "2027-01-11T06:10:00Z" }
+  ]
+}
+```
+- `breaks` présent, même vide : les sons sont des **parties**, jouées en entier, sans fondu ni repère. Aucun élément souple ne passe pendant l'émission, sauf ceux de la liste. Avec `voices` : 400 `invalid_plan`.
+- `after` : rang de la partie que l'élément suit, à partir de 0 ; -1 : juste avant la première. Ordre croissant.
+- `itemId` : élément `soft` du même plan. Il peut passer **avant** son `dueAt`, jamais avant `notBefore` ni après son `windowEnd`. Absent, déjà passé ou hors de ces bornes : la partie suivante enchaîne.
+- Capacité **`recorded_show`**. Sans elle, le portail n'envoie pas l'émission, marquée `show_unavailable`, et laisse ses écrans stricts en `strict`.
+- Départ, fin, heure stricte, direct, redémarrage et panne : comme une émission voice-trackée. Une partie en cours à `windowEnd` se termine, même longtemps après.
+- Aucun changement du script Liquidsoap depuis 0.11.0 : pas de redémarrage de station pour cette version.
+
+### Constats sur une vraie instance (0.24.3, Liquidsoap 2.4.7, étape 18b)
+Parties courtes (80 à 100 s), son enregistré sur le flux et analysé.
+- Trois parties et deux écrans s'enchaînent dans l'ordre, sans fondu. Sur une partie, un écran et une partie, aucun blanc de plus de 0,05 s entre eux ; 0,08 s à l'entrée de l'émission. Un écran dû 20 min plus tard passe bien à sa coupure. Parties et écrans ont chacun leur ligne au journal.
+- Portail absent pendant tout l'essai : l'émission et ses écrans passent quand même.
+- Heure stricte au milieu d'une partie : elle passe à l'heure, puis la partie reprend au même endroit. La reprise a sa propre ligne au journal, sans `planItemId`.
+- Élément souple hors des coupures : absent de l'émission, il passe après.
+- Partie en cours à `windowEnd` : elle finit, la suivante ne commence pas.
+- Direct pris avant la première partie, ou au milieu d'une partie : état `live`, l'émission ne revient pas. Le journal donne la durée réellement passée de la partie coupée. L'état peut rester `open` quelque temps après la fin du direct.
+- AutoCue actif : même ordre, parties et écran joués en entier.
+- Redémarrage pendant une partie : un titre de l'AutoDJ, puis la partie **suivante**. La partie coupée n'a aucune ligne au journal : elle est jugée non diffusée, jamais supposée.
+- Envoi d'une partie de 3 h (WAV, 475 Mo) par morceaux de 2 Mo : 7 s en local, durée reconnue.
 
 ## Versions
 Le plugin déclare les versions d'AzuraCast testées. Version inconnue : fonctionnement maintenu, avertissement en supervision. La CI teste la version stable et la version de développement.

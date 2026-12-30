@@ -373,6 +373,23 @@ public sealed class SimStation
     private Track? NextInShow(Entry show, DateTimeOffset at)
     {
         var item = show.Item;
+        if (item.Breaks is { } breaks)
+        {
+            // Émission enregistrée : seuls les éléments nommés à cette coupure passent, même en avance.
+            var known = Enumerable.Range(show.Next, item.Media.Count - show.Next)
+                .FirstOrDefault(p => Library.Find(item.Media[p]) is not null, item.Media.Count);
+            foreach (var pause in breaks.Where(b => b.After >= show.Next - 1 && b.After < known && b.NotBefore <= at))
+            {
+                if (_items.TryGetValue(pause.ItemId, out var planned) && !planned.Started
+                    && planned.Item.Mode == PlanItemMode.Soft && at <= planned.Item.WindowEnd)
+                {
+                    show.Started = true;
+                    Enqueue(planned, _queue);
+                    return _queue.Dequeue();
+                }
+            }
+        }
+
         var voices = (item.Voices ?? []).ToDictionary(voice => voice.Position, voice => voice.Mix);
         bool IsKnown(int position) => position < item.Media.Count && Library.Find(item.Media[position]) is not null;
         while (show.Next < item.Media.Count && (!IsKnown(show.Next)
@@ -381,7 +398,7 @@ public sealed class SimStation
             show.Next++;
         }
 
-        if (!voices.ContainsKey(show.Next) && !voices.ContainsKey(show.Next - 1)
+        if (item.Breaks is null && !voices.ContainsKey(show.Next) && !voices.ContainsKey(show.Next - 1)
             && _items.Values.Where(entry => !entry.Started && entry.Item.Mode == PlanItemMode.Soft
                     && (entry.Item.Kind is PlanItemKind.AdBreak or PlanItemKind.Segment or PlanItemKind.Fallback)
                     && entry.Item.DueAt <= at && at <= entry.Item.WindowEnd)

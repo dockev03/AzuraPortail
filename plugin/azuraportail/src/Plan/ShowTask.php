@@ -17,6 +17,7 @@ use Throwable;
 /**
  * Émission voice-trackée (VT-08) : chaque minute, garde quelques minutes de sons d'avance dans la source dédiée.
  * Les écrans et chroniques souples dus sont glissés entre deux sons et restent des éléments à part entière.
+ * Émission enregistrée (PAD-04) : ses parties passent en entier, les écrans seulement aux coupures choisies.
  * Si cette tâche s'arrête, la réserve se vide et l'AutoDJ reprend.
  */
 final class ShowTask extends AbstractTask
@@ -112,7 +113,21 @@ final class ShowTask extends AbstractTask
         for ($i = 0; $i < self::MAX_GROUPS && $reserve < self::AHEAD; $i++) {
             $positions = $list->next($from, $follows);
             $expected = max($now, $dueAt) + (int)$reserve;
-            if ($positions === [] || $expected >= $windowEnd) {
+            if ($expected >= $windowEnd) {
+                break;
+            }
+            if ($item->isRecorded()) {
+                $length = $this->sendBreak($store, $backend, $station, $item, $from, $positions[0] ?? count($item->media), $status['position'], $expected);
+                if ($length === null) {
+                    break;
+                }
+                if ($length > 0) {
+                    $reserve += $length;
+                    $status['count']++;
+                    continue;
+                }
+            }
+            if ($positions === []) {
                 break;
             }
 
@@ -160,7 +175,7 @@ final class ShowTask extends AbstractTask
         int $lastPosition, int $expected,
     ): array {
         $isVoiced = count($positions) > 1;
-        $break = $this->takeBreak($store, $station, $list, $positions[0], $isVoiced, $expected);
+        $break = $item->isRecorded() ? [] : $this->takeBreak($store, $station, $list, $positions[0], $isVoiced, $expected);
         if ($break !== [] && !$isVoiced) {
             $positions = [];
         }
@@ -171,7 +186,7 @@ final class ShowTask extends AbstractTask
         $length = 0.0;
         foreach ($rows as $position => $row) {
             $isVoice = $list->isVoice($position);
-            $sounds[] = [$isVoice ? ShowCommand::VOICE : ShowCommand::SONG, $this->annotate($row)];
+            $sounds[] = [$isVoice ? ShowCommand::VOICE : ($item->isRecorded() ? ShowCommand::SOUND : ShowCommand::SONG), $this->annotate($row)];
             $length += $row->media?->length ?? 0;
             if ($isVoice) {
                 foreach ($break as $sound) {
@@ -203,6 +218,38 @@ final class ShowTask extends AbstractTask
             $store->discard(self::ids($break));
         }
         return [$answer, $length, $last];
+    }
+
+    /**
+     * Prochain écran prévu à cette coupure d'une émission enregistrée. Illisible, il est sauté : l'émission continue.
+     *
+     * @return ?float secondes ajoutées, 0 si rien n'est à passer ici ; nul si la source est fermée
+     */
+    private function sendBreak(
+        PlanStore $store, Liquidsoap $backend, Station $station, PlanItem $item, int $from, int $to, int $lastPosition,
+        int $expected,
+    ): ?float {
+        $at = gmdate('Y-m-d H:i:s', $expected);
+        foreach (ShowList::breaksBefore($item->breaks ?? [], $from, $to, $at) as $id) {
+            $rows = (new ItemQueuer($this->em, $this->logger))->insertDue(
+                $station, $at, PlanItem::SOFT, null, self::prepare(...), PlanStore::LANE_SHOW, [$id]
+            );
+            if ($rows === []) {
+                continue;
+            }
+            $sounds = array_map(fn(StationQueue $row): array => [ShowCommand::SOUND, $this->annotate($row)], $rows);
+            $this->em->flush();
+            $answer = trim($backend->command($station, ShowCommand::push($item->id, $lastPosition, null, $sounds))[0] ?? '');
+            if ($answer === 'accepted') {
+                return array_sum(array_map(static fn(StationQueue $row): float => (float)($row->media?->length ?? 0), $rows));
+            }
+            $store->discard(self::ids($rows));
+            if ($answer === 'closed') {
+                return null;
+            }
+            $this->logger->warning('Portail : écran illisible, sauté.', ['item' => $id]);
+        }
+        return 0.0;
     }
 
     /**

@@ -79,7 +79,7 @@ Ouvrez votre liste. En haut, le résultat (**①**). Sur chaque ligne : **Diffus
 ## Déposer une émission enregistrée
 Pour une émission enregistrée au studio (ou montée ailleurs). Menu **Émissions enregistrées** (rubrique Production).
 
-**Important : rien n'est encore diffusé.** Pour l'instant, le portail garde et vérifie vos fichiers. La mise à l'antenne arrivera plus tard.
+L'émission passera **toute seule** à l'heure du créneau. Vous n'avez rien à lancer.
 
 1. Sur votre créneau, cliquez **Déposer l'émission**.
 
@@ -94,8 +94,9 @@ Pour une émission enregistrée au studio (ou montée ailleurs). Menu **Émissio
 ![Émission prête](images/animateur-enregistree-prete.png)
 
 4. Sous chaque partie :
-   - cochez **Coupure publicitaire après cette partie** si la publicité peut passer à cet endroit ;
+   - cochez **Coupure publicitaire après cette partie** si la publicité peut passer à cet endroit. **Pensez-y** : sans coupure, une publicité prévue au milieu de l'émission ne passe pas ;
    - saisissez les **titres entendus** : écoutez, mettez en pause au début d'un titre, cliquez **Ajouter un titre ici**, puis **Enregistrer les titres** ;
+   - ces titres serviront aux déclarations (SACEM…) : indiquez-les tous ;
    - **Monter** et **Descendre** changent l'ordre, **Remplacer le fichier** change le son.
 
 ![Une partie](images/animateur-enregistree-partie.png)
@@ -105,6 +106,31 @@ Pour une émission enregistrée au studio (ou montée ailleurs). Menu **Émissio
 - Vous pouvez tout changer jusqu'à **1 heure avant** le créneau. Après, l'émission est figée.
 - Si aucune émission n'est prête, vous recevez un message **24 h avant**. Les responsables sont prévenus **3 h avant**.
 - « L'émission dépasse le créneau » ou « laisse plus de 10 % vide » : c'est un avertissement, rien n'est refusé.
+
+### Voir ce qui va passer
+Ouvrez votre émission. En haut, une phrase dit si tout est prêt (**①**). « AzuraCast a reçu l'émission » veut dire que tout est en place.
+
+![L'émission est prête pour l'antenne](images/animateur-enregistree-antenne.png)
+
+- **Publicités et chroniques pendant l'émission** (**②**) : l'heure prévue, puis l'endroit où chacune passera, par exemple « Après la partie 1, vers 18:28 ». Elles vont à la coupure la plus proche.
+- À côté de chaque partie (**③**), l'heure à laquelle elle passera.
+
+Deux avertissements à connaître :
+
+![Ce qui ne passera pas](images/animateur-enregistree-alerte.png)
+
+- « **Aucune coupure assez proche** » (**①**) : cette publicité ne passera pas. Cochez une coupure sur une partie qui finit près de son heure.
+- « **Ne passera pas : créneau fini** » (**②**) : votre émission est trop longue. La partie en cours à la fin du créneau va jusqu'au bout, mais aucune autre ne commence. Raccourcissez, ou supprimez une partie.
+
+Une heure avant l'émission, vous recevez un message si quelque chose ne va pas passer. Une partie qui n'est pas prête est sautée, les autres passent.
+
+### Vérifier après l'émission
+Rouvrez votre émission quelques minutes après la fin. Chaque partie et chaque publicité indique **Diffusé**, **Diffusé en partie** ou **Non diffusé**.
+
+![Ce qui est vraiment passé](images/animateur-enregistree-preuve.png)
+
+- Si quelqu'un prend l'antenne en direct, l'émission s'arrête et **ne reprend pas**. La musique automatique prend la suite, et vous recevez un message.
+- « Pas passé : créneau fini » : l'émission était trop longue.
 
 ## Valider les chroniques
 Seulement si l'admin vous a donné ce droit sur une fiche. Menu **Chroniques** : écoutez, puis **Valider** ou **Refuser** avec un motif. Vous ne pouvez pas valider votre propre son.

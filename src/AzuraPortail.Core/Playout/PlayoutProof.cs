@@ -60,7 +60,7 @@ public static class PlayoutProof
             .First())];
         if (item.Source == PlayoutSource.Show)
         {
-            return JudgeShow(item, sounds);
+            return item.IsRecorded ? JudgeRecording(item, sounds, Pieces(item, plays, strictItems)) : JudgeShow(item, sounds);
         }
 
         var status = sounds.All(s => s.Status == PlayoutStatus.Aired) ? PlayoutStatus.Aired
@@ -90,6 +90,51 @@ public static class PlayoutProof
             sounds.All(s => s.Status is PlayoutStatus.Aired or PlayoutStatus.Cancelled)
                 ? PlayoutStatus.Aired : PlayoutStatus.Partial,
             sounds.Any(s => s.Interrupted), sounds);
+    }
+
+    /// <summary>Le créneau est dit plein si la dernière partie entendue finit aussi près de sa fin.</summary>
+    private static readonly TimeSpan _slotFull = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Émission enregistrée (PAD-04) : chaque partie se juge en entier. Celles que le créneau n'a pas laissé passer
+    /// sont « annulées », pas « manquées », mais l'émission n'est pas dite diffusée pour autant.
+    /// </summary>
+    private static ItemProof JudgeRecording(
+        PlayoutItem item, List<SoundProof> sounds, IReadOnlyDictionary<int, IReadOnlyList<Play>> pieces)
+    {
+        var last = sounds.FindLastIndex(s => s.Status != PlayoutStatus.Missed);
+        if (last < 0)
+        {
+            return new(PlayoutStatus.Missed, false, sounds);
+        }
+
+        if (sounds[last].Status == PlayoutStatus.Aired
+            && pieces.GetValueOrDefault(last)?[^1].EndedAt >= item.WindowEnd - _slotFull)
+        {
+            for (var next = last + 1; next < sounds.Count; next++)
+            {
+                sounds[next] = sounds[next] with { Status = PlayoutStatus.Cancelled };
+            }
+        }
+
+        return new(
+            sounds.All(s => s.Status == PlayoutStatus.Aired) ? PlayoutStatus.Aired : PlayoutStatus.Partial,
+            sounds.Any(s => s.Interrupted), sounds);
+    }
+
+    /// <summary>
+    /// Morceaux à l'antenne de chaque son entendu, dans l'ordre : une heure stricte coupe un son en deux. Pour un son
+    /// entendu deux fois, station redémarrée, c'est la lecture la plus longue.
+    /// </summary>
+    public static IReadOnlyDictionary<int, IReadOnlyList<Play>> Pieces(
+        PlayoutItem item, IEnumerable<Play> journal, IReadOnlySet<Guid> strictItems)
+    {
+        List<Play> h24 = [.. journal.Where(p => p.Origin == PlayOrigin.H24)
+            .OrderBy(p => p.StartedAt).ThenBy(p => p.EndedAt)];
+        return h24.Where(p => p.PlanItemId == item.Id && p.MediaPosition is not null)
+            .GroupBy(p => p.MediaPosition!.Value)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<Play>)[.. g
+                .Select(play => Parts(play, h24, strictItems)).MaxBy(Total)!.OrderBy(p => p.StartedAt)]);
     }
 
     /// <param name="overlappedMs">Fin du son couverte par le suivant : sa ligne s'arrête d'autant plus tôt.</param>

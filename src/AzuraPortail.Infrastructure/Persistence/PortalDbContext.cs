@@ -200,6 +200,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
 
     public DbSet<RecordingAlert> RecordingAlerts => Set<RecordingAlert>();
 
+    public DbSet<DeclaredTrack> DeclaredTracks => Set<DeclaredTrack>();
+
     /// <summary>La station de l'installation (ADR-9), ou null avant sa création.</summary>
     public Task<Guid?> FirstStationIdAsync(CancellationToken cancellationToken) =>
         Stations.OrderBy(s => s.CreatedAt).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(cancellationToken);
@@ -658,7 +660,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
     {
         modelBuilder.Entity<Recording>(recording =>
         {
-            recording.ToTable("recording");
+            recording.ToTable("recording", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_recording_air_state", "air_state IN ('waiting', 'open', 'live', 'unavailable', 'ended')");
+                table.HasCheckConstraint("ck_recording_hold", "hold IN ('slot', 'empty', 'plugin')");
+            });
+            recording.Property(r => r.AirState).HasMaxLength(16);
+            recording.Property(r => r.Hold).HasMaxLength(16);
             recording.Property(r => r.Title).HasMaxLength(RecordingRules.MaxTitleLength);
             recording.HasOne<Station>().WithMany().HasForeignKey(r => r.StationId).OnDelete(DeleteBehavior.Restrict);
             recording.HasOne<Show>().WithMany().HasForeignKey(r => r.ShowId).OnDelete(DeleteBehavior.Restrict);
@@ -693,6 +702,19 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             alert.HasOne<Station>().WithMany().HasForeignKey(a => a.StationId).OnDelete(DeleteBehavior.Restrict);
             alert.HasOne<Show>().WithMany().HasForeignKey(a => a.ShowId).OnDelete(DeleteBehavior.Cascade);
             alert.HasIndex(a => new { a.StationId, a.ShowId, a.StartsAt }).IsUnique();
+        });
+
+        modelBuilder.Entity<DeclaredTrack>(track =>
+        {
+            track.ToTable("declared_track", table =>
+                table.HasCheckConstraint("ck_declared_track_order", "part_ended_at > started_at"));
+            track.Property(t => t.Title).HasMaxLength(RecordingRules.MaxTitleLength);
+            track.Property(t => t.Artist).HasMaxLength(RecordingRules.MaxTitleLength);
+            track.HasOne<Station>().WithMany().HasForeignKey(t => t.StationId).OnDelete(DeleteBehavior.Restrict);
+            track.HasOne<PlayoutItem>().WithMany().HasForeignKey(t => t.PlayoutItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+            track.HasIndex(t => new { t.PlayoutItemId, t.RecordingTrackId }).IsUnique();
+            track.HasIndex(t => new { t.StationId, t.StartedAt });
         });
     }
 
@@ -1338,6 +1360,17 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options, T
             item.HasOne<PreparedShow>().WithMany().HasForeignKey(i => i.PreparedShowId)
                 .OnDelete(DeleteBehavior.SetNull);
             item.HasIndex(i => i.PreparedShowId).IsUnique().HasFilter("status <> 'cancelled'");
+            item.HasOne<Recording>().WithMany().HasForeignKey(i => i.RecordingId).OnDelete(DeleteBehavior.SetNull);
+            item.HasIndex(i => i.RecordingId).IsUnique().HasFilter("status <> 'cancelled'");
+            item.Ignore(i => i.IsRecorded);
+            item.Property(i => i.Airing).HasColumnType("jsonb").HasConversion(
+                value => JsonSerializer.Serialize(value, JsonSerializerOptions.Web),
+                text => JsonSerializer.Deserialize<AiringPlan>(text, JsonSerializerOptions.Web),
+                new ValueComparer<AiringPlan?>(
+                    (left, right) => AiringPlan.IsSame(left, right),
+                    value => JsonSerializer.Serialize(value, JsonSerializerOptions.Web)
+                        .GetHashCode(StringComparison.Ordinal),
+                    value => value));
             item.HasIndex(i => new { i.StationId, i.DueAt });
             item.HasIndex(i => new { i.StationId, i.Status });
         });

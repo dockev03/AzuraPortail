@@ -1,3 +1,5 @@
+using AzuraPortail.Core.Recordings;
+
 namespace AzuraPortail.Core.Playout;
 
 /// <summary>Son demandé par un module. <paramref name="MediaRef"/> : identifiant unique AzuraCast.</summary>
@@ -8,6 +10,8 @@ public sealed record PlayoutSound(
     public VoiceMix? Mix { get; init; }
 
     public Guid? PreparedItemId { get; init; }
+
+    public Guid? RecordingPartId { get; init; }
 }
 
 /// <summary>Ce qu'un module (chroniques, publicité, musique) publie dans le plan.</summary>
@@ -19,7 +23,9 @@ public sealed record PlayoutRequest(
     string Mode,
     IReadOnlyList<PlayoutSound> Media,
     Guid? VoiceTrackId = null,
-    Guid? PreparedShowId = null);
+    Guid? PreparedShowId = null,
+    Guid? RecordingId = null,
+    AiringPlan? Airing = null);
 
 /// <summary>Codes d'erreur stables du plan de diffusion.</summary>
 public static class PlayoutErrors
@@ -97,7 +103,9 @@ public static class PlayoutRules
             return PlayoutErrors.InvalidMedia;
         }
 
-        if (request.Source == PlayoutSource.Show && (request.PreparedShowId is null || !IsShow(request.Media)))
+        if (request.Source == PlayoutSource.Show && !(request.RecordingId is null
+                ? request.PreparedShowId is not null && IsShow(request.Media)
+                : request.Airing is not null && IsRecording(request.Media)))
         {
             return PlayoutErrors.InvalidMedia;
         }
@@ -148,6 +156,10 @@ public static class PlayoutRules
         media.Count <= MaxMedia
         && media[0].AudioVersionId is null && media[^1].AudioVersionId is null
         && !media.Zip(media.Skip(1)).Any(p => p.First.AudioVersionId is not null && p.Second.AudioVersionId is not null);
+
+    /// <summary>Des parties, toutes venues du portail.</summary>
+    private static bool IsRecording(IReadOnlyList<PlayoutSound> media) =>
+        media.Count <= RecordingRules.MaxParts && media.All(s => s.AudioVersionId is not null);
 
     public static bool IsSameTitle(PlayoutSound a, PlayoutSound b) => Key(a) == Key(b);
 

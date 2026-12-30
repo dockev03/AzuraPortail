@@ -21,6 +21,7 @@ public static class AirLogField
     public const string Mode = "mode";
     public const string Cut = "cut";
     public const string Kind = "kind";
+    public const string Proof = "proof";
     public const string Missing = "missing";
     public const string Count = "count";
     public const string TotalDuration = "total_duration";
@@ -31,11 +32,11 @@ public static class AirLogField
     public static readonly IReadOnlyList<string> All =
     [
         Date, StartTime, EndTime, UtcOffset, Title, Artist, Composer, Album, Genre, Isrc, Label, Duration,
-        TrackLength, Mode, Cut, Kind, Missing, Count, TotalDuration, Text,
+        TrackLength, Mode, Cut, Kind, Proof, Missing, Count, TotalDuration, Text,
     ];
 
     /// <summary>N'ont de sens que pour une diffusion.</summary>
-    private static readonly string[] _perPlay = [Date, StartTime, EndTime, UtcOffset, Duration, Mode, Cut];
+    private static readonly string[] _perPlay = [Date, StartTime, EndTime, UtcOffset, Duration, Mode, Cut, Proof];
 
     /// <summary>N'ont de sens que pour un cumul par titre.</summary>
     private static readonly string[] _perTitle = [Count, TotalDuration];
@@ -136,8 +137,11 @@ public sealed record AirLogLine
 
     public string Label { get; init; } = string.Empty;
 
-    /// <summary>Temps réel à l'antenne ; cumulé pour un cumul par titre.</summary>
-    public TimeSpan Duration { get; init; }
+    /// <summary>
+    /// Temps réel à l'antenne ; cumulé pour un cumul par titre. Nul : titre déclaré que la bibliothèque ne connaît
+    /// pas, sa durée est inconnue.
+    /// </summary>
+    public TimeSpan? Duration { get; init; }
 
     public TimeSpan? TrackLength { get; init; }
 
@@ -147,6 +151,9 @@ public sealed record AirLogLine
 
     public bool Dressing { get; init; }
 
+    /// <summary>Déclaré par l'auteur d'une émission enregistrée (QO-15) : sa partie est prouvée, pas lui.</summary>
+    public bool Declared { get; init; }
+
     public int Count { get; init; } = 1;
 
     public Guid? TrackId { get; init; }
@@ -155,7 +162,7 @@ public sealed record AirLogLine
 /// <summary>Mots écrits dans le fichier.</summary>
 public sealed record AirLogWords(
     string Live, string Automation, string Yes, string No, string Music, string Dressing,
-    Func<string, string> FieldName);
+    string Proven, string Declared, Func<string, string> FieldName);
 
 /// <summary>Règles du relevé des titres (PIL-03).</summary>
 public static class AirLogRules
@@ -215,7 +222,7 @@ public static class AirLogRules
                 Start = null,
                 End = null,
                 Count = group.Count(),
-                Duration = group.Aggregate(TimeSpan.Zero, (total, line) => total + line.Duration),
+                Duration = group.Aggregate((TimeSpan?)TimeSpan.Zero, (total, line) => total + line.Duration),
             })
             .OrderBy(line => line.Artist, StringComparer.OrdinalIgnoreCase)
             .ThenBy(line => line.Title, StringComparer.OrdinalIgnoreCase),
@@ -237,13 +244,15 @@ public static class AirLogRules
             AirLogField.Genre => line.Genre,
             AirLogField.Isrc => line.Isrc,
             AirLogField.Label => line.Label,
-            AirLogField.Duration or AirLogField.TotalDuration => Length(line.Duration, layout.DurationFormat),
+            AirLogField.Duration or AirLogField.TotalDuration =>
+                line.Duration is { } aired ? Length(aired, layout.DurationFormat) : string.Empty,
             AirLogField.TrackLength => line.TrackLength is { } length
                 ? Length(length, layout.DurationFormat)
                 : string.Empty,
             AirLogField.Mode => line.Live ? words.Live : words.Automation,
             AirLogField.Cut => line.Cut ? words.Yes : words.No,
             AirLogField.Kind => line.Dressing ? words.Dressing : words.Music,
+            AirLogField.Proof => line.Declared ? words.Declared : words.Proven,
             AirLogField.Missing => string.Join(", ", Missing(line).Select(words.FieldName)),
             AirLogField.Count => line.Count.ToString(CultureInfo.InvariantCulture),
             AirLogField.Text => column.Value ?? string.Empty,

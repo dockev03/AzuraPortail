@@ -155,6 +155,8 @@ public sealed class PlayoutPlan(
         item.Source = request.Source;
         item.VoiceTrackId = request.VoiceTrackId;
         item.PreparedShowId = request.PreparedShowId;
+        item.RecordingId = request.RecordingId;
+        item.Airing = request.Airing;
         item.Label = Cut(request.Label, PlayoutRules.MaxLabelLength);
         item.DueAt = WholeSecond(request.DueAt);
         item.WindowEnd = WholeSecond(request.WindowEnd);
@@ -170,6 +172,7 @@ public sealed class PlayoutPlan(
             DurationMs = (int)sound.Duration.TotalMilliseconds,
             AudioVersionId = sound.AudioVersionId,
             PreparedItemId = sound.PreparedItemId,
+            RecordingPartId = sound.RecordingPartId,
             Mix = sound.Mix,
         }));
     }

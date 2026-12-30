@@ -73,17 +73,22 @@ public static class PreparedState
     /// <summary>Suivi de la raison, voir <see cref="PreparedHold"/> : <c>hold_slot</c>.</summary>
     public const string HoldPrefix = "hold_";
 
-    public static string Of(PreparedShow show, PlayoutItem? item, DateTimeOffset now) => (show, item) switch
-    {
-        (_, { Status: PlayoutStatus.Aired or PlayoutStatus.Partial or PlayoutStatus.Missed }) => item.Status,
-        ({ Hold: { } hold }, _) => HoldPrefix + hold,
-        ({ AirState: PreparedAirState.Live }, _) => Stopped,
-        ({ AirState: PreparedAirState.Unavailable }, _) => Unavailable,
-        ({ AirState: PreparedAirState.Ended }, _) => Ended,
-        ({ AirState: PreparedAirState.Open }, _) when now >= show.StartsAt => OnAir,
-        (_, { Status: PlayoutStatus.Synced }) => Ready,
-        _ => Waiting,
-    };
+    public static string Of(PreparedShow show, PlayoutItem? item, DateTimeOffset now) =>
+        Of(show.Hold, show.AirState, show.StartsAt, item, now);
+
+    /// <summary>Même lecture pour une émission enregistrée (PAD-04).</summary>
+    public static string Of(
+        string? hold, string? airState, DateTimeOffset start, PlayoutItem? item, DateTimeOffset now) => (airState, item) switch
+        {
+            (_, { Status: PlayoutStatus.Aired or PlayoutStatus.Partial or PlayoutStatus.Missed }) => item.Status,
+            _ when hold is not null => HoldPrefix + hold,
+            (PreparedAirState.Live, _) => Stopped,
+            (PreparedAirState.Unavailable, _) => Unavailable,
+            (PreparedAirState.Ended, _) => Ended,
+            (PreparedAirState.Open, _) when now >= start => OnAir,
+            (_, { Status: PlayoutStatus.Synced }) => Ready,
+            _ => Waiting,
+        };
 }
 
 /// <summary>

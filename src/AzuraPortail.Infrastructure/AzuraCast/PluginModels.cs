@@ -42,6 +42,10 @@ public enum PlanItemMode
 /// trois sons à la suite.
 /// </param>
 /// <param name="Voices">Émission préparée seulement : ses voix. Les autres sons sont des titres.</param>
+/// <param name="Breaks">
+/// Émission enregistrée seulement, même vide : ses sons sont des parties jouées en entier, et rien d'autre de souple
+/// ne passe entre elles.
+/// </param>
 public sealed record PlanItem(
     Guid Id,
     PlanItemKind Kind,
@@ -51,7 +55,12 @@ public sealed record PlanItem(
     int Priority,
     IReadOnlyList<string> Media,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoiceMix? Mix = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PlanVoice>? Voices = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PlanVoice>? Voices = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PlanBreak>? Breaks = null);
+
+/// <summary>Écran ou chronique à passer à une coupure d'une émission enregistrée (PAD-04).</summary>
+/// <param name="After">Rang de la partie, à partir de 0. -1 : avant la première.</param>
+public sealed record PlanBreak(int After, Guid ItemId, DateTimeOffset NotBefore);
 
 /// <summary>Voix d'une émission préparée (VT-08), entre deux titres.</summary>
 /// <param name="Mix">Nul : à la suite.</param>

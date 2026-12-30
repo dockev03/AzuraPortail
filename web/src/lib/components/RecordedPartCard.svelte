@@ -96,6 +96,21 @@
     <h3>{name}</h3>
     <span class="muted">{part.fileName}</span>
     {#if part.durationMs}<span class="muted">{formatTime(part.durationMs)}</span>{/if}
+    {#if part.airStatus}
+      <span
+        class={{ badge: true, ok: part.airStatus === 'aired', wait: part.airStatus !== 'aired' }}
+      >
+        {t(`recorded.air_${part.airStatus}`)}{part.airStatus === 'partial' && part.playedMs !== null
+          ? ` · ${formatTime(part.playedMs)}`
+          : ''}
+      </span>
+    {:else if part.wontAir}
+      <span class="badge wait">{t('recorded.wont_air')}</span>
+    {:else if part.expectedAt}
+      <span class="badge">
+        {t('recorded.expected').replace('{time}', () => part.expectedAt!.slice(11, 16))}
+      </span>
+    {/if}
   </div>
 
   {#if interrupted}
