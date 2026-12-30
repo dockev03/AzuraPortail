@@ -64,8 +64,17 @@ public sealed class RecordingTests
         Assert.Equal("Matinale", detail.GetProperty("title").GetString());
         Assert.Equal(["too_short_for_slot"], detail.GetProperty("problems").EnumerateArray().Select(p => p.GetString()));
         Assert.Equal("2026-06-17T06:00:00+02:00", detail.GetProperty("frozenAt").GetString());
-        Assert.Equal(30_000, detail.GetProperty("screens")[0].GetProperty("durationMs").GetInt32());
+        // Dû à 7 h 20, l'écran n'a que l'émission de 5 s devant lui : il passe à son heure, après elle.
+        var screen = detail.GetProperty("screens")[0];
+        Assert.Equal(30_000, screen.GetProperty("durationMs").GetInt32());
+        Assert.Equal((false, JsonValueKind.Null),
+            (screen.GetProperty("unplaced").GetBoolean(), screen.GetProperty("expectedAt").ValueKind));
+        Assert.False(screen.TryGetProperty("label", out _));
+        Assert.Equal("waiting", detail.GetProperty("state").GetString());
         var parts = detail.GetProperty("parts");
+        Assert.Equal("2026-06-17T07:00:00+02:00", parts[0].GetProperty("expectedAt").GetString());
+        Assert.Equal((false, JsonValueKind.Null),
+            (parts[0].GetProperty("wontAir").GetBoolean(), parts[0].GetProperty("airStatus").ValueKind));
         Assert.True(parts[0].GetProperty("adBreakAfter").GetBoolean());
         Assert.Equal(1000, parts[0].GetProperty("tracks")[0].GetProperty("offsetMs").GetInt32());
         var preview = await host.GetAsync($"{Root}/{id}/parts/{first}/preview");

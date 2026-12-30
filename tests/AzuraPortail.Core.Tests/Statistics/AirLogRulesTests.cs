@@ -7,7 +7,7 @@ namespace AzuraPortail.Core.Tests.Statistics;
 /// <summary>Relevé des titres (PIL-03).</summary>
 public sealed class AirLogRulesTests
 {
-    private static readonly AirLogWords _words = new("Direct", "H24", "oui", "non", "Musique", "Habillage", f => f);
+    private static readonly AirLogWords _words = new("Direct", "H24", "oui", "non", "Musique", "Habillage", "Prouvé", "Déclaré", f => f);
 
     private static AirLogLine Line(string title, double seconds, Guid? track = null) => new()
     {

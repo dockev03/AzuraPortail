@@ -57,6 +57,17 @@ internal sealed class AdClearance(
     }
 
     /// <summary>
+    /// Jusqu'où cet écran peut être avancé, pour passer à une coupure d'émission enregistrée (ADR-84), sans entrer dans
+    /// une plage interdite à l'un de ses secteurs.
+    /// </summary>
+    public DateTimeOffset EarliestAt(AdBreak screen)
+    {
+        var sectors = screen.Placements.Where(p => p.Status == AdPlacementStatus.Planned)
+            .Select(p => _byId.GetValueOrDefault(p.CampaignId)?.Sector).OfType<string>().Distinct().ToList();
+        return AdBreakRules.EarliestAt([.. sectors.SelectMany(s => forbidden[s])], screen.DueAt, screen.WindowEnd, clock);
+    }
+
+    /// <summary>
     /// Campagne et spot toujours validés et en période, même fichier que celui validé, et tout le passage possible
     /// de l'écran permis par la règle du secteur.
     /// </summary>

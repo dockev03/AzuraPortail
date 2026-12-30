@@ -1,5 +1,6 @@
 using AzuraPortail.Core.Music;
 using AzuraPortail.Core.Plays;
+using AzuraPortail.Core.Recordings;
 using AzuraPortail.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +20,11 @@ internal enum HeardKind
     Ignored,
 }
 
-internal readonly record struct Heard(Play Play, HeardKind Kind, Track? Track);
+/// <param name="Declared">
+/// Titre saisi par l'auteur d'une émission enregistrée (QO-15), pas un passage prouvé. Non reconnu dans la
+/// bibliothèque, sa durée est inconnue : fin égale au début.
+/// </param>
+internal readonly record struct Heard(Play Play, HeardKind Kind, Track? Track, bool Declared = false);
 
 /// <summary>Relie le journal unique à la bibliothèque : H24 et direct, pour la part francophone et les écarts.</summary>
 internal static class PlayHistory
@@ -51,7 +56,27 @@ internal static class PlayHistory
         var byIsrc = Unique(tracks, t => MusicRules.NormalizeIsrc(t.Isrc));
         var byName = Unique(tracks, t => NameKey(t.Artist, t.Title));
         var studio = plays.Where(p => p.Origin == PlayOrigin.Studio).ToList();
-        return [.. plays.Select(Classify)];
+        var declared = await db.DeclaredTracks.AsNoTracking()
+            .Where(t => t.StationId == stationId && t.StartedAt >= start && t.StartedAt < end)
+            .ToListAsync(cancellationToken);
+        return [.. plays.Select(Classify).Concat(declared.Select(Declared)).OrderBy(h => h.Play.StartedAt)];
+
+        Heard Declared(DeclaredTrack line)
+        {
+            var found = NameKey(line.Artist, line.Title) is { } name ? byName.GetValueOrDefault(name) : null;
+            var endedAt = found is null ? line.StartedAt : line.StartedAt.AddMilliseconds(found.AiredMs);
+            var play = new Play
+            {
+                StationId = line.StationId,
+                EventId = $"declared:{line.Id}",
+                Origin = PlayOrigin.H24,
+                StartedAt = line.StartedAt,
+                EndedAt = endedAt < line.PartEndedAt ? endedAt : line.PartEndedAt,
+                Title = line.Title,
+                Artist = line.Artist,
+            };
+            return new(play, found is null ? HeardKind.Unidentified : HeardKind.Track, found, Declared: true);
+        }
 
         Heard Classify(Play play)
         {

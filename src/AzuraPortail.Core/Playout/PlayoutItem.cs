@@ -1,3 +1,5 @@
+using AzuraPortail.Core.Recordings;
+
 namespace AzuraPortail.Core.Playout;
 
 public static class PlayoutSource
@@ -8,7 +10,7 @@ public static class PlayoutSource
     public const string Clock = "clock";
     public const string VoiceTrack = "voice_track";
 
-    /// <summary>Émission voice-trackée préparée (VT-08).</summary>
+    /// <summary>Émission voice-trackée préparée (VT-08) ou enregistrée (PAD-04).</summary>
     public const string Show = "show";
 }
 
@@ -43,6 +45,12 @@ public sealed class PlayoutItem : StationEntity
 
     /// <summary>Liste préparée que cet élément diffuse. Nul si elle a été effacée depuis.</summary>
     public Guid? PreparedShowId { get; set; }
+
+    /// <summary>Émission enregistrée que cet élément diffuse (PAD-04).</summary>
+    public Guid? RecordingId { get; set; }
+
+    /// <summary>Déroulé prévu d'une émission enregistrée, figé avec elle.</summary>
+    public AiringPlan? Airing { get; set; }
 
     public required string Label { get; set; }
 
@@ -88,6 +96,9 @@ public sealed class PlayoutItem : StationEntity
         Source == PlayoutSource.Clock
         || (Source is PlayoutSource.VoiceTrack or PlayoutSource.Show && media.AudioVersionId is null);
 
+    /// <summary>Émission enregistrée : des parties entières, et des écrans aux seules coupures choisies.</summary>
+    public bool IsRecorded => Airing is not null;
+
     public TimeSpan Duration => TimeSpan.FromMilliseconds(Media.Sum(m => (long)m.DurationMs));
 }
 
@@ -114,6 +125,9 @@ public sealed class PlayoutItemMedia : Entity
     /// <summary>Ligne de la liste préparée dont vient ce son.</summary>
     public Guid? PreparedItemId { get; init; }
 
+    /// <summary>Partie de l'émission enregistrée dont vient ce son.</summary>
+    public Guid? RecordingPartId { get; init; }
+
     public int? VoiceLeadMs { get; init; }
 
     public int? NextLeadMs { get; init; }
@@ -129,7 +143,7 @@ public sealed class PlayoutItemMedia : Entity
 
     /// <summary>
     /// Nul tant que rien n'est jugé, puis <c>aired</c>, <c>partial</c> ou <c>missed</c>. <c>cancelled</c> : titre
-    /// d'une émission préparée resté en fin de liste, le créneau étant plein.
+    /// d'une émission préparée resté en fin de liste, ou partie d'une émission enregistrée, le créneau étant plein.
     /// </summary>
     public string? Status { get; set; }
 

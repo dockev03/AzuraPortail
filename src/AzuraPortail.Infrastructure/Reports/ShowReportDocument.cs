@@ -56,7 +56,7 @@ public static class ShowReportDocument
                     ],
                     [.. report.Lines.Select(l => (IReadOnlyList<string>)
                     [
-                        Time(l.At), Length(l.Duration), l.Title, l.Artist, Text("kind_" + l.Kind),
+                        Time(l.At), l.Duration is { } length ? Length(length) : string.Empty, l.Title, l.Artist, Text("kind_" + l.Kind),
                     ])],
                     Text("no_title")),
                 new(

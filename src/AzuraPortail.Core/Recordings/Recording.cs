@@ -18,6 +18,18 @@ public sealed class Recording : StationEntity
 
     public required int DurationMinutes { get; set; }
 
+    /// <summary>Dernier état donné par AzuraCast, voir <see cref="Music.PreparedAirState"/>.</summary>
+    public string? AirState { get; set; }
+
+    /// <summary>Pourquoi elle n'est pas envoyée à l'antenne, voir <see cref="RecordingHold"/>.</summary>
+    public string? Hold { get; set; }
+
+    /// <summary>Au gel : ce qui risque de ne pas passer a été annoncé.</summary>
+    public DateTimeOffset? WarnedAt { get; set; }
+
+    /// <summary>Arrêt ou diffusion incomplète déjà annoncés.</summary>
+    public DateTimeOffset? AlertedAt { get; set; }
+
     public List<RecordingPart> Parts { get; } = [];
 }
 

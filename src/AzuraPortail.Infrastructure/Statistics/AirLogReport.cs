@@ -49,7 +49,7 @@ public sealed class AirLogReport(PortalDbContext db, TimeProvider timeProvider)
         var heard = await PlayHistory.LoadAsync(db, stationId, start.AddDays(-1), end, tracks, cancellationToken);
         var lines = new List<AirLogLine>();
         var lives = new List<AirLogGap>();
-        foreach (var (play, kind, track) in heard.Where(h => h.Play.StartedAt >= start))
+        foreach (var (play, kind, track, declared) in heard.Where(h => h.Play.StartedAt >= start))
         {
             if (kind is HeardKind.Portal or HeardKind.Ignored)
             {
@@ -68,11 +68,11 @@ public sealed class AirLogReport(PortalDbContext db, TimeProvider timeProvider)
                 continue;
             }
 
-            var duration = play.EndedAt - play.StartedAt;
+            TimeSpan? duration = declared && track is null ? null : play.EndedAt - play.StartedAt;
             lines.Add(new()
             {
                 Start = clock.ToLocal(play.StartedAt),
-                End = clock.ToLocal(play.EndedAt),
+                End = duration is null ? null : clock.ToLocal(play.EndedAt),
                 Title = track?.Title ?? play.Title ?? string.Empty,
                 Artist = track?.Artist ?? play.Artist ?? string.Empty,
                 Composer = track?.Composer ?? string.Empty,
@@ -83,8 +83,9 @@ public sealed class AirLogReport(PortalDbContext db, TimeProvider timeProvider)
                 Duration = duration,
                 TrackLength = track is null ? null : TimeSpan.FromMilliseconds(track.LengthMs),
                 Live = play.Live || play.Origin == PlayOrigin.Studio,
-                Cut = track is not null && AirLogRules.IsCut(duration, track.AiredMs),
+                Cut = track is not null && AirLogRules.IsCut(duration!.Value, track.AiredMs),
                 Dressing = dressing,
+                Declared = declared,
                 TrackId = track?.Id,
             });
         }

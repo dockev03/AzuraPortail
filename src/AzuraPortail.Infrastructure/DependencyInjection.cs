@@ -136,8 +136,11 @@ public static class DependencyInjection
         services.AddScoped<ScheduleService>();
         services.AddScoped<RundownService>();
         services.AddScoped<RecordingService>();
+        services.AddScoped<RecordingScreens>();
         services.AddJobHandler<RecordingWatcher>(RecordingWatcher.Type);
         services.AddSingleton(PeriodicJob.Every(RecordingWatcher.Type, RecordingWatcher.Interval));
+        services.AddJobHandler<SendRecordings>(SendRecordings.Type);
+        services.AddSingleton(PeriodicJob.Every(SendRecordings.Type, SendRecordings.Interval));
         services.AddScoped<SegmentService>();
         services.AddScoped<MontageService>();
         foreach (var type in new[]
@@ -158,6 +161,8 @@ public static class DependencyInjection
             NotificationType.SegmentSubmitted, NotificationType.SegmentApproved, NotificationType.SegmentRejected,
             NotificationType.SegmentWithdrawn, NotificationType.SegmentInvalidated,
             NotificationType.SegmentExpired, NotificationType.SlotEmpty, NotificationType.RecordingMissing,
+            NotificationType.RecordingHeld, NotificationType.RecordingWarning, NotificationType.RecordingStopped,
+            NotificationType.RecordingIncomplete,
         })
         {
             services.AddSingleton(NotificationType.FromTexts(type));

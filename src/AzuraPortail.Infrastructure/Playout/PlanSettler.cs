@@ -5,6 +5,7 @@ using AzuraPortail.Infrastructure.Devices;
 using AzuraPortail.Infrastructure.Jobs;
 using AzuraPortail.Infrastructure.Persistence;
 using AzuraPortail.Infrastructure.Plays;
+using AzuraPortail.Infrastructure.Recordings;
 using Microsoft.EntityFrameworkCore;
 
 namespace AzuraPortail.Infrastructure.Playout;
@@ -102,10 +103,19 @@ public sealed class PlanSettler(PortalDbContext db, JobQueue queue, TimeProvider
             item.VoiceTrackId is { } voice ? mixes.GetValueOrDefault(voice) : null);
 
         var isOpen = item.Status is PlayoutStatus.Planned or PlayoutStatus.Synced;
-        // La liste d'une émission déborde de son créneau : seul le titre en cours finit après.
+        // La liste d'une émission déborde de son créneau : seul le titre en cours finit après. Une partie d'émission
+        // enregistrée peut durer trois heures, et n'est au journal qu'une fois finie.
         var isShow = item.Source == PlayoutSource.Show;
-        var closesAt = item.WindowEnd + (isShow ? TimeSpan.Zero : item.Duration) + Grace;
-        if (isShow && isOpen && !(journalUntil >= closesAt))
+        var closesAt = item.WindowEnd + (!isShow ? item.Duration
+            : item.IsRecorded ? TimeSpan.FromMilliseconds(item.Media.Max(m => m.DurationMs))
+            : TimeSpan.Zero) + Grace;
+        if (item.IsRecorded)
+        {
+            await DeclaredTracks.WriteAsync(db, item, journal, strict, cancellationToken);
+        }
+
+        if (isShow && isOpen && !(journalUntil >= closesAt)
+            && !(item.IsRecorded && proof.Status == PlayoutStatus.Aired))
         {
             // Pendant l'émission : ce qui est déjà passé se voit, le reste attend la fin.
             foreach (var (media, sound) in item.Media.OrderBy(m => m.Position).Zip(proof.Sounds))

@@ -33,6 +33,7 @@ public sealed partial class PlanPusher(
     private const string VoiceChainCapability = "voice_chain";
     private const string VoiceTrackUnavailable = "voice_track_unavailable";
     private const string ShowCapability = "show";
+    private const string RecordedShowCapability = "recorded_show";
     internal const string ShowUnavailable = "show_unavailable";
 
     public async Task HandleAsync(Job job, CancellationToken cancellationToken)
@@ -91,6 +92,7 @@ public sealed partial class PlanPusher(
         HashSet<Guid> unsupported = [.. items
             .Where(i => CapabilityOf(i) is { } needed && !capabilities.Contains(needed)).Select(i => i.Id)];
         var mixes = await db.VoiceMixesAsync(items, cancellationToken);
+        var recorded = items.Where(i => i.IsRecorded && !unsupported.Contains(i.Id)).ToList();
 
         for (var tries = 1; ; tries++)
         {
@@ -100,7 +102,7 @@ public sealed partial class PlanPusher(
             try
             {
                 await plugin.PutPlanAsync(
-                    new BroadcastPlan(1, state.Revision, from, to, [.. sent.Select(i => ToContract(i, mixes))]), cancellationToken);
+                    new BroadcastPlan(1, state.Revision, from, to, [.. sent.Select(i => ToContract(i, mixes, recorded))]), cancellationToken);
                 await RecordAsync(state, items, sent, unsupported, cancellationToken);
                 return;
             }
@@ -190,11 +192,20 @@ public sealed partial class PlanPusher(
     private static string? CapabilityOf(PlayoutItem item) => item.Source switch
     {
         PlayoutSource.VoiceTrack => item.Media.Count > 1 ? VoiceChainCapability : VoiceTrackCapability,
-        PlayoutSource.Show => ShowCapability,
+        PlayoutSource.Show => item.IsRecorded ? RecordedShowCapability : ShowCapability,
         _ => null,
     };
 
-    private static PlanItem ToContract(PlayoutItem item, IReadOnlyDictionary<Guid, VoiceMix> mixes) => new(
+    /// <summary>
+    /// Écran strict prévu pendant une émission enregistrée : envoyé en souple, il attend une coupure au lieu de couper
+    /// une partie (QO-17, ADR-84). Une chronique ou une urgence stricte coupe toujours.
+    /// </summary>
+    private static bool Waits(PlayoutItem item, List<PlayoutItem> recorded) =>
+        item.Source == PlayoutSource.AdBreak
+        && recorded.Exists(r => item.DueAt >= r.DueAt && item.DueAt < r.Airing!.EndsAt);
+
+    private static PlanItem ToContract(
+        PlayoutItem item, IReadOnlyDictionary<Guid, VoiceMix> mixes, List<PlayoutItem> recorded) => new(
         item.Id,
         item.Source switch
         {
@@ -207,13 +218,15 @@ public sealed partial class PlanPusher(
         },
         item.DueAt,
         item.WindowEnd,
-        item.Mode == PlayoutMode.Strict ? PlanItemMode.Strict : PlanItemMode.Soft,
+        item.Mode == PlayoutMode.Strict && !Waits(item, recorded) ? PlanItemMode.Strict : PlanItemMode.Soft,
         item.Priority,
         [.. item.Media.OrderBy(m => m.Position).Select(m => m.MediaRef)],
         item.VoiceTrackId is { } voice ? mixes.GetValueOrDefault(voice) : null,
-        item.Source != PlayoutSource.Show ? null
+        item.Source != PlayoutSource.Show || item.IsRecorded ? null
             : [.. item.Media.Where(m => m.AudioVersionId is not null).OrderBy(m => m.Position)
-                .Select(m => new PlanVoice(m.Position, m.Mix))]);
+                .Select(m => new PlanVoice(m.Position, m.Mix))],
+        item.Airing is not { } airing ? null
+            : [.. airing.Breaks.Select(b => new PlanBreak(b.After, b.ItemId, b.NotBefore))]);
 
     [LoggerMessage(LogLevel.Warning, "Plan non envoyé au plugin : {Code}. Nouvel essai au passage suivant.")]
     private partial void LogNotSent(string code);

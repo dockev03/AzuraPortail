@@ -181,6 +181,16 @@ public static class OnAirEndpoints
         PortalDbContext db, Dictionary<Guid, string> names, Reading<NowPlaying> playing, bool supervises,
         DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (await db.Recordings.AsNoTracking()
+            .Where(r => r.AirState == PreparedAirState.Open)
+            .Join(db.PlayoutItems.Include(i => i.Media).Where(i => i.Status == PlayoutStatus.Synced
+                && i.DueAt <= now && i.WindowEnd > now), r => r.Id, i => i.RecordingId, (r, i) => new { r.ShowId, i.Id })
+            .FirstOrDefaultAsync(cancellationToken) is { } recorded)
+        {
+            return await RecordedAsync(
+                db, recorded.Id, names.GetValueOrDefault(recorded.ShowId), supervises, now, cancellationToken);
+        }
+
         var show = await db.PreparedShows.AsNoTracking().FirstOrDefaultAsync(
             s => s.AirState == PreparedAirState.Open && s.StartsAt <= now && s.EndsAt > now, cancellationToken);
         var item = show is null ? null : await db.PlayoutItems.AsNoTracking().Include(i => i.Media)
@@ -208,6 +218,27 @@ public static class OnAirEndpoints
         }
 
         return [.. upcoming.TakeWhile(u => u.At < show.EndsAt)];
+    }
+
+    /// <summary>
+    /// Parties et écrans à venir de l'émission enregistrée à l'antenne (PAD-04), à l'heure estimée avant la diffusion.
+    /// </summary>
+    private static async Task<List<Upcoming>> RecordedAsync(
+        PortalDbContext db, Guid itemId, string? show, bool supervises, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var item = await db.PlayoutItems.AsNoTracking().Include(i => i.Media)
+            .SingleAsync(i => i.Id == itemId, cancellationToken);
+        return
+        [
+            .. item.Media.OrderBy(m => m.Position)
+                .Select(m => (Media: m, At: item.Airing!.PartsAt.ElementAtOrDefault(m.Position)))
+                .Where(p => p.At > now)
+                .Take(OnAirRules.MaxUpcoming)
+                .Select(p => new Upcoming(
+                    UpcomingSource.Planned, p.At!.Value, supervises ? p.Media.Title : null, null,
+                    supervises ? null : PlayoutSource.Show, show, null)),
+        ];
     }
 
     /// <summary>
@@ -273,8 +304,9 @@ public static class OnAirEndpoints
                 i.Id,
                 i.DueAt,
                 i.Source,
-                ShowId = db.PreparedShows.Where(s => s.Id == i.PreparedShowId).Select(s => s.ShowId)
-                    .FirstOrDefault(),
+                ShowId = i.RecordingId != null
+                    ? db.Recordings.Where(r => r.Id == i.RecordingId).Select(r => (Guid?)r.ShowId).FirstOrDefault()
+                    : db.PreparedShows.Where(s => s.Id == i.PreparedShowId).Select(s => s.ShowId).FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
         var ids = items.Select(i => (Guid?)i.Id).ToList();

@@ -18,12 +18,16 @@ public sealed record ShowBlock(
     Guid Key, DateOnly Date, Guid ShowId, bool IsLive, DateTimeOffset Start, DateTimeOffset End);
 
 /// <summary>Un passage du journal, avec ce que le portail sait en dire.</summary>
-public sealed record ReportLine(DateTimeOffset At, TimeSpan Duration, string Title, string Artist, string Kind);
+public sealed record ReportLine(DateTimeOffset At, TimeSpan? Duration, string Title, string Artist, string Kind);
 
 public static class ReportLineKind
 {
     public const string Music = "music";
     public const string Portal = "portal";
+
+    /// <summary>Saisi par l'auteur d'une émission enregistrée (QO-15).</summary>
+    public const string Declared = "declared";
+
     public const string Unknown = "unknown";
     public const string LiveWithoutDetail = "live";
 }
@@ -218,22 +222,24 @@ public sealed class ShowReports(PortalDbContext db, AudienceReport audience, Tim
         // Un titre commencé avant l'heure prévue couvre le début de l'émission.
         var heard = (await PlayHistory.LoadAsync(
                 db, stationId, window.Start.AddHours(-1), window.End, tracks, cancellationToken))
-            .Where(h => h.Play.EndedAt > window.Start && h.Kind != HeardKind.Ignored)
+            // Un titre déclaré de durée inconnue finit là où il commence.
+            .Where(h => (h.Play.EndedAt > window.Start || h.Play.StartedAt >= window.Start) && h.Kind != HeardKind.Ignored)
             .ToList();
         var items = heard.Select(h => h.Play.PlanItemId).OfType<Guid>().Distinct().ToList();
         var sounds = (await db.PlayoutItemMedia.AsNoTracking()
                 .Where(m => items.Contains(m.ItemId))
                 .ToListAsync(cancellationToken))
             .ToDictionary(m => (m.ItemId, m.Position));
-        return [.. heard.Select(h => Line(h.Play, h.Kind, h.Track))];
+        return [.. heard.Select(h => Line(h.Play, h.Kind, h.Track, h.Declared))];
 
-        ReportLine Line(Play play, HeardKind kind, Track? track)
+        ReportLine Line(Play play, HeardKind kind, Track? track, bool declared)
         {
             var sound = play is { PlanItemId: { } item, MediaPosition: { } position }
                 ? sounds.GetValueOrDefault((item, position))
                 : null;
             var type = kind switch
             {
+                _ when declared => ReportLineKind.Declared,
                 HeardKind.Track => ReportLineKind.Music,
                 HeardKind.Portal => ReportLineKind.Portal,
                 _ when play is { Origin: PlayOrigin.H24, Live: true, MediaRef: null } =>
@@ -242,7 +248,7 @@ public sealed class ShowReports(PortalDbContext db, AudienceReport audience, Tim
             };
             return new(
                 play.StartedAt,
-                play.EndedAt - play.StartedAt,
+                declared && track is null ? null : play.EndedAt - play.StartedAt,
                 track?.Title ?? play.Title ?? sound?.Title ?? string.Empty,
                 track?.Artist ?? play.Artist ?? sound?.Artist ?? string.Empty,
                 type);
